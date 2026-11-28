@@ -39,6 +39,42 @@ nonisolated enum PhotoExportFormat: String, CaseIterable, Sendable {
         case .jpeg: "jpg"
         }
     }
+
+    var displayName: String {
+        switch self {
+        case .png: "PNG（无损）"
+        case .jpeg: "JPEG"
+        }
+    }
+}
+
+/// Export configuration for full-resolution standalone photo output.
+nonisolated struct PhotoExportOptions: Equatable, Hashable, Sendable {
+    var format: PhotoExportFormat = .jpeg
+    var jpegQuality: Double = 0.9
+
+    var normalized: Self {
+        let clamped = jpegQuality.isFinite ? min(1.0, max(0.1, jpegQuality)) : 0.9
+        return Self(format: format, jpegQuality: clamped)
+    }
+
+    var qualityPercentage: Int {
+        Int((normalized.jpegQuality * 100).rounded())
+    }
+}
+
+/// Verified receipt emitted after a standalone full-resolution export completes.
+nonisolated struct PhotoExportReceipt: Equatable, Sendable {
+    let fileURL: URL
+    let format: PhotoExportFormat
+    let pixelWidth: Int
+    let pixelHeight: Int
+    let fileByteCount: Int
+    let exportedAt: Date
+
+    var formattedFileSize: String {
+        ByteCountFormatter.string(fromByteCount: Int64(fileByteCount), countStyle: .file)
+    }
 }
 
 /// Canonical content digest of a photo document used to detect substantive visual/structural edits.

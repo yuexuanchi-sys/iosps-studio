@@ -37,8 +37,13 @@ final class PhotoEditingSession {
     private(set) var restoredFromDraft = false
     private(set) var savedEvents: [PhotoProjectSavedEvent] = []
     private(set) var lastExportURL: URL?
+    private(set) var lastExportReceipt: PhotoExportReceipt?
 
     var hasDocument: Bool { editor.document != nil }
+    var canShareLastExport: Bool {
+        guard !isBusy, let receipt = lastExportReceipt else { return false }
+        return FileManager.default.fileExists(atPath: receipt.fileURL.path)
+    }
     var pixelWidth: Int { editor.document?.width ?? 0 }
     var pixelHeight: Int { editor.document?.height ?? 0 }
     var zoomPercentage: Int { Int((Double(editor.viewport.zoom) * 100).rounded()) }
@@ -127,6 +132,7 @@ final class PhotoEditingSession {
 
             documentTitle = url.deletingPathExtension().lastPathComponent
             currentProjectReference = nil
+            lastExportReceipt = nil
             restoredFromDraft = false
             hasSavedSubstantiveEdit = false
             lastSavedFingerprint = nil
@@ -497,6 +503,7 @@ final class PhotoEditingSession {
                 fileURL: url
             )
             documentTitle = url.deletingPathExtension().lastPathComponent
+            lastExportReceipt = nil
             restoredFromDraft = false
             lastDraftRevision = nil
             statusMessage = String(localized: "工程已打开。")
@@ -514,9 +521,10 @@ final class PhotoEditingSession {
         await openProject(at: reference.fileURL)
     }
 
-    /// Exports the flattened photo without overwriting the source original and without notifying memories.
+    /// Exports the flattened photo at exact full canvas resolution without overwriting the source original
+    /// and without notifying the memories timeline. Failed writes keep any pre-existing file and prior receipt intact.
     @discardableResult
-    func exportImage(format: PhotoExportFormat, to destination: URL) async -> Bool {
+    func exportImage(format: PhotoExportFormat, quality: Double = 0.9, to destination: URL) async -> Bool {
         guard canSave, let snapshot = editor.projectSnapshot() else { return false }
         if let source = editor.sourceImageURL,
            destination.resolvingSymlinksInPath().standardizedFileURL == source.resolvingSymlinksInPath().standardizedFileURL {
@@ -527,24 +535,55 @@ final class PhotoEditingSession {
         defer { isBusy = false }
         errorMessage = nil
 
+        let clampedQuality = quality.isFinite ? min(1.0, max(0.1, quality)) : 0.9
         let scoped = destination.startAccessingSecurityScopedResource()
         defer { if scoped { destination.stopAccessingSecurityScopedResource() } }
         do {
+            let raster = try await ImageExporter.shared.render(snapshot)
+            let encodedData: Data
             switch format {
             case .png:
-                try await ImageExporter.shared.exportPNG(snapshot, to: destination)
+                encodedData = try await ImageExporter.shared.pngData(raster)
             case .jpeg:
-                let raster = try await ImageExporter.shared.render(snapshot)
-                let encoded = try await ImageExporter.shared.jpeg(raster, options: JPEGOptions())
-                try await ImageExporter.shared.write(encoded.data, to: destination)
+                let encoded = try await ImageExporter.shared.jpeg(raster, options: JPEGOptions(quality: clampedQuality))
+                encodedData = encoded.data
             }
+
+            let fm = FileManager.default
+            let directory = destination.deletingLastPathComponent()
+            let staging = directory.appendingPathComponent(".\(destination.lastPathComponent).\(UUID().uuidString).staging")
+            defer { try? fm.removeItem(at: staging) }
+            try encodedData.write(to: staging, options: [])
+            if fm.fileExists(atPath: destination.path) {
+                _ = try fm.replaceItemAt(destination, withItemAt: staging, backupItemName: nil, options: [])
+            } else {
+                try fm.moveItem(at: staging, to: destination)
+            }
+
             lastExportURL = destination
+            lastExportReceipt = PhotoExportReceipt(
+                fileURL: destination,
+                format: format,
+                pixelWidth: raster.image.width,
+                pixelHeight: raster.image.height,
+                fileByteCount: encodedData.count,
+                exportedAt: clock()
+            )
             statusMessage = format == .png ? String(localized: "PNG 照片已导出。") : String(localized: "JPEG 照片已导出。")
             return true
         } catch {
-            errorMessage = String(localized: "无法导出照片。请检查保存位置权限后重试。")
+            errorMessage = String(localized: "无法导出照片。原有文件与当前草稿未受影响，请检查保存位置权限或更改位置后重试。")
             return false
         }
+    }
+
+    func dismissExportReceipt() {
+        lastExportReceipt = nil
+    }
+
+    func revealLastExportInFinder() {
+        guard let url = lastExportReceipt?.fileURL, FileManager.default.fileExists(atPath: url.path) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
     // MARK: - Auto-Draft Persistence & Recovery

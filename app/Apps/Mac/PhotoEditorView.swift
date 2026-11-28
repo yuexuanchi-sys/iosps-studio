@@ -7,6 +7,9 @@ struct PhotoEditorView: View {
     let session: PhotoEditingSession
     @State private var dropTargeted = false
     @State private var customRatioInput = "4:5"
+    @State private var showsExportSheet = false
+    @State private var exportOptions = PhotoExportOptions()
+    @State private var pendingExportOptions: PhotoExportOptions?
 
     private let aspectGridColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
     private let orientationGridColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 2)
@@ -41,6 +44,10 @@ struct PhotoEditorView: View {
                     .disabled(session.isBusy)
                 }
                 Divider()
+                if let receipt = session.lastExportReceipt {
+                    exportResultBar(for: receipt)
+                    Divider()
+                }
                 footer
             } else if session.isBusy {
                 ProgressView("正在打开照片…")
@@ -50,6 +57,26 @@ struct PhotoEditorView: View {
             }
         }
         .frame(minWidth: 740, minHeight: 480)
+        .sheet(isPresented: $showsExportSheet, onDismiss: {
+            if let chosen = pendingExportOptions {
+                pendingExportOptions = nil
+                exportPhoto(chosen)
+            }
+        }) {
+            PhotoExportSheet(
+                pixelWidth: session.pixelWidth,
+                pixelHeight: session.pixelHeight,
+                options: $exportOptions,
+                onCancel: {
+                    pendingExportOptions = nil
+                    showsExportSheet = false
+                },
+                onConfirm: { chosen in
+                    pendingExportOptions = chosen
+                    showsExportSheet = false
+                }
+            )
+        }
         .onDisappear {
             Task { _ = await session.saveDraftNow() }
         }
@@ -91,9 +118,8 @@ struct PhotoEditorView: View {
             Button("另存工程…", action: saveProjectAs)
                 .disabled(!session.canSave)
                 .accessibilityIdentifier("photo-editor-save-as")
-            Menu("导出") {
-                Button("导出 PNG…") { exportPhoto(.png) }
-                Button("导出 JPEG…") { exportPhoto(.jpeg) }
+            Button("导出照片…") {
+                showsExportSheet = true
             }
             .disabled(!session.canSave)
             .accessibilityIdentifier("photo-editor-export")
@@ -490,20 +516,53 @@ struct PhotoEditorView: View {
         }
     }
 
-    private func exportPhoto(_ format: PhotoExportFormat) {
+    private func exportResultBar(for receipt: PhotoExportReceipt) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .accessibilityHidden(true)
+            Text("已导出 \(receipt.fileURL.lastPathComponent)（\(receipt.pixelWidth) × \(receipt.pixelHeight) 像素 · \(receipt.formattedFileSize)）")
+                .font(.caption)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .accessibilityIdentifier("photo-editor-export-receipt")
+            Spacer(minLength: 8)
+            Button("在 Finder 中显示", action: session.revealLastExportInFinder)
+                .controlSize(.small)
+                .disabled(!session.canShareLastExport)
+                .accessibilityIdentifier("photo-editor-reveal-export")
+            PhotoShareButton(url: receipt.fileURL, isEnabled: session.canShareLastExport)
+                .fixedSize()
+            Button {
+                session.dismissExportReceipt()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("关闭导出提示")
+            .accessibilityIdentifier("photo-editor-dismiss-export")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(Color.green.opacity(0.08))
+    }
+
+    private func exportPhoto(_ options: PhotoExportOptions) {
+        let normalized = options.normalized
         let panel = NSSavePanel()
-        panel.title = format == .png ? String(localized: "导出 PNG 照片") : String(localized: "导出 JPEG 照片")
-        panel.prompt = String(localized: "保存")
-        panel.allowedContentTypes = [format.contentType]
+        panel.title = normalized.format == .png ? String(localized: "导出 PNG 照片") : String(localized: "导出 JPEG 照片")
+        panel.prompt = String(localized: "导出")
+        panel.allowedContentTypes = [normalized.format.contentType]
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
-        panel.nameFieldStringValue = session.suggestedExportFilename(for: format)
+        panel.nameFieldStringValue = session.suggestedExportFilename(for: normalized.format)
         if let directory = session.suggestedProjectDirectory {
             panel.directoryURL = directory
         }
         Task {
             guard let url = await presentSaveOrOpenPanel(panel) else { return }
-            _ = await session.exportImage(format: format, to: url)
+            _ = await session.exportImage(format: normalized.format, quality: normalized.jpegQuality, to: url)
         }
     }
 
@@ -515,5 +574,122 @@ struct PhotoEditorView: View {
             response = await panel.begin()
         }
         return response == .OK ? panel.url : nil
+    }
+}
+
+private struct PhotoExportSheet: View {
+    let pixelWidth: Int
+    let pixelHeight: Int
+    @Binding var options: PhotoExportOptions
+    let onCancel: () -> Void
+    let onConfirm: (PhotoExportOptions) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("导出全分辨率照片")
+                .font(.title3.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("photo-editor-export-sheet-title")
+
+            Text("输出分辨率：\(pixelWidth) × \(pixelHeight) 像素（保持当前画布全像素）")
+                .font(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("photo-editor-export-resolution")
+
+            HStack(spacing: 12) {
+                Text("导出格式")
+                    .frame(width: 68, alignment: .leading)
+                Picker("导出格式", selection: $options.format) {
+                    Text("JPEG").tag(PhotoExportFormat.jpeg)
+                    Text("PNG（无损）").tag(PhotoExportFormat.png)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityIdentifier("photo-editor-export-format")
+            }
+
+            if options.format == .jpeg {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("JPEG 品质")
+                        Spacer()
+                        Text("\(options.qualityPercentage)%")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("photo-editor-export-quality-value")
+                    }
+                    Slider(value: $options.jpegQuality, in: 0.1...1.0, step: 0.05) {
+                        Text("JPEG 品质")
+                    }
+                    .labelsHidden()
+                    .accessibilityIdentifier("photo-editor-export-quality-slider")
+                }
+            } else {
+                Text("PNG 以无损方式完整保存全部像素与透明度。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Text("单独导出不会改动原图，也不会自动写入「回忆」列表。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Divider()
+            HStack {
+                Spacer()
+                Button("取消", action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("photo-editor-export-cancel")
+                Button("选择保存位置并导出…") {
+                    onConfirm(options.normalized)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("photo-editor-export-confirm")
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+    }
+}
+
+private struct PhotoShareButton: NSViewRepresentable {
+    let url: URL
+    let isEnabled: Bool
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(url: url)
+    }
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = NSButton(
+            title: String(localized: "分享…"),
+            target: context.coordinator,
+            action: #selector(Coordinator.showPicker(_:))
+        )
+        button.bezelStyle = .rounded
+        button.controlSize = .small
+        button.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: String(localized: "分享照片"))
+        button.imagePosition = .imageLeading
+        button.isEnabled = isEnabled
+        button.setAccessibilityIdentifier("photo-editor-share-export")
+        return button
+    }
+
+    func updateNSView(_ button: NSButton, context: Context) {
+        context.coordinator.url = url
+        button.isEnabled = isEnabled
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var url: URL
+        init(url: URL) { self.url = url }
+
+        @objc func showPicker(_ sender: NSButton) {
+            guard FileManager.default.fileExists(atPath: url.path) else { return }
+            let picker = NSSharingServicePicker(items: [url])
+            picker.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        }
     }
 }

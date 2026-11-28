@@ -141,6 +141,13 @@ jobs:
             --test-id 'PhotoBasicAdjustmentUITests/testBasicAdjustmentsSlidersCompareResetApplySaveAndAppearances()'
           grep -F 'adjust-panel-light' "$output/manifest.json"
           grep -F 'adjust-applied-dark' "$output/manifest.json"
+          output="$RUNNER_TEMP/iosps-artifacts/photo-export"
+          mkdir -p "$output"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output" \
+            --test-id 'PhotoExportUITests/testFullResolutionExportSheetResultBarShareReadyAndMemoriesUntouched()'
+          grep -F 'export-sheet-light' "$output/manifest.json"
+          grep -F 'export-result-light' "$output/manifest.json"
           output="$RUNNER_TEMP/iosps-artifacts/photo-memories"
           mkdir -p "$output"
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
@@ -250,6 +257,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/photo-editor/
             ${{ runner.temp }}/iosps-artifacts/photo-crop/
             ${{ runner.temp }}/iosps-artifacts/photo-adjust/
+            ${{ runner.temp }}/iosps-artifacts/photo-export/
             ${{ runner.temp }}/iosps-artifacts/photo-memories/
             ${{ runner.temp }}/iosps-artifacts/photo-movie/
             ${{ runner.temp }}/iosps-artifacts/photo-movie-ui/
