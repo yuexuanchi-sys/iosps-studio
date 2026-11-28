@@ -99,15 +99,9 @@ nonisolated struct PhotoBasicAdjustments: Codable, Equatable, Hashable, Sendable
         }
 
         if s.highlights != 0 || s.shadows != 0 {
-            let shadowY = min(0.45, max(0.05, 0.25 + (s.shadows / 100.0) * 0.16))
-            let highlightY = min(0.95, max(0.55, 0.75 + (s.highlights / 100.0) * 0.16))
-            current = current.applyingFilter("CIToneCurve", parameters: [
-                "inputPoint0": CIVector(x: 0, y: 0),
-                "inputPoint1": CIVector(x: 0.25, y: shadowY),
-                "inputPoint2": CIVector(x: 0.50, y: 0.50),
-                "inputPoint3": CIVector(x: 0.75, y: highlightY),
-                "inputPoint4": CIVector(x: 1, y: 1),
-            ])
+            let intermediate = try PixelAdjust.render(current.cropped(to: extent), width: width, height: height, isMask: false)
+            let toned = try Self.applyHighlightsAndShadows(to: intermediate, highlights: s.highlights, shadows: s.shadows)
+            current = CIImage(cgImage: toned)
         }
 
         if s.sharpen > 0 {
@@ -133,5 +127,30 @@ nonisolated struct PhotoBasicAdjustments: Codable, Equatable, Hashable, Sendable
         }
 
         return try PixelAdjust.render(current.cropped(to: extent), width: width, height: height, isMask: false)
+    }
+
+    /// Applies strictly monotonic sRGB-domain shadow and highlight curves via 1D LUT without linear-space distortion.
+    private static func applyHighlightsAndShadows(to image: CGImage, highlights: Double, shadows: Double) throws -> CGImage {
+        let shadowDelta = (shadows / 100.0) * 0.15
+        let highlightDelta = (highlights / 100.0) * 0.15
+        let span = 0.55
+        let curve: [Float] = (0...255).map { index in
+            let x = Double(index) / 255.0
+            var y = x
+            if x > 0, x < span {
+                let s = sin(.pi * (x / span))
+                y += shadowDelta * (s * s)
+            }
+            let hiStart = 1.0 - span
+            if x > hiStart, x < 1.0 {
+                let s = sin(.pi * ((x - hiStart) / span))
+                y += highlightDelta * (s * s)
+            }
+            return Float(min(1.0, max(0.0, y)))
+        }
+        let tables = Array([[Float]](repeating: curve, count: 3).joined())
+        return try ImageAdjustmentPixels.run(image) { pixels, width, height, _ in
+            levels_apply(pixels, width * height, tables)
+        }
     }
 }

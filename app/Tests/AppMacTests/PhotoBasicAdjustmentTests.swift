@@ -67,11 +67,15 @@ final class PhotoBasicAdjustmentTests: XCTestCase {
         let coolMid = try meanRGB(of: cool, in: CGRect(x: 45, y: 15, width: 30, height: 30))
         XCTAssertGreaterThan(coolMid.b - coolMid.r, 20)
 
-        // 6. Highlights & Shadows (highlights -80 pulls down bright patch; shadows +80 lifts dark patch).
+        // 6. Highlights & Shadows (bidirectional sRGB tone curve: recover/lift brights, lift/deepen darks).
         let hiRecover = try PhotoBasicAdjustments(highlights: -80).apply(to: chart)
         XCTAssertLessThan(try meanRGB(of: hiRecover, in: CGRect(x: 85, y: 15, width: 30, height: 30)).luma, baseBright.luma - 18)
+        let hiLift = try PhotoBasicAdjustments(highlights: 80).apply(to: chart)
+        XCTAssertGreaterThan(try meanRGB(of: hiLift, in: CGRect(x: 85, y: 15, width: 30, height: 30)).luma, baseBright.luma + 18)
         let shLift = try PhotoBasicAdjustments(shadows: 80).apply(to: chart)
         XCTAssertGreaterThan(try meanRGB(of: shLift, in: CGRect(x: 5, y: 15, width: 30, height: 30)).luma, baseDark.luma + 18)
+        let shDeepen = try PhotoBasicAdjustments(shadows: -80).apply(to: chart)
+        XCTAssertLessThan(try meanRGB(of: shDeepen, in: CGRect(x: 5, y: 15, width: 30, height: 30)).luma, baseDark.luma - 18)
 
         // 7. Sharpen (80 strictly increases local edge contrast across the vertical boundary at x=80 in the lower half).
         let baseEdge = try maxHorizontalGradient(of: chart, y: 90, xRange: 74...86)
