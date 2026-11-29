@@ -32,6 +32,8 @@ struct PhotoEditorView: View {
                                 .accessibilityAddTraits(.isHeader)
                             if session.isAdjustingColor {
                                 adjustmentPanel
+                            } else if session.isEditingText {
+                                textPanel
                             } else {
                                 toolPanel
                             }
@@ -270,29 +272,80 @@ struct PhotoEditorView: View {
                 Text("基础调色与滤镜")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Button {
-                    session.beginBasicAdjustments()
-                } label: {
-                    Label("基础调色（8 项）…", systemImage: "slider.horizontal.3")
-                        .frame(maxWidth: .infinity)
-                }
-                .disabled(!session.canAdjustColors)
-                .accessibilityIdentifier("photo-editor-basic-adjust")
-                Button {
-                    session.beginFilterPresets()
-                } label: {
-                    Label("滤镜预设（12 套）…", systemImage: "camera.filters")
-                        .frame(maxWidth: .infinity)
-                }
-                .disabled(!session.canAdjustColors)
-                .accessibilityIdentifier("photo-editor-filter-presets")
-                HStack(spacing: 6) {
+                LazyVGrid(columns: orientationGridColumns, spacing: 6) {
+                    Button {
+                        session.beginBasicAdjustments()
+                    } label: {
+                        Label("基础调色…", systemImage: "slider.horizontal.3")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!session.canAdjustColors)
+                    .accessibilityLabel("基础调色（8 项）")
+                    .accessibilityIdentifier("photo-editor-basic-adjust")
+
+                    Button {
+                        session.beginFilterPresets()
+                    } label: {
+                        Label("滤镜预设…", systemImage: "camera.filters")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!session.canAdjustColors)
+                    .accessibilityLabel("滤镜预设（12 套）")
+                    .accessibilityIdentifier("photo-editor-filter-presets")
+
                     Button("曝光…", action: session.beginExposureAdjustment)
+                        .frame(maxWidth: .infinity)
                         .disabled(!session.canAdjustColors)
                         .accessibilityIdentifier("photo-editor-exposure")
+
                     Button("饱和度…", action: session.beginSaturationAdjustment)
+                        .frame(maxWidth: .infinity)
                         .disabled(!session.canAdjustColors)
                         .accessibilityIdentifier("photo-editor-saturation")
+                }
+                Divider()
+                Text("文字与装饰")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Button {
+                    session.beginNewTextLayer()
+                } label: {
+                    Label("添加文字…", systemImage: "textformat")
+                        .frame(maxWidth: .infinity)
+                }
+                .disabled(!session.canStartText)
+                .accessibilityIdentifier("photo-editor-text-tool")
+                if !session.textLayers.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(session.textLayers.enumerated()), id: \.element.id) { index, item in
+                            HStack(spacing: 6) {
+                                Text(verbatim: item.content)
+                                    .font(.caption)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                Spacer(minLength: 4)
+                                Button("编辑") {
+                                    session.beginEditingTextLayer(id: item.id)
+                                }
+                                .controlSize(.small)
+                                .disabled(!session.canStartText)
+                                .accessibilityIdentifier("photo-editor-edit-text-\(index)")
+                                Button {
+                                    session.deleteTextLayer(id: item.id)
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .controlSize(.small)
+                                .buttonStyle(.borderless)
+                                .disabled(!session.canStartText)
+                                .accessibilityLabel("删除文字图层")
+                                .accessibilityIdentifier("photo-editor-delete-text-\(index)")
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                        }
+                    }
                 }
                 Divider()
                 Text("编辑历史")
@@ -460,6 +513,283 @@ struct PhotoEditorView: View {
                 .disabled(current.preset == nil)
                 .accessibilityLabel("滤镜强度")
                 .accessibilityIdentifier("photo-editor-filter-intensity")
+            }
+        }
+    }
+
+    private var textPanel: some View {
+        let config = session.textConfiguration
+        return VStack(alignment: .leading, spacing: 7) {
+            Text(session.isEditingExistingText ? "编辑文字图层" : "添加中文文字")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            TextField(
+                "输入文字内容",
+                text: Binding(
+                    get: { session.textConfiguration.content },
+                    set: { value in session.updateTextConfiguration { $0.content = value } }
+                )
+            )
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel("文字内容")
+            .accessibilityIdentifier("photo-editor-text-input")
+
+            LazyVGrid(columns: aspectGridColumns, spacing: 5) {
+                ForEach(PhotoTextFont.allCases) { font in
+                    let isSelected = config.font == font
+                    Button {
+                        session.updateTextConfiguration { $0.font = font }
+                    } label: {
+                        Text(verbatim: font.displayName)
+                            .font(.caption.weight(isSelected ? .semibold : .regular))
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 4)
+                            .background(
+                                isSelected ? Color.accentColor.opacity(0.2) : Color(nsColor: .controlBackgroundColor),
+                                in: RoundedRectangle(cornerRadius: 6)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .strokeBorder(isSelected ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: 1)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: font.displayName))
+                    .accessibilityIdentifier(font.accessibilityID)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("字号")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Text("\(Int(config.fontSize.rounded())) pt")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("photo-editor-text-size-value")
+                }
+                Slider(
+                    value: Binding(
+                        get: { session.textConfiguration.fontSize },
+                        set: { value in session.updateTextConfiguration { $0.fontSize = value } }
+                    ),
+                    in: PhotoTextConfiguration.fontSizeRange,
+                    step: 2
+                ) {
+                    Text("字号")
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .accessibilityLabel("字号")
+                .accessibilityIdentifier("photo-editor-text-size")
+            }
+
+            HStack(spacing: 5) {
+                ForEach(PhotoTextSwatch.palette) { swatch in
+                    let selected = swatch.matches(red: config.red, green: config.green, blue: config.blue)
+                    Button {
+                        session.updateTextConfiguration {
+                            $0.red = swatch.red
+                            $0.green = swatch.green
+                            $0.blue = swatch.blue
+                        }
+                    } label: {
+                        Circle()
+                            .fill(Color(.sRGB, red: swatch.red, green: swatch.green, blue: swatch.blue))
+                            .frame(width: 21, height: 21)
+                            .overlay {
+                                Circle()
+                                    .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.45), lineWidth: selected ? 2.5 : 1)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: swatch.displayName))
+                    .accessibilityIdentifier("photo-editor-text-color-\(swatch.id)")
+                }
+            }
+
+            HStack(spacing: 6) {
+                Text("对齐")
+                    .font(.caption.weight(.medium))
+                Spacer(minLength: 4)
+                ForEach(PhotoTextAlignment.allCases) { align in
+                    let selected = config.alignment == align
+                    Button {
+                        session.updateTextConfiguration { $0.alignment = align }
+                    } label: {
+                        Text(verbatim: align.shortTitle)
+                            .font(.caption.weight(selected ? .semibold : .regular))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(
+                                selected ? Color.accentColor.opacity(0.2) : Color(nsColor: .controlBackgroundColor),
+                                in: RoundedRectangle(cornerRadius: 5)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 5)
+                                    .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: 1)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: align.accessibilityTitle))
+                    .accessibilityIdentifier(align.accessibilityID)
+                }
+            }
+
+            HStack(spacing: 6) {
+                Text("位置")
+                    .font(.caption.weight(.medium))
+                Spacer(minLength: 4)
+                ForEach(PhotoTextAnchor.allCases) { anchor in
+                    Button(anchor.displayName) {
+                        session.placeActiveText(at: anchor)
+                    }
+                    .controlSize(.small)
+                    .accessibilityIdentifier(anchor.accessibilityID)
+                }
+            }
+
+            Toggle(
+                "文字描边",
+                isOn: Binding(
+                    get: { session.textConfiguration.strokeEnabled },
+                    set: { enabled in session.updateTextConfiguration { $0.strokeEnabled = enabled } }
+                )
+            )
+            .font(.caption.weight(.medium))
+            .accessibilityIdentifier("photo-editor-text-stroke-toggle")
+
+            if config.strokeEnabled {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("描边粗细")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(Int(config.strokeWidth.rounded())) px")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("photo-editor-text-stroke-width-value")
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { session.textConfiguration.strokeWidth },
+                            set: { value in session.updateTextConfiguration { $0.strokeWidth = value } }
+                        ),
+                        in: PhotoTextConfiguration.strokeWidthRange,
+                        step: 1
+                    ) {
+                        Text("描边粗细")
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .accessibilityLabel("描边粗细")
+                    .accessibilityIdentifier("photo-editor-text-stroke-width")
+
+                    HStack(spacing: 8) {
+                        ForEach(PhotoTextSwatch.strokePalette) { swatch in
+                            let selected = swatch.matches(red: config.strokeRed, green: config.strokeGreen, blue: config.strokeBlue)
+                            Button {
+                                session.updateTextConfiguration {
+                                    $0.strokeRed = swatch.red
+                                    $0.strokeGreen = swatch.green
+                                    $0.strokeBlue = swatch.blue
+                                }
+                            } label: {
+                                Circle()
+                                    .fill(Color(.sRGB, red: swatch.red, green: swatch.green, blue: swatch.blue))
+                                    .frame(width: 18, height: 18)
+                                    .overlay {
+                                        Circle()
+                                            .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.45), lineWidth: selected ? 2 : 1)
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text("描边\(swatch.displayName)"))
+                            .accessibilityIdentifier("photo-editor-text-stroke-color-\(swatch.id)")
+                        }
+                    }
+                }
+            }
+
+            Toggle(
+                "文字阴影",
+                isOn: Binding(
+                    get: { session.textConfiguration.shadowEnabled },
+                    set: { enabled in session.updateTextConfiguration { $0.shadowEnabled = enabled } }
+                )
+            )
+            .font(.caption.weight(.medium))
+            .accessibilityIdentifier("photo-editor-text-shadow-toggle")
+
+            if config.shadowEnabled {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("阴影模糊")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(Int(config.shadowBlur.rounded())) px")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { session.textConfiguration.shadowBlur },
+                            set: { value in session.updateTextConfiguration { $0.shadowBlur = value } }
+                        ),
+                        in: PhotoTextConfiguration.shadowBlurRange,
+                        step: 1
+                    ) {
+                        Text("阴影模糊")
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .accessibilityLabel("阴影模糊")
+                    .accessibilityIdentifier("photo-editor-text-shadow-blur")
+
+                    HStack {
+                        Text("阴影偏移")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(Int(config.shadowDistance.rounded())) px")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { session.textConfiguration.shadowDistance },
+                            set: { value in session.updateTextConfiguration { $0.shadowDistance = value } }
+                        ),
+                        in: PhotoTextConfiguration.shadowDistanceRange,
+                        step: 1
+                    ) {
+                        Text("阴影偏移")
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .accessibilityLabel("阴影偏移")
+                    .accessibilityIdentifier("photo-editor-text-shadow-distance")
+                }
+            }
+
+            Divider()
+            HStack(spacing: 8) {
+                Button("取消", action: session.cancelTextTool)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("photo-editor-text-cancel")
+                Button("应用文字", action: session.commitTextTool)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!config.hasVisibleContent && !session.isEditingExistingText)
+                    .accessibilityIdentifier("photo-editor-text-apply")
             }
         }
     }

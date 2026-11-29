@@ -29,6 +29,18 @@ final class PhotoEditingSession {
     private var lastDraftRevision: UUID?
     private var attemptedInitialRestore = false
 
+    private struct ActiveTextDraft {
+        let previewLayerID: UUID
+        let editingLayerID: UUID?
+        let baselineLayers: [ImageLayer]
+        let baselineActiveLayerID: UUID?
+        var configuration: PhotoTextConfiguration
+        var anchor: PhotoTextAnchor?
+        var customOrigin: CGPoint?
+    }
+
+    private var activeTextDraft: ActiveTextDraft?
+
     private(set) var currentProjectReference: PhotoProjectReference?
     private(set) var documentTitle: String = String(localized: "未命名照片")
     private(set) var isBusy = false
@@ -73,11 +85,23 @@ final class PhotoEditingSession {
         guard let edit = editor.filterEdit, edit.kind == .basicAdjustments || edit.kind == .lutFilter else { return false }
         return !edit.preview
     }
-    var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers }
-    var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor }
-    var canAdjustColors: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.canAdjustColors && editor.cropRect == nil }
-    var canSave: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.cropRect == nil && !isAdjustingColor }
-    var needsDraftFlush: Bool { editor.document != nil && (draftTask != nil || lastDraftRevision != editor.history.currentRevision) }
+    var isEditingText: Bool { activeTextDraft != nil }
+    var isEditingExistingText: Bool { activeTextDraft?.editingLayerID != nil }
+    var textConfiguration: PhotoTextConfiguration { activeTextDraft?.configuration ?? PhotoTextConfiguration() }
+    var textLayers: [PhotoTextLayerSummary] {
+        guard let layers = editor.document?.layers else { return [] }
+        return layers.reversed().compactMap { layer in
+            guard let live = layer.liveText else { return nil }
+            let preview = EditorSession.layerName(for: live.style.content)
+            return PhotoTextLayerSummary(id: layer.id, content: preview)
+        }
+    }
+    var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers && !isEditingText }
+    var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor && !isEditingText }
+    var canAdjustColors: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.canAdjustColors && editor.cropRect == nil && !isEditingText }
+    var canStartText: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText }
+    var canSave: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.cropRect == nil && !isAdjustingColor && !isEditingText }
+    var needsDraftFlush: Bool { !isEditingText && editor.document != nil && (draftTask != nil || lastDraftRevision != editor.history.currentRevision) }
 
     var exposureValue: Double {
         editor.filterEdit?.settings.exposure.exposure ?? 0
@@ -127,6 +151,7 @@ final class PhotoEditingSession {
         do {
             guard url.isFileURL else { throw ImageImportError.unsupported }
             let asset = try await ImageImporter.shared.decode(url)
+            cancelTextTool()
             editor.cancelFilter()
             editor.cancelHueSaturation()
             editor.clearProject()
@@ -378,6 +403,203 @@ final class PhotoEditingSession {
         editor.cancelHueSaturation()
     }
 
+    // MARK: - Non-Destructive Text Tool (F-10)
+
+    func beginNewTextLayer() {
+        guard canStartText, let document = editor.document else { return }
+        errorMessage = nil
+        statusMessage = nil
+        var config = PhotoTextConfiguration()
+        config.fontSize = PhotoTextConfiguration.defaultFontSize(for: document.size)
+        let draft = ActiveTextDraft(
+            previewLayerID: UUID(),
+            editingLayerID: nil,
+            baselineLayers: document.layers,
+            baselineActiveLayerID: editor.activeLayerID,
+            configuration: config,
+            anchor: .center,
+            customOrigin: nil
+        )
+        activeTextDraft = draft
+        refreshLiveTextPreview()
+    }
+
+    func beginEditingTextLayer(id: UUID) {
+        guard canStartText, let document = editor.document,
+              let layer = document.layers.first(where: { $0.id == id }),
+              let liveText = layer.liveText else { return }
+        errorMessage = nil
+        statusMessage = nil
+        let config = PhotoTextConfiguration.from(style: liveText.style, effects: layer.effects)
+        let draft = ActiveTextDraft(
+            previewLayerID: layer.id,
+            editingLayerID: layer.id,
+            baselineLayers: document.layers,
+            baselineActiveLayerID: editor.activeLayerID,
+            configuration: config,
+            anchor: nil,
+            customOrigin: layer.origin
+        )
+        activeTextDraft = draft
+        refreshLiveTextPreview()
+    }
+
+    func updateTextConfiguration(_ change: (inout PhotoTextConfiguration) -> Void) {
+        guard var draft = activeTextDraft else { return }
+        change(&draft.configuration)
+        draft.configuration = draft.configuration.normalized
+        activeTextDraft = draft
+        refreshLiveTextPreview()
+    }
+
+    func placeActiveText(at anchor: PhotoTextAnchor) {
+        guard var draft = activeTextDraft else { return }
+        draft.anchor = anchor
+        draft.customOrigin = nil
+        activeTextDraft = draft
+        refreshLiveTextPreview()
+    }
+
+    func nudgeActiveText(dx: CGFloat, dy: CGFloat) {
+        guard var draft = activeTextDraft, let document = editor.document else { return }
+        let currentOrigin: CGPoint
+        if let existing = document.layers.first(where: { $0.id == draft.previewLayerID }) {
+            currentOrigin = existing.origin
+        } else {
+            currentOrigin = draft.customOrigin ?? .zero
+        }
+        draft.anchor = nil
+        draft.customOrigin = CGPoint(x: (currentOrigin.x + dx).rounded(), y: (currentOrigin.y + dy).rounded())
+        activeTextDraft = draft
+        refreshLiveTextPreview()
+    }
+
+    func commitTextTool() {
+        guard let draft = activeTextDraft, let document = editor.document else { return }
+        errorMessage = nil
+        let baselineLayers = draft.baselineLayers
+        let baselineActiveID = draft.baselineActiveLayerID
+        activeTextDraft = nil
+
+        // Restore pre-edit state cleanly before opening a single atomic undo transaction.
+        editor.document?.layers = baselineLayers
+        editor.activeLayerID = baselineActiveID
+
+        guard draft.configuration.hasVisibleContent else {
+            if let existingID = draft.editingLayerID {
+                deleteTextLayer(id: existingID)
+            }
+            return
+        }
+        do {
+            let finalLayer = try buildTextLayer(for: draft, canvasSize: document.size)
+            if let existingID = draft.editingLayerID,
+               let index = baselineLayers.firstIndex(where: { $0.id == existingID }) {
+                let previous = baselineLayers[index]
+                if previous.liveText?.style == finalLayer.liveText?.style
+                    && previous.effects == finalLayer.effects
+                    && previous.transform == finalLayer.transform {
+                    return
+                }
+                editor.beginEdit("编辑文字")
+                editor.document?.layers[index] = finalLayer
+                editor.activeLayerID = finalLayer.id
+                editor.endEdit()
+            } else {
+                editor.beginEdit("添加文字")
+                editor.document?.layers.append(finalLayer)
+                editor.activeLayerID = finalLayer.id
+                editor.endEdit()
+            }
+            restoredFromDraft = false
+            statusMessage = String(localized: "已应用文字。")
+            scheduleDraftSave()
+        } catch {
+            errorMessage = String(localized: "无法生成文字图层。请检查字号或内容后重试。")
+        }
+    }
+
+    func cancelTextTool() {
+        guard let draft = activeTextDraft else { return }
+        activeTextDraft = nil
+        editor.document?.layers = draft.baselineLayers
+        editor.activeLayerID = draft.baselineActiveLayerID
+    }
+
+    func deleteTextLayer(id: UUID) {
+        guard !isBusy, !isEditingText, editor.document?.layers.contains(where: { $0.id == id && $0.liveText != nil }) == true else { return }
+        errorMessage = nil
+        editor.deleteLayer(id)
+        restoredFromDraft = false
+        statusMessage = String(localized: "已删除文字图层。")
+        scheduleDraftSave()
+    }
+
+    private func refreshLiveTextPreview() {
+        guard let draft = activeTextDraft, let document = editor.document else { return }
+        var previewLayers = draft.baselineLayers
+        if !draft.configuration.hasVisibleContent {
+            if let existingID = draft.editingLayerID {
+                previewLayers.removeAll { $0.id == existingID }
+            }
+            editor.document?.layers = previewLayers
+            return
+        }
+        do {
+            let previewLayer = try buildTextLayer(for: draft, canvasSize: document.size)
+            if let existingID = draft.editingLayerID,
+               let index = previewLayers.firstIndex(where: { $0.id == existingID }) {
+                previewLayers[index] = previewLayer
+            } else {
+                previewLayers.append(previewLayer)
+            }
+            editor.document?.layers = previewLayers
+            editor.activeLayerID = previewLayer.id
+        } catch {
+            errorMessage = String(localized: "无法预览文字图层。")
+        }
+    }
+
+    private func buildTextLayer(for draft: ActiveTextDraft, canvasSize: CGSize) throws -> ImageLayer {
+        let style = draft.configuration.makeLayerTextStyle()
+        let image = try EditorSession.textImage(style)
+        let thumbnail = try PixelAdjust.thumbnail(of: image)
+        let imageSize = CGSize(width: image.width, height: image.height)
+        let origin: CGPoint
+        if let anchor = draft.anchor {
+            origin = anchor.origin(for: imageSize, in: canvasSize)
+        } else if let customOrigin = draft.customOrigin {
+            origin = customOrigin
+        } else {
+            origin = PhotoTextAnchor.center.origin(for: imageSize, in: canvasSize)
+        }
+        let name = EditorSession.layerName(for: style.content)
+        let asset = ImportedImage(image: image, thumbnail: thumbnail, name: name)
+        let effects = draft.configuration.makeLayerEffects()
+        let text = LayerText(style: style, image: image)
+
+        if let existingID = draft.editingLayerID,
+           var existing = draft.baselineLayers.first(where: { $0.id == existingID }) {
+            existing.name = name
+            existing.asset = asset
+            existing.text = text
+            existing.effects = effects.isEmpty ? nil : effects
+            existing.transform.origin = origin
+            existing.transform.size = imageSize
+            return existing
+        }
+
+        return ImageLayer(
+            id: draft.previewLayerID,
+            asset: asset,
+            name: name,
+            isVisible: true,
+            transform: LayerTransform(origin: origin, size: imageSize),
+            effects: effects.isEmpty ? nil : effects,
+            text: text
+        )
+    }
+
     func undo() {
         guard canUndo else { return }
         errorMessage = nil
@@ -521,6 +743,7 @@ final class PhotoEditingSession {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let snapshot = try await ProjectStore.shared.load(from: url)
+            cancelTextTool()
             editor.cancelFilter()
             editor.cancelHueSaturation()
             editor.installProject(snapshot, from: url)
@@ -625,7 +848,7 @@ final class PhotoEditingSession {
     func saveDraftNow() async -> Bool {
         draftTask?.cancel()
         draftTask = nil
-        guard let snapshot = editor.projectSnapshot() else { return false }
+        guard !isEditingText, let snapshot = editor.projectSnapshot() else { return false }
         let revision = editor.history.currentRevision
         let metadata = PhotoDraftMetadata(
             schemaVersion: PhotoDraftMetadata.currentSchemaVersion,
@@ -670,6 +893,7 @@ final class PhotoEditingSession {
         defer { isBusy = false }
         guard let draft = await draftStore.loadLatestValid() else { return false }
         let linkedURL = draft.metadata.projectURLPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        cancelTextTool()
         editor.cancelFilter()
         editor.cancelHueSaturation()
         if let linkedURL {

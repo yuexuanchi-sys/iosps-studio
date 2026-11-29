@@ -29,7 +29,7 @@ defaults:
 jobs:
   macos:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -148,6 +148,13 @@ jobs:
             --test-id 'PhotoFilterPresetUITests/testFilterPresetsSwitchIntensityCompareApplySaveAndAppearances()'
           grep -F 'filter-panel-light' "$output/manifest.json"
           grep -F 'filter-applied-dark' "$output/manifest.json"
+          output="$RUNNER_TEMP/iosps-artifacts/photo-text"
+          mkdir -p "$output"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output" \
+            --test-id 'PhotoTextToolUITests/testAddChineseTextFontsColorStrokeShadowReeditSaveRestartAndAppearances()'
+          grep -F 'text-panel-light' "$output/manifest.json"
+          grep -F 'text-applied-dark' "$output/manifest.json"
           output="$RUNNER_TEMP/iosps-artifacts/photo-export"
           mkdir -p "$output"
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
@@ -266,6 +273,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/photo-crop/
             ${{ runner.temp }}/iosps-artifacts/photo-adjust/
             ${{ runner.temp }}/iosps-artifacts/photo-filters/
+            ${{ runner.temp }}/iosps-artifacts/photo-text/
             ${{ runner.temp }}/iosps-artifacts/photo-export/
             ${{ runner.temp }}/iosps-artifacts/photo-memories/
             ${{ runner.temp }}/iosps-artifacts/photo-movie/
