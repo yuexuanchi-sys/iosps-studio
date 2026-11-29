@@ -15,14 +15,17 @@ private final class TextEventRecorder {
 final class PhotoTextToolTests: XCTestCase {
     func testOfflineChineseFontsResolveAndConfigurationRoundTrips() {
         XCTAssertGreaterThanOrEqual(PhotoTextFont.allCases.count, 4)
+        let start = Date()
         var resolvedNames: Set<String> = []
         for font in PhotoTextFont.allCases {
             let name = font.resolvedPostScriptName
             XCTAssertFalse(name.isEmpty, font.rawValue)
             resolvedNames.insert(name)
         }
-        // At least 3 distinct system font faces resolve on macOS (e.g. PingFang Regular/Semibold, Songti, Kaiti, Heiti).
-        XCTAssertGreaterThanOrEqual(resolvedNames.count, 3, "Resolved faces: \(resolvedNames)")
+        let elapsed = Date().timeIntervalSince(start)
+        XCTAssertLessThan(elapsed, 5.0, "Offline font resolution must never block on fontd network downloads (took \(elapsed)s)")
+        // At least 4 distinct local system font faces resolve offline on macOS.
+        XCTAssertGreaterThanOrEqual(resolvedNames.count, 4, "Resolved faces: \(resolvedNames)")
 
         var config = PhotoTextConfiguration()
         config.content = "生日快乐，岁岁常安"

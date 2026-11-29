@@ -1,14 +1,23 @@
 import AppKit
 import CoreGraphics
+import CoreText
 import Foundation
 
 /// Curated offline macOS Chinese fonts built into macOS 26+ (zero external font license risk).
+/// Queries `CTFontManagerCopyAvailablePostScriptNames()` strictly against locally installed fonts
+/// so uninstalled downloadable Apple font assets never trigger blocking `fontd` network requests.
 nonisolated enum PhotoTextFont: String, CaseIterable, Identifiable, Codable, Equatable, Hashable, Sendable {
     case pingFangRegular = "pingfang-regular"
     case pingFangSemibold = "pingfang-semibold"
     case songti = "songti"
     case kaiti = "kaiti"
     case heiti = "heiti"
+
+    /// Snapshot of PostScript font names physically installed on this Mac (never triggers on-demand downloads).
+    private static let installedPostScriptNames: Set<String> = {
+        let names = (CTFontManagerCopyAvailablePostScriptNames() as? [String]) ?? []
+        return Set(names)
+    }()
 
     var id: String { rawValue }
 
@@ -24,7 +33,7 @@ nonisolated enum PhotoTextFont: String, CaseIterable, Identifiable, Codable, Equ
 
     var accessibilityID: String { "photo-editor-text-font-\(rawValue)" }
 
-    /// Candidate PostScript names tried in order against locally installed system fonts.
+    /// Candidate PostScript names tried in order against locally installed system fonts only.
     var postScriptCandidates: [String] {
         switch self {
         case .pingFangRegular:
@@ -32,20 +41,18 @@ nonisolated enum PhotoTextFont: String, CaseIterable, Identifiable, Codable, Equ
         case .pingFangSemibold:
             ["PingFangSC-Semibold", "PingFangSC-Medium", "HiraginoSansGB-W6"]
         case .songti:
-            ["STSongti-SC-Regular", "SongtiSC-Regular", "STSong", "PingFangSC-Regular"]
+            ["STSongti-SC-Regular", "SongtiSC-Regular", "HiraMinProN-W3", "HiraMinProN-W6", "STSong", "PingFangSC-Regular"]
         case .kaiti:
-            ["STKaitiSC-Regular", "KaitiSC-Regular", "STKaiti", "PingFangSC-Regular"]
+            ["STKaitiSC-Regular", "KaitiSC-Regular", "HiraMaruProN-W4", "PingFangSC-Light", "PingFangSC-Regular"]
         case .heiti:
-            ["HiraginoSansGB-W6", "STHeitiSC-Medium", "HeitiSC-Medium", "PingFangSC-Semibold"]
+            ["HiraginoSansGB-W6", "HiraginoSansGB-W3", "STHeitiSC-Medium", "HeitiSC-Medium", "PingFangSC-Semibold"]
         }
     }
 
-    /// Resolves to a locally available PostScript font name on this Mac, falling back to the system font.
+    /// Resolves instantaneously to a locally installed PostScript font name without triggering network font downloads.
     var resolvedPostScriptName: String {
-        for name in postScriptCandidates {
-            if NSFont(name: name, size: 24) != nil {
-                return name
-            }
+        for name in postScriptCandidates where Self.installedPostScriptNames.contains(name) {
+            return name
         }
         return NSFont.systemFont(ofSize: 24).fontName
     }
