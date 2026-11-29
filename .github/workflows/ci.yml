@@ -187,6 +187,12 @@ jobs:
             --output-path "$output" --test-id 'PhotoPrintTemplateUITests/testChooseTemplatePasteChinesePreviewSaveAndRestore()'
           grep -F 'print-panel-light' "$output/manifest.json"
           grep -F 'print-restored-dark' "$output/manifest.json"
+          output="$RUNNER_TEMP/iosps-artifacts/photo-collage"
+          mkdir -p "$output"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output" --test-id 'PhotoCollageUITests/testImportLayoutSaveAndRestore()'
+          grep -F 'collage-panel-light' "$output/manifest.json"
+          grep -F 'collage-restored-dark' "$output/manifest.json"
           output="$RUNNER_TEMP/iosps-artifacts/photo-export"
           mkdir -p "$output"
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
@@ -315,6 +321,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/photo-background/
             ${{ runner.temp }}/iosps-artifacts/photo-beauty/
             ${{ runner.temp }}/iosps-artifacts/photo-print/
+            ${{ runner.temp }}/iosps-artifacts/photo-collage/
             ${{ runner.temp }}/iosps-artifacts/photo-export/
             ${{ runner.temp }}/iosps-artifacts/photo-memories/
             ${{ runner.temp }}/iosps-artifacts/photo-movie/

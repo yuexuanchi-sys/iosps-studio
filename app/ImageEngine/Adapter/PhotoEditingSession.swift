@@ -68,10 +68,20 @@ final class PhotoEditingSession {
     private(set) var isAnalyzingBackground = false
     private(set) var isLoadingBackgroundPhoto = false
 
-    private struct PrintDraft {
-        let baseline: CanvasDocument
+    private struct LayoutBaseline {
+        let document: CanvasDocument
         let activeLayerID: UUID?
         let viewport: CanvasViewport
+
+        func restore(to editor: EditorSession) {
+            editor.document = document
+            editor.activeLayerID = activeLayerID
+            editor.viewport = viewport
+        }
+    }
+
+    private struct PrintDraft {
+        let baseline: LayoutBaseline
         let source: CGImage
         let templates: [BirthdayPrintTemplate]
         var template: BirthdayPrintTemplate
@@ -82,6 +92,17 @@ final class PhotoEditingSession {
     }
 
     private var printDraft: PrintDraft?
+
+    private struct CollageDraft {
+        let baseline: LayoutBaseline
+        var photos: [CollagePhotoItem]
+        var selectedID: UUID
+        var mode: PhotoCollageMode = .grid
+        var gap = 18
+        var previewLayerID: UUID?
+    }
+
+    private var collageDraft: CollageDraft?
     private(set) var isPainting = false
     private(set) var paintConfiguration = PhotoPaintConfiguration()
 
@@ -103,8 +124,9 @@ final class PhotoEditingSession {
     var pixelWidth: Int { editor.document?.width ?? 0 }
     var pixelHeight: Int { editor.document?.height ?? 0 }
     var zoomPercentage: Int { Int((Double(editor.viewport.zoom) * 100).rounded()) }
-    var canUndo: Bool { !isBusy && !isEditingBackground && !isEditingPrintTemplate && editor.canUndo }
-    var canRedo: Bool { !isBusy && !isEditingBackground && !isEditingPrintTemplate && editor.canRedo }
+    private var hasCanvasLayoutPreview: Bool { isEditingPrintTemplate || isEditingCollage }
+    var canUndo: Bool { !isBusy && !isEditingBackground && !hasCanvasLayoutPreview && editor.canUndo }
+    var canRedo: Bool { !isBusy && !isEditingBackground && !hasCanvasLayoutPreview && editor.canRedo }
     var undoCount: Int { editor.history.undoCount }
     var redoCount: Int { editor.history.redoCount }
     var paintRevision: UUID? { isPainting ? editor.history.currentRevision : nil }
@@ -168,7 +190,21 @@ final class PhotoEditingSession {
     var printHeading: String { printDraft?.heading ?? "" }
     var printMessage: String { printDraft?.message ?? "" }
     var printIncludesSticker: Bool { printDraft?.includesSticker ?? false }
-    private var hasLayerPreview: Bool { isEditingText || isEditingSticker || isEditingBackground || isEditingPrintTemplate }
+    var isEditingCollage: Bool { collageDraft != nil }
+    var canStartCollage: Bool { canStartPaint }
+    var canApplyCollage: Bool { !isBusy && collageDraft?.previewLayerID != nil }
+    var collagePhotos: [CollagePhotoItem] { collageDraft?.photos ?? [] }
+    var selectedCollagePhoto: CollagePhotoItem? { collageSelectedIndex.map { collagePhotos[$0] } }
+    var collageMode: PhotoCollageMode { collageDraft?.mode ?? .grid }
+    var collageGap: Int { collageDraft?.gap ?? 18 }
+    var canAddCollagePhotos: Bool { !isBusy && isEditingCollage && collagePhotos.count < PhotoCollageLayout.photoCount.upperBound }
+    var canMoveCollagePhotoEarlier: Bool { (collageSelectedIndex ?? 0) > 0 }
+    var canMoveCollagePhotoLater: Bool { (collageSelectedIndex ?? collagePhotos.count) < collagePhotos.count - 1 }
+    private var collageSelectedIndex: Int? {
+        guard let draft = collageDraft else { return nil }
+        return draft.photos.firstIndex { $0.id == draft.selectedID }
+    }
+    private var hasLayerPreview: Bool { isEditingText || isEditingSticker || isEditingBackground || hasCanvasLayoutPreview }
     var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers && !hasLayerPreview && !isPainting }
     var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor && !hasLayerPreview && !isPainting }
     var canAdjustColors: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.canAdjustColors && editor.cropRect == nil && !hasLayerPreview && !isPainting }
@@ -226,6 +262,7 @@ final class PhotoEditingSession {
         do {
             guard url.isFileURL else { throw ImageImportError.unsupported }
             let asset = try await ImageImporter.shared.decode(url)
+            cancelCollage()
             cancelPrintTemplate()
             cancelBackgroundTool()
             finishPaintTool()
@@ -1133,9 +1170,8 @@ final class PhotoEditingSession {
     // MARK: - Birthday Print Templates
 
     func beginPrintTemplate() async {
-        guard canStartPrintTemplate, let baseline = editor.document, let snapshot = editor.projectSnapshot() else { return }
-        let activeLayerID = editor.activeLayerID
-        let viewport = editor.viewport
+        guard canStartPrintTemplate, let document = editor.document, let snapshot = editor.projectSnapshot() else { return }
+        let baseline = LayoutBaseline(document: document, activeLayerID: editor.activeLayerID, viewport: editor.viewport)
         isBusy = true
         defer { isBusy = false }
         errorMessage = nil
@@ -1145,8 +1181,7 @@ final class PhotoEditingSession {
             let templates = try PhotoPrintTemplate.load()
             guard let first = templates.first else { throw ProjectError.invalid }
             let source = try await ImageExporter.shared.render(snapshot).image
-            printDraft = PrintDraft(baseline: baseline, activeLayerID: activeLayerID, viewport: viewport,
-                                    source: source, templates: templates, template: first,
+            printDraft = PrintDraft(baseline: baseline, source: source, templates: templates, template: first,
                                     heading: String(localized: "生日快乐"), message: String(localized: "愿每一天都值得珍藏"))
             editor.selectTool(.hand)
             refreshPrintPreview()
@@ -1198,15 +1233,13 @@ final class PhotoEditingSession {
 
     private func restorePrintBaseline(_ draft: PrintDraft) {
         printDraft = nil
-        editor.document = draft.baseline
-        editor.activeLayerID = draft.activeLayerID
-        editor.viewport = draft.viewport
+        draft.baseline.restore(to: editor)
     }
 
     private func refreshPrintPreview() {
         guard let draft = printDraft else { return }
         do {
-            let preview = try PhotoPrintTemplate.assemble(draft.template, source: draft.source, documentID: draft.baseline.id,
+            let preview = try PhotoPrintTemplate.assemble(draft.template, source: draft.source, documentID: draft.baseline.document.id,
                                                            heading: draft.heading, message: draft.message, includesSticker: draft.includesSticker)
             let changedSize = editor.document?.size != preview.document.size
             editor.document = preview.document
@@ -1217,6 +1250,136 @@ final class PhotoEditingSession {
         } catch {
             printDraft?.photoID = nil
             errorMessage = String(localized: "无法预览生日模板。请更换模板后重试。")
+        }
+    }
+
+    // MARK: - Photo Collage
+
+    func beginCollage() async {
+        guard canStartCollage, let document = editor.document, let snapshot = editor.projectSnapshot() else { return }
+        let baseline = LayoutBaseline(document: document, activeLayerID: editor.activeLayerID, viewport: editor.viewport)
+        let title = documentTitle
+        isBusy = true
+        defer { isBusy = false }
+        errorMessage = nil
+        statusMessage = nil
+        do {
+            let source = try await ImageExporter.shared.render(snapshot).image
+            let first = CollagePhotoItem(name: title, image: source)
+            collageDraft = CollageDraft(baseline: baseline, photos: [first], selectedID: first.id)
+            editor.selectTool(.hand)
+        } catch {
+            errorMessage = String(localized: "无法准备拼图。请重新打开照片后重试。")
+        }
+    }
+
+    func addCollagePhotos(from urls: [URL]) async {
+        guard canAddCollagePhotos, var draft = collageDraft, !urls.isEmpty else { return }
+        isBusy = true
+        defer { isBusy = false }
+        var failed = 0
+        let available = PhotoCollageLayout.photoCount.upperBound - draft.photos.count
+        let usedPixels = draft.photos.reduce(0) { $0 + $1.image.width * $1.image.height }
+        var remainingPixels = DocumentLimits.documentPixelBudget - usedPixels
+        for url in urls.prefix(available) {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                guard url.isFileURL else { throw ImageImportError.unsupported }
+                let asset = try await ImageImporter.shared.decode(url, remainingPixels: min(remainingPixels, DocumentLimits.maxSurfacePixels))
+                draft.photos.append(CollagePhotoItem(name: asset.name, image: asset.image))
+                remainingPixels -= asset.image.width * asset.image.height
+            } catch {
+                failed += 1
+            }
+        }
+        collageDraft = draft
+        refreshCollagePreview()
+        if failed > 0 || urls.count > available {
+            errorMessage = String(localized: "部分照片未加入。请检查文件并保留最多 9 张。")
+        }
+    }
+
+    func selectCollagePhoto(_ id: UUID) {
+        guard collagePhotos.contains(where: { $0.id == id }) else { return }
+        collageDraft?.selectedID = id
+    }
+
+    func moveCollagePhoto(by offset: Int) {
+        guard var draft = collageDraft, let index = collageSelectedIndex, draft.photos.indices.contains(index + offset) else { return }
+        draft.photos.swapAt(index, index + offset)
+        collageDraft = draft
+        refreshCollagePreview()
+    }
+
+    func removeCollagePhoto() {
+        guard var draft = collageDraft, draft.photos.count > 1, let index = collageSelectedIndex else { return }
+        draft.photos.remove(at: index)
+        draft.selectedID = draft.photos[min(index, draft.photos.count - 1)].id
+        collageDraft = draft
+        refreshCollagePreview()
+    }
+
+    func setCollageMode(_ mode: PhotoCollageMode) {
+        guard collageMode != mode else { return }
+        collageDraft?.mode = mode
+        refreshCollagePreview()
+    }
+
+    func setCollageGap(_ value: Int) {
+        collageDraft?.gap = min(PhotoCollageLayout.gapRange.upperBound, max(PhotoCollageLayout.gapRange.lowerBound, value))
+        refreshCollagePreview()
+    }
+
+    func moveCollagePhoto(horizontal: Double, vertical: Double) {
+        guard let index = collageSelectedIndex else { return }
+        collageDraft?.photos[index].horizontal = horizontal
+        collageDraft?.photos[index].vertical = vertical
+        refreshCollagePreview()
+    }
+
+    func cancelCollage() {
+        guard let draft = collageDraft else { return }
+        collageDraft = nil
+        draft.baseline.restore(to: editor)
+        errorMessage = nil
+        scheduleDraftSave()
+    }
+
+    func commitCollage() {
+        guard canApplyCollage, let draft = collageDraft, let preview = editor.document else { return }
+        collageDraft = nil
+        draft.baseline.restore(to: editor)
+        editor.beginEdit("Apply Collage")
+        editor.document = preview
+        editor.activeLayerID = draft.previewLayerID
+        editor.endEdit()
+        editor.fit()
+        errorMessage = nil
+        restoredFromDraft = false
+        statusMessage = String(localized: "已应用拼图。")
+        scheduleDraftSave()
+    }
+
+    private func refreshCollagePreview() {
+        guard let draft = collageDraft else { return }
+        guard PhotoCollageLayout.photoCount.contains(draft.photos.count) else {
+            draft.baseline.restore(to: editor)
+            collageDraft?.previewLayerID = nil
+            return
+        }
+        do {
+            let preview = try PhotoCollage.assemble(draft.photos, mode: draft.mode, gap: draft.gap,
+                                                    documentID: draft.baseline.document.id)
+            let changedSize = editor.document?.size != preview.document.size
+            editor.document = preview.document
+            editor.activeLayerID = preview.selectedLayerID
+            collageDraft?.previewLayerID = preview.selectedLayerID
+            if changedSize { editor.fit() }
+            errorMessage = nil
+        } catch {
+            collageDraft?.previewLayerID = nil
+            errorMessage = String(localized: "无法预览拼图。请减少照片或切换布局。")
         }
     }
 
@@ -1328,6 +1491,7 @@ final class PhotoEditingSession {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let snapshot = try await ProjectStore.shared.load(from: url)
+            cancelCollage()
             cancelPrintTemplate()
             cancelBackgroundTool()
             finishPaintTool()
@@ -1461,6 +1625,7 @@ final class PhotoEditingSession {
 
     /// Flushes any pending auto-draft before app termination.
     func flushDraftBeforeQuit() async {
+        cancelCollage()
         cancelPrintTemplate()
         cancelBackgroundTool()
         guard needsDraftFlush else { return }
@@ -1484,6 +1649,7 @@ final class PhotoEditingSession {
         defer { isBusy = false }
         guard let draft = await draftStore.loadLatestValid() else { return false }
         let linkedURL = draft.metadata.projectURLPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        cancelCollage()
         cancelPrintTemplate()
         cancelBackgroundTool()
         finishPaintTool()

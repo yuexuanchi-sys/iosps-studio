@@ -38,7 +38,7 @@ nonisolated enum PhotoBackgroundChoice: String, CaseIterable, Equatable, Identif
     static func baseIndex(in layers: [ImageLayer]) -> Int? {
         layers.firstIndex { layer in
             layer.asset != nil && layer.liveText == nil && !PhotoSticker.isStickerLayerName(layer.name)
-                && choice(for: layer) == nil && !PhotoPrintTemplate.isDecoration(layer.name)
+                && choice(for: layer) == nil && !PhotoLayoutLayers.isDecoration(layer.name)
         }
     }
 

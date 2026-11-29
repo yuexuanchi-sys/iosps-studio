@@ -24,7 +24,7 @@ struct PhotoEditorView: View {
                 HStack(spacing: 0) {
                     PhotoCanvasView(session: session)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .allowsHitTesting(!session.isEditingBackground && !session.isEditingPrintTemplate)
+                        .allowsHitTesting(!session.isEditingBackground && !session.isEditingPrintTemplate && !session.isEditingCollage)
                         .accessibilityLabel("照片画布")
                         .accessibilityIdentifier("photo-editor-canvas")
                     Divider()
@@ -48,6 +48,8 @@ struct PhotoEditorView: View {
                                     backgroundPanel
                                 } else if session.isEditingPrintTemplate {
                                     printTemplatePanel
+                                } else if session.isEditingCollage {
+                                    collagePanel
                                 } else {
                                     toolPanel
                                 }
@@ -55,7 +57,8 @@ struct PhotoEditorView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
                         }
-                        if !session.isAdjustingColor && !session.isEditingText && !session.isEditingSticker && !session.isEditingBackground && !session.isEditingPrintTemplate && !session.isCropping {
+                        if !session.isAdjustingColor && !session.isEditingText && !session.isEditingSticker && !session.isEditingBackground
+                            && !session.isEditingPrintTemplate && !session.isEditingCollage && !session.isCropping {
                             Divider()
                             historyBar
                                 .padding(.horizontal, 12)
@@ -402,15 +405,25 @@ struct PhotoEditorView: View {
                     .disabled(!session.canStartPaint)
                     .accessibilityIdentifier("photo-editor-mosaic-tool")
                 }
-                Button {
-                    Task { await session.beginPrintTemplate() }
-                } label: {
-                    Label("海报与贺卡…", systemImage: "rectangle.on.rectangle.angled")
-                        .frame(maxWidth: .infinity)
+                LazyVGrid(columns: orientationGridColumns, spacing: 5) {
+                    Button {
+                        Task { await session.beginPrintTemplate() }
+                    } label: {
+                        Label("海报与贺卡…", systemImage: "rectangle.on.rectangle.angled")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!session.canStartPrintTemplate)
+                    .accessibilityIdentifier("photo-editor-print-tool")
+                    Button {
+                        Task { await session.beginCollage() }
+                    } label: {
+                        Label("照片拼图…", systemImage: "square.grid.2x2")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!session.canStartCollage)
+                    .accessibilityIdentifier("photo-editor-collage-tool")
                 }
                 .controlSize(.small)
-                .disabled(!session.canStartPrintTemplate)
-                .accessibilityIdentifier("photo-editor-print-tool")
                 if !session.textLayers.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(session.textLayers.enumerated()), id: \.element.id) { index, item in
@@ -1421,6 +1434,95 @@ struct PhotoEditorView: View {
         }
     }
 
+    private var collagePanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("照片拼图")
+                .font(.subheadline.weight(.semibold))
+            HStack(spacing: 6) {
+                ForEach(PhotoCollageMode.allCases) { mode in
+                    Button(collageModeTitle(mode)) { session.setCollageMode(mode) }
+                        .tint(session.collageMode == mode ? .accentColor : nil)
+                        .accessibilityAddTraits(session.collageMode == mode ? .isSelected : [])
+                        .accessibilityIdentifier("photo-editor-collage-mode-\(mode.id)")
+                }
+            }
+            Button("添加照片…", action: chooseCollagePhotos)
+                .disabled(!session.canAddCollagePhotos)
+                .accessibilityIdentifier("photo-editor-collage-add")
+            if session.collagePhotos.count == 1 {
+                Text("再添加至少一张照片以预览拼图。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Picker("照片", selection: Binding(
+                get: { session.selectedCollagePhoto?.id },
+                set: { if let id = $0 { session.selectCollagePhoto(id) } }
+            )) {
+                ForEach(Array(session.collagePhotos.enumerated()), id: \.element.id) { index, photo in
+                    Text(verbatim: "\(index + 1). \(photo.name)").tag(Optional(photo.id))
+                }
+            }
+            .accessibilityIdentifier("photo-editor-collage-photo")
+            HStack(spacing: 6) {
+                Button("前移") { session.moveCollagePhoto(by: -1) }.disabled(!session.canMoveCollagePhotoEarlier)
+                Button("后移") { session.moveCollagePhoto(by: 1) }.disabled(!session.canMoveCollagePhotoLater)
+                Button("移除", action: session.removeCollagePhoto).disabled(session.collagePhotos.count <= 1)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("照片间距")
+                    Spacer()
+                    Text("\(session.collageGap) px").monospacedDigit()
+                }
+                .font(.caption)
+                Slider(value: Binding(
+                    get: { Double(session.collageGap) }, set: { session.setCollageGap(Int($0.rounded())) }
+                ), in: 0...48, step: 1) { Text("照片间距") }
+                    .labelsHidden()
+                    .accessibilityIdentifier("photo-editor-collage-gap")
+            }
+            if session.collageMode == .free, session.collagePhotos.count > 1 {
+                collagePositionSlider("水平位置", horizontal: true)
+                collagePositionSlider("垂直位置", horizontal: false)
+            }
+            Divider()
+            HStack(spacing: 8) {
+                Button("取消", action: session.cancelCollage).keyboardShortcut(.cancelAction)
+                Button("应用拼图", action: session.commitCollage)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!session.canApplyCollage)
+                    .accessibilityIdentifier("photo-editor-collage-apply")
+            }
+        }
+        .controlSize(.small)
+    }
+
+    private func collageModeTitle(_ mode: PhotoCollageMode) -> LocalizedStringKey {
+        switch mode {
+        case .grid: "九宫格"
+        case .free: "自由布局"
+        case .long: "长图"
+        }
+    }
+
+    private func collagePositionSlider(_ label: LocalizedStringKey, horizontal: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption)
+            Slider(value: Binding(
+                get: {
+                    guard let photo = session.selectedCollagePhoto else { return 0 }
+                    return horizontal ? photo.horizontal : photo.vertical
+                },
+                set: { value in
+                    guard let photo = session.selectedCollagePhoto else { return }
+                    session.moveCollagePhoto(horizontal: horizontal ? value : photo.horizontal,
+                                             vertical: horizontal ? photo.vertical : value)
+                }
+            ), in: -1...1, step: 0.05) { Text(label) }
+                .labelsHidden()
+        }
+    }
+
     private func basicAdjustmentSlider(
         title: String,
         id: String,
@@ -1551,6 +1653,20 @@ struct PhotoEditorView: View {
         Task {
             guard let url = await presentSaveOrOpenPanel(panel) else { return }
             _ = await session.previewBackgroundPhoto(from: url)
+        }
+    }
+
+    private func chooseCollagePhotos() {
+        guard session.canAddCollagePhotos else { return }
+        let panel = NSOpenPanel()
+        panel.title = String(localized: "添加拼图照片")
+        panel.prompt = String(localized: "添加")
+        panel.allowedContentTypes = PhotoEditingSession.supportedImageContentTypes
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        Task {
+            guard await presentSaveOrOpenPanel(panel) != nil else { return }
+            await session.addCollagePhotos(from: panel.urls)
         }
     }
 
