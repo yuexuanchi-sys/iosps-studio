@@ -267,7 +267,7 @@ struct PhotoEditorView: View {
                     .accessibilityIdentifier("photo-editor-flip-v")
                 }
                 Divider()
-                Text("基础调色")
+                Text("基础调色与滤镜")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Button {
@@ -278,6 +278,14 @@ struct PhotoEditorView: View {
                 }
                 .disabled(!session.canAdjustColors)
                 .accessibilityIdentifier("photo-editor-basic-adjust")
+                Button {
+                    session.beginFilterPresets()
+                } label: {
+                    Label("滤镜预设（12 套）…", systemImage: "camera.filters")
+                        .frame(maxWidth: .infinity)
+                }
+                .disabled(!session.canAdjustColors)
+                .accessibilityIdentifier("photo-editor-filter-presets")
                 HStack(spacing: 6) {
                     Button("曝光…", action: session.beginExposureAdjustment)
                         .disabled(!session.canAdjustColors)
@@ -331,6 +339,8 @@ struct PhotoEditorView: View {
                 basicAdjustmentSlider(title: "阴影", id: "shadows", keyPath: \.shadows, range: -100...100, step: 1, decimals: 0)
                 basicAdjustmentSlider(title: "锐化", id: "sharpen", keyPath: \.sharpen, range: 0...100, step: 1, decimals: 0)
                 basicAdjustmentSlider(title: "暗角", id: "vignette", keyPath: \.vignette, range: 0...100, step: 1, decimals: 0)
+            } else if session.isAdjustingFilter {
+                filterPresetPanel
             } else if session.isAdjustingExposure {
                 Slider(
                     value: Binding(get: { session.exposureValue }, set: { session.updateExposure($0) }),
@@ -361,9 +371,95 @@ struct PhotoEditorView: View {
                 Button("取消", action: session.cancelActiveAdjustment)
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("photo-editor-cancel-adjustment")
-                Button("应用调色") { Task { await session.commitActiveAdjustment() } }
+                Button(session.isAdjustingFilter ? "应用滤镜" : "应用调色") { Task { await session.commitActiveAdjustment() } }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("photo-editor-apply-adjustment")
+            }
+        }
+    }
+
+    private var filterPresetPanel: some View {
+        let current = session.lutFilterSettings
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Toggle("对比原图", isOn: Binding(
+                    get: { session.isComparingOriginal },
+                    set: { session.setComparingOriginal($0) }
+                ))
+                .toggleStyle(.button)
+                .disabled(current.isIdentity)
+                .accessibilityIdentifier("photo-editor-compare-original")
+                Spacer(minLength: 4)
+                Button("原图") {
+                    session.selectFilterPreset(nil)
+                }
+                .disabled(current.preset == nil)
+                .accessibilityIdentifier("photo-editor-filter-original")
+            }
+
+            LazyVGrid(columns: orientationGridColumns, spacing: 6) {
+                ForEach(PhotoFilterPreset.allCases) { preset in
+                    let isSelected = current.preset == preset
+                    let rgb = preset.swatchRGB
+                    Button {
+                        session.selectFilterPreset(preset)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue))
+                                .frame(width: 9, height: 9)
+                                .overlay {
+                                    Circle().strokeBorder(.primary.opacity(0.2), lineWidth: 0.5)
+                                }
+                            Text(verbatim: preset.displayName)
+                                .font(.caption.weight(isSelected ? .semibold : .regular))
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            isSelected ? Color.accentColor.opacity(0.2) : Color(nsColor: .controlBackgroundColor),
+                            in: RoundedRectangle(cornerRadius: 6)
+                        )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(isSelected ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: 1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: preset.displayName))
+                    .accessibilityIdentifier(preset.accessibilityID)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("滤镜强度")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Text("\(current.intensityPercentage)%")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("photo-editor-filter-intensity-value")
+                }
+                Slider(
+                    value: Binding(
+                        get: { session.lutFilterSettings.intensity },
+                        set: { session.updateFilterIntensity($0) }
+                    ),
+                    in: 0...1,
+                    step: 0.05
+                ) {
+                    Text("滤镜强度")
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .disabled(current.preset == nil)
+                .accessibilityLabel("滤镜强度")
+                .accessibilityIdentifier("photo-editor-filter-intensity")
             }
         }
     }

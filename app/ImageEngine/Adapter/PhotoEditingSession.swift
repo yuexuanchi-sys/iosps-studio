@@ -57,15 +57,20 @@ final class PhotoEditingSession {
     var cropPixelWidth: Int { Int((editor.cropRect?.width ?? 0).rounded()) }
     var cropPixelHeight: Int { Int((editor.cropRect?.height ?? 0).rounded()) }
     var isAdjustingBasic: Bool { editor.filterEdit?.kind == .basicAdjustments }
+    var isAdjustingFilter: Bool { editor.filterEdit?.kind == .lutFilter }
     var isAdjustingExposure: Bool { editor.filterEdit?.kind == .exposure }
     var isAdjustingSaturation: Bool { editor.hueSaturation != nil }
-    var isAdjustingColor: Bool { isAdjustingBasic || isAdjustingExposure || isAdjustingSaturation }
+    var isAdjustingColor: Bool { isAdjustingBasic || isAdjustingFilter || isAdjustingExposure || isAdjustingSaturation }
     var basicAdjustments: PhotoBasicAdjustments {
         guard let edit = editor.filterEdit, edit.kind == .basicAdjustments else { return PhotoBasicAdjustments() }
         return edit.settings.basicAdjustments
     }
+    var lutFilterSettings: PhotoLUTFilterSettings {
+        guard let edit = editor.filterEdit, edit.kind == .lutFilter else { return PhotoLUTFilterSettings() }
+        return edit.settings.lutFilter
+    }
     var isComparingOriginal: Bool {
-        guard let edit = editor.filterEdit, edit.kind == .basicAdjustments else { return false }
+        guard let edit = editor.filterEdit, edit.kind == .basicAdjustments || edit.kind == .lutFilter else { return false }
         return !edit.preview
     }
     var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers }
@@ -277,8 +282,34 @@ final class PhotoEditingSession {
     }
 
     func setComparingOriginal(_ comparing: Bool) {
-        guard let edit = editor.filterEdit, edit.kind == .basicAdjustments else { return }
+        guard let edit = editor.filterEdit, edit.kind == .basicAdjustments || edit.kind == .lutFilter else { return }
         editor.updateFilter(edit.settings, preview: !comparing)
+    }
+
+    func beginFilterPresets() {
+        guard canAdjustColors else { return }
+        errorMessage = nil
+        statusMessage = nil
+        editor.beginFilter(.lutFilter)
+    }
+
+    func selectFilterPreset(_ preset: PhotoFilterPreset?) {
+        guard let edit = editor.filterEdit, edit.kind == .lutFilter else { return }
+        var settings = edit.settings
+        settings.lutFilter.preset = preset
+        if preset != nil && settings.lutFilter.intensity <= 0 {
+            settings.lutFilter.intensity = 1.0
+        }
+        settings.lutFilter = settings.lutFilter.normalized
+        editor.updateFilter(settings, preview: edit.preview)
+    }
+
+    func updateFilterIntensity(_ value: Double) {
+        guard let edit = editor.filterEdit, edit.kind == .lutFilter else { return }
+        var settings = edit.settings
+        settings.lutFilter.intensity = value
+        settings.lutFilter = settings.lutFilter.normalized
+        editor.updateFilter(settings, preview: edit.preview)
     }
 
     func resetBasicAdjustment(_ keyPath: WritableKeyPath<PhotoBasicAdjustments, Double>) {
@@ -322,6 +353,7 @@ final class PhotoEditingSession {
         guard !isBusy else { return }
         errorMessage = nil
         let beforeUndo = editor.history.undoCount
+        let wasFilter = isAdjustingFilter
         if editor.hueSaturation != nil {
             await editor.commitHueSaturation()
         } else if editor.filterEdit != nil {
@@ -336,7 +368,7 @@ final class PhotoEditingSession {
         }
         if editor.history.undoCount > beforeUndo {
             restoredFromDraft = false
-            statusMessage = String(localized: "已应用调色。")
+            statusMessage = wasFilter ? String(localized: "已应用滤镜。") : String(localized: "已应用调色。")
             scheduleDraftSave()
         }
     }

@@ -1,0 +1,41 @@
+IOSPS Original Built-in 3D LUT Filter Presets
+Created 2026-11-29 by the IOSPS Project Contributors.
+
+Included original 17x17x17 3D .cube LUTs (pure mathematical sRGB mappings, zero third-party LUT assets):
+- app/Resources/LUTs/warm-paper.cube (SHA-256: 7c722bc5692f4522e5b42ee02a30b6c3c5665bbfb5b4566aa53345f835ffdead)
+- app/Resources/LUTs/birthday-candle.cube (SHA-256: 4a80a2633312806869cdd602bb0e6b1612d7bd844909f88141e7f75e67ccc86b)
+- app/Resources/LUTs/sunny-afternoon.cube (SHA-256: 09c7e3fdf7097e63ca10cef78298ac8cbba818b8bae41ff651c6fa4b8d7581eb)
+- app/Resources/LUTs/sakura-pastel.cube (SHA-256: b1f031e226f255ecbdabafe04e1a1943187f113b28292e50d32f15a5af41dd9f)
+- app/Resources/LUTs/kodak-gold.cube (SHA-256: 5a6c4e79d01ee2368ecb93f2c565963e5641c1f94096c0d88f4aa0fa687a6926)
+- app/Resources/LUTs/fuji-fresh.cube (SHA-256: 7598b9a48f86af69b31f8ca4355d4a8decd3d3cacb5fdc28ef9e497cb1f33024)
+- app/Resources/LUTs/sunset-glow.cube (SHA-256: 5886c43d9dc68603cf642cdc32f4c0ec401563fde4f5321da6e53ce0b8bcbe60)
+- app/Resources/LUTs/vintage-fade.cube (SHA-256: b17d5aaf2549b40a0501bb98456bf78f736f9e10ac05544c0ca013e62c045536)
+- app/Resources/LUTs/nordic-cool.cube (SHA-256: bb5c4e65bd145b9f7c7827eee0191a8259394398d1981376ca718685374b1b33)
+- app/Resources/LUTs/forest-mood.cube (SHA-256: 0ed353b053d62db396209fdd4273d3cdd63ef3d9af93ed1d22e2e6b910943d32)
+- app/Resources/LUTs/classic-bw.cube (SHA-256: 8a45f0d72d955285608c75a8878f4c33bae973c90f288f08e1a6fb5f662cc5f7)
+- app/Resources/LUTs/warm-sepia.cube (SHA-256: 8181e5b0f67b2f3ab60ed9b25de3b336eff9ba14d8d63f12863648035b6de725)
+Generated deterministically via tools/generate_luts.py.
+
+License: Dual-licensed under CC0 1.0 Universal (Public Domain Dedication) and the MIT License below.
+
+MIT License
+
+Copyright (c) 2026 IOSPS Project Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

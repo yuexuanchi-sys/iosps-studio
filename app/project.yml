@@ -26,6 +26,9 @@ targets:
       - path: Resources/Music
         type: folder
         buildPhase: resources
+      - path: Resources/LUTs
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: IOSPSModules
         product: DesignSystem

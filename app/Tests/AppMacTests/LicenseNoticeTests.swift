@@ -11,6 +11,7 @@ final class LicenseNoticeTests: XCTestCase {
             "novacut",
             "compositor",
             "iosps-original-bgm",
+            "iosps-original-luts",
         ])
         XCTAssertTrue(notices.allSatisfy { $0.source.scheme == "https" && $0.source.host == "github.com" })
         XCTAssertTrue(notices.allSatisfy { $0.text.contains("Permission is hereby granted") })
@@ -24,5 +25,8 @@ final class LicenseNoticeTests: XCTestCase {
         XCTAssertTrue(notices[5].source.path.contains("iosps-studio"))
         XCTAssertTrue(notices[5].text.contains("CC0 1.0 Universal"))
         XCTAssertTrue(notices[5].text.contains("warm-piano.m4a"))
+        XCTAssertTrue(notices[6].source.path.contains("iosps-studio"))
+        XCTAssertTrue(notices[6].text.contains("CC0 1.0 Universal"))
+        XCTAssertTrue(notices[6].text.contains("warm-paper.cube"))
     }
 }
