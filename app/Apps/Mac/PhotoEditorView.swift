@@ -38,6 +38,8 @@ struct PhotoEditorView: View {
                                     textPanel
                                 } else if session.isEditingSticker {
                                     stickerPanel
+                                } else if session.isPainting {
+                                    paintPanel
                                 } else {
                                     toolPanel
                                 }
@@ -89,6 +91,11 @@ struct PhotoEditorView: View {
                     showsExportSheet = false
                 }
             )
+        }
+        .onChange(of: session.undoCount) { oldCount, newCount in
+            if session.isPainting && newCount > oldCount {
+                session.noteCanvasStrokeCommitted()
+            }
         }
         .onDisappear {
             Task { _ = await session.saveDraftNow() }
@@ -347,6 +354,26 @@ struct PhotoEditorView: View {
                     .disabled(!session.canStartSticker)
                     .accessibilityLabel("生日贴纸包")
                     .accessibilityIdentifier("photo-editor-sticker-tool")
+
+                    Button {
+                        session.beginPaintTool(mode: .doodle)
+                    } label: {
+                        Label("涂鸦画笔…", systemImage: "paintbrush.pointed")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .controlSize(.small)
+                    .disabled(!session.canStartPaint)
+                    .accessibilityIdentifier("photo-editor-doodle-tool")
+
+                    Button {
+                        session.beginPaintTool(mode: .mosaic)
+                    } label: {
+                        Label("马赛克…", systemImage: "checkerboard.rectangle")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .controlSize(.small)
+                    .disabled(!session.canStartPaint)
+                    .accessibilityIdentifier("photo-editor-mosaic-tool")
                 }
                 if !session.textLayers.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
@@ -1011,6 +1038,186 @@ struct PhotoEditorView: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("photo-editor-sticker-apply")
             }
+        }
+    }
+
+    private var paintPanel: some View {
+        let config = session.paintConfiguration
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("涂鸦与马赛克")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            LazyVGrid(columns: orientationGridColumns, spacing: 6) {
+                ForEach(PhotoPaintMode.allCases) { mode in
+                    let isSelected = config.mode == mode
+                    Button {
+                        session.setPaintMode(mode)
+                    } label: {
+                        Text(verbatim: mode.displayName)
+                            .font(.caption.weight(isSelected ? .semibold : .regular))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(
+                                isSelected ? Color.accentColor.opacity(0.2) : Color(nsColor: .controlBackgroundColor),
+                                in: RoundedRectangle(cornerRadius: 6)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .strokeBorder(isSelected ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: 1)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: mode.displayName))
+                    .accessibilityIdentifier(mode.accessibilityID)
+                }
+            }
+
+            Text("在左侧照片画布上按住拖动涂抹，每笔独立支持撤销。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("笔刷粗细")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Text("\(config.brushSizePixels) px")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("photo-editor-paint-size-value")
+                }
+                Slider(
+                    value: Binding(
+                        get: { session.paintConfiguration.brushSize },
+                        set: { value in session.updatePaintConfiguration { $0.brushSize = value } }
+                    ),
+                    in: PhotoPaintConfiguration.brushSizeRange,
+                    step: 2
+                ) {
+                    Text("笔刷粗细")
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .accessibilityLabel("笔刷粗细")
+                .accessibilityIdentifier("photo-editor-paint-size")
+            }
+
+            if config.mode == .doodle {
+                Text("画笔颜色")
+                    .font(.caption.weight(.medium))
+                HStack(spacing: 5) {
+                    ForEach(PhotoTextSwatch.palette) { swatch in
+                        let selected = swatch.matches(red: config.red, green: config.green, blue: config.blue)
+                        Button {
+                            session.updatePaintConfiguration {
+                                $0.red = swatch.red
+                                $0.green = swatch.green
+                                $0.blue = swatch.blue
+                            }
+                        } label: {
+                            Circle()
+                                .fill(Color(.sRGB, red: swatch.red, green: swatch.green, blue: swatch.blue))
+                                .frame(width: 21, height: 21)
+                                .overlay {
+                                    Circle()
+                                        .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.45), lineWidth: selected ? 2.5 : 1)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: swatch.displayName))
+                        .accessibilityIdentifier("photo-editor-paint-color-\(swatch.id)")
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text("不透明度")
+                            .font(.caption.weight(.medium))
+                        Spacer()
+                        Text("\(config.opacityPercentage)%")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("photo-editor-paint-opacity-value")
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { session.paintConfiguration.opacity },
+                            set: { value in session.updatePaintConfiguration { $0.opacity = value } }
+                        ),
+                        in: PhotoPaintConfiguration.opacityRange,
+                        step: 0.05
+                    ) {
+                        Text("不透明度")
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .accessibilityLabel("不透明度")
+                    .accessibilityIdentifier("photo-editor-paint-opacity")
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text("笔刷硬度")
+                            .font(.caption.weight(.medium))
+                        Spacer()
+                        Text("\(config.hardnessPercentage)%")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("photo-editor-paint-hardness-value")
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { session.paintConfiguration.hardness },
+                            set: { value in session.updatePaintConfiguration { $0.hardness = value } }
+                        ),
+                        in: PhotoPaintConfiguration.hardnessRange,
+                        step: 0.05
+                    ) {
+                        Text("笔刷硬度")
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .accessibilityLabel("笔刷硬度")
+                    .accessibilityIdentifier("photo-editor-paint-hardness")
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text("马赛克块大小")
+                            .font(.caption.weight(.medium))
+                        Spacer()
+                        Text("\(config.mosaicBlockPixels) px")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("photo-editor-mosaic-block-value")
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { session.paintConfiguration.mosaicBlockSize },
+                            set: { value in session.updatePaintConfiguration { $0.mosaicBlockSize = value } }
+                        ),
+                        in: PhotoPaintConfiguration.mosaicBlockRange,
+                        step: 2
+                    ) {
+                        Text("马赛克块大小")
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .accessibilityLabel("马赛克块大小")
+                    .accessibilityIdentifier("photo-editor-mosaic-block")
+                }
+            }
+
+            Divider()
+            Button("完成涂抹", action: session.finishPaintTool)
+                .buttonStyle(.borderedProminent)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("photo-editor-paint-done")
         }
     }
 

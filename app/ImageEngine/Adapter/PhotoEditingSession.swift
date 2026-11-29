@@ -52,6 +52,8 @@ final class PhotoEditingSession {
     }
 
     private var activeStickerDraft: ActiveStickerDraft?
+    private(set) var isPainting = false
+    private(set) var paintConfiguration = PhotoPaintConfiguration()
 
     private(set) var currentProjectReference: PhotoProjectReference?
     private(set) var documentTitle: String = String(localized: "未命名照片")
@@ -118,12 +120,13 @@ final class PhotoEditingSession {
             return PhotoStickerLayerSummary(id: layer.id, name: layer.name, sticker: PhotoSticker.matching(layerName: layer.name))
         }
     }
-    var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers && !isEditingText && !isEditingSticker }
-    var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor && !isEditingText && !isEditingSticker }
-    var canAdjustColors: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.canAdjustColors && editor.cropRect == nil && !isEditingText && !isEditingSticker }
-    var canStartText: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker }
-    var canStartSticker: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker }
-    var canSave: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker }
+    var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers && !isEditingText && !isEditingSticker && !isPainting }
+    var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor && !isEditingText && !isEditingSticker && !isPainting }
+    var canAdjustColors: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.canAdjustColors && editor.cropRect == nil && !isEditingText && !isEditingSticker && !isPainting }
+    var canStartText: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker && !isPainting }
+    var canStartSticker: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker && !isPainting }
+    var canStartPaint: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker && !isPainting }
+    var canSave: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker && !isPainting }
     var needsDraftFlush: Bool { !isEditingText && !isEditingSticker && editor.document != nil && (draftTask != nil || lastDraftRevision != editor.history.currentRevision) }
 
     var exposureValue: Double {
@@ -174,6 +177,7 @@ final class PhotoEditingSession {
         do {
             guard url.isFileURL else { throw ImageImportError.unsupported }
             let asset = try await ImageImporter.shared.decode(url)
+            finishPaintTool()
             cancelTextTool()
             cancelStickerTool()
             editor.cancelFilter()
@@ -797,6 +801,90 @@ final class PhotoEditingSession {
         )
     }
 
+    // MARK: - Doodle Brush & Mosaic Brush Tool (F-12)
+
+    func beginPaintTool(mode: PhotoPaintMode) {
+        guard canStartPaint, let document = editor.document else { return }
+        errorMessage = nil
+        statusMessage = nil
+        // Always target the base photo pixel layer (skipping text and sticker overlays).
+        if let baseLayer = document.layers.first(where: { $0.asset != nil && $0.liveText == nil && !PhotoSticker.isStickerLayerName($0.name) }) {
+            editor.selectLayer(baseLayer.id)
+            editor.selectedLayerIDs = [baseLayer.id]
+            editor.isMaskSelected = false
+        }
+        paintConfiguration.mode = mode
+        isPainting = true
+        syncPaintSettingsToEditor()
+    }
+
+    func setPaintMode(_ mode: PhotoPaintMode) {
+        guard isPainting else { return }
+        paintConfiguration.mode = mode
+        syncPaintSettingsToEditor()
+    }
+
+    func updatePaintConfiguration(_ change: (inout PhotoPaintConfiguration) -> Void) {
+        guard isPainting else { return }
+        change(&paintConfiguration)
+        paintConfiguration = paintConfiguration.normalized
+        syncPaintSettingsToEditor()
+    }
+
+    func finishPaintTool() {
+        guard isPainting else { return }
+        _ = editor.finishBrushImmediately()
+        isPainting = false
+        var reset = editor.brushSettings
+        reset.mosaicBlockSize = 0
+        editor.brushSettings = reset
+        editor.selectTool(.hand)
+        scheduleDraftSave()
+    }
+
+    func noteCanvasStrokeCommitted() {
+        guard isPainting else { return }
+        restoredFromDraft = false
+        statusMessage = paintConfiguration.mode == .mosaic ? String(localized: "已涂抹马赛克。") : String(localized: "已绘制涂鸦。")
+        scheduleDraftSave()
+    }
+
+    /// Drives the exact same Compositor brush pipeline as a canvas mouse drag across document coordinates.
+    func applyPaintStroke(points: [CGPoint]) {
+        guard isPainting, let first = points.first else { return }
+        syncPaintSettingsToEditor()
+        let beforeUndo = editor.history.undoCount
+        editor.beginBrush(at: first)
+        for point in points.dropFirst() {
+            editor.continueBrush(at: point)
+        }
+        _ = editor.finishBrushImmediately()
+        if let brushError = editor.brushError {
+            errorMessage = brushError
+            editor.brushError = nil
+            return
+        }
+        if editor.history.undoCount > beforeUndo {
+            noteCanvasStrokeCommitted()
+        }
+    }
+
+    private func syncPaintSettingsToEditor() {
+        let config = paintConfiguration.normalized
+        paintConfiguration = config
+        // Call `selectTool` BEFORE assigning `brushSettings` because `selectTool` restores parked brush tips.
+        switch config.mode {
+        case .doodle:
+            editor.selectTool(.brush)
+            editor.brushMode = .paint
+        case .mosaic:
+            editor.selectTool(.blur)
+            editor.blurMode = .blur
+        }
+        editor.brushSettings = config.makeBrushSettings()
+        editor.canvasFocusRequest += 1
+    }
+
     func undo() {
         guard canUndo else { return }
         errorMessage = nil
@@ -940,6 +1028,7 @@ final class PhotoEditingSession {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let snapshot = try await ProjectStore.shared.load(from: url)
+            finishPaintTool()
             cancelTextTool()
             cancelStickerTool()
             editor.cancelFilter()
@@ -1091,6 +1180,7 @@ final class PhotoEditingSession {
         defer { isBusy = false }
         guard let draft = await draftStore.loadLatestValid() else { return false }
         let linkedURL = draft.metadata.projectURLPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        finishPaintTool()
         cancelTextTool()
         cancelStickerTool()
         editor.cancelFilter()

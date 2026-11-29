@@ -16,9 +16,10 @@ extension EditorSession {
         let map = stroke.pixelToDocument
         let perPixel = max(1e-6, abs(map.a * map.d - map.b * map.c).squareRoot())
         let sidePixels = max(stroke.sourceRect.width, stroke.sourceRect.height)
+        let isMosaic = !stroke.isMask && brushSettings.mosaicBlockSize > 0
         let sigma = min(Double(min(50, max(0.5, brushSettings.blurRadius))) / perPixel, sidePixels / 2)
         // Room for the blur to spread past the pixels' edges, as it does on the canvas.
-        let margin = ceil(3 * sigma)
+        let margin: CGFloat = isMosaic ? 0 : ceil(3 * sigma)
         let region = stroke.sourceRect.insetBy(dx: -margin, dy: -margin)
         // At the layer's own resolution up to a budget of several canvases; a huge layer's sample is made coarser
         // instead (the stroke scales it back over the layer), rather than a surface too large to make at every stroke.
@@ -36,8 +37,17 @@ extension EditorSession {
         }
         BrushRaster.draw(image, in: placed, mask: stroke.isMask, context: context)
         guard let sharp = context.makeImage() else { return nil }
+        let mosaicScale = max(2.0, (Double(min(64, max(2, brushSettings.mosaicBlockSize))) / perPixel) * fit)
         let source = CIImage(cgImage: sharp)
-        let soft = (stroke.isMask ? source.clampedToExtent() : source).applyingGaussianBlur(sigma: sigma * fit).cropped(to: extent)
+        let soft: CIImage
+        if isMosaic {
+            soft = source.clampedToExtent().applyingFilter("CIPixellate", parameters: [
+                kCIInputScaleKey: mosaicScale,
+                kCIInputCenterKey: CIVector(x: 0, y: 0),
+            ]).cropped(to: extent)
+        } else {
+            soft = (stroke.isMask ? source.clampedToExtent() : source).applyingGaussianBlur(sigma: sigma * fit).cropped(to: extent)
+        }
         let isMask = stroke.isMask
         let render: (CGRect) -> CGImage? = { part in
             // `part` counts rows from the top; Core Image counts them from the bottom.
@@ -56,7 +66,14 @@ extension EditorSession {
                           let wide = try? DeepLayer.context(width: width, height: height, hdr: DeepLayer.isHDR(deep)) else { return nil }
                     BrushRaster.draw(deep, in: placed, mask: false, context: wide)
                     guard let sharp = wide.makeImage() else { return nil }
-                    deepSoft = CIImage(cgImage: sharp).applyingGaussianBlur(sigma: sigma * fit).cropped(to: extent)
+                    if isMosaic {
+                        deepSoft = CIImage(cgImage: sharp).clampedToExtent().applyingFilter("CIPixellate", parameters: [
+                            kCIInputScaleKey: mosaicScale,
+                            kCIInputCenterKey: CIVector(x: 0, y: 0),
+                        ]).cropped(to: extent)
+                    } else {
+                        deepSoft = CIImage(cgImage: sharp).applyingGaussianBlur(sigma: sigma * fit).cropped(to: extent)
+                    }
                 }
                 guard let deepSoft else { return nil }
                 return DeepLayer.ciContext.createCGImage(deepSoft, from: CGRect(x: part.minX, y: CGFloat(height) - part.maxY,

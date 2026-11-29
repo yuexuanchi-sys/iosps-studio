@@ -19,6 +19,8 @@ nonisolated struct BrushSettings: Sendable {
     var smoothing: CGFloat = 0
     /// Blur: how far it softens, in canvas pixels, whatever the brush's size. Strength sets how much.
     var blurRadius: CGFloat = 5
+    /// Mosaic brush: when > 0, the Blur brush paints a `CIPixellate` mosaic of this block size (in canvas pixels) instead of Gaussian blur.
+    var mosaicBlockSize: CGFloat = 0
     /// Spot-healing uses nearby source pixels instead of the foreground color.
     /// Erase: the stroke clears the layer's pixels instead of painting color on them.
     var erasing = false
