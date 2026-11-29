@@ -23,6 +23,7 @@ struct PhotoEditorView: View {
                 HStack(spacing: 0) {
                     PhotoCanvasView(session: session)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .allowsHitTesting(!session.isEditingBackground)
                         .accessibilityLabel("照片画布")
                         .accessibilityIdentifier("photo-editor-canvas")
                     Divider()
@@ -40,6 +41,8 @@ struct PhotoEditorView: View {
                                     stickerPanel
                                 } else if session.isPainting {
                                     paintPanel
+                                } else if session.isEditingBackground {
+                                    backgroundPanel
                                 } else {
                                     toolPanel
                                 }
@@ -47,7 +50,7 @@ struct PhotoEditorView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
                         }
-                        if !session.isAdjustingColor && !session.isEditingText && !session.isEditingSticker && !session.isCropping {
+                        if !session.isAdjustingColor && !session.isEditingText && !session.isEditingSticker && !session.isEditingBackground && !session.isCropping {
                             Divider()
                             historyBar
                                 .padding(.horizontal, 12)
@@ -329,6 +332,15 @@ struct PhotoEditorView: View {
                         .disabled(!session.canAdjustColors)
                         .accessibilityIdentifier("photo-editor-saturation")
                 }
+                Button {
+                    Task { await session.beginBackgroundTool() }
+                } label: {
+                    Label("抠图换背景…", systemImage: "person.crop.rectangle")
+                        .frame(maxWidth: .infinity)
+                }
+                .controlSize(.small)
+                .disabled(!session.canStartBackground)
+                .accessibilityIdentifier("photo-editor-background-tool")
                 Divider()
                 Text("文字与装饰")
                     .font(.subheadline.weight(.semibold))
@@ -1230,6 +1242,67 @@ struct PhotoEditorView: View {
         }
     }
 
+    private var backgroundPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("抠图与背景")
+                .font(.subheadline.weight(.semibold))
+            if session.isAnalyzingBackground {
+                ProgressView("正在识别主体…")
+                    .controlSize(.small)
+            } else if session.canApplyBackground || session.isLoadingBackgroundPhoto {
+                LazyVGrid(columns: orientationGridColumns, spacing: 6) {
+                    ForEach(PhotoBackgroundChoice.allCases.filter { $0 != .photo }) { choice in
+                        Button {
+                            session.previewBackground(choice)
+                        } label: {
+                            HStack(spacing: 5) {
+                                if let color = choice.color {
+                                    Circle().fill(Color(cgColor: color)).frame(width: 10, height: 10)
+                                        .overlay { Circle().strokeBorder(.secondary.opacity(0.4)) }
+                                } else {
+                                    Image(systemName: "checkerboard.rectangle")
+                                }
+                                Text(verbatim: choice.title)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .tint(session.backgroundChoice == choice ? .accentColor : nil)
+                        .accessibilityAddTraits(session.backgroundChoice == choice ? .isSelected : [])
+                        .accessibilityIdentifier("photo-editor-background-\(choice.id)")
+                    }
+                }
+                .disabled(session.isLoadingBackgroundPhoto)
+                Button("选取背景照片…", action: chooseBackgroundPhoto)
+                    .disabled(session.isLoadingBackgroundPhoto)
+                    .accessibilityIdentifier("photo-editor-background-photo")
+                if session.isLoadingBackgroundPhoto {
+                    ProgressView("正在读取背景照片…")
+                        .controlSize(.small)
+                } else if session.backgroundChoice == .photo {
+                    Text("照片背景")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let message = session.errorMessage {
+                Text(verbatim: message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("photo-editor-background-error")
+            }
+            Divider()
+            HStack(spacing: 8) {
+                Button("取消", action: session.cancelBackgroundTool)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("photo-editor-background-cancel")
+                Button("应用背景", action: session.commitBackgroundTool)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!session.canApplyBackground)
+                    .accessibilityIdentifier("photo-editor-background-apply")
+            }
+        }
+    }
+
     private func basicAdjustmentSlider(
         title: String,
         id: String,
@@ -1346,6 +1419,20 @@ struct PhotoEditorView: View {
         Task {
             guard let url = await presentSaveOrOpenPanel(panel) else { return }
             _ = await session.openProject(at: url)
+        }
+    }
+
+    private func chooseBackgroundPhoto() {
+        guard session.canApplyBackground else { return }
+        let panel = NSOpenPanel()
+        panel.title = String(localized: "选取背景照片")
+        panel.prompt = String(localized: "打开")
+        panel.allowedContentTypes = PhotoEditingSession.supportedImageContentTypes
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        Task {
+            guard let url = await presentSaveOrOpenPanel(panel) else { return }
+            _ = await session.previewBackgroundPhoto(from: url)
         }
     }
 

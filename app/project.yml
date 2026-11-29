@@ -76,6 +76,9 @@ targets:
       - path: Tests/VideoEditorFixtures
         type: folder
         buildPhase: resources
+      - path: Tests/PhotoBackgroundFixtures
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: AppMac
     settings:
@@ -91,6 +94,9 @@ targets:
     sources:
       - Tests/AppMacUITests
       - path: Tests/VideoEditorFixtures
+        type: folder
+        buildPhase: resources
+      - path: Tests/PhotoBackgroundFixtures
         type: folder
         buildPhase: resources
     dependencies:

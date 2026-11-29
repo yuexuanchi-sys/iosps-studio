@@ -52,6 +52,20 @@ final class PhotoEditingSession {
     }
 
     private var activeStickerDraft: ActiveStickerDraft?
+
+    private struct BackgroundDraft {
+        let id = UUID()
+        let documentID: UUID
+        let baseline: [ImageLayer]
+        let baseIndex: Int
+        let backdropID: UUID
+        var backdrop: ImageLayer?
+        var mask: LayerMask? = nil
+    }
+
+    private var backgroundDraft: BackgroundDraft?
+    private(set) var isAnalyzingBackground = false
+    private(set) var isLoadingBackgroundPhoto = false
     private(set) var isPainting = false
     private(set) var paintConfiguration = PhotoPaintConfiguration()
 
@@ -73,8 +87,8 @@ final class PhotoEditingSession {
     var pixelWidth: Int { editor.document?.width ?? 0 }
     var pixelHeight: Int { editor.document?.height ?? 0 }
     var zoomPercentage: Int { Int((Double(editor.viewport.zoom) * 100).rounded()) }
-    var canUndo: Bool { !isBusy && editor.canUndo }
-    var canRedo: Bool { !isBusy && editor.canRedo }
+    var canUndo: Bool { !isBusy && !isEditingBackground && editor.canUndo }
+    var canRedo: Bool { !isBusy && !isEditingBackground && editor.canRedo }
     var undoCount: Int { editor.history.undoCount }
     var redoCount: Int { editor.history.redoCount }
     var paintRevision: UUID? { isPainting ? editor.history.currentRevision : nil }
@@ -121,13 +135,20 @@ final class PhotoEditingSession {
             return PhotoStickerLayerSummary(id: layer.id, name: layer.name, sticker: PhotoSticker.matching(layerName: layer.name))
         }
     }
-    var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers && !isEditingText && !isEditingSticker && !isPainting }
-    var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor && !isEditingText && !isEditingSticker && !isPainting }
-    var canAdjustColors: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.canAdjustColors && editor.cropRect == nil && !isEditingText && !isEditingSticker && !isPainting }
-    var canStartText: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker && !isPainting }
-    var canStartSticker: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker && !isPainting }
-    var canStartPaint: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker && !isPainting }
-    var canSave: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker && !isPainting }
+    var isEditingBackground: Bool { backgroundDraft != nil }
+    var backgroundChoice: PhotoBackgroundChoice {
+        backgroundDraft?.backdrop.flatMap(PhotoBackground.choice(for:)) ?? .transparent
+    }
+    var canApplyBackground: Bool { !isBusy && backgroundDraft?.mask != nil && !isLoadingBackgroundPhoto }
+    var canStartBackground: Bool { canStartPaint && !isAnalyzingBackground }
+    private var hasLayerPreview: Bool { isEditingText || isEditingSticker || isEditingBackground }
+    var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers && !hasLayerPreview && !isPainting }
+    var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor && !hasLayerPreview && !isPainting }
+    var canAdjustColors: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.canAdjustColors && editor.cropRect == nil && !hasLayerPreview && !isPainting }
+    var canStartText: Bool { canEdit && editor.cropRect == nil && !isAdjustingColor }
+    var canStartSticker: Bool { canStartText }
+    var canStartPaint: Bool { canStartText }
+    var canSave: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.cropRect == nil && !isAdjustingColor && !hasLayerPreview && !isPainting }
     var needsDraftFlush: Bool { !isEditingText && !isEditingSticker && editor.document != nil && (draftTask != nil || lastDraftRevision != editor.history.currentRevision) }
 
     var exposureValue: Double {
@@ -178,6 +199,7 @@ final class PhotoEditingSession {
         do {
             guard url.isFileURL else { throw ImageImportError.unsupported }
             let asset = try await ImageImporter.shared.decode(url)
+            cancelBackgroundTool()
             finishPaintTool()
             cancelTextTool()
             cancelStickerTool()
@@ -816,10 +838,8 @@ final class PhotoEditingSession {
 
     @discardableResult
     private func selectBaseLayerForPainting() -> Bool {
-        guard let baseLayer = editor.document?.layers.first(where: {
-            $0.asset != nil && $0.liveText == nil && !PhotoSticker.isStickerLayerName($0.name)
-        }) else { return false }
-        editor.selectLayer(baseLayer.id)
+        guard let layers = editor.document?.layers, let index = PhotoBackground.baseIndex(in: layers) else { return false }
+        editor.selectLayer(layers[index].id)
         editor.isMaskSelected = false
         return true
     }
@@ -935,6 +955,118 @@ final class PhotoEditingSession {
         editor.canvasFocusRequest += 1
     }
 
+    // MARK: - Subject and Background
+
+    func beginBackgroundTool() async {
+        guard canStartBackground, let document = editor.document,
+              let index = PhotoBackground.baseIndex(in: document.layers),
+              let source = document.layers[index].asset else { return }
+        let base = document.layers[index]
+        let previousBackdrop = document.layers.first { PhotoBackground.choice(for: $0) != nil }
+        let draft = BackgroundDraft(documentID: document.id, baseline: document.layers, baseIndex: index,
+                                    backdropID: previousBackdrop?.id ?? UUID(), backdrop: previousBackdrop)
+        backgroundDraft = draft
+        errorMessage = nil
+        statusMessage = nil
+        editor.selectTool(.hand)
+
+        if let mask = base.mask, mask.isEnabled, mask.placement == nil,
+           mask.asset.image.width == source.image.width, mask.asset.image.height == source.image.height {
+            backgroundDraft?.mask = mask
+            refreshBackgroundPreview()
+            return
+        }
+
+        isAnalyzingBackground = true
+        defer { isAnalyzingBackground = false }
+        let previousMask = base.mask
+        let transform = base.transform
+        do {
+            let mask = try await Task.detached(priority: .userInitiated) {
+                let image = try source.raster?.makeImage() ?? source.image
+                let existing = previousMask?.clipImage(placement: previousMask?.placement, over: transform,
+                                                       width: image.width, height: image.height)
+                let result = try SubjectRemoval.subjectMask(image, under: existing, settings: FilterSettings())
+                return LayerMask(asset: try LayerMask.asset(from: result))
+            }.value
+            guard backgroundDraft?.id == draft.id, editor.document?.id == draft.documentID else { return }
+            backgroundDraft?.mask = mask
+            refreshBackgroundPreview()
+        } catch {
+            guard backgroundDraft?.id == draft.id else { return }
+            errorMessage = String(localized: "无法分离主体。请尝试主体清晰的照片。")
+        }
+    }
+
+    func previewBackground(_ choice: PhotoBackgroundChoice) {
+        guard canApplyBackground, let draft = backgroundDraft, let size = editor.document?.size,
+              choice != .photo, choice != backgroundChoice else { return }
+        do {
+            backgroundDraft?.backdrop = try choice == .transparent ? nil
+                : PhotoBackground.solidLayer(for: choice, canvas: size, id: draft.backdropID)
+            errorMessage = nil
+            refreshBackgroundPreview()
+        } catch {
+            errorMessage = String(localized: "无法预览所选背景。请重试。")
+        }
+    }
+
+    @discardableResult
+    func previewBackgroundPhoto(from url: URL) async -> Bool {
+        guard canApplyBackground, let draft = backgroundDraft else { return false }
+        isLoadingBackgroundPhoto = true
+        defer { isLoadingBackgroundPhoto = false }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            guard url.isFileURL else { throw ImageImportError.unsupported }
+            let asset = try await ImageImporter.shared.decode(url)
+            guard backgroundDraft?.id == draft.id, let document = editor.document, document.id == draft.documentID else { return false }
+            backgroundDraft?.backdrop = try PhotoBackground.photoLayer(asset: asset, canvas: document.size, id: draft.backdropID)
+            errorMessage = nil
+            refreshBackgroundPreview()
+            return true
+        } catch {
+            if backgroundDraft?.id == draft.id {
+                errorMessage = String(localized: "无法读取背景照片。请选择可读的 JPEG、PNG 或 HEIC 文件。")
+            }
+            return false
+        }
+    }
+
+    func cancelBackgroundTool() {
+        guard let draft = backgroundDraft else { return }
+        backgroundDraft = nil
+        if editor.document?.id == draft.documentID { editor.document?.layers = draft.baseline }
+        errorMessage = nil
+        scheduleDraftSave()
+    }
+
+    func commitBackgroundTool() {
+        guard canApplyBackground, let draft = backgroundDraft, let document = editor.document,
+              document.id == draft.documentID else { return }
+        let preview = document.layers
+        backgroundDraft = nil
+        editor.document?.layers = draft.baseline
+        guard preview != draft.baseline else { return }
+        editor.beginEdit("Replace Background")
+        editor.document?.layers = preview
+        editor.isMaskSelected = false
+        editor.endEdit()
+        restoredFromDraft = false
+        statusMessage = String(localized: "已应用背景。")
+        scheduleDraftSave()
+    }
+
+    private func refreshBackgroundPreview() {
+        guard let draft = backgroundDraft, let mask = draft.mask, editor.document?.id == draft.documentID else { return }
+        var layers = draft.baseline
+        layers[draft.baseIndex].mask = mask
+        layers.removeAll { PhotoBackground.choice(for: $0) != nil }
+        if let backdrop = draft.backdrop { layers.insert(backdrop, at: 0) }
+        editor.document?.layers = layers
+    }
+
     // MARK: - Project Save / Reopen & Standalone Export
 
     /// Atomically saves the photo project. Notifies `onSubstantiveProjectSaved` only on substantive changes.
@@ -1043,6 +1175,7 @@ final class PhotoEditingSession {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let snapshot = try await ProjectStore.shared.load(from: url)
+            cancelBackgroundTool()
             finishPaintTool()
             cancelTextTool()
             cancelStickerTool()
@@ -1150,7 +1283,7 @@ final class PhotoEditingSession {
     func saveDraftNow() async -> Bool {
         draftTask?.cancel()
         draftTask = nil
-        guard !isEditingText, !isEditingSticker, let snapshot = editor.projectSnapshot() else { return false }
+        guard !hasLayerPreview, let snapshot = editor.projectSnapshot() else { return false }
         let revision = editor.history.currentRevision
         let metadata = PhotoDraftMetadata(
             schemaVersion: PhotoDraftMetadata.currentSchemaVersion,
@@ -1174,6 +1307,7 @@ final class PhotoEditingSession {
 
     /// Flushes any pending auto-draft before app termination.
     func flushDraftBeforeQuit() async {
+        cancelBackgroundTool()
         guard needsDraftFlush else { return }
         _ = await saveDraftNow()
     }
@@ -1195,6 +1329,7 @@ final class PhotoEditingSession {
         defer { isBusy = false }
         guard let draft = await draftStore.loadLatestValid() else { return false }
         let linkedURL = draft.metadata.projectURLPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        cancelBackgroundTool()
         finishPaintTool()
         cancelTextTool()
         cancelStickerTool()
