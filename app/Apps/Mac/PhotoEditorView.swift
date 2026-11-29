@@ -25,21 +25,29 @@ struct PhotoEditorView: View {
                         .accessibilityLabel("照片画布")
                         .accessibilityIdentifier("photo-editor-canvas")
                     Divider()
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("修图工具")
-                                .font(.headline)
-                                .accessibilityAddTraits(.isHeader)
-                            if session.isAdjustingColor {
-                                adjustmentPanel
-                            } else if session.isEditingText {
-                                textPanel
-                            } else {
-                                toolPanel
+                    VStack(spacing: 0) {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("修图工具")
+                                    .font(.headline)
+                                    .accessibilityAddTraits(.isHeader)
+                                if session.isAdjustingColor {
+                                    adjustmentPanel
+                                } else if session.isEditingText {
+                                    textPanel
+                                } else {
+                                    toolPanel
+                                }
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
+                        if !session.isAdjustingColor && !session.isEditingText && !session.isCropping {
+                            Divider()
+                            historyBar
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                        }
                     }
                     .frame(width: 248)
                     .background(.background)
@@ -178,7 +186,7 @@ struct PhotoEditorView: View {
                         Text(verbatim: aspect.displayTitle)
                             .font(.caption.weight(isSelected ? .semibold : .regular))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
+                            .padding(.vertical, 4)
                             .background(
                                 isSelected ? Color.accentColor.opacity(0.2) : Color(nsColor: .controlBackgroundColor),
                                 in: RoundedRectangle(cornerRadius: 6)
@@ -227,13 +235,14 @@ struct PhotoEditorView: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("photo-editor-apply-crop")
             } else {
-                LazyVGrid(columns: orientationGridColumns, spacing: 6) {
+                LazyVGrid(columns: orientationGridColumns, spacing: 5) {
                     Button {
                         session.rotateCounterclockwise()
                     } label: {
                         Label("左旋 90°", systemImage: "rotate.left")
                             .frame(maxWidth: .infinity)
                     }
+                    .controlSize(.small)
                     .keyboardShortcut("[", modifiers: .command)
                     .disabled(!session.canEdit)
                     .accessibilityLabel("向左旋转 90°")
@@ -245,6 +254,7 @@ struct PhotoEditorView: View {
                         Label("右旋 90°", systemImage: "rotate.right")
                             .frame(maxWidth: .infinity)
                     }
+                    .controlSize(.small)
                     .keyboardShortcut("]", modifiers: .command)
                     .disabled(!session.canEdit)
                     .accessibilityLabel("向右旋转 90°")
@@ -256,6 +266,7 @@ struct PhotoEditorView: View {
                         Label("水平翻转", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
                             .frame(maxWidth: .infinity)
                     }
+                    .controlSize(.small)
                     .disabled(!session.canEdit)
                     .accessibilityIdentifier("photo-editor-flip-h")
 
@@ -265,6 +276,7 @@ struct PhotoEditorView: View {
                         Label("垂直翻转", systemImage: "arrow.up.and.down.righttriangle.up.righttriangle.down")
                             .frame(maxWidth: .infinity)
                     }
+                    .controlSize(.small)
                     .disabled(!session.canEdit)
                     .accessibilityIdentifier("photo-editor-flip-v")
                 }
@@ -272,13 +284,14 @@ struct PhotoEditorView: View {
                 Text("基础调色与滤镜")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                LazyVGrid(columns: orientationGridColumns, spacing: 6) {
+                LazyVGrid(columns: orientationGridColumns, spacing: 5) {
                     Button {
                         session.beginBasicAdjustments()
                     } label: {
                         Label("基础调色…", systemImage: "slider.horizontal.3")
                             .frame(maxWidth: .infinity)
                     }
+                    .controlSize(.small)
                     .disabled(!session.canAdjustColors)
                     .accessibilityLabel("基础调色（8 项）")
                     .accessibilityIdentifier("photo-editor-basic-adjust")
@@ -289,16 +302,19 @@ struct PhotoEditorView: View {
                         Label("滤镜预设…", systemImage: "camera.filters")
                             .frame(maxWidth: .infinity)
                     }
+                    .controlSize(.small)
                     .disabled(!session.canAdjustColors)
                     .accessibilityLabel("滤镜预设（12 套）")
                     .accessibilityIdentifier("photo-editor-filter-presets")
 
                     Button("曝光…", action: session.beginExposureAdjustment)
+                        .controlSize(.small)
                         .frame(maxWidth: .infinity)
                         .disabled(!session.canAdjustColors)
                         .accessibilityIdentifier("photo-editor-exposure")
 
                     Button("饱和度…", action: session.beginSaturationAdjustment)
+                        .controlSize(.small)
                         .frame(maxWidth: .infinity)
                         .disabled(!session.canAdjustColors)
                         .accessibilityIdentifier("photo-editor-saturation")
@@ -313,6 +329,7 @@ struct PhotoEditorView: View {
                     Label("添加文字…", systemImage: "textformat")
                         .frame(maxWidth: .infinity)
                 }
+                .controlSize(.small)
                 .disabled(!session.canStartText)
                 .accessibilityIdentifier("photo-editor-text-tool")
                 if !session.textLayers.isEmpty {
@@ -347,25 +364,30 @@ struct PhotoEditorView: View {
                         }
                     }
                 }
-                Divider()
-                Text("编辑历史")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 8) {
-                    Button("撤销", systemImage: "arrow.uturn.backward", action: session.undo)
-                        .disabled(!session.canUndo)
-                        .accessibilityIdentifier("photo-editor-undo")
-                    Button("重做", systemImage: "arrow.uturn.forward", action: session.redo)
-                        .disabled(!session.canRedo)
-                        .accessibilityIdentifier("photo-editor-redo")
-                }
-                Text("可撤销 \(session.undoCount) 步 · 可重做 \(session.redoCount) 步")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .accessibilityIdentifier("photo-editor-history-count")
             }
         }
+    }
+
+    private var historyBar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("编辑历史")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Button("撤销", systemImage: "arrow.uturn.backward", action: session.undo)
+                    .disabled(!session.canUndo)
+                    .accessibilityIdentifier("photo-editor-undo")
+                Button("重做", systemImage: "arrow.uturn.forward", action: session.redo)
+                    .disabled(!session.canRedo)
+                    .accessibilityIdentifier("photo-editor-redo")
+            }
+            Text("可撤销 \(session.undoCount) 步 · 可重做 \(session.redoCount) 步")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .accessibilityIdentifier("photo-editor-history-count")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var adjustmentPanel: some View {
