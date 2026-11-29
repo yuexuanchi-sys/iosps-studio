@@ -50,7 +50,7 @@ final class PhotoDoodleMosaicUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
         let doodleStart = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.34, dy: 0.38))
         let doodleEnd = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.66, dy: 0.38))
-        doodleStart.press(forDuration: 0.1, thenDragTo: doodleEnd)
+        doodleStart.click(forDuration: 0.1, thenDragTo: doodleEnd)
         expectHistoryCount(app, undo: 1, redo: 0)
 
         // 2. Switch to Mosaic mode, increase brush size, drag a mosaic stroke across lower striped half.
@@ -61,10 +61,11 @@ final class PhotoDoodleMosaicUITests: XCTestCase {
         let sizeSlider = app.sliders["photo-editor-paint-size"]
         XCTAssertTrue(sizeSlider.waitForExistence(timeout: 5))
         sizeSlider.adjust(toNormalizedSliderPosition: 0.35)
+        app.sliders["photo-editor-mosaic-block"].adjust(toNormalizedSliderPosition: 0.57)
 
         let mosaicStart = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.34, dy: 0.62))
         let mosaicEnd = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.66, dy: 0.62))
-        mosaicStart.press(forDuration: 0.1, thenDragTo: mosaicEnd)
+        mosaicStart.click(forDuration: 0.1, thenDragTo: mosaicEnd)
         expectHistoryCount(app, undo: 2, redo: 0)
 
         attach(XCTAttachment(screenshot: window.screenshot()), named: "paint-panel-light")
@@ -79,6 +80,15 @@ final class PhotoDoodleMosaicUITests: XCTestCase {
         waitUntilEnabled(redoButton)
         redoButton.click()
         expectHistoryCount(app, undo: 2, redo: 0)
+
+        app.buttons["photo-editor-paint-mode-doodle"].click()
+        let eraser = app.checkBoxes["photo-editor-paint-eraser"]
+        waitUntilEnabled(eraser)
+        eraser.click()
+        doodleStart.click(forDuration: 0.1, thenDragTo: doodleEnd)
+        expectHistoryCount(app, undo: 3, redo: 0)
+        undoButton.click()
+        expectHistoryCount(app, undo: 2, redo: 1)
 
         let doneButton = app.buttons["photo-editor-paint-done"]
         waitUntilEnabled(doneButton)

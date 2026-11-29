@@ -29,6 +29,7 @@ nonisolated struct PhotoPaintConfiguration: Codable, Equatable, Hashable, Sendab
     var brushSize: Double = 24
     var opacity: Double = 1.0
     var hardness: Double = 0.85
+    var erasesPixels = false
     /// Default warm rose ink from `PhotoTextSwatch.palette`.
     var red: Double = 0.86
     var green: Double = 0.24
@@ -49,6 +50,7 @@ nonisolated struct PhotoPaintConfiguration: Codable, Equatable, Hashable, Sendab
             brushSize: clamp(brushSize, Self.brushSizeRange, 24),
             opacity: clamp(opacity, Self.opacityRange, 1.0),
             hardness: clamp(hardness, Self.hardnessRange, 0.85),
+            erasesPixels: erasesPixels,
             red: clamp(red, 0...1, 0.86),
             green: clamp(green, 0...1, 0.24),
             blue: clamp(blue, 0...1, 0.30),
@@ -66,9 +68,6 @@ nonisolated struct PhotoPaintConfiguration: Codable, Equatable, Hashable, Sendab
         settings.green = CGFloat(s.green)
         settings.blue = CGFloat(s.blue)
         settings.mosaicBlockSize = s.mode == .mosaic ? CGFloat(s.mosaicBlockSize) : 0
-        settings.erasing = false
-        settings.healing = false
-        settings.antialiased = true
         return settings
     }
 }

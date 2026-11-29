@@ -79,6 +79,18 @@ final class PhotoDoodleMosaicTests: XCTestCase {
             patchBytes(of: afterTextRGBA, width: 320, rect: CGRect(x: 4, y: 130, width: 24, height: 24))
         )
 
+        session.updatePaintConfiguration { $0.erasesPixels = true }
+        session.applyPaintStroke(points: [CGPoint(x: 140, y: 85), CGPoint(x: 180, y: 85)])
+        XCTAssertEqual(session.undoCount, 3)
+        let erased = try await renderCurrentImage(of: session)
+        let erasedRGBA = try rgbaBytes(of: erased)
+        let centerAlpha = (85 * 320 + 160) * 4 + 3
+        XCTAssertEqual(erasedRGBA[centerAlpha], 0)
+        XCTAssertEqual(erasedRGBA[centerAlpha - 80 * 4], 255)
+        session.undo()
+        let restoredDoodle = try await renderCurrentImage(of: session)
+        XCTAssertEqual(try rgbaBytes(of: restoredDoodle), afterDoodleRGBA)
+
         // 3. Switch to Mosaic brush and stroke across lower checkerboard at y = 180 (x = 70...250).
         session.setPaintMode(.mosaic)
         XCTAssertEqual(session.paintConfiguration.mode, .mosaic)

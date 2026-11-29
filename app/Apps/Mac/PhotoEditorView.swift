@@ -92,8 +92,8 @@ struct PhotoEditorView: View {
                 }
             )
         }
-        .onChange(of: session.undoCount) { oldCount, newCount in
-            if session.isPainting && newCount > oldCount {
+        .onChange(of: session.paintRevision) { previous, current in
+            if previous != nil && current != nil {
                 session.noteCanvasStrokeCommitted()
             }
         }
@@ -1115,6 +1115,7 @@ struct PhotoEditorView: View {
                                 $0.red = swatch.red
                                 $0.green = swatch.green
                                 $0.blue = swatch.blue
+                                $0.erasesPixels = false
                             }
                         } label: {
                             Circle()
@@ -1130,6 +1131,14 @@ struct PhotoEditorView: View {
                         .accessibilityIdentifier("photo-editor-paint-color-\(swatch.id)")
                     }
                 }
+
+                Toggle("橡皮擦（擦除照片像素）", isOn: Binding(
+                    get: { session.paintConfiguration.erasesPixels },
+                    set: { value in session.updatePaintConfiguration { $0.erasesPixels = value } }
+                ))
+                .toggleStyle(.checkbox)
+                .font(.caption)
+                .accessibilityIdentifier("photo-editor-paint-eraser")
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {

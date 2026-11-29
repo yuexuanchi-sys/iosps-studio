@@ -77,6 +77,7 @@ final class PhotoEditingSession {
     var canRedo: Bool { !isBusy && editor.canRedo }
     var undoCount: Int { editor.history.undoCount }
     var redoCount: Int { editor.history.redoCount }
+    var paintRevision: UUID? { isPainting ? editor.history.currentRevision : nil }
     var isCropping: Bool { editor.cropRect != nil }
     var activeCropChoice: String { editor.cropRatioChoice }
     var activeCropAspect: PhotoCropAspect? { PhotoCropAspect(rawValue: editor.cropRatioChoice) }
@@ -804,18 +805,23 @@ final class PhotoEditingSession {
     // MARK: - Doodle Brush & Mosaic Brush Tool (F-12)
 
     func beginPaintTool(mode: PhotoPaintMode) {
-        guard canStartPaint, let document = editor.document else { return }
+        guard canStartPaint, selectBaseLayerForPainting() else { return }
         errorMessage = nil
         statusMessage = nil
-        // Always target the base photo pixel layer (skipping text and sticker overlays).
-        if let baseLayer = document.layers.first(where: { $0.asset != nil && $0.liveText == nil && !PhotoSticker.isStickerLayerName($0.name) }) {
-            editor.selectLayer(baseLayer.id)
-            editor.selectedLayerIDs = [baseLayer.id]
-            editor.isMaskSelected = false
-        }
         paintConfiguration.mode = mode
         isPainting = true
         syncPaintSettingsToEditor()
+        editor.canvasFocusRequest += 1
+    }
+
+    @discardableResult
+    private func selectBaseLayerForPainting() -> Bool {
+        guard let baseLayer = editor.document?.layers.first(where: {
+            $0.asset != nil && $0.liveText == nil && !PhotoSticker.isStickerLayerName($0.name)
+        }) else { return false }
+        editor.selectLayer(baseLayer.id)
+        editor.isMaskSelected = false
+        return true
     }
 
     func setPaintMode(_ mode: PhotoPaintMode) {
@@ -845,7 +851,11 @@ final class PhotoEditingSession {
     func noteCanvasStrokeCommitted() {
         guard isPainting else { return }
         restoredFromDraft = false
-        statusMessage = paintConfiguration.mode == .mosaic ? String(localized: "已涂抹马赛克。") : String(localized: "已绘制涂鸦。")
+        if paintConfiguration.mode == .mosaic {
+            statusMessage = String(localized: "已涂抹马赛克。")
+        } else {
+            statusMessage = paintConfiguration.erasesPixels ? String(localized: "已擦除照片像素。") : String(localized: "已绘制涂鸦。")
+        }
         scheduleDraftSave()
     }
 
@@ -853,7 +863,7 @@ final class PhotoEditingSession {
     func applyPaintStroke(points: [CGPoint]) {
         guard isPainting, let first = points.first else { return }
         syncPaintSettingsToEditor()
-        let beforeUndo = editor.history.undoCount
+        let before = editor.history.currentRevision
         editor.beginBrush(at: first)
         for point in points.dropFirst() {
             editor.continueBrush(at: point)
@@ -864,7 +874,7 @@ final class PhotoEditingSession {
             editor.brushError = nil
             return
         }
-        if editor.history.undoCount > beforeUndo {
+        if editor.history.currentRevision != before {
             noteCanvasStrokeCommitted()
         }
     }
@@ -876,19 +886,19 @@ final class PhotoEditingSession {
         switch config.mode {
         case .doodle:
             editor.selectTool(.brush)
-            editor.brushMode = .paint
+            editor.brushMode = config.erasesPixels ? .erase : .paint
         case .mosaic:
             editor.selectTool(.blur)
             editor.blurMode = .blur
         }
         editor.brushSettings = config.makeBrushSettings()
-        editor.canvasFocusRequest += 1
     }
 
     func undo() {
         guard canUndo else { return }
         errorMessage = nil
         editor.undo()
+        if isPainting { selectBaseLayerForPainting() }
         restoredFromDraft = false
         statusMessage = nil
         scheduleDraftSave()
@@ -898,6 +908,7 @@ final class PhotoEditingSession {
         guard canRedo else { return }
         errorMessage = nil
         editor.redo()
+        if isPainting { selectBaseLayerForPainting() }
         restoredFromDraft = false
         statusMessage = nil
         scheduleDraftSave()
@@ -916,6 +927,10 @@ final class PhotoEditingSession {
     }
 
     func selectHandTool() {
+        if isPainting {
+            finishPaintTool()
+            return
+        }
         editor.selectTool(.hand)
         editor.canvasFocusRequest += 1
     }
