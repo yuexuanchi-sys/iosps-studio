@@ -101,7 +101,9 @@ final class PhotoEditingSession {
     var isAdjustingFilter: Bool { editor.filterEdit?.kind == .lutFilter }
     var isAdjustingExposure: Bool { editor.filterEdit?.kind == .exposure }
     var isAdjustingSaturation: Bool { editor.hueSaturation != nil }
-    var isAdjustingColor: Bool { isAdjustingBasic || isAdjustingFilter || isAdjustingExposure || isAdjustingSaturation }
+    var isAdjustingBeauty: Bool { editor.filterEdit?.kind == .portraitBeauty }
+    var isAdjustingColor: Bool { isAdjustingBasic || isAdjustingFilter || isAdjustingExposure || isAdjustingSaturation || isAdjustingBeauty }
+    var beautySettings: PhotoBeautySettings { editor.filterEdit?.settings.portraitBeauty ?? PhotoBeautySettings() }
     var basicAdjustments: PhotoBasicAdjustments {
         guard let edit = editor.filterEdit, edit.kind == .basicAdjustments else { return PhotoBasicAdjustments() }
         return edit.settings.basicAdjustments
@@ -111,7 +113,7 @@ final class PhotoEditingSession {
         return edit.settings.lutFilter
     }
     var isComparingOriginal: Bool {
-        guard let edit = editor.filterEdit, edit.kind == .basicAdjustments || edit.kind == .lutFilter else { return false }
+        guard let edit = editor.filterEdit, edit.kind == .basicAdjustments || edit.kind == .lutFilter || edit.kind == .portraitBeauty else { return false }
         return !edit.preview
     }
     var isEditingText: Bool { activeTextDraft != nil }
@@ -141,6 +143,7 @@ final class PhotoEditingSession {
     }
     var canApplyBackground: Bool { !isBusy && backgroundDraft?.mask != nil && !isLoadingBackgroundPhoto }
     var canStartBackground: Bool { canStartPaint && !isAnalyzingBackground }
+    var canStartBeauty: Bool { canStartPaint }
     private var hasLayerPreview: Bool { isEditingText || isEditingSticker || isEditingBackground }
     var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers && !hasLayerPreview && !isPainting }
     var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor && !hasLayerPreview && !isPainting }
@@ -358,7 +361,7 @@ final class PhotoEditingSession {
     }
 
     func setComparingOriginal(_ comparing: Bool) {
-        guard let edit = editor.filterEdit, edit.kind == .basicAdjustments || edit.kind == .lutFilter else { return }
+        guard let edit = editor.filterEdit, edit.kind == .basicAdjustments || edit.kind == .lutFilter || edit.kind == .portraitBeauty else { return }
         editor.updateFilter(edit.settings, preview: !comparing)
     }
 
@@ -425,11 +428,42 @@ final class PhotoEditingSession {
         editor.updateHueSaturation(settings, preview: true)
     }
 
+    func beginBeautyTool() async {
+        guard canStartBeauty, selectBasePhotoLayer(), let source = editor.activeLayer?.asset else { return }
+        isBusy = true
+        defer { isBusy = false }
+        errorMessage = nil
+        statusMessage = String(localized: "正在识别人脸。")
+        defer { statusMessage = nil }
+        do {
+            let faces = try await Task.detached(priority: .userInitiated) {
+                try PhotoBeautySettings.detectFaces(in: source.image)
+            }.value
+            guard !faces.isEmpty else {
+                errorMessage = String(localized: "未发现可用人脸，请选取面部清晰的照片。")
+                return
+            }
+            var settings = editor.filterSettings
+            settings.portraitBeauty = PhotoBeautySettings(faces: faces)
+            editor.beginFilter(.portraitBeauty, initialSettings: settings)
+        } catch {
+            errorMessage = String(localized: "无法识别人脸，请重试或选取另一张照片。")
+        }
+    }
+
+    func updateBeautySettings(_ change: (inout PhotoBeautySettings) -> Void) {
+        guard let edit = editor.filterEdit, edit.kind == .portraitBeauty else { return }
+        var settings = edit.settings
+        change(&settings.portraitBeauty)
+        editor.updateFilter(settings, preview: edit.preview)
+    }
+
     func commitActiveAdjustment() async {
         guard !isBusy else { return }
         errorMessage = nil
-        let beforeUndo = editor.history.undoCount
+        let previousRevision = editor.history.currentRevision
         let wasFilter = isAdjustingFilter
+        let wasBeauty = isAdjustingBeauty
         if editor.hueSaturation != nil {
             await editor.commitHueSaturation()
         } else if editor.filterEdit != nil {
@@ -442,9 +476,10 @@ final class PhotoEditingSession {
             editor.brushError = nil
             return
         }
-        if editor.history.undoCount > beforeUndo {
+        if editor.history.currentRevision != previousRevision {
             restoredFromDraft = false
-            statusMessage = wasFilter ? String(localized: "已应用滤镜。") : String(localized: "已应用调色。")
+            if wasBeauty { statusMessage = String(localized: "已应用人像美颜。") }
+            else { statusMessage = wasFilter ? String(localized: "已应用滤镜。") : String(localized: "已应用调色。") }
             scheduleDraftSave()
         }
     }
@@ -827,7 +862,7 @@ final class PhotoEditingSession {
     // MARK: - Doodle Brush & Mosaic Brush Tool (F-12)
 
     func beginPaintTool(mode: PhotoPaintMode) {
-        guard canStartPaint, selectBaseLayerForPainting() else { return }
+        guard canStartPaint, selectBasePhotoLayer() else { return }
         errorMessage = nil
         statusMessage = nil
         paintConfiguration.mode = mode
@@ -837,7 +872,7 @@ final class PhotoEditingSession {
     }
 
     @discardableResult
-    private func selectBaseLayerForPainting() -> Bool {
+    private func selectBasePhotoLayer() -> Bool {
         guard let layers = editor.document?.layers, let index = PhotoBackground.baseIndex(in: layers) else { return false }
         editor.selectLayer(layers[index].id)
         editor.isMaskSelected = false
@@ -918,7 +953,7 @@ final class PhotoEditingSession {
         guard canUndo else { return }
         errorMessage = nil
         editor.undo()
-        if isPainting { selectBaseLayerForPainting() }
+        if isPainting { selectBasePhotoLayer() }
         restoredFromDraft = false
         statusMessage = nil
         scheduleDraftSave()
@@ -928,7 +963,7 @@ final class PhotoEditingSession {
         guard canRedo else { return }
         errorMessage = nil
         editor.redo()
-        if isPainting { selectBaseLayerForPainting() }
+        if isPainting { selectBasePhotoLayer() }
         restoredFromDraft = false
         statusMessage = nil
         scheduleDraftSave()

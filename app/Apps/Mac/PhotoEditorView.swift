@@ -332,15 +332,25 @@ struct PhotoEditorView: View {
                         .disabled(!session.canAdjustColors)
                         .accessibilityIdentifier("photo-editor-saturation")
                 }
-                Button {
-                    Task { await session.beginBackgroundTool() }
-                } label: {
-                    Label("抠图换背景…", systemImage: "person.crop.rectangle")
-                        .frame(maxWidth: .infinity)
+                LazyVGrid(columns: orientationGridColumns, spacing: 5) {
+                    Button {
+                        Task { await session.beginBackgroundTool() }
+                    } label: {
+                        Label("抠图换背景…", systemImage: "person.crop.rectangle")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!session.canStartBackground)
+                    .accessibilityIdentifier("photo-editor-background-tool")
+                    Button {
+                        Task { await session.beginBeautyTool() }
+                    } label: {
+                        Label("人像美颜…", systemImage: "face.smiling")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!session.canStartBeauty)
+                    .accessibilityIdentifier("photo-editor-beauty-tool")
                 }
                 .controlSize(.small)
-                .disabled(!session.canStartBackground)
-                .accessibilityIdentifier("photo-editor-background-tool")
                 Divider()
                 Text("文字与装饰")
                     .font(.subheadline.weight(.semibold))
@@ -479,7 +489,9 @@ struct PhotoEditorView: View {
 
     private var adjustmentPanel: some View {
         VStack(alignment: .leading, spacing: 7) {
-            if session.isAdjustingBasic {
+            if session.isAdjustingBeauty {
+                beautyPanel
+            } else if session.isAdjustingBasic {
                 HStack(spacing: 6) {
                     Toggle("对比原图", isOn: Binding(
                         get: { session.isComparingOriginal },
@@ -1239,6 +1251,58 @@ struct PhotoEditorView: View {
                 .buttonStyle(.borderedProminent)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("photo-editor-paint-done")
+        }
+    }
+
+    private var beautyPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("人像美颜")
+                .font(.subheadline.weight(.semibold))
+            beautySlider("磨皮", keyPath: \.smoothing, id: "smooth")
+            beautySlider("提亮", keyPath: \.brightening, id: "brighten")
+            Toggle("对比原图", isOn: Binding(
+                get: { session.isComparingOriginal }, set: session.setComparingOriginal
+            ))
+            .toggleStyle(.checkbox)
+            .accessibilityIdentifier("photo-editor-beauty-compare")
+            Divider()
+            HStack(spacing: 8) {
+                Button("取消", action: session.cancelActiveAdjustment)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("photo-editor-beauty-cancel")
+                Button("重置") {
+                    session.updateBeautySettings {
+                        $0.smoothing = 0
+                        $0.brightening = 0
+                    }
+                }
+                .accessibilityIdentifier("photo-editor-beauty-reset")
+                Button("应用美颜") {
+                    Task { await session.commitActiveAdjustment() }
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("photo-editor-beauty-apply")
+            }
+        }
+    }
+
+    private func beautySlider(_ title: LocalizedStringKey, keyPath: WritableKeyPath<PhotoBeautySettings, Double>, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(session.beautySettings[keyPath: keyPath].formatted(.percent.precision(.fractionLength(0))))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .font(.caption)
+            Slider(value: Binding(
+                get: { session.beautySettings[keyPath: keyPath] },
+                set: { value in session.updateBeautySettings { $0[keyPath: keyPath] = value } }
+            ), in: 0...1, step: 0.05) { Text(title) }
+            .controlSize(.small)
+            .labelsHidden()
+            .accessibilityIdentifier("photo-editor-beauty-\(id)")
         }
     }
 

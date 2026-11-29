@@ -32,6 +32,7 @@ nonisolated enum FilterKind: String, CaseIterable, Sendable {
     case colorBalance = "Color Balance"
     case basicAdjustments = "Basic Adjustments"
     case lutFilter = "LUT Filter"
+    case portraitBeauty = "Portrait Retouch"
     var isAutomatic: Bool { self == .contentAwareFill || self == .removeBackground }
     /// The Filter menu's own filters, which Last Filter can run again; not Content-Aware Fill or the Image menu's.
     var repeatsAsLastFilter: Bool { self != .contentAwareFill && !isImageAdjustment }
@@ -39,7 +40,7 @@ nonisolated enum FilterKind: String, CaseIterable, Sendable {
     /// 16-bit pixels, rather than three times through `DeepLayer.run`.
     var runsAtSixteenBits: Bool {
         self == .gaussianBlur || self == .motionBlur || self == .progressiveBlur || self == .bloomGlow || self == .lensEffects
-            || self == .sharpen || self == .rimLight || self == .volumetricLight
+            || self == .sharpen || self == .rimLight || self == .volumetricLight || self == .portraitBeauty
     }
     /// Filters whose output channels each depend on all three input channels (Camera Raw's color, and the ones that work
     /// from brightness), which a 16-bit layer runs the slower, channel-by-channel way (`DeepLayer.run`).
@@ -63,6 +64,7 @@ nonisolated enum FilterKind: String, CaseIterable, Sendable {
     var isImageAdjustment: Bool {
         self == .curves || self == .exposure || self == .gradientMap || self == .grain
             || self == .blackWhite || self == .colorBalance || self == .basicAdjustments || self == .lutFilter
+            || self == .portraitBeauty
     }
 }
 
@@ -155,6 +157,7 @@ nonisolated struct FilterSettings: Equatable, Sendable {
     var cameraRaw = CameraRawSettings()
     var basicAdjustments = PhotoBasicAdjustments()
     var lutFilter = PhotoLUTFilterSettings()
+    var portraitBeauty = PhotoBeautySettings()
     /// Remove Background: Basic is the quick subject mask; Advanced refines it (see the three settings below).
     var backgroundQuality: BackgroundQuality = .basic
     /// Remove Background: how far the mask is pulled onto the image's own edges (0 off, in layer pixels).
@@ -211,6 +214,7 @@ nonisolated struct FilterSettings: Equatable, Sendable {
         result.cameraRaw = cameraRaw.normalized
         result.basicAdjustments = basicAdjustments.normalized
         result.lutFilter = lutFilter.normalized
+        result.portraitBeauty = portraitBeauty.normalized
         return result
     }
 }
@@ -367,6 +371,7 @@ nonisolated enum PixelFilter {
                                                                 brightness: job.cameraRawBrightness, usesGPU: job.cameraRawUsesGPU)
         case .basicAdjustments: image = try settings.basicAdjustments.apply(to: job.image, scale: job.scale)
         case .lutFilter: image = try settings.lutFilter.apply(to: job.image)
+        case .portraitBeauty: image = try render(settings.portraitBeauty.applying(to: edges), job: job)
         // Grain sits in layer pixels; the job's seed gives each application its own pattern.
         case .grain: image = try settings.grain.apply(job.image, unitsPerPixel: 1 / job.scale, seed: job.seed)
         case .dither: image = try settings.dither.apply(job.image)
@@ -819,11 +824,11 @@ extension EditorSession {
         canAdjustColors && !isMaskSelected && selection?.isEmpty == false && filterEdit == nil && hueSaturation == nil
     }
     /// `repeating` is Last Filter: the settings go on as they are, without a preview or the panel.
-    func beginFilter(_ kind: FilterKind, repeating: Bool = false) {
+    func beginFilter(_ kind: FilterKind, repeating: Bool = false, initialSettings: FilterSettings? = nil) {
         if kind == .contentAwareFill && !canContentAwareFill { return }
         guard filterEdit == nil, hueSaturation == nil, kind == .vignette ? canVignette : canAdjustColors else { NSSound.beep(); return }
         if gradientEdit != nil {
-            Task { await commitGradient(); beginFilter(kind) }
+            Task { await commitGradient(); beginFilter(kind, repeating: repeating, initialSettings: initialSettings) }
             return
         }
         commitTransform(); cancelCrop(); cancelLasso()
@@ -838,7 +843,7 @@ extension EditorSession {
                 guard let clear = try BrushRaster.context(width: width, height: height, mask: false).makeImage() else { throw ExportError.render }
                 layer.asset = ImportedImage(image: clear, thumbnail: try PixelAdjust.thumbnail(of: clear), name: layer.name)
             }
-            var settings = filterSettings
+            var settings = initialSettings ?? filterSettings
             // Progressive Blur starts sharp at the top of the layer's visible part, blurring to its foot; Last Filter
             // keeps the line it had.
             if kind == .progressiveBlur, !repeating {
@@ -1087,6 +1092,7 @@ extension EditorSession {
             || (edit.kind == .grain && edit.settings.grain.amount == 0)
             || (edit.kind == .basicAdjustments && edit.settings.basicAdjustments.isIdentity)
             || (edit.kind == .lutFilter && edit.settings.lutFilter.isIdentity)
+            || (edit.kind == .portraitBeauty && edit.settings.portraitBeauty.isIdentity)
             || (edit.kind == .cameraRaw && rendered.cameraRaw.isIdentity) { cancelFilter(); return }
         edit.committing = true
         edit.previewTask?.cancel()

@@ -46,7 +46,7 @@ struct FilterSheet: View {
             case .cameraRaw:
                 CameraRawControls(session: session)
                     .frame(maxHeight: .infinity, alignment: .top)
-            case .basicAdjustments, .lutFilter:
+            case .basicAdjustments, .lutFilter, .portraitBeauty:
                 EmptyView()
             case .colorBalance:
                 Text("Shadows").font(.headline)
