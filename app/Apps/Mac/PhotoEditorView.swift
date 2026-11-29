@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
@@ -35,6 +36,8 @@ struct PhotoEditorView: View {
                                     adjustmentPanel
                                 } else if session.isEditingText {
                                     textPanel
+                                } else if session.isEditingSticker {
+                                    stickerPanel
                                 } else {
                                     toolPanel
                                 }
@@ -42,7 +45,7 @@ struct PhotoEditorView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
                         }
-                        if !session.isAdjustingColor && !session.isEditingText && !session.isCropping {
+                        if !session.isAdjustingColor && !session.isEditingText && !session.isEditingSticker && !session.isCropping {
                             Divider()
                             historyBar
                                 .padding(.horizontal, 12)
@@ -323,15 +326,28 @@ struct PhotoEditorView: View {
                 Text("文字与装饰")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Button {
-                    session.beginNewTextLayer()
-                } label: {
-                    Label("添加文字…", systemImage: "textformat")
-                        .frame(maxWidth: .infinity)
+                LazyVGrid(columns: orientationGridColumns, spacing: 5) {
+                    Button {
+                        session.beginNewTextLayer()
+                    } label: {
+                        Label("添加文字…", systemImage: "textformat")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .controlSize(.small)
+                    .disabled(!session.canStartText)
+                    .accessibilityIdentifier("photo-editor-text-tool")
+
+                    Button {
+                        session.beginNewStickerLayer()
+                    } label: {
+                        Label("贴纸包…", systemImage: "sparkles")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .controlSize(.small)
+                    .disabled(!session.canStartSticker)
+                    .accessibilityLabel("生日贴纸包")
+                    .accessibilityIdentifier("photo-editor-sticker-tool")
                 }
-                .controlSize(.small)
-                .disabled(!session.canStartText)
-                .accessibilityIdentifier("photo-editor-text-tool")
                 if !session.textLayers.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(session.textLayers.enumerated()), id: \.element.id) { index, item in
@@ -357,6 +373,38 @@ struct PhotoEditorView: View {
                                 .disabled(!session.canStartText)
                                 .accessibilityLabel("删除文字图层")
                                 .accessibilityIdentifier("photo-editor-delete-text-\(index)")
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                        }
+                    }
+                }
+                if !session.stickerLayers.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(session.stickerLayers.enumerated()), id: \.element.id) { index, item in
+                            HStack(spacing: 6) {
+                                Text(verbatim: item.name)
+                                    .font(.caption)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                Spacer(minLength: 4)
+                                Button("调整") {
+                                    session.beginEditingStickerLayer(id: item.id)
+                                }
+                                .controlSize(.small)
+                                .disabled(!session.canStartSticker)
+                                .accessibilityIdentifier("photo-editor-edit-sticker-\(index)")
+                                Button {
+                                    session.deleteStickerLayer(id: item.id)
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .controlSize(.small)
+                                .buttonStyle(.borderless)
+                                .disabled(!session.canStartSticker)
+                                .accessibilityLabel("删除贴纸图层")
+                                .accessibilityIdentifier("photo-editor-delete-sticker-\(index)")
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
@@ -812,6 +860,156 @@ struct PhotoEditorView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(!config.hasVisibleContent && !session.isEditingExistingText)
                     .accessibilityIdentifier("photo-editor-text-apply")
+            }
+        }
+    }
+
+    private var stickerPanel: some View {
+        let config = session.stickerConfiguration
+        let stickerGridColumns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 4)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(session.isEditingExistingSticker ? "调整生日贴纸" : "生日贴纸包（12 枚）")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            LazyVGrid(columns: stickerGridColumns, spacing: 5) {
+                ForEach(PhotoSticker.allCases) { sticker in
+                    let isSelected = config.sticker == sticker
+                    Button {
+                        session.updateStickerConfiguration { $0.sticker = sticker }
+                    } label: {
+                        VStack(spacing: 2) {
+                            if let cg = try? PhotoStickerCache.image(for: sticker) {
+                                Image(decorative: cg, scale: 2.0)
+                                    .resizable()
+                                    .interpolation(.high)
+                                    .aspectRatio(contentMode: .fit)
+                                    .frame(width: 30, height: 30)
+                            } else {
+                                Image(systemName: "sparkles")
+                                    .frame(width: 30, height: 30)
+                            }
+                            Text(verbatim: sticker.displayName)
+                                .font(.system(size: 9))
+                                .lineLimit(1)
+                        }
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            isSelected ? Color.accentColor.opacity(0.2) : Color(nsColor: .controlBackgroundColor),
+                            in: RoundedRectangle(cornerRadius: 6)
+                        )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(isSelected ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: 1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: sticker.displayName))
+                    .accessibilityIdentifier(sticker.accessibilityID)
+                }
+            }
+
+            HStack(spacing: 4) {
+                ForEach(PhotoStickerAnchor.allCases) { anchor in
+                    Button(anchor.displayName) {
+                        session.placeActiveSticker(at: anchor)
+                    }
+                    .controlSize(.mini)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier(anchor.accessibilityID)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("贴纸大小")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Text("\(config.scalePercentage)%")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("photo-editor-sticker-scale-value")
+                }
+                Slider(
+                    value: Binding(
+                        get: { session.stickerConfiguration.scale },
+                        set: { value in session.updateStickerConfiguration { $0.scale = value } }
+                    ),
+                    in: PhotoStickerConfiguration.scaleRange,
+                    step: 0.05
+                ) {
+                    Text("贴纸大小")
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .accessibilityLabel("贴纸大小")
+                .accessibilityIdentifier("photo-editor-sticker-scale")
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("旋转角度")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Text("\(config.rotationWholeDegrees)°")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("photo-editor-sticker-rotation-value")
+                }
+                Slider(
+                    value: Binding(
+                        get: { session.stickerConfiguration.rotationDegrees },
+                        set: { value in session.updateStickerConfiguration { $0.rotationDegrees = value } }
+                    ),
+                    in: PhotoStickerConfiguration.rotationRange,
+                    step: 5
+                ) {
+                    Text("旋转角度")
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .accessibilityLabel("旋转角度")
+                .accessibilityIdentifier("photo-editor-sticker-rotation")
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("不透明度")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Text("\(config.opacityPercentage)%")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("photo-editor-sticker-opacity-value")
+                }
+                Slider(
+                    value: Binding(
+                        get: { session.stickerConfiguration.opacity },
+                        set: { value in session.updateStickerConfiguration { $0.opacity = value } }
+                    ),
+                    in: PhotoStickerConfiguration.opacityRange,
+                    step: 0.05
+                ) {
+                    Text("不透明度")
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .accessibilityLabel("不透明度")
+                .accessibilityIdentifier("photo-editor-sticker-opacity")
+            }
+
+            Divider()
+            HStack(spacing: 8) {
+                Button("取消", action: session.cancelStickerTool)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("photo-editor-sticker-cancel")
+                Button("应用贴纸", action: session.commitStickerTool)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("photo-editor-sticker-apply")
             }
         }
     }

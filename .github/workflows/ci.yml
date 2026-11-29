@@ -155,6 +155,13 @@ jobs:
             --test-id 'PhotoTextToolUITests/testAddChineseTextFontsColorStrokeShadowReeditSaveRestartAndAppearances()'
           grep -F 'text-panel-light' "$output/manifest.json"
           grep -F 'text-applied-dark' "$output/manifest.json"
+          output="$RUNNER_TEMP/iosps-artifacts/photo-stickers"
+          mkdir -p "$output"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output" \
+            --test-id 'PhotoStickerUITests/testBirthdayStickerPackSelectScaleRotatePlaceApplySaveRestartAndAppearances()'
+          grep -F 'sticker-panel-light' "$output/manifest.json"
+          grep -F 'sticker-applied-dark' "$output/manifest.json"
           output="$RUNNER_TEMP/iosps-artifacts/photo-export"
           mkdir -p "$output"
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
@@ -248,6 +255,7 @@ jobs:
           diff -rq app/Resources/Notices "$signed_app/Contents/Resources/Notices"
           diff -rq app/Resources/Music "$signed_app/Contents/Resources/Music"
           diff -rq app/Resources/LUTs "$signed_app/Contents/Resources/LUTs"
+          diff -rq app/Resources/Stickers "$signed_app/Contents/Resources/Stickers"
           (cd "$output" && shasum -a 256 IOSPS.app.zip > IOSPS.app.zip.sha256)
           open -n "$signed_app"
           for attempt in {1..10}; do
@@ -274,6 +282,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/photo-adjust/
             ${{ runner.temp }}/iosps-artifacts/photo-filters/
             ${{ runner.temp }}/iosps-artifacts/photo-text/
+            ${{ runner.temp }}/iosps-artifacts/photo-stickers/
             ${{ runner.temp }}/iosps-artifacts/photo-export/
             ${{ runner.temp }}/iosps-artifacts/photo-memories/
             ${{ runner.temp }}/iosps-artifacts/photo-movie/

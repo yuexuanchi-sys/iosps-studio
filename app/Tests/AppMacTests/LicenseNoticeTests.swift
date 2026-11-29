@@ -12,6 +12,7 @@ final class LicenseNoticeTests: XCTestCase {
             "compositor",
             "iosps-original-bgm",
             "iosps-original-luts",
+            "iosps-original-stickers",
         ])
         XCTAssertTrue(notices.allSatisfy { $0.source.scheme == "https" && $0.source.host == "github.com" })
         XCTAssertTrue(notices.allSatisfy { $0.text.contains("Permission is hereby granted") })
@@ -28,5 +29,8 @@ final class LicenseNoticeTests: XCTestCase {
         XCTAssertTrue(notices[6].source.path.contains("iosps-studio"))
         XCTAssertTrue(notices[6].text.contains("CC0 1.0 Universal"))
         XCTAssertTrue(notices[6].text.contains("warm-paper.cube"))
+        XCTAssertTrue(notices[7].source.path.contains("iosps-studio"))
+        XCTAssertTrue(notices[7].text.contains("CC0 1.0 Universal"))
+        XCTAssertTrue(notices[7].text.contains("birthday-cake.png"))
     }
 }

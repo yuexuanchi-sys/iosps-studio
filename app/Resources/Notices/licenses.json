@@ -40,5 +40,11 @@
     "title": "IOSPS 内置 12 套 3D LUT 滤镜预设",
     "license": "CC0-1.0 / MIT",
     "source": "https://github.com/yuexuanchi-sys/iosps-studio"
+  },
+  {
+    "id": "iosps-original-stickers",
+    "title": "IOSPS 内置 12 枚原创生日贴纸包",
+    "license": "CC0-1.0 / MIT",
+    "source": "https://github.com/yuexuanchi-sys/iosps-studio"
   }
 ]

@@ -1,0 +1,41 @@
+IOSPS Original Built-in Birthday Sticker Pack (12 Transparent RGBA PNGs)
+Created 2026-11-29 by the IOSPS Project Contributors.
+
+Included original 256x256 RGBA PNG birthday stickers (pure mathematical SDF synthesis, zero third-party images):
+- app/Resources/Stickers/birthday-cake.png (SHA-256: bc220d519b5e0d9c4afd169e9585969410656e7f98edfcfb01daf645eeab6b7c)
+- app/Resources/Stickers/candle-glow.png (SHA-256: 46843edd2406d1f716e3bf8f70968cb42e44a04671b5d94262fb30802e9ae23d)
+- app/Resources/Stickers/party-balloons.png (SHA-256: cebc8bdcf43415b0b7192eaa4ed33c5f7614b9eeb451cf4e8c8321f2654a5a0c)
+- app/Resources/Stickers/gift-box.png (SHA-256: 006977289272f1fc351a8ccd37ab10cbe9343878b625ba6f058d904ce0d807b3)
+- app/Resources/Stickers/golden-crown.png (SHA-256: fe2515839212ecc655345373d22872482b285b27b3e2f47f6c30c1999ef577d1)
+- app/Resources/Stickers/warm-heart.png (SHA-256: 6bf0fbb7d0b259c5c89b3146b4249af40a3eaa25d24f0052c5817d42d87dfb31)
+- app/Resources/Stickers/star-sparkle.png (SHA-256: a4ea98bcc7c4ea18fafd0b5139adfcac052520f7e8c1c2d9fb5868728c685531)
+- app/Resources/Stickers/party-hat.png (SHA-256: e8153e28e10d1f696da18d96818b7e231e588340aa855b3d441b83f2aa2d87a5)
+- app/Resources/Stickers/cupcake.png (SHA-256: c8c777ac53d338c08c77f2aba07d2b12c8292e449209bd4a97aae378e6d9a86c)
+- app/Resources/Stickers/confetti-burst.png (SHA-256: 9b1f1e3330382f174a12891c0b3b738aad87376685d874802324f430d6ac6866)
+- app/Resources/Stickers/flower-blossom.png (SHA-256: 95e9ab721940bf767e7b7af09c562bd0c974df3237a26b927c9a9ae19def6954)
+- app/Resources/Stickers/birthday-badge.png (SHA-256: 504eab140b1dcbef9cf40a9b53a3ec2aafb49186271ca8887339c3cae78b5afc)
+Generated deterministically via tools/generate_stickers.py.
+
+License: Dual-licensed under CC0 1.0 Universal (Public Domain Dedication) and the MIT License below.
+
+MIT License
+
+Copyright (c) 2026 IOSPS Project Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

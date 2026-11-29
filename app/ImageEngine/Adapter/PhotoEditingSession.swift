@@ -41,6 +41,18 @@ final class PhotoEditingSession {
 
     private var activeTextDraft: ActiveTextDraft?
 
+    private struct ActiveStickerDraft {
+        let previewLayerID: UUID
+        let editingLayerID: UUID?
+        let baselineLayers: [ImageLayer]
+        let baselineActiveLayerID: UUID?
+        var configuration: PhotoStickerConfiguration
+        var anchor: PhotoStickerAnchor?
+        var customCenter: CGPoint?
+    }
+
+    private var activeStickerDraft: ActiveStickerDraft?
+
     private(set) var currentProjectReference: PhotoProjectReference?
     private(set) var documentTitle: String = String(localized: "未命名照片")
     private(set) var isBusy = false
@@ -96,12 +108,23 @@ final class PhotoEditingSession {
             return PhotoTextLayerSummary(id: layer.id, content: preview)
         }
     }
-    var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers && !isEditingText }
-    var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor && !isEditingText }
-    var canAdjustColors: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.canAdjustColors && editor.cropRect == nil && !isEditingText }
-    var canStartText: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText }
-    var canSave: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.cropRect == nil && !isAdjustingColor && !isEditingText }
-    var needsDraftFlush: Bool { !isEditingText && editor.document != nil && (draftTask != nil || lastDraftRevision != editor.history.currentRevision) }
+    var isEditingSticker: Bool { activeStickerDraft != nil }
+    var isEditingExistingSticker: Bool { activeStickerDraft?.editingLayerID != nil }
+    var stickerConfiguration: PhotoStickerConfiguration { activeStickerDraft?.configuration ?? PhotoStickerConfiguration() }
+    var stickerLayers: [PhotoStickerLayerSummary] {
+        guard let layers = editor.document?.layers else { return [] }
+        return layers.reversed().compactMap { layer in
+            guard layer.liveText == nil, PhotoSticker.isStickerLayerName(layer.name) else { return nil }
+            return PhotoStickerLayerSummary(id: layer.id, name: layer.name, sticker: PhotoSticker.matching(layerName: layer.name))
+        }
+    }
+    var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers && !isEditingText && !isEditingSticker }
+    var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor && !isEditingText && !isEditingSticker }
+    var canAdjustColors: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.canAdjustColors && editor.cropRect == nil && !isEditingText && !isEditingSticker }
+    var canStartText: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker }
+    var canStartSticker: Bool { !isBusy && editor.document != nil && editor.canEditLayers && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker }
+    var canSave: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.cropRect == nil && !isAdjustingColor && !isEditingText && !isEditingSticker }
+    var needsDraftFlush: Bool { !isEditingText && !isEditingSticker && editor.document != nil && (draftTask != nil || lastDraftRevision != editor.history.currentRevision) }
 
     var exposureValue: Double {
         editor.filterEdit?.settings.exposure.exposure ?? 0
@@ -152,6 +175,7 @@ final class PhotoEditingSession {
             guard url.isFileURL else { throw ImageImportError.unsupported }
             let asset = try await ImageImporter.shared.decode(url)
             cancelTextTool()
+            cancelStickerTool()
             editor.cancelFilter()
             editor.cancelHueSaturation()
             editor.clearProject()
@@ -600,6 +624,179 @@ final class PhotoEditingSession {
         )
     }
 
+    // MARK: - Birthday Sticker Pack Tool (F-11)
+
+    func beginNewStickerLayer(_ initialSticker: PhotoSticker = .birthdayCake) {
+        guard canStartSticker, let document = editor.document else { return }
+        errorMessage = nil
+        statusMessage = nil
+        let config = PhotoStickerConfiguration(sticker: initialSticker)
+        let draft = ActiveStickerDraft(
+            previewLayerID: UUID(),
+            editingLayerID: nil,
+            baselineLayers: document.layers,
+            baselineActiveLayerID: editor.activeLayerID,
+            configuration: config,
+            anchor: .topRight,
+            customCenter: nil
+        )
+        activeStickerDraft = draft
+        refreshLiveStickerPreview()
+    }
+
+    func beginEditingStickerLayer(id: UUID) {
+        guard canStartSticker, let document = editor.document,
+              let layer = document.layers.first(where: { $0.id == id && $0.liveText == nil && PhotoSticker.isStickerLayerName($0.name) }) else { return }
+        errorMessage = nil
+        statusMessage = nil
+        let config = PhotoStickerConfiguration.from(
+            layerName: layer.name,
+            transform: layer.transform,
+            opacity: layer.opacity,
+            canvasSize: document.size
+        )
+        let draft = ActiveStickerDraft(
+            previewLayerID: layer.id,
+            editingLayerID: layer.id,
+            baselineLayers: document.layers,
+            baselineActiveLayerID: editor.activeLayerID,
+            configuration: config,
+            anchor: nil,
+            customCenter: layer.transform.center
+        )
+        activeStickerDraft = draft
+        refreshLiveStickerPreview()
+    }
+
+    func updateStickerConfiguration(_ change: (inout PhotoStickerConfiguration) -> Void) {
+        guard var draft = activeStickerDraft else { return }
+        change(&draft.configuration)
+        draft.configuration = draft.configuration.normalized
+        activeStickerDraft = draft
+        refreshLiveStickerPreview()
+    }
+
+    func placeActiveSticker(at anchor: PhotoStickerAnchor) {
+        guard var draft = activeStickerDraft else { return }
+        draft.anchor = anchor
+        draft.customCenter = nil
+        activeStickerDraft = draft
+        refreshLiveStickerPreview()
+    }
+
+    func commitStickerTool() {
+        guard let draft = activeStickerDraft, let document = editor.document else { return }
+        errorMessage = nil
+        let baselineLayers = draft.baselineLayers
+        let baselineActiveID = draft.baselineActiveLayerID
+        activeStickerDraft = nil
+
+        editor.document?.layers = baselineLayers
+        editor.activeLayerID = baselineActiveID
+
+        do {
+            let finalLayer = try buildStickerLayer(for: draft, canvasSize: document.size)
+            if let existingID = draft.editingLayerID,
+               let index = baselineLayers.firstIndex(where: { $0.id == existingID }) {
+                let previous = baselineLayers[index]
+                if previous.name == finalLayer.name
+                    && previous.transform == finalLayer.transform
+                    && abs(previous.opacity - finalLayer.opacity) < 1e-6 {
+                    return
+                }
+                editor.beginEdit("调整贴纸")
+                editor.document?.layers[index] = finalLayer
+                editor.activeLayerID = finalLayer.id
+                editor.endEdit()
+            } else {
+                editor.beginEdit("添加贴纸")
+                editor.document?.layers.append(finalLayer)
+                editor.activeLayerID = finalLayer.id
+                editor.endEdit()
+            }
+            restoredFromDraft = false
+            statusMessage = String(localized: "已应用贴纸。")
+            scheduleDraftSave()
+        } catch {
+            errorMessage = String(localized: "无法添加贴纸，请确认贴纸素材完整后重试。")
+        }
+    }
+
+    func cancelStickerTool() {
+        guard let draft = activeStickerDraft else { return }
+        activeStickerDraft = nil
+        editor.document?.layers = draft.baselineLayers
+        editor.activeLayerID = draft.baselineActiveLayerID
+    }
+
+    func deleteStickerLayer(id: UUID) {
+        guard !isBusy, !isEditingText, !isEditingSticker,
+              editor.document?.layers.contains(where: { $0.id == id && $0.liveText == nil && PhotoSticker.isStickerLayerName($0.name) }) == true else { return }
+        errorMessage = nil
+        editor.deleteLayer(id)
+        restoredFromDraft = false
+        statusMessage = String(localized: "已删除贴纸。")
+        scheduleDraftSave()
+    }
+
+    private func refreshLiveStickerPreview() {
+        guard let draft = activeStickerDraft, let document = editor.document else { return }
+        var previewLayers = draft.baselineLayers
+        do {
+            let previewLayer = try buildStickerLayer(for: draft, canvasSize: document.size)
+            if let existingID = draft.editingLayerID,
+               let index = previewLayers.firstIndex(where: { $0.id == existingID }) {
+                previewLayers[index] = previewLayer
+            } else {
+                previewLayers.append(previewLayer)
+            }
+            editor.document?.layers = previewLayers
+            editor.activeLayerID = previewLayer.id
+        } catch {
+            errorMessage = String(localized: "无法预览贴纸。")
+        }
+    }
+
+    private func buildStickerLayer(for draft: ActiveStickerDraft, canvasSize: CGSize) throws -> ImageLayer {
+        let config = draft.configuration.normalized
+        let image = try PhotoStickerCache.image(for: config.sticker)
+        let thumbnail = try PixelAdjust.thumbnail(of: image)
+        let targetSize = config.resolvedSize(for: canvasSize)
+        let origin: CGPoint
+        if let anchor = draft.anchor {
+            origin = anchor.origin(for: targetSize, in: canvasSize)
+        } else if let center = draft.customCenter {
+            origin = CGPoint(
+                x: (center.x - targetSize.width / 2.0).rounded(),
+                y: (center.y - targetSize.height / 2.0).rounded()
+            )
+        } else {
+            origin = PhotoStickerAnchor.center.origin(for: targetSize, in: canvasSize)
+        }
+        var transform = LayerTransform(origin: origin, size: targetSize)
+        transform.rotation = CGFloat(config.rotationDegrees)
+        let name = config.sticker.layerName
+        let asset = ImportedImage(image: image, thumbnail: thumbnail, name: name)
+
+        if let existingID = draft.editingLayerID,
+           var existing = draft.baselineLayers.first(where: { $0.id == existingID }) {
+            existing.name = name
+            existing.asset = asset
+            existing.transform = transform
+            existing.opacity = config.opacity
+            return existing
+        }
+
+        return ImageLayer(
+            id: draft.previewLayerID,
+            asset: asset,
+            name: name,
+            isVisible: true,
+            transform: transform,
+            opacity: config.opacity
+        )
+    }
+
     func undo() {
         guard canUndo else { return }
         errorMessage = nil
@@ -744,6 +941,7 @@ final class PhotoEditingSession {
         do {
             let snapshot = try await ProjectStore.shared.load(from: url)
             cancelTextTool()
+            cancelStickerTool()
             editor.cancelFilter()
             editor.cancelHueSaturation()
             editor.installProject(snapshot, from: url)
@@ -848,7 +1046,7 @@ final class PhotoEditingSession {
     func saveDraftNow() async -> Bool {
         draftTask?.cancel()
         draftTask = nil
-        guard !isEditingText, let snapshot = editor.projectSnapshot() else { return false }
+        guard !isEditingText, !isEditingSticker, let snapshot = editor.projectSnapshot() else { return false }
         let revision = editor.history.currentRevision
         let metadata = PhotoDraftMetadata(
             schemaVersion: PhotoDraftMetadata.currentSchemaVersion,
@@ -894,6 +1092,7 @@ final class PhotoEditingSession {
         guard let draft = await draftStore.loadLatestValid() else { return false }
         let linkedURL = draft.metadata.projectURLPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
         cancelTextTool()
+        cancelStickerTool()
         editor.cancelFilter()
         editor.cancelHueSaturation()
         if let linkedURL {
