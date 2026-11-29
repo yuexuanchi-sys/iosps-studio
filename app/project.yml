@@ -32,6 +32,9 @@ targets:
       - path: Resources/Stickers
         type: folder
         buildPhase: resources
+      - path: Resources/PrintTemplates
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: IOSPSModules
         product: DesignSystem

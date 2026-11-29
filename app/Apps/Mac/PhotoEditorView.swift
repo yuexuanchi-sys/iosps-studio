@@ -23,7 +23,7 @@ struct PhotoEditorView: View {
                 HStack(spacing: 0) {
                     PhotoCanvasView(session: session)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .allowsHitTesting(!session.isEditingBackground)
+                        .allowsHitTesting(!session.isEditingBackground && !session.isEditingPrintTemplate)
                         .accessibilityLabel("照片画布")
                         .accessibilityIdentifier("photo-editor-canvas")
                     Divider()
@@ -45,6 +45,8 @@ struct PhotoEditorView: View {
                                     paintPanel
                                 } else if session.isEditingBackground {
                                     backgroundPanel
+                                } else if session.isEditingPrintTemplate {
+                                    printTemplatePanel
                                 } else {
                                     toolPanel
                                 }
@@ -52,7 +54,7 @@ struct PhotoEditorView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
                         }
-                        if !session.isAdjustingColor && !session.isEditingText && !session.isEditingSticker && !session.isEditingBackground && !session.isCropping {
+                        if !session.isAdjustingColor && !session.isEditingText && !session.isEditingSticker && !session.isEditingBackground && !session.isEditingPrintTemplate && !session.isCropping {
                             Divider()
                             historyBar
                                 .padding(.horizontal, 12)
@@ -399,6 +401,15 @@ struct PhotoEditorView: View {
                     .disabled(!session.canStartPaint)
                     .accessibilityIdentifier("photo-editor-mosaic-tool")
                 }
+                Button {
+                    Task { await session.beginPrintTemplate() }
+                } label: {
+                    Label("海报与贺卡…", systemImage: "rectangle.on.rectangle.angled")
+                        .frame(maxWidth: .infinity)
+                }
+                .controlSize(.small)
+                .disabled(!session.canStartPrintTemplate)
+                .accessibilityIdentifier("photo-editor-print-tool")
                 if !session.textLayers.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(session.textLayers.enumerated()), id: \.element.id) { index, item in
@@ -1363,6 +1374,48 @@ struct PhotoEditorView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(!session.canApplyBackground)
                     .accessibilityIdentifier("photo-editor-background-apply")
+            }
+        }
+    }
+
+    private var printTemplatePanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("海报与贺卡")
+                .font(.subheadline.weight(.semibold))
+            LazyVGrid(columns: orientationGridColumns, spacing: 6) {
+                ForEach(session.printTemplates) { template in
+                    Button {
+                        session.selectPrintTemplate(template.id)
+                    } label: {
+                        Text(verbatim: template.title).frame(maxWidth: .infinity)
+                    }
+                    .tint(session.selectedPrintTemplateID == template.id ? .accentColor : nil)
+                    .accessibilityAddTraits(session.selectedPrintTemplateID == template.id ? .isSelected : [])
+                    .accessibilityIdentifier("photo-editor-print-choice-\(template.id)")
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("标题").font(.caption)
+                TextField("标题", text: Binding(get: { session.printHeading }, set: session.updatePrintHeading))
+                    .accessibilityIdentifier("photo-editor-print-heading")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("祝福语").font(.caption)
+                TextField("祝福语", text: Binding(get: { session.printMessage }, set: session.updatePrintMessage))
+                    .accessibilityIdentifier("photo-editor-print-message")
+            }
+            Toggle("包含生日贴纸", isOn: Binding(get: { session.printIncludesSticker }, set: session.setPrintIncludesSticker))
+                .toggleStyle(.checkbox)
+                .accessibilityIdentifier("photo-editor-print-sticker")
+            Divider()
+            HStack(spacing: 8) {
+                Button("取消", action: session.cancelPrintTemplate)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("photo-editor-print-cancel")
+                Button("应用模板", action: session.commitPrintTemplate)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!session.canApplyPrintTemplate)
+                    .accessibilityIdentifier("photo-editor-print-apply")
             }
         }
     }

@@ -3,6 +3,7 @@ import BirthdayCore
 import CoreGraphics
 import Foundation
 import Observation
+import TemplateKit
 import UniformTypeIdentifiers
 
 /// Main-actor adapter owning Compositor's photo editor session, auto-draft recovery, and substantive-save callbacks.
@@ -66,6 +67,21 @@ final class PhotoEditingSession {
     private var backgroundDraft: BackgroundDraft?
     private(set) var isAnalyzingBackground = false
     private(set) var isLoadingBackgroundPhoto = false
+
+    private struct PrintDraft {
+        let baseline: CanvasDocument
+        let activeLayerID: UUID?
+        let viewport: CanvasViewport
+        let source: CGImage
+        let templates: [BirthdayPrintTemplate]
+        var template: BirthdayPrintTemplate
+        var heading: String
+        var message: String
+        var includesSticker = true
+        var photoID: UUID?
+    }
+
+    private var printDraft: PrintDraft?
     private(set) var isPainting = false
     private(set) var paintConfiguration = PhotoPaintConfiguration()
 
@@ -87,8 +103,8 @@ final class PhotoEditingSession {
     var pixelWidth: Int { editor.document?.width ?? 0 }
     var pixelHeight: Int { editor.document?.height ?? 0 }
     var zoomPercentage: Int { Int((Double(editor.viewport.zoom) * 100).rounded()) }
-    var canUndo: Bool { !isBusy && !isEditingBackground && editor.canUndo }
-    var canRedo: Bool { !isBusy && !isEditingBackground && editor.canRedo }
+    var canUndo: Bool { !isBusy && !isEditingBackground && !isEditingPrintTemplate && editor.canUndo }
+    var canRedo: Bool { !isBusy && !isEditingBackground && !isEditingPrintTemplate && editor.canRedo }
     var undoCount: Int { editor.history.undoCount }
     var redoCount: Int { editor.history.redoCount }
     var paintRevision: UUID? { isPainting ? editor.history.currentRevision : nil }
@@ -144,7 +160,15 @@ final class PhotoEditingSession {
     var canApplyBackground: Bool { !isBusy && backgroundDraft?.mask != nil && !isLoadingBackgroundPhoto }
     var canStartBackground: Bool { canStartPaint && !isAnalyzingBackground }
     var canStartBeauty: Bool { canStartPaint }
-    private var hasLayerPreview: Bool { isEditingText || isEditingSticker || isEditingBackground }
+    var isEditingPrintTemplate: Bool { printDraft != nil }
+    var canStartPrintTemplate: Bool { canStartPaint }
+    var canApplyPrintTemplate: Bool { !isBusy && printDraft?.photoID != nil }
+    var printTemplates: [BirthdayPrintTemplate] { printDraft?.templates ?? [] }
+    var selectedPrintTemplateID: String? { printDraft?.template.id }
+    var printHeading: String { printDraft?.heading ?? "" }
+    var printMessage: String { printDraft?.message ?? "" }
+    var printIncludesSticker: Bool { printDraft?.includesSticker ?? false }
+    private var hasLayerPreview: Bool { isEditingText || isEditingSticker || isEditingBackground || isEditingPrintTemplate }
     var canEdit: Bool { !isBusy && editor.document != nil && editor.canEditLayers && !hasLayerPreview && !isPainting }
     var canCrop: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && !isAdjustingColor && !hasLayerPreview && !isPainting }
     var canAdjustColors: Bool { !isBusy && editor.document != nil && editor.canStartProjectOperation && editor.canAdjustColors && editor.cropRect == nil && !hasLayerPreview && !isPainting }
@@ -202,6 +226,7 @@ final class PhotoEditingSession {
         do {
             guard url.isFileURL else { throw ImageImportError.unsupported }
             let asset = try await ImageImporter.shared.decode(url)
+            cancelPrintTemplate()
             cancelBackgroundTool()
             finishPaintTool()
             cancelTextTool()
@@ -647,7 +672,10 @@ final class PhotoEditingSession {
     }
 
     private func buildTextLayer(for draft: ActiveTextDraft, canvasSize: CGSize) throws -> ImageLayer {
-        let style = draft.configuration.makeLayerTextStyle()
+        var style = draft.configuration.makeLayerTextStyle()
+        if let editingID = draft.editingLayerID {
+            style.boxSize = draft.baselineLayers.first(where: { $0.id == editingID })?.liveText?.style.boxSize
+        }
         let image = try EditorSession.textImage(style)
         let thumbnail = try PixelAdjust.thumbnail(of: image)
         let imageSize = CGSize(width: image.width, height: image.height)
@@ -1102,6 +1130,96 @@ final class PhotoEditingSession {
         editor.document?.layers = layers
     }
 
+    // MARK: - Birthday Print Templates
+
+    func beginPrintTemplate() async {
+        guard canStartPrintTemplate, let baseline = editor.document, let snapshot = editor.projectSnapshot() else { return }
+        let activeLayerID = editor.activeLayerID
+        let viewport = editor.viewport
+        isBusy = true
+        defer { isBusy = false }
+        errorMessage = nil
+        statusMessage = String(localized: "正在准备模板预览。")
+        defer { statusMessage = nil }
+        do {
+            let templates = try PhotoPrintTemplate.load()
+            guard let first = templates.first else { throw ProjectError.invalid }
+            let source = try await ImageExporter.shared.render(snapshot).image
+            printDraft = PrintDraft(baseline: baseline, activeLayerID: activeLayerID, viewport: viewport,
+                                    source: source, templates: templates, template: first,
+                                    heading: String(localized: "生日快乐"), message: String(localized: "愿每一天都值得珍藏"))
+            editor.selectTool(.hand)
+            refreshPrintPreview()
+        } catch {
+            errorMessage = String(localized: "无法准备生日模板。请重新打开照片后重试。")
+        }
+    }
+
+    func selectPrintTemplate(_ id: String) {
+        guard let template = printDraft?.templates.first(where: { $0.id == id }), id != selectedPrintTemplateID else { return }
+        printDraft?.template = template
+        refreshPrintPreview()
+    }
+
+    func updatePrintHeading(_ heading: String) {
+        printDraft?.heading = String(heading.prefix(28))
+        refreshPrintPreview()
+    }
+
+    func updatePrintMessage(_ message: String) {
+        printDraft?.message = String(message.prefix(60))
+        refreshPrintPreview()
+    }
+
+    func setPrintIncludesSticker(_ includesSticker: Bool) {
+        printDraft?.includesSticker = includesSticker
+        refreshPrintPreview()
+    }
+
+    func cancelPrintTemplate() {
+        guard let draft = printDraft else { return }
+        restorePrintBaseline(draft)
+        errorMessage = nil
+        scheduleDraftSave()
+    }
+
+    func commitPrintTemplate() {
+        guard canApplyPrintTemplate, let draft = printDraft, let preview = editor.document else { return }
+        restorePrintBaseline(draft)
+        editor.beginEdit("Apply Birthday Template")
+        editor.document = preview
+        editor.activeLayerID = draft.photoID
+        editor.endEdit()
+        editor.fit()
+        restoredFromDraft = false
+        statusMessage = String(localized: "已应用生日模板。")
+        scheduleDraftSave()
+    }
+
+    private func restorePrintBaseline(_ draft: PrintDraft) {
+        printDraft = nil
+        editor.document = draft.baseline
+        editor.activeLayerID = draft.activeLayerID
+        editor.viewport = draft.viewport
+    }
+
+    private func refreshPrintPreview() {
+        guard let draft = printDraft else { return }
+        do {
+            let preview = try PhotoPrintTemplate.assemble(draft.template, source: draft.source, documentID: draft.baseline.id,
+                                                           heading: draft.heading, message: draft.message, includesSticker: draft.includesSticker)
+            let changedSize = editor.document?.size != preview.document.size
+            editor.document = preview.document
+            editor.activeLayerID = preview.photoID
+            printDraft?.photoID = preview.photoID
+            if changedSize { editor.fit() }
+            errorMessage = nil
+        } catch {
+            printDraft?.photoID = nil
+            errorMessage = String(localized: "无法预览生日模板。请更换模板后重试。")
+        }
+    }
+
     // MARK: - Project Save / Reopen & Standalone Export
 
     /// Atomically saves the photo project. Notifies `onSubstantiveProjectSaved` only on substantive changes.
@@ -1210,6 +1328,7 @@ final class PhotoEditingSession {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let snapshot = try await ProjectStore.shared.load(from: url)
+            cancelPrintTemplate()
             cancelBackgroundTool()
             finishPaintTool()
             cancelTextTool()
@@ -1342,6 +1461,7 @@ final class PhotoEditingSession {
 
     /// Flushes any pending auto-draft before app termination.
     func flushDraftBeforeQuit() async {
+        cancelPrintTemplate()
         cancelBackgroundTool()
         guard needsDraftFlush else { return }
         _ = await saveDraftNow()
@@ -1364,6 +1484,7 @@ final class PhotoEditingSession {
         defer { isBusy = false }
         guard let draft = await draftStore.loadLatestValid() else { return false }
         let linkedURL = draft.metadata.projectURLPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        cancelPrintTemplate()
         cancelBackgroundTool()
         finishPaintTool()
         cancelTextTool()

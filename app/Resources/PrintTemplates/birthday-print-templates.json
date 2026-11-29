@@ -1,0 +1,54 @@
+[
+  {
+    "id": "candle-poster",
+    "title": "烛光海报",
+    "kind": "poster",
+    "paperRGB": 16773858,
+    "inkRGB": 5328418,
+    "accentRGB": 14988392,
+    "photo": { "x": 0.10, "y": 0.23, "width": 0.80, "height": 0.57 },
+    "heading": { "x": 0.09, "y": 0.07, "width": 0.70, "height": 0.12 },
+    "message": { "x": 0.13, "y": 0.84, "width": 0.74, "height": 0.10 },
+    "sticker": { "x": 0.79, "y": 0.055, "width": 0.13, "height": 0.13 },
+    "stickerID": "birthday-cake"
+  },
+  {
+    "id": "confetti-poster",
+    "title": "派对海报",
+    "kind": "poster",
+    "paperRGB": 16772841,
+    "inkRGB": 6308914,
+    "accentRGB": 14716901,
+    "photo": { "x": 0.08, "y": 0.075, "width": 0.84, "height": 0.60 },
+    "heading": { "x": 0.08, "y": 0.715, "width": 0.69, "height": 0.12 },
+    "message": { "x": 0.09, "y": 0.855, "width": 0.82, "height": 0.095 },
+    "sticker": { "x": 0.78, "y": 0.69, "width": 0.15, "height": 0.145 },
+    "stickerID": "confetti-burst"
+  },
+  {
+    "id": "keepsake-card",
+    "title": "纸相册贺卡",
+    "kind": "card",
+    "paperRGB": 16117982,
+    "inkRGB": 4013350,
+    "accentRGB": 10661571,
+    "photo": { "x": 0.06, "y": 0.09, "width": 0.47, "height": 0.82 },
+    "heading": { "x": 0.57, "y": 0.31, "width": 0.37, "height": 0.14 },
+    "message": { "x": 0.59, "y": 0.52, "width": 0.33, "height": 0.22 },
+    "sticker": { "x": 0.78, "y": 0.09, "width": 0.13, "height": 0.18 },
+    "stickerID": "warm-heart"
+  },
+  {
+    "id": "starlight-card",
+    "title": "星光贺卡",
+    "kind": "card",
+    "paperRGB": 1712686,
+    "inkRGB": 16773078,
+    "accentRGB": 13151346,
+    "photo": { "x": 0.48, "y": 0.09, "width": 0.46, "height": 0.82 },
+    "heading": { "x": 0.06, "y": 0.31, "width": 0.36, "height": 0.14 },
+    "message": { "x": 0.075, "y": 0.52, "width": 0.33, "height": 0.22 },
+    "sticker": { "x": 0.075, "y": 0.09, "width": 0.13, "height": 0.18 },
+    "stickerID": "star-sparkle"
+  }
+]
