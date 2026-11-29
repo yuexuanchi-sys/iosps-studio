@@ -39,6 +39,8 @@ final class PhotoBeautyUITests: XCTestCase {
         tool.click()
         let smooth = app.sliders["photo-editor-beauty-smooth"]
         XCTAssertTrue(smooth.waitForExistence(timeout: 35), app.debugDescription)
+        XCTAssertFalse(app.buttons["photo-editor-apply-adjustment"].exists)
+        XCTAssertFalse(app.buttons["photo-editor-cancel-adjustment"].exists)
         smooth.adjust(toNormalizedSliderPosition: 0.7)
         let brighten = app.sliders["photo-editor-beauty-brighten"]
         brighten.adjust(toNormalizedSliderPosition: 0.8)

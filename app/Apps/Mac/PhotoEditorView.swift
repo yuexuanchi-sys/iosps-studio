@@ -33,7 +33,9 @@ struct PhotoEditorView: View {
                                 Text("修图工具")
                                     .font(.headline)
                                     .accessibilityAddTraits(.isHeader)
-                                if session.isAdjustingColor {
+                                if session.isAdjustingBeauty {
+                                    beautyPanel
+                                } else if session.isAdjustingColor {
                                     adjustmentPanel
                                 } else if session.isEditingText {
                                     textPanel
@@ -489,9 +491,7 @@ struct PhotoEditorView: View {
 
     private var adjustmentPanel: some View {
         VStack(alignment: .leading, spacing: 7) {
-            if session.isAdjustingBeauty {
-                beautyPanel
-            } else if session.isAdjustingBasic {
+            if session.isAdjustingBasic {
                 HStack(spacing: 6) {
                     Toggle("对比原图", isOn: Binding(
                         get: { session.isComparingOriginal },
