@@ -2,7 +2,7 @@
 id: T-0410
 title: 从修图入口恢复 Compositor 编辑工作区
 milestone: M4
-status: in-progress
+status: done
 priority: P0
 modules: ImageEngine, AppMac
 features: F-31
@@ -24,9 +24,9 @@ updated: 2026-11-30
 
 ## 验收标准
 
-- [ ] AC1　从产品「修图」导入两个合成图像为独立文档，原生标签、`LayersPanel` 与 `EditorCanvas` 可见。切标签后图层／画布同步，执行一次旋转并通过上游历史撤销，另一文档像素与历史保持。（L2/L3）
-- [ ] AC2　进入生日页再返回修图时恢复同一个文档及焦点。常规菜单命令只落到活跃编辑会话。生日页、回忆、短片、剪辑和旧修图已有回归继续通过。（L2/L3）
-- [ ] AC3　`python tools/check_repo.py`、`git diff --check` 通过。任务分支 macOS CI 全绿，在适中及窄窗口保存浅深色原生截图，独立验视图层入口、文档标签、画布和导航。解包签名 Release 实启并核对提交、Mach-O SHA 与最低系统。（L0/L2/L3）
+- [x] AC1　从产品「修图」导入两个合成图像为独立文档，原生标签、`LayersPanel` 与 `EditorCanvas` 可见。切标签后图层／画布同步，执行一次旋转并通过上游历史撤销，另一文档像素与历史保持。（L2/L3）
+- [x] AC2　进入生日页再返回修图时恢复同一个文档及焦点。常规菜单命令只落到活跃编辑会话。生日页、回忆、短片、剪辑和旧修图已有回归继续通过。（L2/L3）
+- [x] AC3　`python tools/check_repo.py`、`git diff --check` 通过。任务分支 macOS CI 全绿，在适中及窄窗口保存浅深色原生截图，独立验视图层入口、文档标签、画布和导航。解包签名 Release 实启并核对提交、Mach-O SHA 与最低系统。（L0/L2/L3）
 
 ## 实施要点
 
@@ -54,3 +54,10 @@ updated: 2026-11-30
 - 2026-11-30　回读负向候选 [run 46386272484](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46386272484)。原生用例从正常修图入口运行，在缺少派生工作区导入控件处按预期失败，其余 20 项 UI 通过。
 - 2026-11-30　[run 46387486718](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46387486718) 进入派生工作区并完成实际 Finder 导入。SwiftPM、Release 和 44 项宿主检查通过，两项新 UI 失败，其余 20 项 UI 通过。失败附件证实尺寸暴露为 AX `value`，外层标签组覆盖了文档按钮的 AX 名称。深色重启时主窗未恢复，既有用例通过正常的 ⌘N 重建窗口。按证据补齐独立标签语义、尺寸读法及窗口入口。日志和失败附件在 `artifacts/compositor-workspace/46387486718/`。
 - 2026-11-30　CI 手动参数 `workspace_preflight=true` 用于定向诊断三个新增宿主和 UI 用例。完整验收仍用默认分支运行，包括全量回归、两张实际尺寸截图和签名包实启。
+- 2026-11-30　修正候选 `a604f309f43b80003b85e8b3b1bada7eec3031df` 已推送，[run 46454637374](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46454637374) 已核对 SHA 及排队状态。
+- 2026-11-30　修正 SHA 的 [run 46454637374](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46454637374) 定向通过三个用例。宿主检查两文档独立像素和历史，原生用例验证真实导入、菜单旋转、生日页往返与快捷键，以及深色窗缩至宽度不超过 800pt 后的标签与图层。日志保存在 `artifacts/compositor-workspace/46454637374/ci.log`。
+- 2026-11-30　同 SHA `a604f309f43b80003b85e8b3b1bada7eec3031df` 的 [run 46457269255](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255) 已运行，采用默认完整验收路径。待核实全量回归、两种窗口截图与签名 ZIP。
+- 2026-11-30　AC1：[run 46457269255](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255) 对 `a604f309f43b80003b85e8b3b1bada7eec3031df` 通过宿主 `testProjectsKeepTheirOwnLayerPixelsAndHistoryAcrossTabs`，以及正常修图入口、Finder 导入两张合成图、选择对应标签和图层、菜单旋转及撤销的原生用例。另一文档工程 ID、PNG 和历史独立，源文件字节一致。
+- 2026-11-30　AC2：同 run 的 `testActiveProjectAndKeyboardRoutingThroughProductNavigation` 验证生日页时旋转菜单禁用，返回恢复同一标签，立即通过键盘进入裁剪，⌘Z 作用于旋转过的活跃文档。原有生日、回忆、短片、剪辑及旧修图回归继续通过。共 73 SwiftPM、44 宿主、22 UI，139 项零失败零跳过。
+- 2026-11-30　AC3：已打开 `artifacts/compositor-workspace/46457269255/compositor-workspace/` 的浅色 `light/810CBAF8-CA0A-474A-B94E-23C28C4095FC.png`（960×640）和深色 `dark/E581958D-BD15-41F8-A013-EA80DBF2D893.png`（760×640）。两个标签、App 导航、当前画布、图层和焦点轮廓都可见。窄窗下横向变换栏只显示部分字段，滚动可继续查看，发现性和布局交由 T-0421 复验。
+- 2026-11-30　ZIP SHA-256 `021b6ce10915a89a6254c506d29a60b1008d71fe71a890f622c370e4db73a3f5`。独立验证 arm64／macOS 26.0、ad-hoc 签名代码页 1,702 个、资源封印 50 个、空权限，实际启动路径含 `--compositor-workspace` 且 Mach-O SHA-256 `55edce69695028780552d769f3284fb73f3b9216d945a6ea6b6eda6df9c84bc2` 与 ZIP 一致。本地 `git diff --check`、仓库自检及 CI YAML/Bash 检查通过。产物、`ci.log` 和 `windows-readback.txt` 在同 run 目录，自查通过。

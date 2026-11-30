@@ -5,6 +5,27 @@
 
 ---
 
+## 2026-11-30 · T-0410 派生工作区独立验收通过
+
+- **已核实**　[T-0410](../tasks/T-0410-compositor-workspace.md) 的 `a604f309f43b80003b85e8b3b1bada7eec3031df` 在 [run 46457269255](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255) 通过 139 项。已打开 960×640 浅色和 760×640 深色窗口，回读 ZIP 签名与带实验参数实启的 Mach-O。证据位于 `artifacts/compositor-workspace/46457269255/`。窄窗变换栏的横向参数发现性交由 T-0421。
+- **接续**　[T-0411](../tasks/T-0411-compositor-project-compatibility.md) 从已验收累计候选开始，把同一文档保存、草稿和回忆串接，用 T-0409 两组工程副本做结构及像素对照。
+
+---
+
+## 2026-11-30 · T-0410 三项定向用例通过，完整验收运行中
+
+- **已核实**　候选 `a604f309f43b80003b85e8b3b1bada7eec3031df` 的 [run 46454637374](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46454637374) 中一个宿主和两个原生 UI 用例通过。日志在 `artifacts/compositor-workspace/46454637374/ci.log`。
+- **当前唯一切片**　[T-0410](../tasks/T-0410-compositor-workspace.md) 从同一 SHA 派发 [run 46457269255](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255)，继续检查完整回归、浅色和窄窗深色截图、签名 ZIP 及实启命令。若成功则验视证据并领取 T-0411。
+
+---
+
+## 2026-11-30 · T-0410 无障碍和测试入口修复待复测
+
+- **已核实**　负向 run 46386272484 在缺少新入口处按预期失败。实现 run 46387486718 通过 SwiftPM、Release 构建、44 项宿主和原有 20 项 UI。新测试中，导入尺寸已出现在 AX value，单标签名被上层组覆盖，另有深色启动时缺主窗口。日志及失败附件位于 `artifacts/compositor-workspace/46387486718/`。
+- **当前候选**　`a604f309f43b80003b85e8b3b1bada7eec3031df`，[run 46454637374](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46454637374) 只复测三个新增宿主、UI 用例。通过后跑默认完整 CI，仍需独立验视两张实际原生截图及签名 Release 实启。下一张卡 [T-0411](../tasks/T-0411-compositor-project-compatibility.md) 等待本片验收。
+
+---
+
 ## 2026-11-30 · T-0410 派生工作区候选进入完整回归
 
 - **当前唯一切片**　[T-0410](../tasks/T-0410-compositor-workspace.md) 的隔离分支和工作树 `codex/t-0410-compositor-workspace`／`artifacts/worktrees/t-0410-compositor-workspace`。候选 `714e88833509bd506f0ab389643fec57802224f3` 已推送。实验启动参数 `--compositor-workspace` 从正常修图入口接入派生画布和图层、项目标签及活跃命令。

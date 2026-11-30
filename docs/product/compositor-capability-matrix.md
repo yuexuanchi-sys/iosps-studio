@@ -4,13 +4,13 @@
 
 源码列以固定上游 `Compositor/` 为起点。相同相对路径可在原型 `app/Prototype/Editor/`、产品 `app/ImageEngine/Compositor/` 定位。对照以两棵固定 Git 树为准。除独立标注的历史路径，状态均为待测、待接或待核权。待接表示正常修图入口未开放，部分设置控件或引擎已可复用。历史通过只覆盖列明的用例，恢复版仍逐行复验。各行默认使用包内 Swift／AppKit／Core Image／Metal 公共实现，Vision、ICC、RAW、模型及发行依赖另标。验收按 [T-0409](../../tasks/T-0409-compositor-upstream-inventory.md) 和 [恢复计划](../workflow/compositor-restoration-plan.md) 的层级执行。
 
-上游的入口链为 `CompositorApp` 和 `CompositorApplicationDelegate` → `ProjectTabs.ProjectWorkspaceView` → `ContentView`、菜单与 `ProjectController` → 活跃 `EditorSession` → `ProjectStore` 或 `ImageExporter`。原型保留上述主体和中文礼物入口。产品从 `IOSPSApp` 的 `photo-editor-entry` 进入 `PhotoEditorView`，经 `PhotoEditingSession` 委托现有引擎。T-0410 恢复入口，T-0411 仍由同一文档权威接入草稿和回忆，T-0430 对照两条路径后切换默认入口。未在产品工作区生效的功能沿表逐项接回。
+上游的入口链为 `CompositorApp` 和 `CompositorApplicationDelegate` → `ProjectTabs.ProjectWorkspaceView` → `ContentView`、菜单与 `ProjectController` → 活跃 `EditorSession` → `ProjectStore` 或 `ImageExporter`。原型保留上述主体和中文礼物入口。产品从 `IOSPSApp` 的 `photo-editor-entry` 进入 `PhotoEditorView`，经 `PhotoEditingSession` 委托现有引擎。T-0410 已验收实验参数入口、双标签与活跃会话，T-0411 继续由同一文档权威接入草稿和回忆，T-0430 对照两条路径后切换默认入口。未在产品工作区生效的功能沿表逐项接回。
 
 ## 工作区、文件命令与导航
 
 | ID | 正常入口与操作 | 固定源码 | 原型／产品基线 | 责任卡 | 实测方法 |
 |---|---|---|---|---|---|
-| W-01 | 启动修图、主画布／工作区、工具条、图层面板 | CompositorApp.swift, UI/ProjectTabs.swift, ContentView.swift | 原型画布历史通过；产品简化修图已验收 | T-0410 | 签名 App 从修图选两张图，确认各文档画布、标签、工具和图层可见；切生日再返回仍编辑同一文档 |
+| W-01 | 启动修图、主画布／工作区、工具条、图层面板 | CompositorApp.swift, UI/ProjectTabs.swift, ContentView.swift | 原型画布历史通过；产品派生入口与双标签已验收 | T-0410 | 签名 App 从修图选两张图，确认各文档画布、标签、工具和图层可见；切生日再返回仍编辑同一文档 |
 | W-02 | 标签新建／切换／关闭、可排序、溢出切换、关闭有未保存内容 | UI/ProjectTabs.swift, UI/ProjectTabLayout.swift, Document/ProjectWorkspace.swift | 原型待测；产品待接 | T-0412 | 多标签选中、拖动、关闭时验证修改提醒、取消和切回文档状态 |
 | W-03 | Finder Open With／Dock 拖入、窗口恢复 | IO/CompositorApplicationDelegate.swift, UI/ProjectWindowBridge.swift | 原型待测；产品编辑入口只验过 App 内选择 | T-0410 | App 未启动及已有窗口时双击合成 .comp 或拖图，核对打开事件的活跃标签 |
 | W-04 | New Canvas，尺寸、分辨率、背景和撤进导入 | UI/NewCanvasSheet.swift, IO/ProjectController.swift | 原型待测；产品待接 | T-0410 | 新建透明／实色画布，测试非法尺寸、取消和后续图层导入 |
@@ -26,7 +26,7 @@
 | W-14 | Rulers、拖参考线、显示／锁定／清除 Guides | UI/CanvasRulers.swift, Document/Guides.swift | 原型待测；产品待接 | T-0412 | 从水平及垂直尺各拖参考线，锁定后尝试移动，保存重开检查清除和保留 |
 | W-15 | Grid、Grid Settings 的间距／细分与显示 | UI/GridSettingsSheet.swift, Rendering/CanvasLinesOverlay.swift | 原型待测；产品待接 | T-0412 | 快照核对间距和 subdivisions，取消面板后读回值 |
 | W-16 | Snap 总开关及 Guides／Grid／Layers／Document Bounds | CompositorApp.swift, Document/Guides.swift, Document/LayerTransform.swift | 原型待测；产品待接 | T-0412 | 分别单独打开四种目标，拖跨吸附阈值并检查位置；总关闭后按自由位置提交 |
-| W-17 | 拖数值标签 scrub、方向键步进、工具条窄高变化 | UI/NumericScrub.swift, UI/AppSlider.swift, UI/ToolRail.swift | 原型待测；产品有独立常用滑杆 | T-0421 | 在浅深色 960×640 及更矮窗口双栏／滚动，键盘和鼠标调同值并检查精确读数 |
+| W-17 | 拖数值标签 scrub、方向键步进、工具条窄高变化 | UI/NumericScrub.swift, UI/AppSlider.swift, UI/ToolRail.swift | 原型待测；产品有独立常用滑杆 | T-0421 | 在浅深色 960×640、760×640 和更矮窗口检查工具条双栏、变换参数横向可达性，键盘和鼠标调同值并检查精确读数 |
 | W-18 | Hide Compositor、Hide Others、Show All 和系统关闭窗口 | CompositorApp.swift, UI/ProjectWindowBridge.swift | 原型待测；产品系统菜单已保留 | T-0412 | 带工作区与礼物页面打开其他窗口，隐藏和恢复后活动文档仍正确 |
 | W-19 | Cut／Copy／Paste 按文本、选区、整个图层／文件夹分流 | CompositorApp.swift, Document/SelectionClipboard.swift, UI/NativeLayerList.swift | 原型待测；产品待接 | T-0412 | 文字、选区、图层三个目标逐个复制；跨标签粘贴、拖层、Option 拖复制保留组结构 |
 | W-20 | 选区与图层上下文中的 Copy Merged | CompositorApp.swift, Document/SelectionClipboard.swift | 原型待测；产品待接 | T-0420 | 粘贴到空画布，用 PNG 对照选区范围、透明与全画布结果 |

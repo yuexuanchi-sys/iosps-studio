@@ -88,6 +88,7 @@
 - **依赖**：所有下层模块。
 - **素材入口**：AppMac 的共享素材页把系统文件选择和 Finder 文件 URL 交给同一 `MediaLibrary`。本次会话的逐项结果在页面切换后保留，磁盘副本使用应用支持目录与既有 UUID 格式。
 - **回忆入口**：T-0302 从主工具栏 `memories-entry` 进入本地回忆时间线（`PhotoMemorySession` + `PhotoMemoryTimelineView`），订阅 `PhotoEditingSession.onSubstantiveProjectSaved` 串行发布已保存作品；提供空态「去修图」、按日分组倒序卡片、键盘聚焦与位置保持、详情上下张/`Esc` 返回、点击「继续编辑」重开原 `.comp` 工程以及「做短片」将已保存版本交接至 `PhotoMovieSession`。
+- **派生工作区入口**：T-0410 的 `--compositor-workspace` 候选从同一修图导航接入 `ProjectWorkspaceView` 和上游画布。每个产品窗口有自己的 `ProjectWorkspace`，菜单由活跃场景绑定。两文档状态隔离、跨页面焦点和签名实启已验收，旧工程与保存事件接线见 T-0411。
 - **贴纸入口**：T-0406 在修图侧栏「文字与装饰」提供 12 枚随包贴纸，`PhotoEditingSession` 管理预览、单步应用和二次编辑。原生浅色面板与深色恢复截图、贴纸哈希和签名包见 [T-0406 验收记录](../../tasks/T-0406-photo-stickers.md)。
 - **剪辑入口**：T-0602 任务候选从窗口工具栏进入剪辑，素材选择复用 `MediaLibrary`，本机工程由 `FileDraftStore` 写入用户选定的位置，保存帧区间和素材标识，保留旧工程读取。
 - **短片入口**：T-0505／T-0506 从主窗口工具栏 `photo-movie-entry` 进入回忆短片页，`PhotoMovieSession` 加载 8 套内置模板与随包原创 M4A 配乐（支持模板默认配乐、自定义音频覆盖、静音及自定义片头祝福），复用 `MediaLibrary` 与 `PhotoMovieRenderer`，通过 AppKit `AVPlayerView` 原地预览并支持后台进度导出、取消、坏音频与只读失败恢复；离开页面自动暂停且保留会话状态。
