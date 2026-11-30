@@ -2,14 +2,14 @@
 id: T-0410
 title: 从修图入口恢复 Compositor 编辑工作区
 milestone: M4
-status: ready
+status: in-progress
 priority: P0
 modules: ImageEngine, AppMac
 features: F-31
 depends: T-0409
 verify: L0,L2,L3
 owner: AI
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # T-0410 · 从修图入口恢复 Compositor 编辑工作区
@@ -34,6 +34,17 @@ updated: 2026-11-29
 2. 在 `app/Apps/Mac/IOSPSApp.swift` 用任务候选启动参数接通同一修图入口，每个进程选择一套工作区。对照 `app/ImageEngine/Compositor/Document/ProjectWorkspace.swift`、`IO/ProjectController.swift` 和现有适配层，识别文档的唯一会话持有者。以两个测试文档检查导航切换、关闭和命令路由。T-0430 完成测试迁移后统一切换默认入口并清理启动参数。
 3. 在 `app/Tests/AppMacUITests/` 添加或迁移原生入口、标签、焦点及场景导航用例。用 `.github/workflows/ci.yml` 记录本切片截图。把完整工具的恢复和旧工程数据验收分别交给后续对应切片。
 
+### 交付物与检查
+
+| 验收项 | 交付和证据 |
+|---|---|
+| AC1 | 从原型迁入工作区外观、标签条和窗口桥。AppMac UI 从真实修图入口经 Finder 分别导入两张合成图，按图层名和画布尺寸核对两标签，在图像菜单旋转，再通过原有历史撤销 |
+| AC2 | 将菜单路由绑定到当前场景的活跃工作区，离开修图时菜单禁用。原生 UI 跨生日页往返后直接用画布键切工具，检查历史归属；完整 CI 保留原应用回归 |
+| AC3 | 在同一个签名 ZIP 的迁移启动路径验证启动哈希。下载任务候选的浅、深色原生窗口截图，实际窗口尺寸检查标签、画布、图层及导航，回读全量 CI 和本地自检 |
+
+假设：采用进程参数 `--compositor-workspace` 进入派生编辑器，隔离验证数据。此切片优先恢复可视工作区及当前文档的最小命令入口，旧工程持久化语义由 T-0411 复验，完整菜单和重绑由 T-0412 收口。
+
 ## 进度日志
 
 - 2026-11-29　创建任务卡，待 T-0409 锁定基线后执行。
+- 2026-11-30　从已推送 T-0409 累计提交 `191f938f40d133b3b5fd0b1f87988a9b71d34079` 建立 `artifacts/worktrees/t-0410-compositor-workspace`。复用现有 `ProjectWorkspace`、`EditorSession` 及 `ProjectController`。先在 `CompositorWorkspaceUITests` 写正常入口和多标签命令路由的回归用例。

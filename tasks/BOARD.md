@@ -69,7 +69,7 @@ T-0409–T-0430 的 ID 均可点击打开对应卡片。T-0412–T-0430 已预�
 | [T-0407](T-0407-photo-doodle-mosaic.md) | 涂鸦 + 马赛克 | done | P0 | ImageEngine, AppMac | T-0401 | F-12 |
 | [T-0408](T-0408-photo-export-and-share.md) | 原图分辨率导出 + 保存 / 分享 | done | P0 | ImageEngine, MediaIO, AppMac | T-0401 | F-13 |
 | [T-0409](T-0409-compositor-upstream-inventory.md) | 固定 Compositor 上游能力与迁移基线 | done | P0 | ImageEngine, AppMac, docs | T-0008, T-0401 | F-31, F-33 |
-| [T-0410](T-0410-compositor-workspace.md) | 从修图入口恢复 Compositor 编辑工作区 | ready | P0 | ImageEngine, AppMac | T-0409 | F-31 |
+| [T-0410](T-0410-compositor-workspace.md) | 从修图入口恢复 Compositor 编辑工作区 | in-progress | P0 | ImageEngine, AppMac | T-0409 | F-31 |
 | [T-0411](T-0411-compositor-project-compatibility.md) | 保留旧修图工程、草稿和回忆连接 | ready | P0 | ImageEngine, AppMac, MediaIO, BirthdayCore | T-0410, T-0302 | F-02, F-14, F-31 |
 | [T-0412](../docs/workflow/compositor-task-drafts/T-0412-compositor-commands-workspace.md) | 菜单、命令、快捷键、标签与工作区 | backlog | P0 | ImageEngine, AppMac | T-0411 | F-31 |
 | [T-0413](../docs/workflow/compositor-task-drafts/T-0413-compositor-layers-transforms.md) | 图层管理、非破坏变换与裁剪 | backlog | P0 | ImageEngine, AppMac | T-0412, T-0402 | F-07, F-31 |
