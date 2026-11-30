@@ -1,0 +1,104 @@
+name: Compositor migration baselines
+
+on:
+  push:
+    branches: [codex/t-0409-compositor-upstream-inventory]
+    paths:
+      - '.github/workflows/compositor-baselines.yml'
+      - 'tools/compositor-baseline/**'
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sample: prototype
+            ref: ec71c69046538bb14abf7366286b2b3eba1b5b95
+            spec: compositor-prototype.yml
+            project: IOSPSCompositorPrototype
+            scheme: CompositorPrototype
+            target: CompositorPrototypeTests
+            directory: Prototype/Tests
+            condition: MIGRATION_BASELINE_PROTOTYPE
+          - sample: iosps
+            ref: 61f36281e449691984189e52cfb186a225e8a771
+            spec: project.yml
+            project: IOSPS
+            scheme: AppMac
+            target: AppMacTests
+            directory: Tests/AppMacTests
+            condition: MIGRATION_BASELINE_PRODUCT
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ matrix.ref }}
+          path: baseline
+          persist-credentials: false
+      - name: Verify baseline and install pinned XcodeGen
+        env:
+          BASELINE_SHA: ${{ matrix.ref }}
+          SAMPLE: ${{ matrix.sample }}
+          XCODEGEN_VERSION: "2.48.0"
+          XCODEGEN_SHA256: "620c9f0dc10849f94728ab5df52d225ebab8187439dd6fee1925e59e80dff892"
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcodebuild -version
+          test "$(git -C baseline rev-parse HEAD)" = "$BASELINE_SHA"
+          test -z "$(git -C baseline status --porcelain)"
+          if [[ "$SAMPLE" == iosps ]]; then
+            printf '%s  %s\n' bb9610abeb8250874b6f587bdf03302241e3f760169d9184a0a2e6109f46911e \
+              baseline/app/Tests/PhotoBackgroundFixtures/chelsea.png | shasum -a 256 -c -
+          fi
+          tool="$RUNNER_TEMP/iosps-xcodegen"
+          mkdir -p "$tool"
+          curl --fail --silent --show-error --location --retry 3 --output "$tool/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          printf '%s  %s\n' "$XCODEGEN_SHA256" "$tool/xcodegen.zip" | shasum -a 256 -c -
+          ditto -x -k "$tool/xcodegen.zip" "$tool"
+          executable="$(find "$tool" -type f -name xcodegen -print -quit)"
+          test -x "$executable"
+          dirname "$executable" >> "$GITHUB_PATH"
+      - name: Generate fixture through original editor save and export
+        working-directory: baseline/app
+        env:
+          SPEC: ${{ matrix.spec }}
+          PROJECT: ${{ matrix.project }}
+          SCHEME: ${{ matrix.scheme }}
+          TARGET: ${{ matrix.target }}
+          TEST_DIRECTORY: ${{ matrix.directory }}
+          CONDITION: ${{ matrix.condition }}
+        run: |
+          set -euo pipefail
+          cp ../../tools/compositor-baseline/MigrationBaselineTests.swift "$TEST_DIRECTORY/"
+          xcodegen generate --spec "$SPEC"
+          xcodebuild -project "$PROJECT.xcodeproj" -scheme "$SCHEME" -configuration Debug \
+            -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/iosps-baseline-build" \
+            -resultBundlePath "$RUNNER_TEMP/migration.xcresult" -parallel-testing-enabled NO \
+            "-only-testing:$TARGET/MigrationBaselineTests" \
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) $CONDITION" test
+      - name: Recover .comp and verify output
+        env:
+          BASELINE_SHA: ${{ matrix.ref }}
+          SAMPLE: ${{ matrix.sample }}
+        run: |
+          set -euo pipefail
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/migration.xcresult" \
+            --output-path "$RUNNER_TEMP/migration-attachments"
+          python3 tools/compositor-baseline/read-back.py "$RUNNER_TEMP/migration-attachments" \
+            "$RUNNER_TEMP/migration-evidence" "$SAMPLE" "$BASELINE_SHA"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: compositor-baseline-${{ matrix.sample }}
+          path: ${{ runner.temp }}/migration-evidence/
+          if-no-files-found: error
+          retention-days: 90
