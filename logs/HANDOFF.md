@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-11-30 · T-0411 从工作区验收候选开始
+
+- **唯一切片**　[T-0411](../tasks/T-0411-compositor-project-compatibility.md) 工作树 `artifacts/worktrees/t-0411-compositor-project-compatibility`，从 T-0410 文档收口提交 `e8234d102f87727a78080ca94d6e5b61adb55f2a` 开工。
+- **先验收后接线**　复用 T-0409 逐字节回读的两组 .comp。当前完整工作区写入由 `ProjectController` 调用 `ProjectStore`，旧 IOSPS 的回忆和双槽由 `PhotoEditingSession` 适配；本片通过同一上游文档把这些路径接通。
+
+---
+
 ## 2026-11-30 · T-0410 派生工作区独立验收通过
 
 - **已核实**　[T-0410](../tasks/T-0410-compositor-workspace.md) 的 `a604f309f43b80003b85e8b3b1bada7eec3031df` 在 [run 46457269255](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255) 通过 139 项。已打开 960×640 浅色和 760×640 深色窗口，回读 ZIP 签名与带实验参数实启的 Mach-O。证据位于 `artifacts/compositor-workspace/46457269255/`。窄窗变换栏的横向参数发现性交由 T-0421。

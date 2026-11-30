@@ -2,14 +2,14 @@
 id: T-0411
 title: 保留旧修图工程、草稿和回忆连接
 milestone: M4
-status: ready
+status: in-progress
 priority: P0
 modules: ImageEngine, AppMac, MediaIO, BirthdayCore
 features: F-02, F-14, F-31
 depends: T-0410, T-0302
 verify: L0,L2,L3
 owner: AI
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # T-0411 · 保留旧修图工程、草稿和回忆连接
@@ -34,6 +34,17 @@ updated: 2026-11-29
 2. 复用同目录暂存、原子替换和双槽校验；给多个活动文档测试不同草稿键和退出时的冲刷顺序。保留旧版本解码。已解码的一般图层直接在完整工作区编辑；遇到额外的 IOSPS 数据用兼容读取处理并保留基准工程。
 3. 迁移 `PhotoEditingSessionTests` 的保存矩阵和回忆回归，扩充旧包的结构检查、同路径冲突、连续成功保存和失败重试。将回忆「继续编辑」路由到已打开的文档或从 `.comp` 打开新标签，继续验证短片交接。
 
+### 交付物与检查
+
+| 验收项 | 交付和证据 |
+|---|---|
+| AC1 | 将 T-0409 已逐文件验收的工程迁入独立测试资源目标。原生 UI 用 Finder 打开旧工程，宿主比较工程和图层的结构、合成 PNG 与原件哈希，另存后重新打开测试副本 |
+| AC2 | 由 `ProjectController` 的实际保存提交调用回忆事件。以同一宿主路径检查首次保存、无变更保存、另存身份、目标占用、写入失败、重试和仅导出。UI 通过真实另存面板验证取消与保存 |
+| AC3 | 通过现有 `PhotoDraftRecoveryStore` 提供每文档的双槽和有序恢复入口。检查旧草稿兼容、损坏回退、两文档身份与回忆条目。完整 CI 下载并验视浅深色截图和签名包 |
+
+假设：多个文档恢复到一个工作区的标签中，优先保留原工程、标签序和活跃文档。派生恢复有独立存储目录，检查旧双槽时只读旧数据。失败会保留有效草稿与上次成功保存的文件。
+
 ## 进度日志
 
 - 2026-11-29　创建任务卡，待 T-0410 工作区验收后执行。
+- 2026-11-30　T-0410 完整验收已核实。自累计提交 `e8234d102f87727a78080ca94d6e5b61adb55f2a` 创建 `codex/t-0411-compositor-project-compatibility`。对照正常入口当前调用的 `ProjectWorkspace.open`、`ProjectController.save` 及旧 `PhotoEditingSession`，保留上游 `EditorSession` 持有唯一文档。用两个已回读样本建立兼容回归，已复查样本来源、逐文件哈希和测试目标边界。

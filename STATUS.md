@@ -4,7 +4,7 @@
 
 - **最后更新**：2026-11-30
 - **当前阶段**：M0–M3 既有核心已验收，私人素材和语音留到最后。M4 的 T-0401–T-0408 通过原切片验收。已按 D-12 澄清重排 M4，下一阶段恢复完整 Compositor 编辑工作区，再迁入已有修图和礼物增强。M5 回忆短片及 M6 多段剪辑核心已验收。
-- **当前任务**：[T-0411 旧工程、草稿与回忆兼容](tasks/T-0411-compositor-project-compatibility.md) ready。T-0410 迁移候选 `a604f309f43b80003b85e8b3b1bada7eec3031df` 的 [run 46457269255](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255) 已独立验收，139 项通过，证据位于 `artifacts/compositor-workspace/46457269255/`。T-0409 已完成[能力矩阵](docs/product/compositor-capability-matrix.md)与[两组工程基准](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46384347540)。恢复从 T-0704 已独立验收的 `61f36281e449691984189e52cfb186a225e8a771` 开始，[run 46301911382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46301911382)。
+- **当前任务**：[T-0411 旧工程、草稿与回忆兼容](tasks/T-0411-compositor-project-compatibility.md) in-progress。T-0410 迁移候选 `a604f309f43b80003b85e8b3b1bada7eec3031df` 的 [run 46457269255](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255) 已独立验收，139 项通过，证据位于 `artifacts/compositor-workspace/46457269255/`。T-0409 已完成[能力矩阵](docs/product/compositor-capability-matrix.md)与[两组工程基准](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46384347540)。恢复从 T-0704 已独立验收的 `61f36281e449691984189e52cfb186a225e8a771` 开始，[run 46301911382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46301911382)。
 - **执行方式**：按 [executor-prompt.md](docs/workflow/executor-prompt.md) 连续推进，WIP = 1
 
 ## 新对话接续入口

@@ -1,0 +1,127 @@
+{
+  "sample": "iosps",
+  "sourceSHA": "61f36281e449691984189e52cfb186a225e8a771",
+  "version": 22,
+  "documentID": "A47157B4-A96A-45AD-8BEF-42EB9F7F828A",
+  "dimensions": [
+    451,
+    300
+  ],
+  "layers": [
+    {
+      "blendMode": "Normal",
+      "id": "FC02F0B7-795A-48C3-AC0B-E616A286A695",
+      "imageFile": "FC02F0B7-795A-48C3-AC0B-E616A286A695.png",
+      "isGroup": false,
+      "isVisible": true,
+      "name": "IOSPS.Background.sky",
+      "opacity": 1,
+      "transform": {
+        "flipX": false,
+        "flipY": false,
+        "origin": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "sampling": "High quality",
+        "size": [
+          451,
+          300
+        ]
+      }
+    },
+    {
+      "blendMode": "Normal",
+      "id": "59DE8970-1FE1-4432-9DE4-5115F0CABE37",
+      "imageFile": "59DE8970-1FE1-4432-9DE4-5115F0CABE37.png",
+      "isGroup": false,
+      "isVisible": true,
+      "maskEnabled": true,
+      "maskFile": "59DE8970-1FE1-4432-9DE4-5115F0CABE37.mask.png",
+      "maskLinked": true,
+      "name": "chelsea",
+      "opacity": 1,
+      "transform": {
+        "flipX": false,
+        "flipY": false,
+        "origin": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "sampling": "High quality",
+        "size": [
+          451,
+          300
+        ]
+      }
+    },
+    {
+      "blendMode": "Normal",
+      "id": "E8703215-CEAF-463D-BBF4-76CF5FA430E1",
+      "imageFile": "E8703215-CEAF-463D-BBF4-76CF5FA430E1.png",
+      "isGroup": false,
+      "isVisible": true,
+      "name": "合成基准",
+      "opacity": 1,
+      "text": {
+        "alignment": "Center",
+        "blue": 1,
+        "content": "合成基准",
+        "fontName": "PingFangSC-Semibold",
+        "fontSize": 42,
+        "green": 1,
+        "leading": 0,
+        "red": 1,
+        "tracking": 0
+      },
+      "transform": {
+        "flipX": false,
+        "flipY": false,
+        "origin": [
+          127,
+          113
+        ],
+        "rotation": 0,
+        "sampling": "High quality",
+        "size": [
+          197,
+          75
+        ]
+      }
+    },
+    {
+      "blendMode": "Normal",
+      "id": "05C1E9F7-C58D-4394-91BE-FFF7E75ABA81",
+      "imageFile": "05C1E9F7-C58D-4394-91BE-FFF7E75ABA81.png",
+      "isGroup": false,
+      "isVisible": true,
+      "name": "贴纸 · 生日蛋糕",
+      "opacity": 1,
+      "transform": {
+        "flipX": false,
+        "flipY": false,
+        "origin": [
+          316,
+          18
+        ],
+        "rotation": 0,
+        "sampling": "High quality",
+        "size": [
+          108,
+          108
+        ]
+      }
+    }
+  ],
+  "sha256": {
+    "baseline.comp/images/05C1E9F7-C58D-4394-91BE-FFF7E75ABA81.png": "ddf609fa5228b61b4e9f556fb8adf9efa03bcf4afb9407c92b4bf57aeeaf0d7c",
+    "baseline.comp/images/59DE8970-1FE1-4432-9DE4-5115F0CABE37.mask.png": "a78d934489543eeccc47fcd6bd477f7e866cc6f05ba57d40bc223107ae549b9c",
+    "baseline.comp/images/59DE8970-1FE1-4432-9DE4-5115F0CABE37.png": "9ed59c20e476d999f66999dd739b9db49147da6ad8c959903dd55287155e5869",
+    "baseline.comp/images/E8703215-CEAF-463D-BBF4-76CF5FA430E1.png": "3a895dee2f81455805565301476ce151074476b87b0ab717b701e4b5995c3ec4",
+    "baseline.comp/images/FC02F0B7-795A-48C3-AC0B-E616A286A695.png": "80945cdba36c3732a2a9ccb742554611285833ae5949a213ce3d92153ebb9b1d",
+    "baseline.comp/manifest.json": "503934edc64a0b9a61bc82dbc9a0e2e637f33a62d94b8a39675e46b46886bf2e",
+    "composite.png": "4a0a8d083ff9fce19dbde1295ff6fea86c8b024ff05f55dff2456644dd324a26"
+  }
+}

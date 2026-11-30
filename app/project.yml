@@ -85,6 +85,9 @@ targets:
       - path: Tests/PhotoBeautyFixtures
         type: folder
         buildPhase: resources
+      - path: Tests/CompositorMigrationFixtures
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: AppMac
     settings:
@@ -106,6 +109,9 @@ targets:
         type: folder
         buildPhase: resources
       - path: Tests/PhotoBeautyFixtures
+        type: folder
+        buildPhase: resources
+      - path: Tests/CompositorMigrationFixtures
         type: folder
         buildPhase: resources
     dependencies:

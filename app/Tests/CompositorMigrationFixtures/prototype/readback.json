@@ -1,0 +1,190 @@
+{
+  "sample": "prototype",
+  "sourceSHA": "ec71c69046538bb14abf7366286b2b3eba1b5b95",
+  "version": 22,
+  "documentID": "262240B7-FBE9-41A4-A1A8-05B61270E9B8",
+  "dimensions": [
+    320,
+    224
+  ],
+  "layers": [
+    {
+      "blendMode": "Normal",
+      "id": "398CA89D-4375-4D4C-856C-03C26C6A1B4B",
+      "imageFile": "398CA89D-4375-4D4C-856C-03C26C6A1B4B.png",
+      "isGroup": false,
+      "isVisible": true,
+      "maskEnabled": true,
+      "maskFile": "398CA89D-4375-4D4C-856C-03C26C6A1B4B.mask.png",
+      "maskLinked": true,
+      "name": "synthetic",
+      "opacity": 1,
+      "transform": {
+        "flipX": false,
+        "flipY": false,
+        "origin": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "sampling": "High quality",
+        "size": [
+          320,
+          224
+        ]
+      }
+    },
+    {
+      "adjustment": {
+        "colorize": false,
+        "curves": {
+          "channel": "RGB",
+          "channels": [
+            [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 255,
+                "y": 255
+              }
+            ],
+            [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 255,
+                "y": 255
+              }
+            ],
+            [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 255,
+                "y": 255
+              }
+            ],
+            [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 255,
+                "y": 255
+              }
+            ]
+          ]
+        },
+        "hue": 0,
+        "kind": "Invert",
+        "levels": {
+          "channel": "RGB",
+          "ranges": [
+            {
+              "black": 0,
+              "gamma": 1,
+              "outputBlack": 0,
+              "outputWhite": 255,
+              "white": 255
+            },
+            {
+              "black": 0,
+              "gamma": 1,
+              "outputBlack": 0,
+              "outputWhite": 255,
+              "white": 255
+            },
+            {
+              "black": 0,
+              "gamma": 1,
+              "outputBlack": 0,
+              "outputWhite": 255,
+              "white": 255
+            },
+            {
+              "black": 0,
+              "gamma": 1,
+              "outputBlack": 0,
+              "outputWhite": 255,
+              "white": 255
+            }
+          ]
+        },
+        "lightness": 0,
+        "saturation": 0
+      },
+      "blendMode": "Normal",
+      "id": "92B50FBF-D458-4DD5-967A-758D6077538E",
+      "isGroup": false,
+      "isVisible": true,
+      "name": "Invert",
+      "opacity": 1,
+      "transform": {
+        "flipX": false,
+        "flipY": false,
+        "origin": [
+          0,
+          0
+        ],
+        "rotation": 0,
+        "sampling": "High quality",
+        "size": [
+          320,
+          224
+        ]
+      }
+    },
+    {
+      "blendMode": "Normal",
+      "id": "F7B6CEA2-3EBD-4BE3-BB24-ACE345F45D34",
+      "imageFile": "F7B6CEA2-3EBD-4BE3-BB24-ACE345F45D34.png",
+      "isGroup": false,
+      "isVisible": true,
+      "name": "Compositor baseline",
+      "opacity": 1,
+      "text": {
+        "alignment": "Left",
+        "blue": 0,
+        "boxSize": [
+          180,
+          72
+        ],
+        "content": "Compositor baseline",
+        "fontName": "Helvetica",
+        "fontSize": 18,
+        "green": 0,
+        "leading": 0,
+        "red": 0,
+        "tracking": 0
+      },
+      "transform": {
+        "flipX": false,
+        "flipY": false,
+        "origin": [
+          12,
+          8
+        ],
+        "rotation": 0,
+        "sampling": "High quality",
+        "size": [
+          180,
+          72
+        ]
+      }
+    }
+  ],
+  "sha256": {
+    "baseline.comp/images/398CA89D-4375-4D4C-856C-03C26C6A1B4B.mask.png": "c61b3c0a59a5f3ab68dbe45ea83f3fd374cf364be8f5bb25d836e3ffe197983b",
+    "baseline.comp/images/398CA89D-4375-4D4C-856C-03C26C6A1B4B.png": "fc5bf937fd166c4b948470ff8e0b6e8b8c15a45eb0d14a948b82785814884406",
+    "baseline.comp/images/F7B6CEA2-3EBD-4BE3-BB24-ACE345F45D34.png": "95e4ba8b9b11795a3791a3bfb5a0aec0e3e1ce17ec43704d8c6c93027e1479f9",
+    "baseline.comp/manifest.json": "412ee70388db33f4cc1ff4b8e2299a9c7ee57d974b721ffaadad99d2803eeace",
+    "composite.png": "5b1672dbc7c3ed38cfaa5bedabc9c88b9e1df71e708b9489e62fb4d0638ef42e"
+  }
+}
