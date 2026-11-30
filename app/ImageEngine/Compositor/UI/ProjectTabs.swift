@@ -169,7 +169,8 @@ struct ProjectTabStrip: View {
             }
         }
         .frame(width: contentWidth, height: 34, alignment: .topLeading)
-        .accessibilityLabel("Project tabs")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("工程标签")
         .onReceive(dragTimer) { _ in
             // External drags don't deliver mouse-down to our window. Track the
             // drag pasteboard's new session, and clear on release/cancel.

@@ -4,7 +4,7 @@
 
 - **最后更新**：2026-11-30
 - **当前阶段**：M0–M3 既有核心已验收，私人素材和语音留到最后。M4 的 T-0401–T-0408 通过原切片验收。已按 D-12 澄清重排 M4，下一阶段恢复完整 Compositor 编辑工作区，再迁入已有修图和礼物增强。M5 回忆短片及 M6 多段剪辑核心已验收。
-- **当前任务**：[T-0410 恢复编辑工作区](tasks/T-0410-compositor-workspace.md) in-progress。T-0409 已完成[能力矩阵](docs/product/compositor-capability-matrix.md)与[两组工程基准](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46384347540)。恢复从 T-0704 已独立验收的 `61f36281e449691984189e52cfb186a225e8a771` 开始，[run 46301911382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46301911382)。
+- **当前任务**：[T-0410 恢复编辑工作区](tasks/T-0410-compositor-workspace.md) in-progress，候选 `714e88833509bd506f0ab389643fec57802224f3`，[run 46387486718](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46387486718) 验证中。T-0409 已完成[能力矩阵](docs/product/compositor-capability-matrix.md)与[两组工程基准](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46384347540)。恢复从 T-0704 已独立验收的 `61f36281e449691984189e52cfb186a225e8a771` 开始，[run 46301911382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46301911382)。
 - **执行方式**：按 [executor-prompt.md](docs/workflow/executor-prompt.md) 连续推进，WIP = 1
 
 ## 新对话接续入口

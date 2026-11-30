@@ -18,6 +18,11 @@ on:
       - '.gitignore'
       - '.gitattributes'
   workflow_dispatch:
+    inputs:
+      workspace_preflight:
+        description: "Diagnose the Compositor workspace tests before full acceptance"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -59,19 +64,29 @@ jobs:
           test -x "$executable"
           "$executable" --version
           dirname "$executable" >> "$GITHUB_PATH"
+      - name: Generate Xcode project
+        working-directory: app
+        run: xcodegen generate
       - name: Build arm64 Mac app
+        if: ${{ !inputs.workspace_preflight }}
         working-directory: app
         run: |
-          xcodegen generate
           time xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Release \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/iosps-build" build
       - name: Test AppMac host
         working-directory: app
+        env:
+          WORKSPACE_PREFLIGHT: ${{ inputs.workspace_preflight }}
         run: |
+          selection=()
+          if [[ "$WORKSPACE_PREFLIGHT" == true ]]; then
+            selection+=("-only-testing:AppMacTests/CompositorWorkspaceTests")
+            selection+=("-only-testing:AppMacUITests/CompositorWorkspaceUITests")
+          fi
           xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Debug \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/iosps-build" \
             -resultBundlePath "$RUNNER_TEMP/iosps-tests.xcresult" \
-            -parallel-testing-enabled NO test
+            -parallel-testing-enabled NO "${selection[@]}" test
       - name: Collect AppMac failure evidence
         if: failure()
         run: |
@@ -92,6 +107,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Export AppMac UI evidence
+        if: ${{ !inputs.workspace_preflight }}
         run: |
           output="$RUNNER_TEMP/iosps-artifacts/license-window"
           mkdir -p "$output"
@@ -244,6 +260,7 @@ jobs:
           grep -F 'photo-movie-exported-window' "$output/ui/manifest.json"
           grep -F 'photo-movie-ui-exported' "$output/ui/manifest.json"
       - name: Render greeting and package app
+        if: ${{ !inputs.workspace_preflight }}
         run: |
           output="$RUNNER_TEMP/iosps-artifacts"
           app="$RUNNER_TEMP/iosps-build/Build/Products/Release/IOSPS.app"
@@ -318,6 +335,7 @@ jobs:
           ps -p "$launch_pid" -o command= | tee "$output/launched-command.txt"
           grep -F -- '--compositor-workspace' "$output/launched-command.txt"
       - name: Upload Mac build artifacts
+        if: ${{ !inputs.workspace_preflight }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: iosps-macos-build

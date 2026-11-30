@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-11-30 · T-0410 派生工作区候选进入完整回归
+
+- **当前唯一切片**　[T-0410](../tasks/T-0410-compositor-workspace.md) 的隔离分支和工作树 `codex/t-0410-compositor-workspace`／`artifacts/worktrees/t-0410-compositor-workspace`。候选 `714e88833509bd506f0ab389643fec57802224f3` 已推送。实验启动参数 `--compositor-workspace` 从正常修图入口接入派生画布和图层、项目标签及活跃命令。
+- **当前验证**　[完整 run 46387486718](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46387486718) 正在执行。先确认全量 SwiftPM、宿主、原生 UI，再下载浅色和窄窗深色截图、签名 ZIP 和实启命令。先前 [负向 run 46386272484](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46386272484) 使用测试提交 `442169e27088d253405b21b7c1dce03f75f6c702`，待回读入口失败日志。
+- **后续**　T-0410 验收后接 [T-0411](../tasks/T-0411-compositor-project-compatibility.md)，使用 `artifacts/compositor-baseline/46384347540/` 两组旧工程副本检查结构、像素和保存恢复。
+
+---
+
 ## 2026-11-30 · T-0410 正常入口回归已进入 macOS CI
 
 - **当前唯一切片**　[T-0410](../tasks/T-0410-compositor-workspace.md) 从 T-0409 累计提交 `191f938f40d133b3b5fd0b1f87988a9b71d34079` 开工。工作树 `artifacts/worktrees/t-0410-compositor-workspace`。

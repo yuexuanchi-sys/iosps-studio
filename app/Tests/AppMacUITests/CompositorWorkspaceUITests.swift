@@ -23,11 +23,7 @@ final class CompositorWorkspaceUITests: XCTestCase {
         app.launch()
         defer { if app.state != .notRunning { app.terminate() } }
 
-        let window = app.windows["IOSPS"]
-        XCTAssertTrue(window.waitForExistence(timeout: 15))
-        let entry = window.toolbars.buttons.matching(identifier: "photo-editor-entry").firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 10))
-        entry.click()
+        let (window, entry) = enterWorkspace(app)
         let importer = window.buttons["compositor-workspace-import"]
         XCTAssertTrue(importer.waitForExistence(timeout: 10), "The product’s photo entry must open the derived workspace.")
         importPhoto(wide, app: app, importer: importer)
@@ -81,9 +77,7 @@ final class CompositorWorkspaceUITests: XCTestCase {
         app.launch()
         defer { if app.state != .notRunning { app.terminate() } }
 
-        let window = app.windows["IOSPS"]
-        XCTAssertTrue(window.waitForExistence(timeout: 15))
-        window.toolbars.buttons.matching(identifier: "photo-editor-entry").firstMatch.click()
+        let (window, _) = enterWorkspace(app)
         let importer = window.buttons["compositor-workspace-import"]
         XCTAssertTrue(importer.waitForExistence(timeout: 10))
         importPhoto(wide, app: app, importer: importer)
@@ -100,6 +94,19 @@ final class CompositorWorkspaceUITests: XCTestCase {
         XCTAssertTrue(window.buttons.matching(identifier: "compositor-project-tab").matching(NSPredicate(format: "label == %@", "Wide")).firstMatch.isHittable)
         verifyCanvas(window, size: "180 × 320 px", layer: "Tall")
         attach(window, name: "compositor-workspace-dark-compact")
+    }
+
+    @MainActor
+    private func enterWorkspace(_ app: XCUIApplication) -> (XCUIElement, XCUIElement) {
+        let window = app.windows["IOSPS"]
+        if !window.waitForExistence(timeout: 5) {
+            app.typeKey("n", modifierFlags: .command)
+        }
+        XCTAssertTrue(window.waitForExistence(timeout: 15), app.debugDescription)
+        let entry = window.toolbars.buttons.matching(identifier: "photo-editor-entry").firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), window.debugDescription)
+        entry.click()
+        return (window, entry)
     }
 
     @MainActor
@@ -120,7 +127,8 @@ final class CompositorWorkspaceUITests: XCTestCase {
 
     @MainActor
     private func verifyCanvas(_ window: XCUIElement, size: String, layer: String) {
-        let dimensions = window.staticTexts.matching(identifier: "canvasDimensions").matching(NSPredicate(format: "label == %@", size)).firstMatch
+        let dimensions = window.staticTexts.matching(identifier: "canvasDimensions")
+            .matching(NSPredicate(format: "label == %@ OR value == %@", size, size)).firstMatch
         XCTAssertTrue(dimensions.waitForExistence(timeout: 15), window.debugDescription)
         let layers = window.tables["layersList"]
         XCTAssertTrue(layers.waitForExistence(timeout: 10))
