@@ -2,14 +2,14 @@
 id: T-0007
 title: Windows 本地 Swift 工具链（L1 本地测试）
 milestone: M0
-status: blocked
+status: dropped
 priority: P1
 modules: infra
 features: none
 depends: none
 verify: L1
 owner: AI+用户
-updated: 2026-11-20
+updated: 2026-11-27
 ---
 
 # T-0007 · Windows 本地 Swift 工具链
@@ -70,3 +70,6 @@ try {
 - 2026-11-20：创建。
 - 2026-11-20：当前会话找不到 swift，WinGet 别名无法启动，WSL 无已安装发行版。等待用户在可交互环境完成开发者模式及官方工具链安装；也可先用 CI。AC1/AC2 尚无 L1 证据。
 - 2026-11-20：重新运行 `swift --version`、`winget --version` 与 `wsl --list --quiet`，分别确认命令不存在、WindowsApps 别名无法访问、无已安装的 Linux 发行版。本轮 L1 优先用 macOS CI。
+- 2026-11-24：复查 `swift --version` 仍找不到命令，`winget --version` 仍无法启动 WindowsApps 别名。AC1、AC2 等交互式安装完成。Apple 平台和候选的现有 L1 证据沿用 T-0801。
+- 2026-11-25：本机复测 `swift --version` 返回命令不存在，`winget --version` 返回「系统无法访问此文件」。AC1／AC2 由用户交互安装后在新 PowerShell 重试。当前软件切片继续以 macOS CI 取 L1 证据。
+- 2026-11-27：向用户核实本卡仅为 Windows 本地 L1 提速可选项，不影响开发与验收（所有 L1/L2/L3 均由 GitHub 云端 macOS CI 覆盖）。按用户指令「不影响开发就直接跳过」，状态改为 `dropped`（放弃）。

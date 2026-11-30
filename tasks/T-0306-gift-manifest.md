@@ -21,7 +21,7 @@ updated: 2026-11-20
 - [清单 v1](../content/README.md)、[PRD](../docs/product/prd.md)、[模块卡](../docs/architecture/modules.md)。
 
 ## 范围
-纯逻辑解码、版本/字段/相对路径检查、按日期排序。文件存在、符号链接、解码与复制在 T-0302 的导入层验证，可用虚构数据测试 L1。
+纯逻辑解码、版本／字段／相对路径检查和旧事件排序。生日素材实际文件检查由生日配置接入环节负责。T-0302 按保存记录生成作品时间线。
 
 ## 验收标准
 - [x] AC1：最小和完整 v1 可解析；拒绝错版本、重复事件、空事件照片、非法日期及逃逸路径。 证据见下方 run 44775125352。
@@ -35,3 +35,4 @@ updated: 2026-11-20
 - 2026-11-20：从看板滚动细化。
 - 2026-11-20：回忆包解析与 7 个单测已写齐，待验证（L1）。`swift test --package-path app --filter GiftManifestTests` 当前找不到 swift；安装工具链或开通 CI 后执行，预期 7 用例 0 失败。已人工核对 Codable 字段、字节级路径校验、顺序规则与清单；L0 0 error。
 - 2026-11-20：[run 44775125352](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44775125352) 的 `swift test --package-path app`：`GiftManifestTests` 7/7，涵盖最小与完整清单、坏输入和稳定排序。 自查通过：验收及依赖已核对，L0 0 error，无实现占位符、越层依赖或新增未登记依赖／素材，模块、ADR 与看板同步。
+- 2026-11-21：保留既有解析器和当时的验收。现在用于生日配置和原型兼容，新的回忆产品来源见 [T-0302](T-0302-edited-photo-memories.md)。

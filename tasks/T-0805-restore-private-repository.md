@@ -1,0 +1,43 @@
+---
+id: T-0805
+title: 最终验收完成后将 GitHub 仓库恢复为私有
+milestone: M8
+status: ready
+priority: P0
+modules: infra
+features: none
+depends: T-0804
+verify: L0
+owner: AI+用户
+updated: 2026-11-27
+---
+
+# T-0805 · 最终验收完成后将 GitHub 仓库恢复为私有
+
+## 目标与范围
+
+在全功能开发、最终签名包验收（T-0803）及礼物交付预案（T-0804）全部收尾后，将远端 GitHub 仓库 `yuexuanchi-sys/iosps-studio` 的可见性从开发期临时公开（Public）恢复为**私有（Private）**，并同步更新 D-04、ADR-0004 与项目状态记录。
+
+## 背景与依据
+
+- [STATUS.md D-04](../STATUS.md#待用户决策)、[ADR-0004 构建流水线](../docs/decisions/ADR-0004-build-pipeline.md)、[T-0803 最终交付验收](T-0803-target-mac-acceptance.md)、[T-0804 看板排期](BOARD.md)。
+- 2026-11-27 因私有仓库 GitHub Actions macOS 免费额度耗尽，用户授权在无个人隐私入库的前提下将仓库临时改为 Public 以使用标准 macOS runner 免费 CI，并明确要求在最终全部验收完成后改回 Private。
+
+## 验收标准
+
+- [ ] AC1：确认 `T-0803` 与 `T-0804` 均已验收 `done`，不再需要依赖公开仓库的免费云端 macOS CI 跑常规构建。
+- [ ] AC2：执行仓库可见性变更，将 `yuexuanchi-sys/iosps-studio` 改回 `private`，并用 `gh repo view yuexuanchi-sys/iosps-studio --json visibility,isPrivate` 回读确认 `isPrivate: true`、`visibility: PRIVATE`。
+- [ ] AC3：同步更新 `STATUS.md`（D-04 改回私有）、`docs/decisions/ADR-0004-build-pipeline.md` 修订记录、`tasks/BOARD.md` 与 `logs/HANDOFF.md`，运行 `python tools/check_repo.py` 确认 0 error。
+
+## 实施要点
+
+- **执行命令**：
+  ```powershell
+  gh repo edit yuexuanchi-sys/iosps-studio --visibility private --accept-visibility-change-consequences
+  gh repo view yuexuanchi-sys/iosps-studio --json nameWithOwner,visibility,isPrivate
+  ```
+- **注意事项**：改回私有前确认最终交付包与必要日志已妥善下载归档至本地 `artifacts/`；改回私有后若仍需偶尔触发云端 CI，须确认私有账户额度或改用本地 M4 Mac。
+
+## 进度日志
+
+- 2026-11-27：按用户指示创建本收尾切片（依赖 `T-0804`），确保全部验收结束后仓库恢复私有。

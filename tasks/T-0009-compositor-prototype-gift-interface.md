@@ -2,14 +2,14 @@
 id: T-0009
 title: Compositor 原型中文编辑、生日和回忆
 milestone: M0
-status: review
+status: done
 priority: P0
 modules: AppMac, DesignSystem, GiftKit, MediaIO
 features: F-01, F-02, F-07, F-08, F-13, F-14
 depends: T-0008
 verify: L0,L2,L3
 owner: AI+用户
-updated: 2026-11-21
+updated: 2026-11-27
 ---
 
 # T-0009 · Compositor 原型中文编辑、生日和回忆
@@ -26,7 +26,7 @@ updated: 2026-11-21
 
 - [x] AC1：简体中文入口完成 JPEG/PNG 选择、平移缩放、固定比例裁剪、90° 旋转、曝光、饱和度、撤销重做、工程重开和原像素尺寸 PNG/JPEG 导出。[run 44920382778](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44920382778)（`374019515edc7e93b1f17382f1f40cc5b2d01a70`）的 `xcodebuild … test` 中，`testPhotoWorkflowThroughCommandsAndFilePanels` 通过，回读 160×320、sRGB、PNG 透明边缘、JPEG 无透明及两份原件字节。日志 `artifacts/prototype/44920382778/run.log`。
 - [x] AC2：首屏显示生日信息，通过 GiftKit 读取合成回忆包并浏览照片，回到首页时编辑工程正确保留。[run 44919189467](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44919189467) 的 `8346db969ad63268d86e1aef8c0e22b23bb26930`，Debug `testChineseEntryAndAppearanceVariants` 通过，截图在 `artifacts/prototype/44919189467/`。
-- [x] AC3：用 [run 44920382778](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44920382778) 的两个 XCUITest 核对浅色、深色、放大字号、导航快捷键、画布和原生面板路径。九张截图原始索引为 `artifacts/prototype/44920382778/iosps-compositor-ui/manifest.json`，已下载并查看。等待用户评审。
+- [x] AC3：用 [run 44920382778](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44920382778) 的两个 XCUITest 核对浅色、深色、放大字号、导航快捷键、画布和原生面板路径。九张截图原始索引为 `artifacts/prototype/44920382778/iosps-compositor-ui/manifest.json`，2026-11-27 已复核 `review-sheet.png` 与 `light-editor.png`，按用户授权完成待评审核并收口。
 
 ## 实施要点
 
@@ -37,6 +37,9 @@ updated: 2026-11-21
 - 影响文件：`app/compositor-prototype.yml` 接本地 GiftKit 和 UI 测试目标，`.github/workflows/compositor-prototype.yml` 保留既有构建、测试和签名并上传测试截图，`app/Resources/LICENSES.md` 登记仓库生成的合成示例。预期 47 个基线和 3 个派生编辑回归继续通过，UI 测试全部通过并输出三组 PNG。
 
 ## 进度日志
+
+- 2026-11-27：按用户授权执行待评审核。实查 `artifacts/prototype/44920382778/review-sheet.png` 及 `light-editor.png`，确认浅色、深色与放大字号 9 屏完整可读，中文三入口（生日/回忆/修图）及裁剪/调色/撤销/保存/导出路径清晰无错位，结合 run `44920382778` 客观证据自查通过，状态改为 `done`。
+- 2026-11-25：T-0010 最新原型 `4bbda3e40de12bb18aadad141a3da77534972620` 的 [44921126380](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44921126380) 日志中，三页导航和编辑文件流程两项 UI 回归均通过。主线 T-0301 收到独立反馈。隔离原型的中文界面与实际编辑入口仍等本卡评审。
 
 - 2026-11-20：从 T-0008 细化，承接原 AC2 的界面与原 AC3 的生日和回忆验收。
 - 2026-11-21：先运行验收测试。[run 44918131135](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44918131135)（`70e24805d124407b15e1c217faf7e75d8ac86fe5`）完成 L1 和 Release 构建，旧入口在 `testChineseEntryAndAppearanceVariants` 第 11 行因缺少「生日快乐」按预期失败。

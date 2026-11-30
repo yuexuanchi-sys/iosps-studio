@@ -1,43 +1,49 @@
 # STATUS — 项目当前状态
 
-当前交付目标是 macOS。首次 macOS CI 成功，现优先评估以 Compositor 复用修图能力。
+当前交付目标是 macOS。照片编辑和多段视频剪辑优先，回忆显示 App 内成功保存的修图作品。生日首页保留祝福和彩蛋。范围与分期见 [PRD v1.2](docs/product/prd.md)。
 
-- **最后更新**：2026-11-21
-- **当前阶段**：M0 私有仓库、macOS CI 和 Compositor 派生编辑器构建已验收；M1 产品定义待验收，M2 主线正式 CI 已通过
-- **当前任务**：[T-0205 Finder 选取、拖放与权限](tasks/T-0205-media-import-and-storage.md)（`ready`）。[T-0203](tasks/T-0203-mac-snapshot-pipeline.md) 快照与 [T-0207](tasks/T-0207-local-media-library.md) 五格式缩略图已验收。[T-0009](tasks/T-0009-compositor-prototype-gift-interface.md) 在 review，[T-0010](tasks/T-0010-compositor-prototype-offline-movie.md) 的真机结果仍为 blocked。
+- **最后更新**：2026-11-30
+- **当前阶段**：M0–M3 既有核心已验收，私人素材和语音留到最后。M4 的 T-0401–T-0408 通过原切片验收。已按 D-12 澄清重排 M4，下一阶段恢复完整 Compositor 编辑工作区，再迁入已有修图和礼物增强。M5 回忆短片及 M6 多段剪辑核心已验收。
+- **当前任务**：[T-0410 恢复编辑工作区](tasks/T-0410-compositor-workspace.md) ready。T-0409 已完成[能力矩阵](docs/product/compositor-capability-matrix.md)与[两组工程基准](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46384347540)。恢复从 T-0704 已独立验收的 `61f36281e449691984189e52cfb186a225e8a771` 开始，[run 46301911382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46301911382)。
 - **执行方式**：按 [executor-prompt.md](docs/workflow/executor-prompt.md) 连续推进，WIP = 1
+
+## 新对话接续入口
+
+以 `D:/IOSPS` 根工作区的本文件、[最新交接](logs/HANDOFF.md)、[恢复计划](docs/workflow/compositor-restoration-plan.md)和[看板](tasks/BOARD.md)为准。由旧任务分支另开工作树时，先读根工作区这四份文件。计划和卡片目前保存在本地工作区，远端 `main` 及旧分支可能仍显示历史队列。T-0704、T-0409 已收口，当前接续 T-0410。T-0430 完成后再进入 T-0705、剪辑增强和整体现有队列。
 
 ## 下一步
 
-1. **T-0205**：复用已验收的素材库和合成测试接 Finder 选取、拖放与权限反馈。
-2. **T-0009 / T-0010**：原型 UI [run 44920382778](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44920382778) 等用户评审。签名 ZIP 与短片 [run 44921126380](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44921126380) 已回读。请按 [原型离线验收清单](docs/workflow/prototype-offline-acceptance.md) 实测参考机和目标机。
-3. **T-0301**：接生日主页与日期逻辑；T-0302/T-0304 使用回忆清单与用户素材。
-4. **T-0101 / T-0102 / T-0103 / T-0104**：用户可同时验收 PRD、线框、视觉及命名，并按素材清单私下准备回忆包。D-02 确认后复核工期。
+1. **T-0704 基线交接已完成**。已通过 73 个 SwiftPM 用例、43 个宿主用例、20 个原生 UI 用例，并回读签名包和两张截图。完整工作区迁移由 T-0424 继续验收。
+2. **T-0410 → T-0430**。沿已固定的上游能力矩阵与迁移基线，依次恢复完整工作区和专业工具、迁入快捷中文界面及既有礼物功能、补齐 Photoshop 核心离线工作流并验收。22 张卡已写好，前三张已入正式任务目录，后续 19 张可从看板打开详案，依赖满足时迁为正式卡。
+3. **T-0705 → T-0603–T-0606**。全屏生日模式后推进剪辑变速、转场、混音配音和字幕。
+4. **T-0707–T-0709**。整体功能验收后统一全 App 视觉、完善模块动效和礼物特化，并完成正式命名与图标终审（承接 D-09／T-0103）。
+5. **T-0104 → T-0304**。全功能开发收尾后私下准备个人生日祝福、彩蛋及可选语音素材。
+6. **T-0803 → T-0804 → T-0805**。由云端 macOS CI 实际启动最终签名 Release 包跑全功能验收，接续交付预案与恢复私有仓库。当前[图文安装说明](docs/workflow/mac-install-guide.md)的离线单文件在 `artifacts/release/45428067451/mac-install-guide.html`。
 
 ## 待用户决策
 
 | ID | 问题 | 影响 | 关联 | 状态 |
 |---|---|---|---|---|
 | D-01 | 目标平台 | 技术与分发 | ADR-0003 | ✅ 用户于 2026-11-20 确认 macOS |
-| D-02 | 最晚交付日期 | 倒排工期 | charter / PRD | ⚠️ 暂定：按最小礼物路径排序，生日日期写在本地回忆包 |
+| D-02 | 最晚交付日期 | 倒排工期 | charter / PRD | ✅ 用户于 2026-11-27 确认无固定时间限制，不设硬截止日与倒排 |
 | D-03 | 是否使用付费开发者账号公证 | Mac ZIP 首开流程 | ADR-0005 | ⚠️ 暂定：免费 M-0（ad-hoc ZIP + 图文说明） |
-| D-04 | GitHub 仓库公开还是私有 | CI 额度、项目可见范围 | ADR-0004 | ✅ 用户于 2026-11-20 确认私有 |
-| D-05 | Git 初始化、提交与推送的授权范围 | 首次上传和触发 CI | T-0004 | ✅ 用户于 2026-11-20 授权初始化、创建私有远端、首次提交和推送，以及本轮 CI 修复与后续任务的提交、推送 |
+| D-04 | GitHub 仓库公开还是私有 | CI 额度、项目可见范围 | ADR-0004 | ✅ 2026-11-20 建私有仓；2026-11-27 因私有 Actions 额度耗尽，经零隐私审计并获用户授权改为开发期临时公开（Public）以获标准 macOS runner 免费 CI，最终全部验收后由 [T-0805](tasks/T-0805-restore-private-repository.md) 改回私有 |
+| D-05 | Git 初始化、提交与推送的授权范围 | 首次上传和触发 CI | T-0004 | ✅ 首次上传及后续任务分支提交、推送获准。本轮向 `main` 推送需另获明确授权 |
 | D-06 | 开发和验收分工 | 任务分配 | task-system | ⚠️ 暂定：AI 写代码，用户验收 |
-| D-07 | 目标 MacBook 配置 | 部署目标及真机测试 | ADR-0003 | ✅ 用户确认按 M 系列 MacBook；采用 arm64、macOS 14.0 起，性能参考 M1／8 GB，真机信息在 T-0803 核对 |
-| D-08 | 回忆如何交付 | 首次进入和隐私 | PRD §3 | ⚠️ 已按默认推进：本地回忆文件夹，可在目标 Mac 提前导入 |
-| D-09 | 视觉方向、App 名称和图标 | DesignSystem 与交付外观 | T-0103 | ⚠️ 已按默认推进：暖色纸相册、拾光簿、叠放照片与星点 |
+| D-07 | 目标 MacBook 配置 | 部署目标及真机测试 | ADR-0003 | ✅ 用户于 2026-11-27 回传：Apple M4（arm64）、macOS Golden Gate 27.0.1；并确认真机默认通过，以云端 macOS CI 验收为准 |
+| D-08 | 回忆内容来源 | 作品索引和本地隐私 | PRD §3 / T-0302 | ✅ 2026-11-21 用户确认以 App 内编辑过的照片串联时间线；2026-11-24 明确有实质变化且成功保存才登记或更新 |
+| D-09 | 视觉方向、App 名称和图标 | DesignSystem 与交付外观 | T-0103 / T-0707 | ✅ 功能阶段锁定默认参考方案 A（暖色纸相册／暂名「拾光簿」），正式视觉与命名移交整体功能验收后的 T-0707／T-0709 终审 |
 | D-10 | 2 月 29 日生日在平年何时祝福 | 倒计时、年龄、全屏祝福 | T-0305 | ⚠️ 已按默认推进：2 月 28 日 |
 | D-11 | 短片首版帧率与时长 | 时间轴与导出 | T-0501 | ⚠️ 已按默认推进：30 fps 整数帧，最长 10 分钟 |
-| D-12 | Compositor 原型与首版部署目标 | 修图底座、目标 Mac 兼容性 | T-0008 / ADR-0001 / ADR-0003 | ✅ 用户于 2026-11-20 确认目标机可用 macOS 26+，先验证完整继承原型。正式迁移及提高主线部署下限仍待确认 |
+| D-12 | Compositor 完整编辑器与首版部署目标 | 修图功能、工作区和目标 Mac 兼容性 | T-0008 / T-0409–T-0430 / ADR-0007 | ✅ 2026-11-27 选定方案 A，macOS 26.0（arm64）起。2026-11-29 用户明确保留固定上游完整编辑功能，在同一工作区内优化上手体验和 UI，并加入自有特化。 |
+| D-13 | 编辑器复用与实现顺序 | 修图、剪辑及阶段验收 | ADR-0007 / T-0607 | ✅ 2026-11-21 确认优先复用开源底座；NovaCut 已在 T-0602 正式接入并验收通过 |
 
 ## 阻塞
 
-- **修图路线**：T-0401 及后续自研修图代码暂缓。先用隔离原型验证完整继承，正式迁移和主线部署下限按原型证据再确认。
-- **本地 L1**：当前机器无 `swift`，WinGet 别名无法启动。Windows 安装见 [T-0007](tasks/T-0007-windows-swift-toolchain.md)，L1 已在 macOS CI 验证。
-- **个人素材**：T-0104 的格式和清单已写好，用户将素材放进 `content/private/` 后只需确认目录与数量。T-0302/T-0304 的真实内容验收需素材。
-- **产品与目标机验收**：T-0101/T-0102/T-0103 在 review，安装与体验要在朋友目标 Mac 做 L4。
-- **原型目标与参考机**：T-0010 的 AC2 仍需目标机断网流程，AC3 仍需参考机和目标机的 12 MP 实测。Apple 芯片机型、macOS 版本及内存以设备取证为准。
+（当前**已无待用户拍板的决策阻塞，GitHub Actions 云端 macOS 免费额度已通过临时公开仓库恢复**；以下 2 项均为用户指定留到最后的收尾项，最终验收完成后由 [T-0805](tasks/T-0805-restore-private-repository.md) 将仓库改回私有：）
+
+- **个人生日素材（排至最后）**：按用户 2026-11-27 决定，[T-0104](tasks/T-0104-gift-content-checklist.md)（及依赖它的 T-0304）留到全功能收尾后再私下准备，不阻塞开发。
+- **最终交付包云端回归（排至最后）**：[T-0803](tasks/T-0803-target-mac-acceptance.md) 已取消实体真机要求，仅等首版全功能合入并生成最终签名 ZIP 后，在云端 macOS CI 完成最终包回归收口。
 
 ## 环境和边界
 
@@ -47,3 +53,25 @@
 - Windows 11 有 git、Python 和 Node；Apple 构建使用 macOS GitHub runner。
 - Swift 6、SwiftUI、Core Image/Metal、AVFoundation、Vision；工程先做 AppMac，L1 模块保持跨平台。
 - 构建只含公开资源；个人目录由 `.gitignore` 排除。最低平台见 [ADR-0003](docs/decisions/ADR-0003-target-platform.md)，签名路径见 [ADR-0005](docs/decisions/ADR-0005-distribution.md)。
+- 最新 Release 候选位于 `codex/t-0801-mac-release`，SHA `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e`。将同一候选固定检出到 `macos-15` arm64 的 [45428067451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45428067451) 全绿，ZIP、权限和截图已回读。产物在 `artifacts/release/45428067451/`。
+- 隔离 [自测 run 45602236677](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45602236677) 在 macOS 15.8.2／arm64 直接启动原 ZIP 的 Release，3 个原生 UI 用例通过，12 份素材副本与合成输入按哈希一致。证据在 `artifacts/release/self-test/45602236677/`。目标设备仍需验证实际交付渠道、安全提示、离线和键盘焦点。
+- 本地和远端 `main` 为 `e33d49fb9b81f7cd4c76bc4834acf4456024a077`。主工作区仍在 `codex/t-0801-mac-release`，产品文档和交接保留为本地改动，暂存区为空。本轮提交和推送在 `codex/t-0803-ci-self-test` 和 `codex/t-0301-birthday-card`。后者的独立评审候选为 `fac52e0edf22e27e3a9d2fa07ff9002e7f237693`。
+- T-0303 提交与推送在 `codex/t-0303-birthday-celebration`，候选 `77edc9706c8f5685a1a60fcba5d9b03c26eb47d9`。证据在 `artifacts/birthday-celebration/45615785273/`，原签名安装和素材 A／B 继续用 T-0801 已固定的候选。
+- T-0602 位于 `codex/t-0602-appmac-editor`，App 与工作流 `7da23af4f4fae654235ee46a99354c6c6a294881`。证据 `artifacts/video-editor/45955616291/` 的 `editor-reopened.png`、`editor-project.json`、`editor-exported.mp4`、`windows-readback.txt` 与签名 ZIP 已回读。
+- T-0502 位于 `codex/t-0502-photo-movie`，App 与工作流 `e8fdabbcb3e585bbca980850b448d67c1dd6dc0b`。证据 `artifacts/photo-movie/45957110663/` 的 `ordered.mp4`、`motions.mp4`、方向截图、实际启动文件哈希和签名 ZIP 已回读。
+- T-0503 位于 `codex/t-0503-movie-transitions`，App 与工作流 `0fd3464c02fbd49e586b443708b3c5d7eb030428`。证据 `artifacts/photo-movie/46025750258/` 的 `dissolve.mp4`、`captions.mp4`、`retry.mp4`、中文文字抽帧 PNG、实际启动文件哈希和签名 ZIP 已回读。
+- T-0504 位于 `codex/t-0504-movie-music`，App 与工作流 `b88761e850c7ee7df566e81837ae980acc8cde9a`。证据 `artifacts/photo-movie/46037391531/` 的 `music.mp4`、`music-loop.mp4`、`windows-readback.txt`（440 Hz 淡入淡出、660 Hz 截取循环）、实际启动文件哈希和签名 ZIP 已回读。
+- T-0505 位于 `codex/t-0505-movie-preview-export`，App 与工作流 `c876e615c94e982a74bae69b3a768082f5763e6b`。证据 `artifacts/photo-movie/46041981877/` 的原生预览与导出窗口截图、排序导出 1080p MP4 与抽帧 PNG、取消/坏音频/只读恢复回读、实际启动文件哈希和签名 ZIP 已回读。
+- T-0506 位于 `codex/t-0506-movie-templates-flow`，App 与工作流 `91eebc3a9a86e3340aa2cc7ae07a11cd6aee58f1`（M5 收官）。证据 `artifacts/photo-movie/46045023363/` 的 8 套内置模板、4 首原创 M4A 配乐（1.00 MB）、820×560 原生截图、内置八音盒与中文片头 1080p MP4 抽帧回读、3.73 MB 签名 ZIP 与实际启动文件哈希已回读。
+- T-0401 位于 `codex/t-0401-photo-editor-foundation`，App 与工作流 `81e9575861e3970a672b9e389a23a3ccf235825e`（Compositor 正式融合，最低系统 macOS 26.0 / arm64，`xcode-27`）。证据 `artifacts/photo-editor/46131867442/`（61 SwiftPM + 23 宿主 + 8 UI 全绿，8.63 MB 签名 ZIP、3 张 960×640 原生截图及离线纯净核对）已回读。
+- T-0302 位于 `codex/t-0302-edited-photo-memories`，App 与工作流 `20986ce345349ec8b80922c153b5127b40ae6d44`（回忆时间线）。证据 `artifacts/photo-memories/46141649578/`（68 SwiftPM + 25 宿主 + 9 UI 全绿，8.77 MB 签名 ZIP、5 张 960×640 原生截图及实启 Mach-O 哈希一致）已回读。
+- T-0402 位于 `codex/t-0402-photo-crop-orientation`，App 与工作流 `d876ffdc85b5bb164de85fa26d3e31845422fe32`（裁剪比例与四向无损旋转翻转）。证据 `artifacts/photo-crop/46152170414/`（68 SwiftPM + 27 宿主 + 10 UI 全绿，8.79 MB 签名 ZIP、2 张 960×640 原生截图及实启 Mach-O 哈希一致）已回读。
+- T-0403 位于 `codex/t-0403-photo-basic-adjustments`，App 与工作流 `04dd2254e0dab6f4eb0cd957683856596a9ae77e`（基础调色 8 项全离线 Core Image + sRGB 曲线管线）。证据 `artifacts/photo-adjust/46157076329/`（68 SwiftPM + 29 宿主 + 11 UI 全绿，8.84 MB 签名 ZIP、2 张 960×640 原生截图及实启 Mach-O 哈希一致）已回读。
+- T-0408 位于 `codex/t-0408-photo-export-share`，App 与工作流 `820a3f24bf678b395e756efbcafed0be4e5109bb`（原图分辨率 JPEG 品质/PNG 导出、原子防覆盖、Finder 定位与 `NSSharingServicePicker` 系统分享）。证据 `artifacts/photo-export/46159702660/`（68 SwiftPM + 30 宿主 + 12 UI 全绿，8.88 MB 签名 ZIP、2 张 960×640 原生截图及实启 Mach-O 哈希一致）已回读。
+- T-0404 位于 `codex/t-0404-photo-lut-filters`，App 与工作流 `1da64ce2477f146b8e407a43bbafad533d55fab5`（12 套确定性原创 17³ `.cube` 3D LUT 滤镜预设、强度滑杆、原图对比与许可登记）。证据 `artifacts/photo-filters/46243127487/`（68 SwiftPM + 33 宿主 + 13 UI = 114/114 全绿，9.27 MB 签名 ZIP、12 份随包 `.cube` 逐文件 SHA-256、2 张 960×640 原生截图及实启 Mach-O 哈希一致）已回读。
+- T-0405 位于 `codex/t-0405-photo-text-tool`，App 与工作流 `0929d6c6d84672d441fd25180a39046b8aa0882c`（非破坏中文文字工具：5 款本地离线 CoreText 字体、字号、8 色板、对齐/位置、描边与阴影特效及固定底部历史栏）。证据 `artifacts/photo-text/46252193109/`（68 SwiftPM + 35 宿主 + 14 UI = 117/117 全绿，9.37 MB 签名 ZIP、2 张 960×640 原生截图及实启 Mach-O 哈希一致）已回读。
+- T-0406 位于 `codex/t-0406-photo-stickers`，App 与工作流 `62d955e6b60e0f3fb2869b6f393c2e3045219ed8`（12 枚确定性原创 256×256 透明 RGBA 生日贴纸包、缩放/旋转/不透明度/五向锚点与独立图层叠加及许可登记）。证据 `artifacts/photo-stickers/46255141124/`（68 SwiftPM + 37 宿主 + 15 UI = 120/120 全绿，9.51 MB 签名 ZIP、12 枚随包 PNG 逐文件 SHA-256、2 张 960×640 原生截图及实启 Mach-O 哈希一致）已回读。
+- T-0407 位于 `codex/t-0407-photo-doodle-mosaic`，候选 `396b7fb7de3adc192c269fde86d9f4bf117c6dae`。证据 `artifacts/photo-paint/46283587219/`（68 SwiftPM + 38 宿主 + 16 UI = 122/122 全绿，9.54 MB 签名 ZIP、实启哈希一致、浅色马赛克面板及深色重启截图）已独立验视。
+- T-0701 位于 `codex/t-0701-photo-background`，候选 `21096607fcdac0339a03b66514c8894cea53e325`。证据 `artifacts/photo-background/46286970069/`（68 SwiftPM + 39 宿主 + 17 UI = 124/124 全绿，9.59 MB 签名 ZIP、Vision 实际识别、浅深色截图及实启哈希一致）已独立验视。
+- T-0703 位于 `codex/t-0703-photo-beauty`，候选 `972fb9929f644d1d98bee18548d35d6573fa2b02`。证据 `artifacts/photo-beauty/46293800550/`（68 SwiftPM + 41 宿主 + 18 UI = 127/127 全绿，9.61 MB 签名 ZIP、实启哈希一致、面部定位和无脸反馈、浅深色截图）已独立验视。
+- T-0702 位于 `codex/t-0702-birthday-print-templates`，候选 `782b380243bed2c2a5233e71746a891b5ae167f7`。证据 `artifacts/photo-print/46297860729/`（70 SwiftPM + 42 宿主 + 19 UI = 131/131 全绿，9.66 MB 签名 ZIP、实启哈希和四套模板／许可字节一致、浅深截图）已独立验视。

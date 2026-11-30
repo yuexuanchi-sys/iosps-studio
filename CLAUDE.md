@@ -5,7 +5,7 @@
 
 ## 项目一句话
 
-给朋友做一个**生日礼物 App**：生日主题体验 + 实用 P图 + 一键回忆短片 + 基础视频剪辑，**简单易用优先**。
+给朋友做一个**离线生日礼物 App**：照片编辑和多段视频剪辑优先，回忆展示已保存的修图作品，首页呈现祝福和彩蛋。功能范围和执行顺序以 [PRD](docs/product/prd.md) 与 [STATUS](STATUS.md) 为准。
 目标平台：**macOS**（用户 2026-11-20 决定，见 [ADR-0003](docs/decisions/ADR-0003-target-platform.md)；iOS 是否后补待定）。
 开发机是 **Windows（无 Mac）**：代码在 Windows 上写，Apple 平台的构建/测试/打包交给云端 macOS（GitHub Actions，见 [ADR-0004](docs/decisions/ADR-0004-build-pipeline.md)）。
 

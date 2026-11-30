@@ -5,6 +5,289 @@
 
 ---
 
+## 2026-11-30 · T-0409 迁移基线已验证
+
+- **交付**　[能力矩阵](../docs/product/compositor-capability-matrix.md) 固定 118 条入口与操作，记录快捷键、发行与离线依赖、PSD 和 Photoshop 核心差距。静态存在的入口仍由各责任卡验收。
+- **证据**　[run 46384347540](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46384347540) 按原型和产品 SHA 生成两个 v22 工程包，保存重开和完整 PNG 像素对照通过。Windows 已独立回读图层结构、全部文件哈希并打开两张复合 PNG。证据在 `artifacts/compositor-baseline/46384347540/`。
+- **接续**　从 T-0409 累积分支建立 [T-0410](../tasks/T-0410-compositor-workspace.md) 的隔离工作树。按矩阵 W-01、W-03、W-04 对照原型工作区入口与活跃会话，再接 macOS 宿主和 UI 验证。T-0411 用上述两组母样本的副本做兼容性验证。
+
+---
+
+## 2026-11-30 · T-0704 独立验收通过，T-0409 开工
+
+- **T-0704**　候选 `61f36281e449691984189e52cfb186a225e8a771` 的 [run 46301911382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46301911382) 通过 136 项测试。已打开浅深色原生截图并回读签名 ZIP、空权限和实启文件哈希。日志、产物和回读在 `artifacts/photo-collage/46301911382/`，逐项证据见[任务卡](../tasks/T-0704-photo-collage.md)。
+- **当前唯一切片**　[T-0409](../tasks/T-0409-compositor-upstream-inventory.md) 从同一已验收候选启动，隔离工作树为 `artifacts/worktrees/t-0409-compositor-upstream-inventory`。先盘点上游正常入口与状态，在同一切片生成两组迁移样本。
+
+---
+
+## 2026-11-29 · 修图恢复全部切片详案与新对话接续
+
+- **新路线**　继续按完整 Compositor 派生编辑器实施。中文快捷区、专业命令和礼物功能共享一个工作区。固定上游功能逐项验收，旧工程、现有素材、业务动作和测试按[恢复计划](../docs/workflow/compositor-restoration-plan.md)迁移。
+- **本轮交付**　T-0409–T-0430 共 22 张卡全部可从[看板](../tasks/BOARD.md)打开。前三张正式卡处于 `ready`，其余 19 张已写完整实施详案，随依赖满足迁入 `tasks/`。生效版本在 `D:/IOSPS` 根工作区，新对话先读根 `STATUS.md` 和本条交接。
+- **接续**　唯一 WIP 为 [T-0704](../tasks/T-0704-photo-collage.md)。[run 46301911382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46301911382) 查询时 SwiftPM 与 Release 构建已通过，正在 AppMac 测试。验收或移交后立即进入 T-0409，以 T-0430 验收作为接续 T-0705 和剪辑增强的阶段门槛。
+
+---
+
+## 2026-11-29 · 完整 Compositor 编辑器恢复计划
+
+- 用户明确 D-12 的修图目标为完整采用 Compositor 编辑器并保留原编辑功能，在同一工作区内改进中文操作、UI 和礼物特化。已同步[恢复计划](../docs/workflow/compositor-restoration-plan.md)、任务看板、PRD v1.2、功能清单、易用性原则、ADR 和模块卡。
+- T-0704 保留唯一 WIP。候选 `61f36281e449691984189e52cfb186a225e8a771`，[run 46301911382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46301911382) 待独立验收，当前可回到已验收的 T-0702 `782b380243bed2c2a5233e71746a891b5ae167f7`。按恢复计划将拼图表层问题交接到 T-0424 时，保留旧提交和测试。
+- 后续按 T-0409–T-0430 顺序执行。前三张任务卡已细化，先锁定上游能力矩阵，再接工作区与旧工程兼容。此前修图产物作为回归和资产来源，旧页面的清理由 T-0430 完成。此轮交付计划和仓库文档。
+
+---
+
+## 2026-11-29 · T-0702 海报贺卡验收完成，开始 T-0704 拼图
+
+- **T-0702 done**：`codex/t-0702-birthday-print-templates` 候选 `782b380243bed2c2a5233e71746a891b5ae167f7`，[run 46297860729](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46297860729) 通过 131/131 项、零跳过。打开浅色中文祝福与深色恢复的原生截图，独立核对签名包、实际启动哈希和四套随包模板／许可。证据在 `artifacts/photo-print/46297860729/`。
+- **当前唯一任务**：[T-0704](../tasks/T-0704-photo-collage.md)，`codex/t-0704-photo-collage` 位于 `artifacts/worktrees/t-0704-photo-collage`，基于已验收的 T-0702。当前画面与本地照片组成九宫格、自由布局或长图，保存后保留独立照片图层。
+- **接续**：T-0704 → T-0705 → T-0603–T-0606 → T-0707–T-0709。私人素材与最终交付留到功能全部完成之后。
+
+---
+
+## 2026-11-29 · T-0703 美颜完成验收，开始 T-0702 海报和贺卡
+
+- **T-0703 done**：首轮 `46290651353` 通过测试，人工截图验视发现美颜重复了旧调色按钮。独立接入美颜面板并加入 UI 回归断言后，[run 46293800550](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46293800550) 对候选 `972fb9929f644d1d98bee18548d35d6573fa2b02` 通过 127/127 项、零跳过。两张修正原生截图和签名包均已独立验视，证据在 `artifacts/photo-beauty/46293800550/`。
+- **当前唯一任务**：[T-0702](../tasks/T-0702-birthday-print-templates.md)，`codex/t-0702-birthday-print-templates`，工作树 `artifacts/worktrees/t-0702-birthday-print-templates`。验收包含两套竖版海报、两套横版贺卡、可编辑中文文字和既有生日贴纸、保存重开、全尺寸导出及随包许可核验。
+- **接续**：T-0702 后依次做 T-0704 拼图、T-0705 全屏生日模式，再推进剪辑增强和 P2。
+
+---
+
+## 2026-11-29 · T-0701 抠图换背景通过，T-0703 人像美颜进入云端回归
+
+- **T-0701 done**：`codex/t-0701-photo-background` 候选 `21096607fcdac0339a03b66514c8894cea53e325`，[run 46286970069](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46286970069) 全绿。68 SwiftPM、39 宿主、17 UI 共 124 项，零失败零跳过。Vision 主体遮罩、背景替换预览、保存恢复及签名实启哈希均已核对。已打开两张原生截图，证据在 `artifacts/photo-background/46286970069/`。
+- **当前唯一任务**：[T-0703](../tasks/T-0703-photo-beauty.md)，`codex/t-0703-photo-beauty`，工作树 `artifacts/worktrees/t-0703-photo-beauty`。候选 `0ad38385f4d05cb187a3b7b1e0f6e692c00b23ad` 通过 Vision 特征点定位脸部并复用 Compositor 滤镜管线。已推送并触发 [run 46290651353](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46290651353)。
+- **接续**：等 T-0703 全绿后下载签名 ZIP、日志及 `beauty-panel-light`、`beauty-restored-dark`，运行独立验视并打开两张原生截图。全部通过后连续推进 T-0702、T-0704、T-0705，再推进剪辑增强和 P2。
+
+---
+
+## 2026-11-29 · M4 核心验收结束，开始 T-0701 一键抠图换背景
+
+- **T-0406**：重新确认 [run 46255141124](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46255141124) 对应 `62d955e6b60e0f3fb2869b6f393c2e3045219ed8` 且成功。重新下载并核对 12 枚贴纸、签名包及 UTF-8 日志，打开浅色面板和深色成品截图，保持 `done`。证据在 `artifacts/photo-stickers/46255141124/`。
+- **T-0407**：首轮 [46258143421](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46258143421) 的首笔拖拽失败。XCTest 的按压拖拽在 macOS 面向 Touch Bar，改用鼠标点击拖拽，并补齐底图橡皮擦与局部透明度证据。[run 46283587219](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46283587219) 验证候选 `396b7fb7de3adc192c269fde86d9f4bf117c6dae`，68 SwiftPM、38 宿主、16 UI 全通过，零跳过。`verify_t0407.py` 通过，已打开 `paint-panel-light` 与 `paint-applied-dark` 查看涂鸦与马赛克。产物及日志在 `artifacts/photo-paint/46283587219/`。任务已标 `done`。
+- **当前唯一任务**：[T-0701](../tasks/T-0701-photo-background.md)，`codex/t-0701-photo-background` 位于 `artifacts/worktrees/t-0701-photo-background`。复用 Compositor 的 Vision 主体识别与图层遮罩，支持透明、纯色和本地照片背景。后续依次为 T-0703、T-0702、T-0704、T-0705，再推进剪辑增强与 P2。
+
+---
+
+## 2026-11-29 · M3 回忆时间线与 M4 修图核心 7 切片全部全绿收口（T-0401／T-0302／T-0402／T-0403／T-0408／T-0404／T-0405 done），T-0406 贴纸包云端 CI 运行中
+
+- **7 项 P0 核心任务全部独立验视 `done`**（均运行于 `xcode-27`：macOS 27.0.1 / 26A434、Xcode 27.1 / Apple Swift 6.4，全量回归零失败零跳过、`arm64`、`minos 26.0`、空权限 `{}`、ZIP 与实启 Mach-O SHA-256 一致且全部原生 960×640 截图已人工审视）：
+  1. **T-0401 done**（Compositor 正式融合主线 + macOS 26.0/arm64）：分支 `codex/t-0401-photo-editor-foundation`（`81e9575861e3970a672b9e389a23a3ccf235825e`），run `46131867442`（61 SwiftPM + 23 宿主 + 8 UI = 92/92），产物 `artifacts/photo-editor/46131867442/`（8.63 MB ZIP）。
+  2. **T-0302 done**（本地回忆时间线 F-02）：分支 `codex/t-0302-edited-photo-memories`（`20986ce345349ec8b80922c153b5127b40ae6d44`），run `46141649578`（68 SwiftPM + 25 宿主 + 9 UI = 102/102），产物 `artifacts/photo-memories/46141649578/`（8.77 MB ZIP，5 张浅/深/大字/空态/详情截图）。
+  3. **T-0402 done**（裁剪/旋转/翻转/比例 F-07）：分支 `codex/t-0402-photo-crop-orientation`（`d876ffdc85b5bb164de85fa26d3e31845422fe32`），run `46152170414`（68 SwiftPM + 27 宿主 + 10 UI = 105/105），产物 `artifacts/photo-crop/46152170414/`（8.79 MB ZIP）。
+  4. **T-0403 done**（8 项全离线基础调色 F-08）：分支 `codex/t-0403-photo-basic-adjustments`（`04dd2254e0dab6f4eb0cd957683856596a9ae77e`），run `46157076329`（68 SwiftPM + 29 宿主 + 11 UI = 108/108），产物 `artifacts/photo-adjust/46157076329/`（8.84 MB ZIP，高光阴影采用单调 sRGB 1D LUT 规避 `CIToneCurve` 线性空间漂移）。
+  5. **T-0408 done**（全分辨率导出与系统分享 F-13）：分支 `codex/t-0408-photo-export-share`（`820a3f24bf678b395e756efbcafed0be4e5109bb`），run `46159702660`（68 SwiftPM + 30 宿主 + 12 UI = 110/110），产物 `artifacts/photo-export/46159702660/`（8.88 MB ZIP）。
+  6. **T-0404 done**（12 套原创 3D `.cube` LUT 滤镜预设 F-09）：分支 `codex/t-0404-photo-lut-filters`（`1da64ce2477f146b8e407a43bbafad533d55fab5`），run `46243127487`（68 SwiftPM + 33 宿主 + 13 UI = 114/114），产物 `artifacts/photo-filters/46243127487/`（9.27 MB ZIP，12 份 `.cube` 逐文件 SHA-256 及 `iosps-original-luts` 许可原文均核验一致）。
+  7. **T-0405 done**（非破坏中文文字工具 F-10：5 款离线中文字体、字号、8 色板、对齐/位置、描边与阴影）：分支 `codex/t-0405-photo-text-tool`（`0929d6c6d84672d441fd25180a39046b8aa0882c`），run `46252193109`（68 SwiftPM + 35 宿主 + 14 UI = 117/117），产物 `artifacts/photo-text/46252193109/`（9.37 MB ZIP，ZIP SHA-256 `1ef0f00f50c46beb6efa19f0fcef821a65698ae6827fd9ed319c157583ea858f`，实启 Mach-O `215e8e66db9ba86c3b434fb2870efdf01ed5be2f437a5391b98fa7b34ca05bfb`）。
+- **当前进行中（WIP = 1）：T-0406（贴纸工具 + 12 枚原创透明 PNG 生日贴纸包 F-11）**：
+  - 隔离工作树：`artifacts/worktrees/t-0406-photo-stickers`，分支 `codex/t-0406-photo-stickers`，提交 SHA **`62d955e6b60e0f3fb2869b6f393c2e3045219ed8`**。
+  - 已完成 `tools/generate_stickers.py` 生成 12 枚 256×256 抗锯齿透明 RGBA PNG 生日贴纸（总计 81.4 KB，已视觉抽检通过）、许可登记（`LICENSES.md`、`Notices/licenses.json`、`Notices/iosps-original-stickers.txt`、`LicenseNoticeTests`）、`PhotoSticker.swift`、独立图层实时预览与缩放/旋转/不透明度/五向锚点 UI、`PhotoStickerTests`、`PhotoStickerUITests`、CI 集成及独立回读脚本 `artifacts/photo-stickers/verify_t0406.py`。
+  - 云端 `xcode-27` CI **run [`46255141124`](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46255141124)** 已启动（`in_progress`，预计 11:25Z 左右完成）。
+- **本轮新增关键避坑经验**：
+  1. **macOS 可下载字体 `fontd` 阻塞陷阱**：绝不要对未核实本地安装的 PostScript 字体名直接调 `NSFont(name:)`（如 `STSongti-SC-Regular`/`STKaitiSC-Regular` 会在无网/CI 机阻塞 2001s 等资产下载）；必须先缓存 `CTFontManagerCopyAvailablePostScriptNames()` 本地集合，仅查本地已安装字体。
+  2. **修图侧栏固定历史栏**：已在 `PhotoEditorView` 将「编辑历史」（撤销/重做与步数）固定到右侧栏底部（`ScrollView` 外部），避免图层条目增加把撤销按钮顶出 502pt 视口。
+  3. **Swift 6.4 测试与 Core Image 陷阱**：禁止在 `XCTAssert*` 参数中直接写 `await`（必须先 `let` 提升）；`PixelAdjust.ciContext` 禁用了色彩空间管理，禁止假设 `CIToneCurve` 工作在 sRGB；SwiftUI `.sheet` 与 `NSSavePanel` 串行必须在 `.sheet(onDismiss:)` 内拉起 `NSSavePanel`。
+  4. **新增内置素材许可强检**：每次新增随包资源目录（如 `Music/`、`LUTs/`、`Stickers/`）需同步更新 `project.yml`、`LICENSES.md`、`Notices/licenses.json`、`Notices/<id>.txt`（含 `"Permission is hereby granted"` 与 `https://github.com/...`）、`LicenseNoticeTests.swift` 及 `ci.yml` 的 `diff -rq`。
+- **精确接续步骤**：
+  1. 第一步先查询 `T-0406` 的 CI run **`46255141124`**（分支 `codex/t-0406-photo-stickers`，SHA `62d955e6`）：若已 `success`，下载产物至 `artifacts/photo-stickers/46255141124/`，运行 `python artifacts/photo-stickers/verify_t0406.py artifacts/photo-stickers/46255141124`，亲自打开审视 `sticker-panel-light` 与 `sticker-applied-dark` 两张截图，然后将 [T-0406](../tasks/T-0406-photo-stickers.md) 收口为 `done`。若失败则下载日志修复重跑。
+  2. 第二步立刻以 `codex/t-0406-photo-stickers` 为基线推进 M4 最后一张核心切片 **`T-0407`（涂鸦 + 马赛克 F-12）**：直接复用 Compositor `BrushStroke`（`tool = .brush` + 颜色/粗细/不透明度/橡皮擦）并在 `BlurTool.swift` 增加 `CIPixellate` 马赛克笔刷模式（支持块大小与笔刷粗细调节、局部涂抹、单步撤销与保存重开）。**完成后全部 P0 照片修图（M4）与全部 P0 核心功能（除留到最后的私人素材 `T-0104`/`T-0304` 与最终交付 `T-0803`–`T-0805` 外）即 100% 达成！**
+  3. 第三步按用户优先级继续推进 P1 增强切片：M6 剪辑进阶（`T-0603` 变速 → `T-0604` 转场 → `T-0605` 混音配音 → `T-0606` 字幕）或 M7 增强（`T-0701` 一键抠图换背景 → `T-0702` 海报贺卡模板 → `T-0703` 美颜 → `T-0704` 拼图 → `T-0705` 全屏生日模式），整体功能后再做 P2 视觉统一与定名（`T-0707`–`T-0709`），最后再由用户补私人素材（`T-0104`→`T-0304`）、最终包回归（`T-0803`→`T-0804`）和恢复私有仓（`T-0805`）。
+- **核对**：WIP = 1（`T-0406`），`python tools/check_repo.py` 0 error、0 warning（`cards=47 board=62 (backlog=15, blocked=2, done=42, dropped=1, in-progress=1, ready=1)`）。主工作区仍在 `codex/t-0801-mac-release`，本地文档与看板改动未暂存，`main` 仍保持 `e33d49fb9b81f7cd4c76bc4834acf4456024a077`（未经授权未推送 `main`）。
+
+---
+
+## 2026-11-27 · M5 一键回忆短片全部收口（T-0504／T-0505／T-0506 done），备齐转入 T-0401 Compositor 主线融合
+
+- **临时公开仓恢复免费 CI 并登记收尾项 `T-0805`**。针对私有仓 Actions 额度耗尽问题，完成全远端 19 条分支零隐私审计（0 份 `content/private/`、0 密钥/本机路径，作者全为 GitHub noreply）并获用户授权后将 `yuexuanchi-sys/iosps-studio` 临时改为 Public 恢复免费 macOS CI；已新增收尾任务卡 [T-0805](../tasks/T-0805-restore-private-repository.md)（依赖 `T-0804`，`ready`），确保最终全部验收完成后将仓库恢复为 Private。
+- **T-0504 done**。分支 `codex/t-0504-movie-music`（`artifacts/worktrees/t-0504-movie-music`，SHA `b88761e850c7ee7df566e81837ae980acc8cde9a`），[run 46037391531](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46037391531) 全绿（macOS 26.7.2／arm64、Xcode 26.6／Swift 6.3.3，59 SwiftPM + 16 宿主 + 6 UI）。已下载并运行 `artifacts/photo-movie/verify_t0504.py` 回读：`music.mp4` 1080p 90 帧 + 3.0171s AAC 440.0 Hz（淡入 RMS `[0.0784, 0.2075, 0.3422, 0.4767]` 递增、淡出 `[0.5099, 0.397, 0.284, 0.1726, 0.0653]` 递减）、`music-loop.mp4` 1080p 60 帧 + 2.0187s AAC 截取 660.0 Hz 循环两遍＋尾淡出；坏音频／越界／取消／只读恢复全部通过，ZIP SHA-256 `9901544621539be211a4f4b2b421239fb20423032cb027d31f53552d7878132b`、启动 Mach-O `7cae4ccf72dd3b92faac2705a14b79cbc542f149693ddc678c1a421707836d81`。
+- **T-0505 done**。分支 `codex/t-0505-movie-preview-export`（`artifacts/worktrees/t-0505-movie-preview-export`，SHA `c876e615c94e982a74bae69b3a768082f5763e6b`），新增 `PhotoMovieSession`（`@MainActor @Observable`，后台 `Task.detached` + `withTaskCancellationHandler` 实时进度与取消）、`PhotoMovieView`（复用 AppKit `AVPlayerView` 规避 macOS 26.7 SwiftUI `VideoPlayer` 崩溃）、主窗工具栏 `photo-movie-entry`、`PhotoMovieSessionTests`（3 项）与 `PhotoMovieUITests`（1 项）。首轮 [46040478532](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46040478532) 新增测试全过，但前序 `PhotoMovieUITests` 用 `app.terminate()` 强杀导致随后 `VideoEditorUITests` 触发窗口恢复未自动打开主窗（失败树留存于 `artifacts/photo-movie/46040478532/failures/`）；改为 `⌘Q` 优雅退出并补齐 `⌘N` 兜底后，[run 46041981877](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46041981877) 全绿（59 SwiftPM + 19 宿主 + 7 UI）。`verify_t0505.py` 回读及亲眼审读 2 张 720×492 原生截图与 3 张 1080p 抽帧图均通过，ZIP SHA-256 `b668ae9c329a8c594eea085c34cc070bbbf0751fce9d985460c4c24203891eaa`、启动 Mach-O `61f9dd736df33ef4f402e2a5cfdcd54bbf20dccfcb0c797cbd9f4a57c1f1aba0`。
+- **T-0506 done（M5 全部收口）**。分支 `codex/t-0506-movie-templates-flow`（`artifacts/worktrees/t-0506-movie-templates-flow`，SHA `91eebc3a9a86e3340aa2cc7ae07a11cd6aee58f1`）。交付 8 套内置中文短片模板 JSON（`app/Sources/TemplateKit/Resources/MemoryTemplates/01-*.json` – `08-*.json`，由 `BuiltInMemoryTemplateCatalog.load()` 经 `Bundle.module` 解码）、4 首确定性脚本（`tools/generate_bgm.py`）原创合成 44.1 kHz 立体声 M4A 配乐（`warm-piano.m4a`、`music-box.m4a`、`sunny-acoustic.m4a`、`starry-nocturne.m4a`，总计 1.00 MB，已全量登记于 `app/Resources/LICENSES.md`、`Notices/licenses.json` 与 `Notices/iosps-original-bgm.txt`），以及 8 模板横排选择、自动匹配模板配乐／自定义覆盖／静音、自定义片头祝福输入与 820×560 舒展窗口布局（修复 T-0505 顶栏微切边）。[run 46045023363](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46045023363) 一次全绿（61 SwiftPM + 20 宿主 + 7 UI）。`verify_t0506.py` 回读与亲眼审读 2 张 820×560 原生截图、3 张 1080p 抽帧图（含「祝你生日快乐」片头、15 帧溶解及内置八音盒音轨包络）全部通过；完整签名 Release ZIP 仅 **3.73 MB**（SHA-256 `2db8e92ef33a3c16d14e057042f4dcd56c4830ec4c15bae7ee5c8e5016a3ad0a`、启动 Mach-O `790f7bd2d142d1034bb97636537864da336a3d15d41f9c30c5384a43bb569fe0`，`diff -rq` 核对随包 `Music/` 与 `Notices/` 一致）。
+- **接续（无缝开工 `T-0401`）**：
+  1. 当前 WIP = 0，M5 已全部完结，最新全功能主线代码基线为 **`codex/t-0506-movie-templates-flow`（`91eebc3a9a86e3340aa2cc7ae07a11cd6aee58f1`）**（完整串起 M2 素材库 + M3 生日主页/彩蛋 + M5 回忆短片 8 模板与原创配乐 + M6 NovaCut 多段剪辑 + M7 关于与许可）。
+  2. 下一张 P0 核心任务为已就绪的 **[T-0401](../tasks/T-0401-photo-editor-foundation.md)**（按 D-12 方案 A，以 `t-0008-compositor-prototype` 中的 MIT Compositor `4a17b264a93b6da5fa5ff81357e6194ef9ad61a2` 为正式修图基座，与 `codex/t-0506-movie-templates-flow` 全部正式模块统一融合，将主线构建切齐至 `macOS 26.0 / arm64` 与 `xcode-27`，补齐照片工程 ≥ 20 步撤销／重做、重启恢复和「有实质变化且成功保存」回调事件，随后立即解锁 **[T-0302](../tasks/T-0302-edited-photo-memories.md)** 回忆时间线与 M4 其余切片）。
+  3. 经验提示：UI 测试中向 macOS 英文键盘布局 runner 输入中文需使用 `NSPasteboard.general` + `⌘V` 粘贴；UI 测试结束须用 `⌘Q` 优雅退出并在启动辅助中加无窗口时 `⌘N` 兜底；推送分支需加 `-c http.proxy= -c https.proxy=` 绕过本地无效代理；最终全部验收完成后务必执行 [T-0805](../tasks/T-0805-restore-private-repository.md) 将 GitHub 仓库恢复为 Private。
+- **核对**：WIP = 0，`python tools/check_repo.py` 0 error、0 warning（`cards=41 board=62 (backlog=21, blocked=3, done=35, dropped=1, ready=2)`）。主工作区仍在 `codex/t-0801-mac-release`，本地文档与看板改动未暂存，`main` 为 `e33d49fb9b81f7cd4c76bc4834acf4456024a077`。
+
+---
+
+## 2026-11-27 · T-0503 转场与中文文字验收通过，T-0504 代码与 L1 完成待恢复 CI 额度验证 L2
+
+- **T-0503 done**。从 `codex/t-0502-photo-movie`（`e8fdabbcb3e585bbca980850b448d67c1dd6dc0b`）建隔离工作树 `artifacts/worktrees/t-0503-movie-transitions`（分支 `codex/t-0503-movie-transitions`，SHA `0fd3464c02fbd49e586b443708b3c5d7eb030428`）。在 `PhotoMovieRenderer` 接入 `TimelineKit` 叠化计算、双镜头滑动窗口合成及 CoreText 苹方（`PingFangSC-Semibold`）中文文字叠加。[run 46025750258](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46025750258) 一次通过，macOS 26.7.2／arm64、Xcode 26.6／Swift 6.3.3，54 SwiftPM + 14 宿主 + 6 UI 全绿。已下载全部 MP4 并运行 `artifacts/photo-movie/verify_t0503.py` 逐帧回读，亲眼检查 6 张抽帧 PNG：两个 30 帧镜头＋12 帧溶解精确输出 48 帧（帧 18..29 R 从 212 线性降至 18、B 从 20 线性升至 219），三镜头中文成片 42 帧完整显示「生日快乐，拾光留念」「下一段旅程」且无文字帧 18..23 保持纯照片（0 亮白文字像素、色差 0.0），重试恢复 48 帧无 `.part` 残留，ZIP SHA-256 `601fbf5cccf23c9a6bb7420320165dc7f5644ed39ce080f3f4c848d237a8742f` 与实际启动 Mach-O `6b44a9edf1244b3c5634faf739d6dbb394c26a4b3d7f776864bea389ab8fd929` 已核对。
+- **T-0504 blocked（代码与 L1 已完成，待验证 L2）**。从 `codex/t-0503-movie-transitions` 建隔离工作树 `artifacts/worktrees/t-0504-movie-music`（分支 `codex/t-0504-movie-music`），新增 `TimelineKit/MusicTiming.swift`（`MusicBeatAllocator`、`MusicAudioPlan`，零 Apple 框架依赖）、`MusicTimingTests.swift`（5 项边界测试）及 `PhotoMovieRenderer` 音乐混流与淡入淡出、进度回调与 2 项宿主测试。
+  - 首轮 [46028373204](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46028373204)（`0e2416d9`）因 `CMBlockBufferCreateWithMemoryBlock` 缺少 Swift 参数标签失败，日志保留在 `artifacts/photo-movie/46028373204/`。
+  - 二轮 [46029303246](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46029303246)（`2e886744`）中 SwiftPM **59/59 通过**（含 `MusicTimingTests` **5/5**，关闭 AC1）、Release 构建全绿、音频坏文件／越界／只读断言全过；仅单线程双轨 `AVAssetWriter` 同时写视频与 AAC 于无音频硬件虚拟机触发 10 秒交织等待失败（日志保留在 `artifacts/photo-movie/46029303246/`）。
+  - 已改为单轨 H.264 视频 `AVAssetWriter`＋本地淡入淡出 WAV＋`AVMutableComposition`/`AVAssetExportSession` 封装（沿用 T-0602 同机已验证导出路径），提交并推送 `f5e439060b6572ebf397c6f6609374fd49252058`。
+  - 三轮 [46032527813](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46032527813) 因 GitHub Actions 账单／额度受限未能启动 runner（原文见 `artifacts/photo-movie/46032527813/annotations.json`）。按诚实规则标 `blocked`，并将独立回读脚本留存于 `artifacts/photo-movie/verify_t0504.py`。
+- **与并行审批会话对齐**。本轮收尾前已同步并完整保留并行会话记录的最新状态（7 项 review 全部收口、M0/M1/T-0602 收尾、D-12 拍板方案 A 采用 Compositor 基座 + macOS 26.0／arm64、T-0401 已解锁为 `ready`），并提前将 [T-0505](../tasks/T-0505-memory-movie-preview-and-export.md) 细化为 `ready`。
+- **接续**。在 GitHub `Billing & plans` 恢复云端 macOS CI 额度（或在手边 Apple M4 / macOS 27.0.1 Mac 本地运行测试／挂载 self-hosted runner）后：
+  1. 触发 `gh workflow run ci.yml --repo yuexuanchi-sys/iosps-studio --ref codex/t-0504-movie-music`，终态后下载产物运行 `python artifacts/photo-movie/verify_t0504.py artifacts/photo-movie/<run_id>` 收口 T-0504；
+  2. 随后按 WIP = 1 接续 `T-0505` → `T-0506` 及已解锁的 `T-0401`（Compositor 主线融合）→ `T-0302`。
+- **核对**。WIP 为 0，`python tools/check_repo.py` 为 0 error、0 warning。主工作区仍在 `codex/t-0801-mac-release`，本地文档改动未暂存，`main` 为 `e33d49fb9b81f7cd4c76bc4834acf4456024a077`。
+
+---
+
+## 2026-11-27 · D-12 拍板方案 A，解锁 T-0401 为 ready（仅核对未开工）
+
+- **D-12 定案（方案 A）**。用户明确确认采用方案 A：正式以 MIT Compositor（固定提交 `4a17b264a93b6da5fa5ff81357e6194ef9ad61a2`）为修图基座并在其上修改融合，将主线最低部署目标升级至 **macOS 26.0／arm64**（目标设备已确认 Apple M4 / macOS 27.0.1）。已同步更新 [ADR-0001](../docs/decisions/ADR-0001-native-swift-stack.md)、[ADR-0003](../docs/decisions/ADR-0003-target-platform.md)、[ADR-0007](../docs/decisions/ADR-0007-open-source-editor-reuse.md)、[charter.md](../docs/charter.md)、[prd.md](../docs/product/prd.md) 及 [STATUS.md](../STATUS.md)。
+- **T-0401 解锁为 `ready`**。[T-0401](../tasks/T-0401-photo-editor-foundation.md) 与 [BOARD.md](../tasks/BOARD.md) 已更新为 `ready`；按用户指示本轮只做任务核对不开工。至此全项目**已无任何待用户拍板的决策阻塞**。
+- **后续开工衔接**。并行会话正在推进 M5（`T-0504`–`T-0506`）。待并行 M5 收尾后，由 `T-0401` 统一在 Compositor 基座上整合现有通过模块（M3 生日主页/彩蛋、M2 素材库、M5 回忆短片、M6 NovaCut 剪辑、M7 关于许可页）并切齐 `macOS 26.0／arm64` 构建，随后解锁 M4 其余切片与 `T-0302`；M6 进阶 `T-0603`–`T-0606` 与 `T-0705` 前置亦均已齐备。
+- **核对**。未修改代码、未触碰并行会话 M5 任务及 worktree、未执行 git commit／push。`python tools/check_repo.py` 0 error、0 warning。
+
+---
+
+## 2026-11-27 · 7 项待评审全部核验通过，阻塞任务批量收口
+
+- **7 项 `review` 核验并转为 `done`**。按用户授权复核实际产物与截图证据并收口：[T-0009](../tasks/T-0009-compositor-prototype-gift-interface.md)（复查 `artifacts/prototype/44920382778/review-sheet.png` 与 `light-editor.png`）、[T-0101](../tasks/T-0101-finalize-prd.md)（PRD v1.1 定稿并同步 D-02 无期限）、[T-0102](../tasks/T-0102-ux-flows-and-wireframes.md)（复核 `docs/product/ux-flows.md` 12 线框与 10/10 易用性对照）、[T-0103](../tasks/T-0103-visual-style-and-assets-policy.md)（复核 `docs/product/visual-style.md`，功能阶段锁定参考方案 A／暂名「拾光簿」，正式定名与视觉依 D-09 移交 T-0707／T-0709）、[T-0303](../tasks/T-0303-easter-egg-and-birthday-celebration.md)（复查 `artifacts/birthday-celebration/45615785273/` 三张原生截图）、[T-0602](../tasks/T-0602-appmac-multi-clip-editor.md)（复查 `artifacts/video-editor/45955616291/editor-reopened.png`、`editor-project.json`、`windows-readback.txt`，解锁 T-0603–T-0606 依赖）、[T-0706](../tasks/T-0706-about-and-license-notices.md)（复查 `artifacts/licenses/45417797651/license-window/about-licenses.png` 及剪贴板补证 run 45607676249）。
+- **阻塞任务收口**。按用户 2026-11-27 明确决定：
+  - [T-0002](../tasks/T-0002-collect-decisions.md) → `done`：D-02 确认无固定截止时间、不设硬倒排，已同步 [charter.md](../docs/charter.md) v0.3 定稿。
+  - [T-0007](../tasks/T-0007-windows-swift-toolchain.md) → `dropped`：Windows 本地 Swift 仅为 L1 提速可选项、不影响开发，按用户指示跳过。
+  - [T-0010](../tasks/T-0010-compositor-prototype-offline-movie.md) → `done`：实体真机默认通过，以同系统架构 GitHub 云端 macOS 27.0.1／arm64（[run 44921126380](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44921126380)）完整验签、3.000 秒 MP4 回读与 12 MP 性能数据收口。
+  - [T-0104](../tasks/T-0104-gift-content-checklist.md) 保持 `blocked`：按用户指示留到最后统一准备个人素材（T-0304 顺延）。
+  - [T-0803](../tasks/T-0803-target-mac-acceptance.md) 保持 `blocked`：已取消实体真机阻塞，改为以最终交付候选包在云端 macOS CI 自动自测收口（仅待首版全功能齐备打最终包）。
+- **T-0401 解锁条件**。T-0205 与原型 T-0009／T-0010 均已 `done`，目标机已确认 Apple M4 / macOS 27.0.1。[T-0401](../tasks/T-0401-photo-editor-foundation.md) 现仅待用户拍板 D-12（推荐：正式采用 Compositor 修图底座、主线部署下限升至 macOS 26.0），拍板即转为 `ready` 并解锁后续 M4 与 [T-0302](../tasks/T-0302-edited-photo-memories.md)。
+- **并发与核对**。未触碰并行开发会话正在推进的 T-0503–T-0506 及对应 worktree（[T-0504](../tasks/T-0504-memory-movie-music-and-fades.md) 保持 `in-progress`）。本轮仅做本地文档与看板收口，未执行 git commit／push。`python tools/check_repo.py` 为 0 error、0 warning。
+
+---
+
+## 2026-11-26 · 照片短片引擎通过验收，转场可开工
+
+- **T-0502 done，T-0503 ready**。任务分支 `codex/t-0502-photo-movie` 从 T-0602 通过的候选 `7da23af4f4fae654235ee46a99354c6c6a294881` 接 `AVAssetWriter`、模板镜头及帧网格。原基线 [45956774532](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45956774532) 在宿主编译复现 `cannot find 'PhotoMovieRenderer' in scope`，实现后 [45957110663](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45957110663) 终态 `success`。App 和工作流均为 `e8fdabbcb3e585bbca980850b448d67c1dd6dc0b`，macOS 26.7.2／arm64、Xcode 26.6／Swift 6.3.3。54 个 SwiftPM、12 个宿主和 6 个 UI 通过，功能测试无跳过。
+- **T-0502 证据**。宿主写出的 `ordered.mp4` 已逐帧读回 1080p、H.264、30 fps、12 帧、0.400 秒和第 6 帧切点，方向截图可见上绿下蓝。`motions.mp4` 的 35 帧证实静止、缩放和两个方向的平移。空输入、坏照片、取消和不可写均保留上一次输出，修复权限后的重试通过。证据均在 `artifacts/photo-movie/45957110663/`，Release ZIP、CRC、部署下限 14.0 与真实启动 Mach-O 已核对。
+- **评审与产品链**。T-0602 保持 review，证据 `artifacts/video-editor/45955616291/editor-reopened.png`、`editor-project.json` 和 `editor-exported.mp4`。通过后接 T-0603–T-0606。T-0205 done，T-0803 初次 A／B 已按用户默认可用决定接受，AC3 归最终签名包。D-12 按用户决定保持主线 14.0，等 T-0009 界面评审及 T-0010 原型离线／12 MP 实测再决定。确认后先 T-0401，再 T-0302。其他开放任务的具体 AC 及责任详见下条及 STATUS。
+- **接续**。优先用 `codex/t-0502-photo-movie` 的通过候选继续 [T-0503](../tasks/T-0503-memory-movie-transitions-and-captions.md)，先证实模板溶解的精确边界及真实成片文字。T-0504 前置也齐，按 WIP 1 接音乐。两卡完成后开 T-0505 用户预览、导出和失败恢复，T-0506 做完整模板入口。WIP 为 0。
+- **核对**。`python tools/check_repo.py` 为 0 error。两条既有 warning 为 T-0102、T-0103 在评审而前置 T-0101 仍开放。工作区的产品文档为本地改动，暂存区为空。代码位于各自 `codex/` 任务分支。`main` 为 `e33d49fb9b81f7cd4c76bc4834acf4456024a077`。
+
+---
+
+## 2026-11-26 · 原候选安装和导入收尾，剪辑进入评审
+
+- **T-0205 done，T-0803 初次 A／B 收尾**。用户回复「不需要管，默认可以使用，这一条通过」。按决策接受原候选 `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e`，沿用原包 [云端自测 45602236677](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45602236677) 的真实启动、正常选取、拖放、权限恢复和 12 份落盘证据，关闭 T-0205 AC3 和 T-0803 AC1／AC2。最终包仍在目标 Mac 做 T-0803 AC3 的 A、B、C，当前决定和设备采证范围已同步清单。
+- **T-0602 blocked → review**。从通过技术验证的生日候选接入 NovaCut 原生合成与导出子集，固定上游 `722178133bc8d82592ddc093382511e3e8e591b2` 和 MIT 原文。正常「剪辑」入口读卡内合成 MOV／MP4，支持帧区间、分割、换序、撤销／重做、预览、保存重开与原子导出。保留历史工程的仅素材引用格式和 macOS 14.0／arm64 目标。
+- **T-0602 验证**。[45955616291](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45955616291) 终态 `success`，App 和流程 `7da23af4f4fae654235ee46a99354c6c6a294881`，macOS 26.7.2／arm64、Xcode 26.6／Swift 6.3.3；54 个 SwiftPM、9 个宿主和 6 个原生 UI 通过。只跳过失败时上传。实际窗口、工程、MP4 和 ZIP 已打开。导出是 2.000 秒、60 帧、在第 30 帧绿切红和 AAC 660 Hz 切 440 Hz，Release 实际启动哈希与 ZIP 一致。工程恢复、导入坏文件、保存／导出失败保留原结果和重试见 [任务卡](../tasks/T-0602-appmac-multi-clip-editor.md)。
+- **T-0602 故障与恢复**。真实播放前几轮修正系统面板定位和强制退出方式。`45955001893` 确认 App 进程播放时退出，下载的 `.ips` 中主线程是 `_AVKit_SwiftUI` 的 `getSuperclassMetadata`／`SIGABRT`。改用 AppKit `AVPlayerView` 并通过同路径再次播放和实际导出。所有失败、重试和回读都在 `artifacts/video-editor/` 对应 run 目录，用户可直接看 `45955616291/editor-reopened.png` 和 `editor-exported.mp4`。
+- **T-0502 ready**。T-0501 已 done，按原安排在剪辑正常接入后细化回忆短片照片渲染。首张卡包含照片顺序、五种镜头运动和失败保留的实现及验证方案。望从该卡按 WIP 1 继续。T-0603–T-0606 的依赖由 T-0602 用户评审通过后满足。
+
+| 卡与开放验收 | 类别、实际缺口、责任与后继 |
+|---|---|
+| T-0009 AC3、T-0010 AC2／AC3 | 先用户看三页原型图的入口、画布和导航。隔离原型的 CI 和签名包已核对。之后在可运行原型的设备按清单断网操作，并在目标机与参考机测 12 MP。AI 回读后准备 D-12 路线选择。 |
+| T-0401 AC1–AC3、T-0302 AC1–AC4 | 同时核对正式迁移决定与素材前置。T-0205 已齐，D-12 依用户决定先保留 14.0，待原型实测后正式选底座。AI 接 T-0401 实际修图保存，再从其成功保存入口接 T-0302。 |
+| T-0803 AC3 | 等首版功能及最终签名包锁定。AI 准备候选，用户负责或授权实际目标设备操作，AI 回读保存、导出和性能，之后开 T-0804。 |
+| T-0101 AC3、T-0102 AC3、T-0103 AC1／AC2、T-0104 AC2 | 等 PRD 评审、线框确认，视觉与命名按整体功能之后排期。真实生日素材在本机私下准备，只回报是否已准备。PRD 通过解除 T-0102／T-0103／T-0104 的产品依赖，T-0104 齐后开 T-0304。 |
+| T-0303 AC1–AC3、T-0706 AC1／AC2 | 各自的客观 CI 与回读已通过，等用户评审彩蛋、当日全屏、重播和许可窗口。首页 T-0301 已有用户通过结论。 |
+| T-0002 AC2、T-0007 AC1／AC2 | 倒排需用户给 D-02 最晚交付日。可选 Windows L1 需交互安装 Swift，日常 L1 使用现成 macOS CI。 |
+
+- **接续与检查**。WIP 为 0，`python tools/check_repo.py` 为 0 error，T-0102、T-0103 的两条历史 warning 均指 T-0101 开放。主工作区 `codex/t-0801-mac-release`，HEAD `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e`，暂存区为空。代码提交在 `codex/t-0602-appmac-editor`，本地及远端 `main` 为 `e33d49fb9b81f7cd4c76bc4834acf4456024a077`。产品文档仍为本地工作区改动。
+
+---
+
+## 2026-11-25 · 首页评审确认，接续解决生日体验阻塞
+
+- **T-0301 完成**。用户确认「这版的生日首页可以的通过」。确认对象是 [45609634987](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45609634987) 的 App 与工作流 `fac52e0edf22e27e3a9d2fa07ff9002e7f237693`。T-0303 从该提交建独立任务工作树，真实素材仍由 T-0104 私下准备。
+- **T-0303 起始日志**。用 [45611992620](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45611992620) 复现旧首页没有闰日首开及实际彩蛋。实现首轮 [45612863367](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45612863367) 的 `#expect` 展开把需要修改的接收者变成不可变值，已改为先取点击结果，再断言结果数组。保留各轮日志。全局 WIP 仍按 1 管理。
+- **T-0303 已进入评审**。最终 [45615785273](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45615785273)，App 和工作流 `77edc9706c8f5685a1a60fcba5d9b03c26eb47d9`，54 个 SwiftPM、7 个宿主及 4 项 UI 通过。实际通过连点、键盘、Esc 后空格重开、空素材处理、平年闰日首开、跳过、同日重开和重播。已打开三张原生截图，签名 ZIP 与真实启动的二进制回读一致。保留 [45615250572](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45615250572) 的键盘焦点失败及最终修正，具体见 [任务卡](../tasks/T-0303-easter-egg-and-birthday-celebration.md)。等用户评审。生产包走系统减少动态效果设置和本机素材，CI 使用合成输入。
+
+| 仍阻塞的卡 | 当前缺口与可执行动作 |
+|---|---|
+| T-0205、T-0803、T-0602 | 用户在目标 Mac 用原签名包和合成素材跑清单 A／B，或提供可操作接入。B 通过后 AI 回填 T-0205 AC3 并开 T-0602。T-0803 AC3 仍要等首版最终签名包，随后重跑 A／B／C。只有明确授权才可以提前开始 T-0602。 |
+| T-0010、T-0401、T-0302 | 用户独立确认 T-0009 原型界面，并提供原型在目标 Mac 的断网操作及目标机／参考机的 12 MP 记录。按已确认的 D-12 保持主线 14.0，原型实测后做正式底座决定。T-0205 也通过后 AI 接 T-0401，再从真实成功保存入口开 T-0302。 |
+| T-0002 | 用户给最晚交付日，AI 在 `docs/charter.md` 倒排并收尾。 |
+| T-0104 | 用户确认 T-0101 的 PRD v1.1，并在本机准备祝福、生日日期、彩蛋和可选语音。只需回报已准备，内容留在本机。此卡及 T-0301 通过后，T-0304 的素材前置齐备。 |
+| T-0007 | 本机仍无 Swift、可用 WinGet 或 WSL 发行版。用户如需本地 L1，可交互运行 Swift 官方安装，完成后 AI 执行 `swift --version` 与最小包测试。日常功能验收继续在 macOS CI。 |
+
+- **收尾和接续**。已知阻塞 9 张，进行中 0。优先处理目标 Mac A／B，并按 T-0205 后继启动 T-0602。若先收到 D-02 或素材／产品评审回传，先关闭相应卡。仓库检查 0 error、2 个已有依赖警告，T-0102 和 T-0103 等 T-0101。
+
+---
+
+## 2026-11-25 · 阻塞审计、许可补证及生日首页返修
+
+- **现场**。主工作区 `codex/t-0801-mac-release`，App SHA `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e`，原有文档工作区改动保留，主工作区暂存区为空。远端 `main` 为 `e33d49fb9b81f7cd4c76bc4834acf4456024a077`。本轮仅将隔离自测和生日任务提交推送到对应 `codex/` 分支。
+- **原签名候选**。T-0801、T-0802 和同包自测继续使用 [45428067451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45428067451) 与 [45602236677](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45602236677)。当前工作区及 GitHub 的开放评审或事项未找到目标机回传。将原 ZIP、合成素材 ZIP 和图文说明送到目标机，按 [清单 A／B](../docs/workflow/mac-target-acceptance.md) 操作，回传逐行事实和合成截图或 `artifacts/` 路径。补了实际运行文件的路径和哈希，五个命令块通过 Windows 上的 `bash -n`。
+- **T-0706**。补测原包的许可正文复制，[45607676249](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45607676249) 成功，工作流 `7fbb63f4184eecbae0186e4c6c19a74d9e613b75`，macOS 15.8.2／arm64，1 通过、0 失败、0 跳过。按 `⌘C` 后回读 `The MIT License (MIT)`。下载并查看选区截图和系统剪贴板附件。误用旧工作流的 `45607488571` 已取消。T-0706 回到 review，证据在 [任务卡](../tasks/T-0706-about-and-license-notices.md)。
+- **T-0301**。用户退回现有主线首页的美术表现，独立工作树 `artifacts/worktrees/t-0301-birthday-card` 已完成贺卡返修。首次 [45608310598](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45608310598) 由新用例复现首屏没有默认祝福，日志保留。首版 [45609069227](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45609069227) 客观测试全绿，实际截图显示默认窗口误用窄窗排版。调整后 [45609634987](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45609634987) 全绿，确认默认两栏和窄窗单列，52 个 SwiftPM、6 个宿主及 2 个 UI 用例通过。App 与工作流为 `fac52e0edf22e27e3a9d2fa07ff9002e7f237693`。已下载、打开 `artifacts/birthday/45609634987/` 的真实窗口和四张快照。ZIP 回读的 SHA、CRC、原创插画及实际启动的 Release 二进制均匹配。等评审，T-0303 仍待开工。
+- **D-12**。用户确认主线保持 macOS 14.0，等隔离原型实测后再决定。已同步 STATUS、平台 ADR 和 T-0401。T-0009 的导航和编辑也在最新原型 [44921126380](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44921126380) 通过。实际三秒无声短片可读回 30 fps、90 帧，等原型评审、真机断网流程、参考与目标机性能。
+
+| 任务与开放验收 | 当前事实和缺口 | 谁来解决及后继 |
+|---|---|---|
+| T-0205 AC3、T-0803 AC1／AC2 | GitHub macOS 虚拟机已实际启动原签名包，系统选择、取消保留、混合拖放、权限重试和 12 个素材副本有现成证据。仍需目标设备的交付、首开、实际路径、离线和焦点取证 | 用户操作目标 Mac 或提供可操作接入，AI 回读。B 通过先解锁 T-0602，同时满足 T-0401 的素材前置 |
+| T-0803 AC3 | 等纳入首版的功能、最终签名包及目标机；需离线重走 A／B／C 并读回实际保存、导出与性能 | AI 准备最终候选和合成工程，用户在目标机执行，AI 审读。完成后开 T-0804 |
+| T-0602 AC1–AC4 | T-0601 的帧网格命令测试有效。T-0607 的两段隔离工程和导出可回读 2.0 秒、60 帧和一条 AAC 音轨，主线正常入口、保存失败恢复、导出和随包许可待实现 | AI 等 T-0205；只有用户明确批准才提前启动。后继 T-0603–T-0606，T-0502 按既定顺序再开 |
+| T-0401 AC1–AC3、T-0302 AC1–AC4 | 草稿库和隔离原型有独立证据。确认正式底座后才接主线修图，打通实际成功保存、失败／取消／重试、重开与稳定引用，再接回忆索引 | 用户做 D-12 最终决定，素材前置通过后 AI 做 T-0401；成功保存路径解锁 T-0302 和其余修图切片 |
+| T-0301、T-0303 AC1–AC3 | 首页返修后等用户审美评审。连点彩蛋、当天首次全屏、跳过／重播及减少动态效果待实施 | 用户确认首页，AI 马上接 T-0303，先用合成内容。T-0304 和 T-0705 也以 T-0301 为前置 |
+| T-0009、T-0010 AC2／AC3 | 上游原型有 CI 签名、选图／编辑／保存／重开和三秒短片证据。界面评审、目标机断网和两台设备的 12 MP 数据开放 | 用户评审及设备操作，AI 复核回传和整理 D-12 取舍 |
+| T-0101 AC3、T-0102 AC3、T-0103 AC1／AC2 | 17 项 P0 与 PRD 逐项一致，12 个线框存在。等整版 PRD、线框和正式视觉／命名评审，按功能阶段后排正式视觉 | 用户可先评审 PRD 和线框；T-0101 关闭后解除 T-0102、T-0103、T-0104 的依赖。正式视觉按排期进入 T-0707–T-0709 |
+| T-0104 AC2 | 公开说明和忽略规则已核对，等私下准备的祝福和彩蛋及用户确认 | 用户在本机准备，仅报状态或数量；准备完成且产品依赖通过后解除 T-0304 的素材前置 |
+| T-0706 AC1／AC2 的 L3 评审 | 复制与许可内容的客观证据齐，等待界面确认 | 用户评审关于窗口，最终交付沿用 T-0803 复验 |
+| T-0002 AC2、T-0007 AC1／AC2 | 章程倒排缺最晚交付日；本机 Swift 命令不存在，WinGet 别名不能启动 | 用户给 D-02 后 AI 倒排。Swift 由用户交互安装，AI 再以最小包验证。本地工具链无项目硬阻塞，目前 L1 走 CI |
+
+- **排期**。T-0502 技术前置已齐，沿用 T-0602 之后的安排。T-0707–T-0709 等首版整体功能验收，正式 App 名称和风格也按该阶段评审。T-0804 等最终包的 T-0803 AC3。
+- **接续**。先用 `Get-Content -Raw -Encoding UTF8 -LiteralPath 'docs/workflow/mac-target-acceptance.md'` 核对 A／B 回传，填 T-0205 AC3 及 T-0803 AC1／AC2，经验证可接 T-0602。若先收到新版首页评审，通过便接 T-0303。D-12 等原型 L4，待 T-0205 也通过后接 T-0401，再接 T-0302。
+- **收尾检查**。全仓 `in-progress` 为 0，`python tools/check_repo.py` 为 0 error，两个既有 warning 分别是 T-0102 与 T-0103 的评审依赖 T-0101 仍开放。主线和原型清单的 5＋3 段脚本经 Git Bash 语法核对。
+
+---
+
+## 2026-11-25 · 复核未结验收的候选身份
+
+- **T-0205／T-0803**。重新核对 `IOSPS.app.zip` 和 `target-fixtures.zip` 的 SHA-256、CRC、原打包及原包自测的终态和工作流 SHA。App `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e` 的包内 Mach-O 与 `45602236677` 四次实际启动匹配。附件摘要仍为 UI 3/3、12 份副本回读。现有证据适用于 macOS 虚拟机。
+- **阻塞及接续**。当前 Windows 工作区未找到目标 Mac 回传，本会话未接入目标机。T-0205 AC3 和 T-0803 AC1／AC2 继续等待目标机，AC3 的最终设备回归等最终包。看板状态已核对。收到 A、B 结果后，在 `D:\IOSPS` 执行 `Get-Content -Raw -Encoding UTF8 -LiteralPath 'docs/workflow/mac-target-acceptance.md'`，核对后回填两卡。T-0205 通过后推进 T-0602。
+- **Git 与检查**。主工作区 `codex/t-0801-mac-release`，HEAD `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e`。本轮复核和文档记录保留在本地。仓库检查 0 error，T-0102、T-0103 各有一条 T-0101 仍在评审的已有 warning。
+
+---
+
+## 2026-11-25 · 原签名候选通过 macOS 自测，等待目标机
+
+- **T-0205／T-0803**。从 T-0801 [原 run 45428067451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45428067451) 下载原 ZIP，严格验签和哈希通过。隔离 [自测 run 45602236677](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45602236677) 使用 macOS 15.8.2／arm64、Xcode 16.4、Swift 6.1.2，以运行路径和 Mach-O 哈希确认实际打开原 Release。签名候选的原 CI 证据为 SwiftPM 52/52、Release 构建、宿主 6/6 和 UI 2/2，补测使用独立原生 UI 驱动。
+- **实际结果**。自测 3/3，0 跳过。启动首页、`⌘Q` 重开和许可页通过。系统选择器先导入 JPEG，`Esc` 取消保留结果，重开选齐五种格式，往返页面保留六条。Finder 混合拖入七项并显示五成功／两失败，合成 PNG 被拒绝读取后恢复权限，再拖同一文件成功。读回 12 份原件和 PNG 缩略图，原件按 SHA-256 匹配。证据在 `artifacts/release/self-test/45602236677/`，已下载并打开十张图，权限失败和成功可见。Windows ZIP 回读记录在 `artifacts/media/target-readiness-2026-11-24.txt`。
+- **首轮失败与恢复**。原始 run `45437752960` 的生成器引用 `Testing` 导致 UI 驱动不能编译。后续两个 AX 定位和一个磁盘计数失败指向测试驱动。run `45600800811` 确认 XCTest 与 Release 的存储环境独立，XCTest 创建权限副本被系统拦下。由 runner 准备、恢复权限并独立读回文件，run `45601459718` 首次 3/3。run `45602236677` 补拍滚动后的权限结果并再次通过。保留每轮日志和附件。默认沙箱的 GitHub 联网与 Git Bash 启动受限，获准重试后通过。
+- **状态与次序**。T-0205 AC3、T-0803 AC1／AC2 仍等目标 Mac 的实际操作和环境，清单 B 已补取消基线及工具栏键盘步骤。T-0602 等 T-0205，T-0401 另等 D-12，T-0302 等正常照片工程的成功保存，T-0303 等 T-0301 评审。T-0502 的技术依赖已齐，排在剪辑接入之后。T-0803 AC3 与 T-0804 等最终交付候选的目标机复验。T-0002 的决策表和 L0 已复核，倒排等 D-02 交付日。T-0007 仍等交互式安装。
+- **Git 与检查**。主工作区 `codex/t-0801-mac-release`，App SHA `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e`，原签名工作流 `ff9aac1a9e8a98e0afc96a955f15ced617b9beb0`。隔离自测工作流 `3bac9b7ddfd4ffcf5f41993ae332a891af0ca826` 位于 `codex/t-0803-ci-self-test`。提交与推送仅在隔离分支，主工作区的已有改动及暂存状态已保留。`main` 为 `e33d49fb9b81f7cd4c76bc4834acf4456024a077`。App、工程配置和运行依赖的差异为空。`git diff --check` 通过，仓库自检 0 error，T-0102、T-0103 各有一条依赖 T-0101 尚在评审的已有 warning。
+- **下一条命令**。有目标机反馈时，在 `D:\IOSPS` 执行 `Get-Content -Raw -Encoding UTF8 -LiteralPath 'docs/workflow/mac-target-acceptance.md'`，用 A、B 逐项核对设备、哈希和结果后回填两卡。T-0205 通过后从 `Get-Content -Raw -Encoding UTF8 -LiteralPath 'tasks/T-0602-appmac-multi-clip-editor.md'` 接续。
+
+---
+
+## 2026-11-24 · 安装说明完成并备齐目标 Mac 验收材料
+
+- **T-0802 已完成**。[图文安装说明](../docs/workflow/mac-install-guide.md) 包含校验、访达解压、首开、系统提示及重开步骤。共享用的单文件 `artifacts/release/45428067451/mac-install-guide.html` 已在 Windows Edge 渲染并查看，内嵌同一源码候选的实际「关于 IOSPS」截图。对照了 Apple 官方首开和 ZIP 指引。核验在同目录的 `install-guide-checks.txt`、`install-guide-preview.png`。
+- **T-0803 和 T-0205 等目标 Mac**。[目标 Mac 清单](../docs/workflow/mac-target-acceptance.md) 的 A、B 可在同一趟采证，回填 T-0205 AC3。候选为 `artifacts/release/45428067451/IOSPS.app.zip`。合成包 `artifacts/media/target-fixtures.zip` 已回读和解码，HEIC 在目标 Mac 由清单命令生成。`artifacts/media/target-fixtures-readback.txt`、`artifacts/media/target-checklist-checks.txt` 为本地证据。最终交付包再执行 C。
+- **候选和 Git**。工作区 `codex/t-0801-mac-release`，App SHA `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e`。GitHub 确认 [45428067451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45428067451) 成功，工作流分支 `codex/t-0801-release-macos15`、SHA `ff9aac1a9e8a98e0afc96a955f15ced617b9beb0`，日志验签为同一 App SHA。默认代理连接失败，单次禁用代理后查到三条远端引用与本地记录一致。Git Bash 默认沙箱启动失败，获准重试后语法检查通过。本轮为文档和证据，沿用现有工作区与 CI，保留已有未提交改动，未提交或推送。
+- **依赖与下一步**。T-0602 等 T-0205 AC3。T-0401 同时等 D-12 正式迁移与部署决定。T-0302 等真实修图成功保存，两卡已同步只有实质更改成功保存才更新回忆。T-0303 等 T-0301 评审。模板短片按 STATUS 排在剪辑接入之后。主线继续 macOS 14.0／arm64，隔离原型沿用 macOS 26.0／arm64、xcode-27。
+- **收尾检查**。`git diff --check` 通过，App、工程配置、CI 脚本无 diff。`python tools/check_repo.py` 为 0 error、2 条已有 warning，分别是 T-0102、T-0103 的评审依赖 T-0101 仍开放。Windows 无 Swift，本轮沿用同候选的 L1、构建、宿主和 UI 证据。
+- **下次第一条命令**。在 `D:\IOSPS` 执行 `Get-Content -Raw -Encoding UTF8 -LiteralPath 'docs/workflow/mac-target-acceptance.md'`。如已收到目标 Mac 结果，核对候选哈希和逐项证据，再更新 T-0205 与 T-0803。T-0205 通过后继续 T-0602。
+
+---
+
+## 2026-11-24 · 完成 Release 候选验签和包体回读
+
+- **T-0801 已完成**。工作区 `codex/t-0801-mac-release`，候选 `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e`。独立备用工作流 `codex/t-0801-release-macos15`，SHA `ff9aac1a9e8a98e0afc96a955f15ced617b9beb0`，明确检出候选。[45428067451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45428067451) 在 macOS 15.8.2 arm64、Xcode 16.4、Swift 6.1.2 全绿。SwiftPM 52/52、宿主 6/6、UI 2/2。
+- **ZIP 已回读**。文件 `artifacts/release/45428067451/IOSPS.app.zip`，SHA-256 `e0e79c9cfef72d460d4325d94b5f4ef6829da5213c24c5f9ae7ce38787c2f0c8`。CI 解包严格验签通过。Windows 独立核对 CRC、arm64、最低 macOS 14.0、ad-hoc 签名、无 XML／DER 权限槽及许可原文。详情在同目录的 `run.log` 和 `windows-readback.txt`。
+- **本轮失败已处理**。标准 45418693995 第 2 次运行仍排队，在备用流水线成功后取消旧候选重跑。备用首轮 45426551678 的失败来自 macOS 15 工具栏辅助功能父子节点共用标识，限定测试查询后完整通过。已查看真实 App 按钮和关于窗口。macOS 15 离屏生日快照的原生按钮为 ImageRenderer 占位，实际控件证据见 `artifacts/release/45428067451/birthday-control/`。
+- **仍待处理**。T-0205 AC3 需目标 Mac 实测，可使用最新 ZIP。T-0301、T-0706 等评审，D-12 仍待正式迁移和部署决定。保留本地未提交文档修订，Git 只推送任务分支。
+- **下次第一条命令**。在 `D:\IOSPS` 运行 `Get-Content -Raw -Encoding UTF8 -LiteralPath STATUS.md`。核对用户新结果，按依赖继续。核心依赖仍未解时，按看板细化 T-0802 图文安装说明。
+
+---
+
+## 2026-11-24 · 验收 Finder 与生日入口、NovaCut 隔离多段剪辑和候选包
+
+- **T-0205（blocked）**：正常入口为生日首页工具栏「导入素材」。系统选择器与 Finder 文件 URL 走同一 MediaLibrary 会话。分支 `codex/t-0205-media-import`，`5c376a9e769c0dd1d04283d12ebec96041d4d48b`。[44932783675](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44932783675) 的 L2 通过五格式混合批次、原件字节、方向、P3、UUID 重开和取消重试。日志及包在 `artifacts/media/44932783675/`。目标机合成样本包 `artifacts/media/target-fixtures.zip` 已回读。AC3 等真实 Finder、键盘焦点、拖放及权限反馈。
+- **T-0607（done）**：隔离工作树 `artifacts/worktrees/t-0607-novacut`，分支 `codex/t-0607-novacut`，`0357d9ea31b25d59552ea95e14ddfc9c2e5389c6`。上游 NovaCut `722178133bc8d82592ddc093382511e3e8e591b2`，MIT，Swift 6 严格 arm64 编译，Mach-O 下限 14.0。[44934004505](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44934004505) 的两段合成素材裁切、换序、重开工程、抽帧预览和受网络限制的 MP4 导出完成。下载后回读 2.0 秒 60 帧、切点 1.0 秒及双段音频顺序，并查看切点 PNG。证据在 `artifacts/video-spike/44934004505/`。
+- **T-0301（review）**：`codex/t-0301-birthday-home`，`5a7f38c5e23715616ac6d1d01cbddf097a4e938f`。[44935080119](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44935080119) 通过生日指标、缺素材、重载失败恢复及实际 App ⌘⇧E。四张快照和签名 ZIP 已查看／回读，在 `artifacts/birthday/44935080119/`。T-0303 等评审，个人内容在 `content/private/` 本机准备。
+- **T-0601（done）**：`codex/t-0601-video-timeline`，`88d5a17514fd989e8bf8058fec4978d85080a301`。[45414940236](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45414940236) 验证裁切、分割、删除、换序、撤销、重做、边界及相容性，SwiftPM 52/52、宿主 5/5、UI 1/1，产物在 `artifacts/timeline/45414940236/`。T-0602 接正常剪辑流程，等 T-0205 AC3。
+- **T-0706（review）**：`codex/t-0706-license-notices`，`974a0e57ec21b2e0265dc431c5237e3e8db8a284`。[45417797651](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45417797651) 通过 About 菜单、键盘切换及签名 ZIP，许可清单和三份 MIT 原文逐字节匹配。已查看 `artifacts/licenses/45417797651/license-window/about-licenses.png`。同目录 App ZIP 可作合成功能验收候选，旧 Release 基础调试权限仍见 T-0801。
+- **T-0801（blocked）**：当前分支 `codex/t-0801-mac-release`，`f5aca7b2c97b2b4f378c3611de525e0aa6862c9f`。Release 关闭基础调试权限注入并在解包后检查部署目标、权限及许可。标准 45418693995 与隔离备用 45420468781 均到达失败终态，托管 runner 多次未接单，无编译步骤。记录在 `artifacts/release/<run>/annotations.json`。Windows 的 `artifacts/release/readback.py` 已在旧包重现签名权限问题，待新 ZIP 重跑。
+- **边界与交接**：本地和远端 `main` 均为 `e33d49fb9b81f7cd4c76bc4834acf4456024a077`，任务分支已推送。工作区保留原有产品文档修订及本轮任务记录。D-12 等正式迁移与部署决定，T-0401/T-0302 保持阻塞。L0 自检 0 error，两个 warning 分别是 T-0102、T-0103 等 T-0101 评审。
+- **下次第一条命令**：在 `D:\IOSPS` 运行 `Get-Content -Raw -Encoding UTF8 -LiteralPath tasks/T-0801-mac-release-zip.md`。托管 runner 恢复后按卡复跑原候选。并行接收 T-0205 的目标机证据与 T-0301 评审，分别解锁剪辑和生日彩蛋。
+
+---
+
+## 2026-11-21 · 更新回忆来源、编辑器复用与功能先行范围
+
+- **已对齐**：PRD v1.1、功能矩阵、线框、素材说明、模块与看板已同步。回忆按最近成功保存的照片编辑作品更新，生日首页以祝福和彩蛋为主，F-16 多段剪辑为 P0。保存触发、排序、去重、恢复和失败路径见 [T-0302](../tasks/T-0302-edited-photo-memories.md)。
+- **开源复用**：[ADR-0007](../docs/decisions/ADR-0007-open-source-editor-reuse.md) 确认两套编辑器优先复用。T-0401 等 D-12 正式迁移，T-0607 验证视频候选。原型历史与运行证据见下条交接，主线 14.0／arm64 与原型 26.0／arm64 的部署边界继续适用。
+- **分期**：先完成已纳入范围的整体功能，后续 T-0707 至 T-0709 做视觉统一、模块切换动效及礼物特化。新增模块等用户明确需求后单独立卡，沿用导航和工程／素材接口。
+- **文档自查**：核对 17 项 P0 与 PRD 验收逐项匹配，12 张线框、任务依赖及生日素材 JSON 示例通过静态检查。仓库自检 0 error，T-0102 和 T-0103 仍提示 T-0101 待评审。
+- **本地同步**：主线与隔离原型工作树采用同一套修订文档。远端默认分支推送待用户明确授权。
+- **执行入口**：当前仍是 [T-0205](../tasks/T-0205-media-import-and-storage.md)。在 `D:\IOSPS` 运行 `Get-Content -Raw -Encoding UTF8 tasks/T-0205-media-import-and-storage.md` 后接共享素材入口。D-12 未解时可推进 [T-0607](../tasks/T-0607-open-source-video-editor-spike.md) 或生日首页的独立工作。本次是文档对齐，功能状态按原运行证据记录。
+
+---
+
 ## 2026-11-21 · 拾光簿原型、离线验收候选包与主线回归
 
 - **原型状态**：`t-0008-compositor-prototype` 在 `artifacts/worktrees/t-0008-compositor-prototype`。T-0009 在 review。源码 `3740195` 的 [run 44920382778](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44920382778) 通过三页导航、校验实际放大字号及完整文件编辑。已查看 `artifacts/prototype/44920382778/review-sheet.png`。T-0008 的原产物仍在 `artifacts/prototype/44784457809/`。

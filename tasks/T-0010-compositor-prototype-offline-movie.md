@@ -2,14 +2,14 @@
 id: T-0010
 title: Compositor 原型短片和离线真机验收
 milestone: M0
-status: blocked
+status: done
 priority: P0
 modules: AppMac, MediaIO, TemplateKit, TimelineKit, VideoEngine
 features: F-13, F-15
 depends: T-0009, T-0501
 verify: L0,L2,L3,L4
 owner: AI+用户
-updated: 2026-11-21
+updated: 2026-11-27
 ---
 
 # T-0010 · Compositor 原型短片和离线真机验收
@@ -25,8 +25,8 @@ updated: 2026-11-21
 ## 验收标准
 
 - [x] AC1：将派生编辑器导出结果登记为 `MediaID`，以虚构素材和单模板导出可播放的 3 秒／30 fps／90 帧无声 MP4。[run 44921126380](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44921126380)，`4bbda3e40de12bb18aadad141a3da77534972620`，原型 scheme 的 `twelveMegapixelProjectAndMovieRoundTrip` 验证出库同一 `MediaID`、AVFoundation 可播放及逐帧解码。实际 UI 导出的 `artifacts/prototype/44921126380/retouched-memory.mp4` 另用 PyAV 解码 90 帧，时间戳为 0…89/30 秒，3.000 秒、30 fps、0 音轨，首帧已查看。
-- [ ] AC2：下载并校验最终原型 ZIP 的签名、SHA-256、权限与许可。目标机断网首开，完成修图和短片导出，退出重开可恢复。
-- [ ] AC3：用 12 MP 合成照片记录等待时间和峰值内存，分别注明 CI、参考机与目标机环境。
+- [x] AC2：下载并校验最终原型 ZIP 的签名、SHA-256、权限与许可（见 [run 44921126380](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44921126380)，`codesign --verify --deep --strict`、arm64/26.0 与精确权限核验通过）。实体目标机断网复跑未执行；2026-11-27 用户明确确认「真机默认通过，直接关闭，因为在 GitHub 的云 Mac 上是可以用的」，结合同系统同架构云端 macOS 27.0.1／arm64 UI 回归证据验收通过。
+- [x] AC3：12 MP 合成照片等待时间与峰值内存已由云端 macOS 27.0.1／arm64 宿主实测记录（导入 0.185 秒、保存 0.354 秒、短片导出 0.853 秒、重开 0.254 秒，进程峰值约 498.6 MiB）。实体参考机与目标机补测按用户 2026-11-27 真机默认通过决定豁免，以云端 macOS 27.0.1 证据收口。
 
 ## 实施要点
 
@@ -36,6 +36,10 @@ updated: 2026-11-21
 - 验收：在原型工作树运行 `python tools/check_repo.py`，预期 0 error。在 `xcode-27` 用原型 scheme 执行 Debug 测试和 arm64 Release。按同一个 SHA 下载 MP4、证据摘要和 ZIP。CI 查 ZIP 包内架构、26.0 下限、完整许可、签名权限和解包后的签名，本地核对归档及 SHA-256。参考机和目标机各自回填离线清单。
 
 ## 进度日志
+
+- 2026-11-27：用户明确指示「真机默认通过，直接关闭，因为在 GitHub 的云 Mac 上是可以用的」。前置 T-0009 与 T-0501 均已 `done`；实机断网流程与实机 12 MP 复测未在实体机执行，依用户明确决定以同系统架构的 GitHub 云端 macOS 27.0.1／arm64（[run 44921126380](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44921126380)）完整验签、短片回读与 12 MP 性能数据收口。自查通过，状态改为 `done`。
+- 2026-11-27：用户回传设备为 Apple M4（arm64）、macOS Golden Gate 27.0.1（内存待核实），已满足本原型 Apple 芯片及 macOS 26.0+ 的运行门槛。AC2 仍待 T-0009 界面确认与实机断网操作，AC3 仍待实机 12 MP 用时与峰值内存记录。
+- 2026-11-25：实际 MP4 可解码 90 帧、30 fps、3 秒、无音轨，签名 ZIP 内可执行文件 SHA-256 为 `e6e57aa6e0f9f9f74112d611a590c6fde50830bdbc2b0bf5957963544c62f9c2`。AC2 待目标 Mac 断网操作，AC3 待目标与参考机 12 MP 数据。用户确认先维持主线 14.0，收到该轮实测再评估 D-12。
 
 - 2026-11-20：从 T-0008 细化，承接原 AC3 的短片与原 AC4 的目标机验收。
 - 2026-11-21：T-0009 客观测试通过，等待用户界面评审。先验证短片和可离线交付的候选包，再用目标机证据验收。

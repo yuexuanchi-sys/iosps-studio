@@ -12,6 +12,7 @@
 | [ADR-0004](ADR-0004-build-pipeline.md) | 构建流水线：Windows 写代码 + GitHub Actions macOS + XcodeGen | Accepted | 2026-11-20 |
 | [ADR-0005](ADR-0005-distribution.md) | macOS 礼物分发 | Accepted | 2026-11-20 |
 | [ADR-0006](ADR-0006-shared-core-architecture.md) | 跨平台核心 + 薄平台壳的分层架构 | Accepted | 2026-11-20 |
+| [ADR-0007](ADR-0007-open-source-editor-reuse.md) | 优先复用开源编辑器底座 | Accepted | 2026-11-21 |
 
 ## 状态含义
 
