@@ -141,7 +141,7 @@ nonisolated struct ProjectSnapshot: @unchecked Sendable {
 }
 
 nonisolated enum ProjectError: LocalizedError {
-    case invalid, version(Int), missingImage, tooLarge, encode
+    case invalid, version(Int), missingImage, tooLarge, encode, destinationChanged
     var errorDescription: String? {
         switch self {
         case .invalid: "This is not a valid Compositor project, or its metadata is damaged."
@@ -149,6 +149,7 @@ nonisolated enum ProjectError: LocalizedError {
         case .missingImage: "An image inside the project is missing or damaged. The current document has not been replaced."
         case .tooLarge: "This project exceeds the supported canvas, layer, file-size, or \(DocumentLimits.documentBudgetMegapixels)-megapixel document limit."
         case .encode: "An image could not be saved. The previous project has not been replaced."
+        case .destinationChanged: String(localized: "磁盘工程在恢复草稿后有变化。请保存为新的工程。")
         }
     }
 }
@@ -160,7 +161,11 @@ actor ProjectStore {
         let version: Int
     }
 
-    func save(_ snapshot: ProjectSnapshot, to url: URL, quickLook: QuickLookImages? = nil) throws {
+    @discardableResult
+    func save(
+        _ snapshot: ProjectSnapshot, to url: URL, quickLook: QuickLookImages? = nil,
+        recordingDigest: Bool = false, ifUnchanged expectedDigest: ProjectDigest? = nil
+    ) throws -> ProjectDigest? {
         try validate(snapshot.manifest)
         let animatedIDs = Set(snapshot.manifest.layers.filter { $0.gif != nil }.map(\.id))
         guard Set(snapshot.animations.keys) == animatedIDs else { throw ProjectError.invalid }
@@ -221,6 +226,8 @@ actor ProjectStore {
         let package = FileWrapper(directoryWithFileWrappers: contents)
         var coordinationError: NSError?
         var writeError: Error?
+        var writtenDigest: ProjectDigest?
+        var committed = false
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { destination in
             let fm = FileManager.default
             let parent = destination.deletingLastPathComponent()
@@ -230,21 +237,43 @@ actor ProjectStore {
                 // Stage the full package beside the destination first so a read-only parent or mid-write failure
                 // never touches or truncates an existing project package.
                 try package.write(to: staging, options: [], originalContentsURL: nil)
+                if recordingDigest { writtenDigest = try ProjectDigest.compute(for: staging, includingAssetContents: true) }
+                if let expectedDigest, (try? ProjectDigest.compute(for: destination, includingAssetContents: true)) != expectedDigest {
+                    throw ProjectError.destinationChanged
+                }
                 if fm.fileExists(atPath: destination.path) {
                     _ = try fm.replaceItemAt(destination, withItemAt: staging, backupItemName: nil, options: [])
                 } else {
                     try fm.moveItem(at: staging, to: destination)
                 }
+                committed = true
             } catch { writeError = error }
         }
-        if let error = coordinationError ?? writeError as NSError? { throw error }
+        if let coordinationError { throw coordinationError }
+        if let writeError { throw writeError }
+        guard committed else { throw CocoaError(.fileWriteUnknown) }
+        return writtenDigest
     }
 
     func load(from url: URL) throws -> ProjectSnapshot {
+        try loadPackage(from: url, recordingDigest: false).snapshot
+    }
+
+    func loadWithDigest(from url: URL) throws -> (snapshot: ProjectSnapshot, digest: ProjectDigest) {
+        let stored = try loadPackage(from: url, recordingDigest: true)
+        guard let digest = stored.digest else { throw ProjectError.invalid }
+        return (stored.snapshot, digest)
+    }
+
+    private func loadPackage(from url: URL, recordingDigest: Bool) throws -> (snapshot: ProjectSnapshot, digest: ProjectDigest?) {
         var coordinationError: NSError?
-        var result: Result<ProjectSnapshot, Error>?
+        var result: Result<(ProjectSnapshot, ProjectDigest?), Error>?
         NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { source in
-            result = Result { try readPackage(source) }
+            result = Result {
+                let snapshot = try readPackage(source)
+                let digest = recordingDigest ? try ProjectDigest.compute(for: source, includingAssetContents: true) : nil
+                return (snapshot, digest)
+            }
         }
         if let coordinationError { throw coordinationError }
         guard let result else { throw ProjectError.invalid }

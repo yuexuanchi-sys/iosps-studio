@@ -18,6 +18,7 @@ actor CompositorWorkspaceDraftStore {
         let selected: UUID?
         let unavailableTabs: Int
         let usedFallbackIndex: Bool
+        var persistedTabIDs: Set<UUID> = []
     }
 
     private let directory: URL
@@ -36,7 +37,7 @@ actor CompositorWorkspaceDraftStore {
         if let index = try primary ?? readIndex(at: backupIndexURL) {
             let entries = await loadSlots(index.tabs)
             return Recovery(entries: entries, selected: index.selected, unavailableTabs: index.tabs.count - entries.count,
-                            usedFallbackIndex: primary == nil)
+                            usedFallbackIndex: primary == nil, persistedTabIDs: Set(entries.map(\.tabID)))
         }
 
         let fm = FileManager.default
@@ -51,7 +52,7 @@ actor CompositorWorkspaceDraftStore {
             }
             if !entries.isEmpty {
                 return Recovery(entries: entries, selected: entries.last?.tabID, unavailableTabs: ids.count - entries.count,
-                                usedFallbackIndex: true)
+                                usedFallbackIndex: true, persistedTabIDs: Set(entries.map(\.tabID)))
             }
         }
         let old = await legacy.loadLatestValid()
@@ -64,13 +65,10 @@ actor CompositorWorkspaceDraftStore {
         for entry in entries {
             try await slot(for: entry.tabID).save(snapshot: entry.draft.snapshot, metadata: entry.draft.metadata)
         }
-        if let previous = try readIndex(at: indexURL), previous != index {
-            try JSONEncoder().encode(previous).write(to: backupIndexURL, options: .atomic)
-        }
-        try JSONEncoder().encode(index).write(to: indexURL, options: .atomic)
-        if !FileManager.default.fileExists(atPath: backupIndexURL.path) {
-            try JSONEncoder().encode(index).write(to: backupIndexURL, options: .atomic)
-        }
+        // Both records describe the committed tab layout. Prepare the fallback before publishing the primary.
+        let indexBytes = try JSONEncoder().encode(index)
+        try indexBytes.write(to: backupIndexURL, options: .atomic)
+        try indexBytes.write(to: indexURL, options: .atomic)
     }
 
     private func readIndex(at url: URL) throws -> Index? {
@@ -113,6 +111,7 @@ final class CompositorWorkspaceRecovery {
     private var restoring = false
     private var restoreFailed = false
     private var committed: [UUID: WorkspaceDraftRevision] = [:]
+    private var persistedTabs: Set<UUID> = []
     private var pending: Task<Void, Never>?
     private var writing: Task<Void, Error>?
     private(set) var errorMessage: String?
@@ -138,6 +137,7 @@ final class CompositorWorkspaceRecovery {
         do {
             let recovered = try await store.load()
             await workspace.installRecoveredTabs(recovered)
+            persistedTabs = recovered.persistedTabIDs
             active = workspace
             if recovered.unavailableTabs > 0 {
                 recoveryMessage = String(localized: "有草稿无法恢复。已恢复可读取的工程，可手动打开其他已保存的工程。")
@@ -180,33 +180,44 @@ final class CompositorWorkspaceRecovery {
         guard !restoreFailed else {
             return projectWorkspaces.allSatisfy { $0.tabs.allSatisfy { !$0.session.isModified } }
         }
-        guard projectWorkspaces.allSatisfy(\.canCaptureDrafts) else { return false }
-        let tabs = projectWorkspaces.flatMap(\.tabs).filter { $0.session.document != nil }
-        let revisions = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0.draftRevision) })
-        let index = CompositorWorkspaceDraftStore.Index(
-            tabs: tabs.map(\.id),
-            selected: active?.current.id ?? projectWorkspaces.first?.current.id
-        )
+        let allTabs = projectWorkspaces.flatMap(\.tabs).filter { $0.session.document != nil }
+        let readyWorkspaces = projectWorkspaces.filter(\.canCaptureDrafts)
+        let allReady = readyWorkspaces.count == projectWorkspaces.count
+        let readyTabs = readyWorkspaces.flatMap(\.tabs).filter { $0.session.document != nil }
+        let readyIDs = Set(readyTabs.map(\.id))
+        let allIDs = Set(allTabs.map(\.id))
+        var revisions = committed.filter { allIDs.contains($0.key) }
+        for tab in readyTabs { revisions[tab.id] = tab.draftRevision }
         let date = Date()
-        let entries = tabs.compactMap { tab -> CompositorWorkspaceDraftStore.Entry? in
-            guard committed[tab.id] != revisions[tab.id], let snapshot = tab.session.projectSnapshot() else { return nil }
+        let entries = allTabs.compactMap { tab -> CompositorWorkspaceDraftStore.Entry? in
+            guard readyIDs.contains(tab.id), committed[tab.id] != revisions[tab.id],
+                  let snapshot = tab.session.projectSnapshot() else { return nil }
             let metadata = tab.controller.persistence.metadata(
                 for: tab.session, title: tab.title, documentID: snapshot.manifest.documentID, at: date,
                 savedProjectDigest: tab.controller.draftSourceDigest
             )
             return .init(tabID: tab.id, draft: RestoredPhotoDraft(snapshot: snapshot, metadata: metadata))
         }
+        guard allReady || !entries.isEmpty else { return false }
+        let available = persistedTabs.union(entries.map(\.tabID))
+        let focused = projectWorkspaces.first { $0.window?.isKeyWindow == true } ?? active
+        let index = CompositorWorkspaceDraftStore.Index(
+            tabs: allTabs.map(\.id).filter { available.contains($0) },
+            selected: focused?.current.id ?? projectWorkspaces.first?.current.id
+        )
+        let savedRevisions = revisions
         let store = self.store
         let task = Task { @MainActor in
             try await store.save(entries, index: index)
-            committed = revisions
+            committed = savedRevisions
+            persistedTabs = Set(index.tabs)
         }
         writing = task
         defer { if writing == task { writing = nil } }
         do {
             try await task.value
             errorMessage = nil
-            return true
+            return allReady
         } catch {
             errorMessage = String(localized: "无法自动保存草稿。请检查本机存储后重试，或先手动保存工程。")
             return false

@@ -311,6 +311,24 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
         let diskProject = try await ProjectStore.shared.load(from: dirty)
         XCTAssertNotEqual(dirtyTab.session.document?.id, diskProject.manifest.documentID)
         XCTAssertEqual(try packageBytes(dirty), before)
+
+        cleanTab.session.rotateCanvas(clockwise: true)
+        let anotherEditor = EditorSession()
+        let currentDisk = try await ProjectStore.shared.load(from: original)
+        anotherEditor.installProject(currentDisk, from: original)
+        anotherEditor.rotateCanvas(clockwise: false)
+        let externallyEdited = try XCTUnwrap(anotherEditor.projectSnapshot())
+        try await ProjectStore.shared.save(externallyEdited, to: original)
+        let currentBytes = try packageBytes(original)
+        // The watcher can acknowledge a change without reloading the editor's baseline.
+        await cleanTab.controller.rememberProjectDigest(for: original)
+        do {
+            _ = try await cleanTab.controller.save(to: original)
+            XCTFail("Acknowledging an external version must keep the original draft baseline.")
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .fileWriteFileExists)
+        }
+        XCTAssertEqual(try packageBytes(original), currentBytes)
     }
 
     @MainActor
@@ -338,11 +356,13 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
         XCTAssertEqual(interrupted.entries.map(\.tabID), [firstID])
 
         try await store.save([.init(tabID: secondID, draft: draft)], index: .init(tabs: [secondID, firstID], selected: firstID))
+        let newID = UUID()
+        try await store.save([.init(tabID: newID, draft: draft)], index: .init(tabs: [firstID, newID], selected: newID))
         try Data("corrupt index".utf8).write(to: directory.appendingPathComponent("workspace.json"), options: .atomic)
         let recovered = try await store.load()
         XCTAssertTrue(recovered.usedFallbackIndex)
-        XCTAssertEqual(recovered.entries.map(\.tabID), [secondID, firstID])
-        XCTAssertEqual(recovered.selected, firstID)
+        XCTAssertEqual(recovered.entries.map(\.tabID), [firstID, newID])
+        XCTAssertEqual(recovered.selected, newID)
     }
 
     @MainActor
@@ -369,8 +389,16 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
         adjustmentPreview.settings.exposure.exposure = 2
         XCTAssertTrue(session.previewAdjustmentEditing(preview: true))
         XCTAssertNotEqual(session.activeLayer?.adjustment, before)
+        let second = try copyProject("iosps", named: "other", into: root)
+        let secondWindow = ProjectWorkspace()
+        recovery.register(secondWindow)
+        let secondOpened = await secondWindow.open(second)
+        XCTAssertTrue(secondOpened)
         let premature = await recovery.flush()
         XCTAssertFalse(premature)
+        let drafts = CompositorWorkspaceDraftStore(directory: directory, legacyDirectory: legacy)
+        let savedIndependently = try await drafts.load()
+        XCTAssertEqual(savedIndependently.entries.map(\.tabID), [secondWindow.current.id])
         XCTAssertTrue(session.finishAdjustmentEditing(commit: false))
         XCTAssertEqual(session.activeLayer?.adjustment, before)
 
@@ -384,13 +412,46 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
         let flushed = await recovery.flush()
         XCTAssertTrue(flushed)
 
-        let drafts = CompositorWorkspaceDraftStore(directory: directory, legacyDirectory: legacy)
         let latest = try await drafts.load()
-        let saved = try XCTUnwrap(latest.entries.first?.draft.snapshot)
+        let saved = try XCTUnwrap(latest.entries.first { $0.tabID == workspace.current.id }?.draft.snapshot)
         let outputLayer = try XCTUnwrap(saved.manifest.layers.first { $0.id == imageLayer.id })
         XCTAssertEqual(outputLayer.transform.origin.x, imageLayer.transform.origin.x + 12)
         XCTAssertEqual(outputLayer.transform.origin.y, imageLayer.transform.origin.y + 7)
         XCTAssertEqual(saved.manifest.layers.first { $0.id == adjustmentID }?.adjustment, before)
+    }
+
+    @MainActor
+    func testCoordinatedReplacementDetectsSameSizeExternalAssetChange() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let red = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPYYiMJAAKxAQryN384AAAAAElFTkSuQmCC"))
+        let blue = try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQtNkCAAF7AQpzS4iQAAAAAElFTkSuQmCC"))
+        XCTAssertEqual(red.count, blue.count)
+        let source = root.appendingPathComponent("pixel.png")
+        try red.write(to: source)
+        let editor = EditorSession()
+        await editor.importImages([source])
+        let snapshot = try XCTUnwrap(editor.projectSnapshot())
+        let project = root.appendingPathComponent("asset-change.comp", isDirectory: true)
+        try await ProjectStore.shared.save(snapshot, to: project)
+        let imageName = try XCTUnwrap(snapshot.manifest.layers.first?.imageFile)
+        let asset = project.appendingPathComponent("images").appendingPathComponent(imageName)
+        try red.write(to: asset, options: .atomic)
+        let stored = try await ProjectStore.shared.loadWithDigest(from: project)
+        let watcherDigest = try ProjectDigest.compute(for: project)
+        try blue.write(to: asset, options: .atomic)
+        XCTAssertEqual(try ProjectDigest.compute(for: project), watcherDigest)
+        let changed = try await ProjectStore.shared.loadWithDigest(from: project)
+        XCTAssertNotEqual(stored.digest, changed.digest)
+        do {
+            try await ProjectStore.shared.save(snapshot, to: project, ifUnchanged: stored.digest)
+            XCTFail("An external image edit must survive the coordinated replacement.")
+        } catch ProjectError.destinationChanged {
+            XCTAssertEqual(try Data(contentsOf: asset), blue)
+        }
     }
 
     private func copyProject(_ fixture: String, named name: String, into directory: URL) throws -> URL {
@@ -402,13 +463,17 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
     }
 
     private func packageBytes(_ url: URL) throws -> [String: Data] {
+        let base = url.resolvingSymlinksInPath().standardizedFileURL
+        let rootComponents = base.pathComponents
         let files = try XCTUnwrap(FileManager.default.enumerator(
-            at: url, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]
+            at: base, includingPropertiesForKeys: [.isRegularFileKey]
         ))
         var bytes: [String: Data] = [:]
         for case let file as URL in files {
             if try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
-                let relativePath = String(file.path.dropFirst(url.path.count + 1))
+                let components = file.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+                guard components.starts(with: rootComponents) else { throw CocoaError(.fileReadCorruptFile) }
+                let relativePath = components.dropFirst(rootComponents.count).joined(separator: "/")
                 bytes[relativePath] = try Data(contentsOf: file)
             }
         }

@@ -78,12 +78,13 @@ extension ProjectController {
         defer { session.isProjectBusy = false }
         // Loading runs off the main thread, as an open does. A package that fails to load, half written or
         // mid-sync, leaves the open document alone; the next change on disk is checked afresh.
-        guard let snapshot = try? await ProjectStore.shared.load(from: url) else { return }
+        guard let stored = try? await ProjectStore.shared.loadWithDigest(from: url) else { return }
         guard session.projectURL == url, session.document != nil else { return }
-        session.reloadProject(snapshot)
+        session.reloadProject(stored.snapshot)
         recordOpenedBaseline()
         // Remember the package as loaded, not as first seen: it may have changed again while a sheet was up.
         await rememberProjectDigest(for: url)
+        recordDraftSourceBaseline(stored.digest)
         externalChanges.reloadCount += 1
     }
 
