@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-11-30 · T-0410 正常入口回归已进入 macOS CI
+
+- **当前唯一切片**　[T-0410](../tasks/T-0410-compositor-workspace.md) 从 T-0409 累计提交 `191f938f40d133b3b5fd0b1f87988a9b71d34079` 开工。工作树 `artifacts/worktrees/t-0410-compositor-workspace`。
+- **当前验证**　入口负向候选 `442169e27088d253405b21b7c1dce03f75f6c702` 的 [run 46386272484](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46386272484) 已匹配 SHA，SwiftPM 步骤成功，正在构建 Release。预期从真实修图入口找不到新工作区控件，需从日志定位后接实现。浅深色及两文档历史测试由该卡接续。
+- **基准**　T-0409 母样本与 Windows 回读保存在 `artifacts/compositor-baseline/46384347540/`，T-0411 继续使用样本副本。
+
+---
+
 ## 2026-11-30 · T-0409 迁移基线已验证
 
 - **交付**　[能力矩阵](../docs/product/compositor-capability-matrix.md) 固定 118 条入口与操作，记录快捷键、发行与离线依赖、PSD 和 Photoshop 核心差距。静态存在的入口仍由各责任卡验收。

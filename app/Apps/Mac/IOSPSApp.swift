@@ -9,6 +9,7 @@ import SwiftUI
 @MainActor
 struct IOSPSApp: App {
     private static let applicationDirectory = URL.applicationSupportDirectory.appending(path: "org.iosps.birthday")
+    private static let usesCompositorWorkspace = ProcessInfo.processInfo.arguments.contains("--compositor-workspace")
     @NSApplicationDelegateAdaptor(IOSPSAppDelegate.self) private var appDelegate
     @State private var session: MediaImportSession
     @State private var photoEditor: PhotoEditingSession
@@ -47,6 +48,7 @@ struct IOSPSApp: App {
         .commands {
             BirthdayCommands(reload: birthday.reload)
             AboutCommands()
+            if Self.usesCompositorWorkspace { CompositorWorkspaceCommands() }
         }
         Window("关于 IOSPS", id: "about") {
             AboutLicensesView()
@@ -65,6 +67,7 @@ struct IOSPSApp: App {
             birthday: birthday,
             celebration: celebration,
             appDelegate: appDelegate,
+            usesCompositorWorkspace: Self.usesCompositorWorkspace,
             largeText: Self.prefersLargeText()
         )
         #if DEBUG
@@ -93,6 +96,9 @@ struct IOSPSApp: App {
             return URL(fileURLWithPath: directory, isDirectory: true)
         }
         #endif
+        if usesCompositorWorkspace {
+            return applicationDirectory.appending(path: "CompositorMigration", directoryHint: .isDirectory)
+        }
         return applicationDirectory
     }
 
@@ -113,15 +119,28 @@ struct IOSPSApp: App {
 
 @MainActor
 final class IOSPSAppDelegate: NSObject, NSApplicationDelegate {
+    private let compositorWorkspaces = NSHashTable<ProjectWorkspace>.weakObjects()
     var hasPendingDraftFlush: (@MainActor () -> Bool)?
     var flushBeforeTermination: (@MainActor () async -> Void)?
 
+    func registerCompositorWorkspace(_ workspace: ProjectWorkspace) {
+        compositorWorkspaces.add(workspace)
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard hasPendingDraftFlush?() == true, let flush = flushBeforeTermination else {
+        let workspaces = compositorWorkspaces.allObjects
+        let flush = flushBeforeTermination
+        guard !workspaces.isEmpty || (hasPendingDraftFlush?() == true && flush != nil) else {
             return .terminateNow
         }
         Task { @MainActor in
-            await flush()
+            for workspace in workspaces {
+                guard await workspace.confirmQuit() else {
+                    sender.reply(toApplicationShouldTerminate: false)
+                    return
+                }
+            }
+            await flush?()
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -150,7 +169,9 @@ private struct MainWindow: View {
     let birthday: BirthdayHomeSession
     let celebration: BirthdayCelebrationPanel
     let appDelegate: IOSPSAppDelegate
+    let usesCompositorWorkspace: Bool
     let largeText: Bool
+    @State private var compositorWorkspace: ProjectWorkspace?
     @State private var pageSelection = Page.birthday
     @State private var showsEasterEggNotice = false
     @State private var eggTrigger = EasterEggTrigger()
@@ -160,7 +181,18 @@ private struct MainWindow: View {
 
     var body: some View {
         page
+            .background {
+                if let compositorWorkspace {
+                    ProjectWindowBridge(workspace: compositorWorkspace, showsEditor: pageSelection == .photo)
+                        .frame(width: 0, height: 0)
+                }
+            }
             .onAppear {
+                if usesCompositorWorkspace, compositorWorkspace == nil {
+                    let workspace = ProjectWorkspace()
+                    compositorWorkspace = workspace
+                    appDelegate.registerCompositorWorkspace(workspace)
+                }
                 appDelegate.hasPendingDraftFlush = {
                     photoEditor.needsDraftFlush || photoMemories.hasInFlightPublication
                 }
@@ -205,7 +237,13 @@ private struct MainWindow: View {
                 onContinueEditing: { reference in
                     photoMemories.closeDetail()
                     pageSelection = .photo
-                    Task { _ = await photoEditor.openProject(reference: reference) }
+                    Task {
+                        if let compositorWorkspace {
+                            _ = await compositorWorkspace.open(reference.fileURL)
+                        } else {
+                            _ = await photoEditor.openProject(reference: reference)
+                        }
+                    }
                 },
                 onMakeMovie: { media, title in
                     photoMemories.closeDetail()
@@ -214,7 +252,11 @@ private struct MainWindow: View {
                 }
             )
         case .photo:
-            PhotoEditorView(session: photoEditor)
+            if let compositorWorkspace {
+                ProjectWorkspaceView(workspace: compositorWorkspace)
+            } else {
+                PhotoEditorView(session: photoEditor)
+            }
         case .movie:
             PhotoMovieView(session: photoMovie)
         case .video:

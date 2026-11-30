@@ -65,6 +65,44 @@ final class CompositorWorkspaceUITests: XCTestCase {
     }
 
     @MainActor
+    func testCompactDarkWorkspaceKeepsTabsAndLayersVisible() throws {
+        continueAfterFailure = false
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let wide = directory.appendingPathComponent("Wide.png")
+        let tall = directory.appendingPathComponent("Tall.png")
+        try writePhoto(wide, size: CGSize(width: 360, height: 240), color: CGColor(srgbRed: 0.78, green: 0.33, blue: 0.19, alpha: 1))
+        try writePhoto(tall, size: CGSize(width: 180, height: 320), color: CGColor(srgbRed: 0.13, green: 0.57, blue: 0.64, alpha: 1))
+        let app = XCUIApplication()
+        app.launchArguments = ["--compositor-workspace"]
+        app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
+        app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = "dark"
+        app.launch()
+        defer { if app.state != .notRunning { app.terminate() } }
+
+        let window = app.windows["IOSPS"]
+        XCTAssertTrue(window.waitForExistence(timeout: 15))
+        window.toolbars.buttons.matching(identifier: "photo-editor-entry").firstMatch.click()
+        let importer = window.buttons["compositor-workspace-import"]
+        XCTAssertTrue(importer.waitForExistence(timeout: 10))
+        importPhoto(wide, app: app, importer: importer)
+        verifyCanvas(window, size: "360 × 240 px", layer: "Wide")
+        importPhoto(tall, app: app, importer: importer)
+        verifyCanvas(window, size: "180 × 320 px", layer: "Tall")
+
+        let originalSize = window.frame.size
+        let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -2, dy: 0))
+        edge.click(forDuration: 0.2, thenDragTo: edge.withOffset(CGVector(dx: 760 - originalSize.width, dy: 0)))
+        XCTAssertLessThanOrEqual(window.frame.width, 800, window.debugDescription)
+        XCTAssertLessThan(window.frame.width, originalSize.width)
+        XCTAssertEqual(window.buttons.matching(identifier: "compositor-project-tab").count, 2)
+        XCTAssertTrue(window.buttons.matching(identifier: "compositor-project-tab").matching(NSPredicate(format: "label == %@", "Wide")).firstMatch.isHittable)
+        verifyCanvas(window, size: "180 × 320 px", layer: "Tall")
+        attach(window, name: "compositor-workspace-dark-compact")
+    }
+
+    @MainActor
     private func importPhoto(_ url: URL, app: XCUIApplication, importer: XCUIElement) {
         importer.click()
         let sheet = app.sheets.firstMatch
@@ -84,9 +122,9 @@ final class CompositorWorkspaceUITests: XCTestCase {
     private func verifyCanvas(_ window: XCUIElement, size: String, layer: String) {
         let dimensions = window.staticTexts.matching(identifier: "canvasDimensions").matching(NSPredicate(format: "label == %@", size)).firstMatch
         XCTAssertTrue(dimensions.waitForExistence(timeout: 15), window.debugDescription)
-        let layers = window.tables.firstMatch
+        let layers = window.tables["layersList"]
         XCTAssertTrue(layers.waitForExistence(timeout: 10))
-        XCTAssertTrue(layers.staticTexts[layer].exists, layers.debugDescription)
+        XCTAssertTrue(layers.staticTexts[layer].exists || layers.buttons["Select image: \(layer)"].exists, layers.debugDescription)
     }
 
     @MainActor

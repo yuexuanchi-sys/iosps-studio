@@ -187,6 +187,16 @@ jobs:
             --output-path "$output" --test-id 'PhotoPrintTemplateUITests/testChooseTemplatePasteChinesePreviewSaveAndRestore()'
           grep -F 'print-panel-light' "$output/manifest.json"
           grep -F 'print-restored-dark' "$output/manifest.json"
+          output="$RUNNER_TEMP/iosps-artifacts/compositor-workspace"
+          mkdir -p "$output/light" "$output/dark"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/light" \
+            --test-id 'CompositorWorkspaceUITests/testActiveProjectAndKeyboardRoutingThroughProductNavigation()'
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/dark" \
+            --test-id 'CompositorWorkspaceUITests/testCompactDarkWorkspaceKeepsTabsAndLayersVisible()'
+          grep -F 'compositor-workspace-light' "$output/light/manifest.json"
+          grep -F 'compositor-workspace-dark-compact' "$output/dark/manifest.json"
           output="$RUNNER_TEMP/iosps-artifacts/photo-collage"
           mkdir -p "$output"
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
@@ -291,7 +301,7 @@ jobs:
           diff -rq app/Resources/Stickers "$signed_app/Contents/Resources/Stickers"
           diff -rq app/Resources/PrintTemplates "$signed_app/Contents/Resources/PrintTemplates"
           (cd "$output" && shasum -a 256 IOSPS.app.zip > IOSPS.app.zip.sha256)
-          open -n "$signed_app"
+          open -n "$signed_app" --args --compositor-workspace
           for attempt in {1..10}; do
             if lsof -a -c IOSPS -d txt -Fn | grep -Fx "n$executable"; then
               break
@@ -300,6 +310,13 @@ jobs:
           done
           lsof -a -c IOSPS -d txt -Fn | grep -Fx "n$executable" | tee "$output/launched-executable.txt"
           shasum -a 256 "$executable" | tee -a "$output/launched-executable.txt"
+          launch_pid="$(lsof -a -c IOSPS -d txt -Fpn | awk -v target="n$executable" '
+            /^p/ { pid = substr($0, 2) }
+            $0 == target { print pid }
+          ')"
+          test -n "$launch_pid"
+          ps -p "$launch_pid" -o command= | tee "$output/launched-command.txt"
+          grep -F -- '--compositor-workspace' "$output/launched-command.txt"
       - name: Upload Mac build artifacts
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -322,6 +339,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/photo-beauty/
             ${{ runner.temp }}/iosps-artifacts/photo-print/
             ${{ runner.temp }}/iosps-artifacts/photo-collage/
+            ${{ runner.temp }}/iosps-artifacts/compositor-workspace/
             ${{ runner.temp }}/iosps-artifacts/photo-export/
             ${{ runner.temp }}/iosps-artifacts/photo-memories/
             ${{ runner.temp }}/iosps-artifacts/photo-movie/
@@ -331,6 +349,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/build-target.txt
             ${{ runner.temp }}/iosps-artifacts/signed-entitlements.txt
             ${{ runner.temp }}/iosps-artifacts/launched-executable.txt
+            ${{ runner.temp }}/iosps-artifacts/launched-command.txt
             ${{ runner.temp }}/iosps-artifacts/IOSPS.app.zip
             ${{ runner.temp }}/iosps-artifacts/IOSPS.app.zip.sha256
           if-no-files-found: error

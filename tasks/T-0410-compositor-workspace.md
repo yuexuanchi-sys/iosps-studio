@@ -48,3 +48,4 @@ updated: 2026-11-30
 
 - 2026-11-29　创建任务卡，待 T-0409 锁定基线后执行。
 - 2026-11-30　从已推送 T-0409 累计提交 `191f938f40d133b3b5fd0b1f87988a9b71d34079` 建立 `artifacts/worktrees/t-0410-compositor-workspace`。复用现有 `ProjectWorkspace`、`EditorSession` 及 `ProjectController`。先在 `CompositorWorkspaceUITests` 写正常入口和多标签命令路由的回归用例。
+- 2026-11-30　入口回归提交 `442169e27088d253405b21b7c1dce03f75f6c702` 已推送，并派发同 SHA 的 [run 46386272484](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46386272484)。用例应在旧修图视图找不到派生工作区导入控件处失败，待 macOS 日志证实。已核对原型的 `ContentView`、`ProjectTabs`、`ProjectWindowBridge` 与产品的 `ControlHelpers` 和 `ProjectWorkspace.receive`。拟把原型标签放在修图页内，继续让产品原有 App 工具栏负责页面切换。
