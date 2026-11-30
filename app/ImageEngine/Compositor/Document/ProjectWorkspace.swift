@@ -25,12 +25,29 @@ import UniformTypeIdentifiers
 
 @MainActor @Observable
 final class ProjectWorkspace {
+    private static let openWorkspaces = NSHashTable<ProjectWorkspace>.weakObjects()
     private(set) var tabs: [ProjectTab] = []
     private(set) var selectedID: UUID
     var isManaging = false
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored var onSubstantiveProjectSaved: (@MainActor (PhotoProjectSavedEvent) -> Void)?
     var draftRevisions: [WorkspaceDraftRevision] { tabs.map(\.draftRevision) }
+    var canCaptureDrafts: Bool {
+        !isManaging && tabs.allSatisfy { tab in
+            let session = tab.session
+            return session.canStartProjectOperation && session.transformEdit == nil && session.filterEdit == nil
+                && session.hueSaturation == nil && session.pixelMove == nil && session.gradientEdit == nil
+                && session.colorPicker == nil && session.shapeStyleEditLayerID == nil
+        }
+    }
+
+    static func isOpen(_ url: URL, excluding controller: ProjectController) -> Bool {
+        openWorkspaces.allObjects.contains { workspace in
+            workspace.tabs.contains {
+                $0.controller !== controller && $0.session.projectURL?.resolvingSymlinksInPath().standardizedFileURL == url
+            }
+        }
+    }
     var current: ProjectTab { tabs.first { $0.id == selectedID } ?? tabs[0] }
     var canSwitch: Bool {
         let s = current.session
@@ -43,6 +60,7 @@ final class ProjectWorkspace {
         first.session.skipsInitialClipboardCanvasSize = true
         tabs = [first]; selectedID = first.id
         first.controller.workspace = self
+        Self.openWorkspaces.add(self)
     }
     /// A new tab's name: "Untitled" if no tab shows it, otherwise the lowest "Untitled N" free, as Finder and Safari
     /// number them. Counting up for ever, closing the last tab made Untitled 2, then 3, and on.
@@ -196,29 +214,28 @@ final class ProjectWorkspace {
         guard !isManaging, finishTextEditing() else { return false }
         await settlePendingEdits()
         guard canSwitch, tabs.allSatisfy({ $0.session.canStartProjectOperation }) else { return false }
-        for tab in tabs { await tab.controller.finishWriting() }
-        return true
+        for tab in tabs {
+            tab.session.commitTransform()
+            await tab.controller.finishWriting()
+        }
+        return canCaptureDrafts
     }
 
-    func installRecoveredTabs(_ recovery: CompositorWorkspaceDraftStore.Recovery) {
+    func installRecoveredTabs(_ recovery: CompositorWorkspaceDraftStore.Recovery) async {
         guard !recovery.entries.isEmpty, tabs.count == 1, current.session.document == nil else { return }
-        tabs = recovery.entries.map { entry in
+        var restored: [ProjectTab] = []
+        for entry in recovery.entries {
             let draft = entry.draft
             let metadata = draft.metadata
             let tab = ProjectTab(name: metadata.displayName, id: entry.tabID)
             tab.controller.workspace = self
             tab.controller.window = window
             attach(tab)
-            let project = metadata.projectURLPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
-            tab.session.installProject(draft.snapshot, from: project)
-            tab.session.sourceImageURL = metadata.sourceImageURLPath.map { URL(fileURLWithPath: $0) }
-            tab.controller.persistence.restore(metadata)
-            if project == nil || metadata.lastSavedFingerprintHex != PhotoContentFingerprint.compute(for: draft.snapshot).hex {
-                tab.session.history.markUnsaved()
-            }
+            await tab.controller.restoreDraft(draft)
             tab.wasRestored = true
-            return tab
+            restored.append(tab)
         }
+        tabs = restored
         selectedID = tabs.first(where: { $0.id == recovery.selected })?.id ?? tabs[0].id
     }
 

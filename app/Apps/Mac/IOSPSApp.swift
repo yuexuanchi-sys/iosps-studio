@@ -229,6 +229,9 @@ private struct MainWindow: View {
             }
             .onChange(of: compositorWorkspace?.draftRevisions) { _, _ in scheduleCompositorDraft() }
             .onChange(of: compositorWorkspace?.selectedID) { _, _ in scheduleCompositorDraft() }
+            .onChange(of: compositorWorkspace?.canCaptureDrafts) { _, ready in
+                if ready == true { scheduleCompositorDraft() }
+            }
             .onDisappear { scheduleCompositorDraft() }
             .focusedSceneValue(\.birthdayActions, BirthdayActions(
                 openEgg: openEasterEgg,

@@ -83,9 +83,9 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
         XCTAssertTrue(originalOpened)
         let source = workspace.current
         let sourceID = try XCTUnwrap(source.session.document?.id)
-        let otherOpened = await workspace.open(occupied)
+        let secondWindow = ProjectWorkspace()
+        let otherOpened = await secondWindow.open(occupied)
         XCTAssertTrue(otherOpened)
-        workspace.select(source.id)
 
         let savedWithoutChanges = try await source.controller.save(to: original)
         XCTAssertTrue(savedWithoutChanges)
@@ -130,6 +130,7 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
         }
         XCTAssertEqual(events.count, 1)
         XCTAssertEqual(try Data(contentsOf: original.appendingPathComponent("manifest.json")), previous)
+        XCTAssertEqual(secondWindow.current.session.projectURL, occupied)
         XCTAssertEqual(try Data(contentsOf: occupied.appendingPathComponent("manifest.json")), otherBytes)
 
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
@@ -164,7 +165,8 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
         state.begin(snapshot, alreadySaved: true)
         let editor = EditorSession()
         editor.installProject(snapshot, from: original)
-        let metadata = state.metadata(for: editor, title: "original", documentID: snapshot.manifest.documentID, at: Date())
+        var metadata = state.metadata(for: editor, title: "original", documentID: snapshot.manifest.documentID, at: Date())
+        metadata.isModified = nil
         try await PhotoDraftRecoveryStore(directory: legacy).save(snapshot: snapshot, metadata: metadata)
 
         var events = 0
@@ -211,6 +213,184 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
         let fallback = drafts.appendingPathComponent(firstTab.id.uuidString + "/backup/draft.comp/manifest.json")
         let decoded = try JSONDecoder().decode(ProjectManifest.self, from: Data(contentsOf: fallback))
         XCTAssertEqual(decoded.documentID, snapshot.manifest.documentID)
+    }
+
+    @MainActor
+    func testUneditedHistoricalFormatUpgradeDoesNotPublishAnEditedMemory() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let project = try copyProject("prototype", named: "legacy-format", into: root)
+        let manifestURL = project.appendingPathComponent("manifest.json")
+        let sourceBytes = try Data(contentsOf: manifestURL)
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: sourceBytes) as? [String: Any])
+        let records = try XCTUnwrap(legacy["layers"] as? [[String: Any]])
+        let originalLayer = try XCTUnwrap(records.first)
+        let supportedFields: Set<String> = ["id", "name", "isVisible", "transform", "imageFile"]
+        legacy["layers"] = [originalLayer.filter { supportedFields.contains($0.key) }]
+        legacy["activeLayerID"] = originalLayer["id"]
+        legacy["version"] = 1
+        legacy.removeValue(forKey: "resolution")
+        legacy.removeValue(forKey: "guides")
+        try JSONSerialization.data(withJSONObject: legacy, options: .sortedKeys).write(to: manifestURL, options: .atomic)
+
+        let workspace = ProjectWorkspace()
+        var events: [PhotoProjectSavedEvent] = []
+        workspace.onSubstantiveProjectSaved = { events.append($0) }
+        let opened = await workspace.open(project)
+        XCTAssertTrue(opened)
+        let unedited = try await workspace.current.controller.save(to: project)
+        XCTAssertTrue(unedited)
+        XCTAssertTrue(events.isEmpty)
+        workspace.current.session.rotateCanvas(clockwise: true)
+        let edited = try await workspace.current.controller.save(to: project)
+        XCTAssertTrue(edited)
+        XCTAssertEqual(events.count, 1)
+        XCTAssertEqual(events.first?.pixelWidth, 224)
+    }
+
+    @MainActor
+    func testRecoveryUsesNewerSavedPackageAndPreservesConflictingDraft() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = try copyProject("prototype", named: "clean", into: root)
+        let dirty = try copyProject("iosps", named: "unsaved", into: root)
+        let directory = root.appendingPathComponent("CompositorDrafts", isDirectory: true)
+        let legacy = root.appendingPathComponent("PhotoDrafts", isDirectory: true)
+
+        do {
+            let workspace = ProjectWorkspace()
+            let recovery = CompositorWorkspaceRecovery(directory: directory, legacyDirectory: legacy)
+            recovery.register(workspace)
+            await recovery.restoreOnce(in: workspace)
+            let openedOriginal = await workspace.open(original)
+            XCTAssertTrue(openedOriginal)
+            let openedDirty = await workspace.open(dirty)
+            XCTAssertTrue(openedDirty)
+            workspace.current.session.rotateCanvas(clockwise: true)
+            let flushed = await recovery.flush()
+            XCTAssertTrue(flushed)
+        }
+
+        for project in [original, dirty] {
+            let saved = try await ProjectStore.shared.load(from: project)
+            let editor = EditorSession()
+            editor.installProject(saved, from: project)
+            editor.rotateCanvas(clockwise: true)
+            if project == dirty { editor.rotateCanvas(clockwise: true) }
+            let newer = try XCTUnwrap(editor.projectSnapshot())
+            try await ProjectStore.shared.save(newer, to: project)
+        }
+
+        let workspace = ProjectWorkspace()
+        let recovery = CompositorWorkspaceRecovery(directory: directory, legacyDirectory: legacy)
+        recovery.register(workspace)
+        await recovery.restoreOnce(in: workspace)
+        XCTAssertEqual(workspace.tabs.count, 2)
+        let cleanTab = try XCTUnwrap(workspace.tabs.first)
+        let dirtyTab = try XCTUnwrap(workspace.tabs.last)
+        XCTAssertFalse(cleanTab.session.isModified)
+        XCTAssertEqual(cleanTab.session.document?.size, CGSize(width: 224, height: 320))
+        XCTAssertTrue(dirtyTab.session.isModified)
+        XCTAssertEqual(dirtyTab.session.document?.size, CGSize(width: 300, height: 451))
+        XCTAssertEqual(dirtyTab.controller.conflictingDraftSource, dirty)
+
+        let before = try packageBytes(dirty)
+        do {
+            _ = try await dirtyTab.controller.save(to: dirty)
+            XCTFail("A conflicted draft cannot replace its original package.")
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .fileWriteFileExists)
+        }
+        XCTAssertEqual(try packageBytes(dirty), before)
+        let separate = root.appendingPathComponent("recovered.comp", isDirectory: true)
+        let preserved = try await dirtyTab.controller.save(to: separate)
+        XCTAssertTrue(preserved)
+        XCTAssertNil(dirtyTab.controller.conflictingDraftSource)
+        let diskProject = try await ProjectStore.shared.load(from: dirty)
+        XCTAssertNotEqual(dirtyTab.session.document?.id, diskProject.manifest.documentID)
+        XCTAssertEqual(try packageBytes(dirty), before)
+    }
+
+    @MainActor
+    func testIndexedDraftsSurviveMissingFirstIndexAndCorruptPrimaryIndex() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let firstID = UUID()
+        let secondID = UUID()
+        let project = try copyProject("prototype", named: "fixture", into: root)
+        let snapshot = try await ProjectStore.shared.load(from: project)
+        let editor = EditorSession()
+        editor.installProject(snapshot, from: project)
+        let persistence = CompositorProjectPersistence()
+        persistence.begin(snapshot, alreadySaved: true)
+        let metadata = persistence.metadata(for: editor, title: "fixture", documentID: snapshot.manifest.documentID, at: Date())
+        let draft = RestoredPhotoDraft(snapshot: snapshot, metadata: metadata)
+        let directory = root.appendingPathComponent("CompositorDrafts", isDirectory: true)
+        let store = CompositorWorkspaceDraftStore(directory: directory, legacyDirectory: root.appendingPathComponent("PhotoDrafts"))
+
+        let firstSlot = PhotoDraftRecoveryStore(directory: directory.appendingPathComponent(firstID.uuidString))
+        try await firstSlot.save(snapshot: snapshot, metadata: metadata)
+        let interrupted = try await store.load()
+        XCTAssertTrue(interrupted.usedFallbackIndex)
+        XCTAssertEqual(interrupted.entries.map(\.tabID), [firstID])
+
+        try await store.save([.init(tabID: secondID, draft: draft)], index: .init(tabs: [secondID, firstID], selected: firstID))
+        try Data("corrupt index".utf8).write(to: directory.appendingPathComponent("workspace.json"), options: .atomic)
+        let recovered = try await store.load()
+        XCTAssertTrue(recovered.usedFallbackIndex)
+        XCTAssertEqual(recovered.entries.map(\.tabID), [secondID, firstID])
+        XCTAssertEqual(recovered.selected, firstID)
+    }
+
+    @MainActor
+    func testDraftShutdownCommitsTransformAndExcludesCancelledAdjustmentPreview() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = try copyProject("prototype", named: "original", into: root)
+        let directory = root.appendingPathComponent("CompositorDrafts", isDirectory: true)
+        let legacy = root.appendingPathComponent("PhotoDrafts", isDirectory: true)
+        let workspace = ProjectWorkspace()
+        let recovery = CompositorWorkspaceRecovery(directory: directory, legacyDirectory: legacy)
+        recovery.register(workspace)
+        await recovery.restoreOnce(in: workspace)
+        let opened = await workspace.open(original)
+        XCTAssertTrue(opened)
+        let session = workspace.current.session
+        session.addAdjustment(.exposure)
+        let adjustmentID = try XCTUnwrap(session.activeLayerID)
+        let before = try XCTUnwrap(session.activeLayer?.adjustment)
+        session.adjustmentEditingID = adjustmentID
+        await session.beginAdjustmentEditing(adjustmentID)
+        let adjustmentPreview = try XCTUnwrap(session.filterEdit)
+        adjustmentPreview.settings.exposure.exposure = 2
+        XCTAssertTrue(session.previewAdjustmentEditing(preview: true))
+        XCTAssertNotEqual(session.activeLayer?.adjustment, before)
+        let premature = await recovery.flush()
+        XCTAssertFalse(premature)
+        XCTAssertTrue(session.finishAdjustmentEditing(commit: false))
+        XCTAssertEqual(session.activeLayer?.adjustment, before)
+
+        let imageLayer = try XCTUnwrap(session.document?.layers.first { $0.asset != nil })
+        session.selectLayers([imageLayer.id], primary: imageLayer.id)
+        session.beginTransform()
+        XCTAssertNotNil(session.transformEdit)
+        session.nudgeLayer(dx: 12, dy: 7)
+        let prepared = await workspace.prepareForDraftShutdown()
+        XCTAssertTrue(prepared)
+        let flushed = await recovery.flush()
+        XCTAssertTrue(flushed)
+
+        let drafts = CompositorWorkspaceDraftStore(directory: directory, legacyDirectory: legacy)
+        let latest = try await drafts.load()
+        let saved = try XCTUnwrap(latest.entries.first?.draft.snapshot)
+        let outputLayer = try XCTUnwrap(saved.manifest.layers.first { $0.id == imageLayer.id })
+        XCTAssertEqual(outputLayer.transform.origin.x, imageLayer.transform.origin.x + 12)
+        XCTAssertEqual(outputLayer.transform.origin.y, imageLayer.transform.origin.y + 7)
+        XCTAssertEqual(saved.manifest.layers.first { $0.id == adjustmentID }?.adjustment, before)
     }
 
     private func copyProject(_ fixture: String, named name: String, into directory: URL) throws -> URL {

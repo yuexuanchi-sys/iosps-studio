@@ -14,6 +14,20 @@ struct ProjectWorkspaceView: View {
             if !tab.session.canvasOnly {
                 documentBar
                 Divider()
+                if tab.controller.conflictingDraftSource != nil {
+                    Text("草稿与当前磁盘工程无法匹配。保存会要求选取新位置并保留原工程。")
+                        .font(.callout)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                }
+                if let message = recovery?.recoveryMessage {
+                    Text(message)
+                        .font(.callout)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                }
                 if let recovery, let message = recovery.errorMessage {
                     HStack {
                         Text(message)

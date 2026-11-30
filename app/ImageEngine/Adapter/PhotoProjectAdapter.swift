@@ -163,6 +163,8 @@ nonisolated struct PhotoDraftMetadata: Codable, Equatable, Sendable {
     let lastSavedFingerprintHex: String?
     let hasSavedSubstantiveEdit: Bool
     let updatedAt: Date
+    var savedProjectDigest: Data? = nil
+    var isModified: Bool? = nil
 }
 
 /// Decoded latest valid photo draft returned on relaunch recovery.

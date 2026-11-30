@@ -17,12 +17,14 @@ actor CompositorWorkspaceDraftStore {
         let entries: [Entry]
         let selected: UUID?
         let unavailableTabs: Int
+        let usedFallbackIndex: Bool
     }
 
     private let directory: URL
     private let legacy: PhotoDraftRecoveryStore
     private var slots: [UUID: PhotoDraftRecoveryStore] = [:]
     private var indexURL: URL { directory.appendingPathComponent("workspace.json") }
+    private var backupIndexURL: URL { directory.appendingPathComponent("workspace-backup.json") }
 
     init(directory: URL, legacyDirectory: URL) {
         self.directory = directory
@@ -30,20 +32,31 @@ actor CompositorWorkspaceDraftStore {
     }
 
     func load() async throws -> Recovery {
-        guard FileManager.default.fileExists(atPath: indexURL.path) else {
-            let old = await legacy.loadLatestValid()
-            let entries = old.map { [Entry(tabID: UUID(), draft: $0)] } ?? []
-            return Recovery(entries: entries, selected: entries.first?.tabID, unavailableTabs: 0)
+        let primary = try readIndex(at: indexURL)
+        if let index = try primary ?? readIndex(at: backupIndexURL) {
+            let entries = await loadSlots(index.tabs)
+            return Recovery(entries: entries, selected: index.selected, unavailableTabs: index.tabs.count - entries.count,
+                            usedFallbackIndex: primary == nil)
         }
-        let index = try JSONDecoder().decode(Index.self, from: Data(contentsOf: indexURL))
-        guard Set(index.tabs).count == index.tabs.count else { throw CocoaError(.fileReadCorruptFile) }
-        var entries: [Entry] = []
-        for id in index.tabs {
-            if let draft = await slot(for: id).loadLatestValid() {
-                entries.append(Entry(tabID: id, draft: draft))
+
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: indexURL.path), !fm.fileExists(atPath: backupIndexURL.path) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        // The first transaction can publish one or more slots before it publishes an index.
+        if fm.fileExists(atPath: directory.path) {
+            let ids = try fm.contentsOfDirectory(atPath: directory.path).compactMap { UUID(uuidString: $0) }
+            let entries = await loadSlots(ids).sorted {
+                ($0.draft.metadata.updatedAt, $0.tabID.uuidString) < ($1.draft.metadata.updatedAt, $1.tabID.uuidString)
+            }
+            if !entries.isEmpty {
+                return Recovery(entries: entries, selected: entries.last?.tabID, unavailableTabs: ids.count - entries.count,
+                                usedFallbackIndex: true)
             }
         }
-        return Recovery(entries: entries, selected: index.selected, unavailableTabs: index.tabs.count - entries.count)
+        let old = await legacy.loadLatestValid()
+        let entries = old.map { [Entry(tabID: UUID(), draft: $0)] } ?? []
+        return Recovery(entries: entries, selected: entries.first?.tabID, unavailableTabs: 0, usedFallbackIndex: false)
     }
 
     func save(_ entries: [Entry], index: Index) async throws {
@@ -51,7 +64,34 @@ actor CompositorWorkspaceDraftStore {
         for entry in entries {
             try await slot(for: entry.tabID).save(snapshot: entry.draft.snapshot, metadata: entry.draft.metadata)
         }
+        if let previous = try readIndex(at: indexURL), previous != index {
+            try JSONEncoder().encode(previous).write(to: backupIndexURL, options: .atomic)
+        }
         try JSONEncoder().encode(index).write(to: indexURL, options: .atomic)
+        if !FileManager.default.fileExists(atPath: backupIndexURL.path) {
+            try JSONEncoder().encode(index).write(to: backupIndexURL, options: .atomic)
+        }
+    }
+
+    private func readIndex(at url: URL) throws -> Index? {
+        do {
+            let bytes = try Data(contentsOf: url)
+            guard let index = try? JSONDecoder().decode(Index.self, from: bytes),
+                  Set(index.tabs).count == index.tabs.count else { return nil }
+            return index
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return nil
+        }
+    }
+
+    private func loadSlots(_ ids: [UUID]) async -> [Entry] {
+        var entries: [Entry] = []
+        for id in ids {
+            if let draft = await slot(for: id).loadLatestValid() {
+                entries.append(Entry(tabID: id, draft: draft))
+            }
+        }
+        return entries
     }
 
     private func slot(for id: UUID) -> PhotoDraftRecoveryStore {
@@ -71,10 +111,12 @@ final class CompositorWorkspaceRecovery {
     @ObservationIgnored private weak var active: ProjectWorkspace?
     private var started = false
     private var restoring = false
+    private var restoreFailed = false
     private var committed: [UUID: WorkspaceDraftRevision] = [:]
     private var pending: Task<Void, Never>?
     private var writing: Task<Void, Error>?
     private(set) var errorMessage: String?
+    private(set) var recoveryMessage: String?
 
     init(directory: URL, legacyDirectory: URL) {
         store = CompositorWorkspaceDraftStore(directory: directory, legacyDirectory: legacyDirectory)
@@ -95,13 +137,16 @@ final class CompositorWorkspaceRecovery {
         }
         do {
             let recovered = try await store.load()
-            workspace.installRecoveredTabs(recovered)
+            await workspace.installRecoveredTabs(recovered)
             active = workspace
             if recovered.unavailableTabs > 0 {
-                errorMessage = String(localized: "有草稿无法恢复。已恢复可读取的工程，可手动打开其他已保存的工程。")
+                recoveryMessage = String(localized: "有草稿无法恢复。已恢复可读取的工程，可手动打开其他已保存的工程。")
+            } else if recovered.usedFallbackIndex {
+                recoveryMessage = String(localized: "已从备用记录找回工作区，请核对标签顺序。")
             }
         } catch {
-            errorMessage = String(localized: "无法读取上次工作区。工程文件仍可手动打开。")
+            restoreFailed = true
+            recoveryMessage = String(localized: "无法读取上次工作区，已保留原草稿记录。工程文件仍可手动打开和保存。")
         }
     }
 
@@ -132,6 +177,10 @@ final class CompositorWorkspaceRecovery {
             if writing == previous { writing = nil }
         }
         let projectWorkspaces = workspaces.allObjects
+        guard !restoreFailed else {
+            return projectWorkspaces.allSatisfy { $0.tabs.allSatisfy { !$0.session.isModified } }
+        }
+        guard projectWorkspaces.allSatisfy(\.canCaptureDrafts) else { return false }
         let tabs = projectWorkspaces.flatMap(\.tabs).filter { $0.session.document != nil }
         let revisions = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0.draftRevision) })
         let index = CompositorWorkspaceDraftStore.Index(
@@ -142,17 +191,20 @@ final class CompositorWorkspaceRecovery {
         let entries = tabs.compactMap { tab -> CompositorWorkspaceDraftStore.Entry? in
             guard committed[tab.id] != revisions[tab.id], let snapshot = tab.session.projectSnapshot() else { return nil }
             let metadata = tab.controller.persistence.metadata(
-                for: tab.session, title: tab.title, documentID: snapshot.manifest.documentID, at: date
+                for: tab.session, title: tab.title, documentID: snapshot.manifest.documentID, at: date,
+                savedProjectDigest: tab.controller.draftSourceDigest
             )
             return .init(tabID: tab.id, draft: RestoredPhotoDraft(snapshot: snapshot, metadata: metadata))
         }
         let store = self.store
-        let task = Task { try await store.save(entries, index: index) }
+        let task = Task { @MainActor in
+            try await store.save(entries, index: index)
+            committed = revisions
+        }
         writing = task
         defer { if writing == task { writing = nil } }
         do {
             try await task.value
-            committed = revisions
             errorMessage = nil
             return true
         } catch {

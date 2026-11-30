@@ -21,7 +21,9 @@ final class CompositorProjectPersistence {
         hasSavedSubstantiveEdit = metadata.hasSavedSubstantiveEdit
     }
 
-    func metadata(for session: EditorSession, title: String, documentID: UUID, at date: Date) -> PhotoDraftMetadata {
+    func metadata(
+        for session: EditorSession, title: String, documentID: UUID, at date: Date, savedProjectDigest: ProjectDigest? = nil
+    ) -> PhotoDraftMetadata {
         PhotoDraftMetadata(
             schemaVersion: PhotoDraftMetadata.currentSchemaVersion,
             projectID: ProjectID(rawValue: documentID),
@@ -31,7 +33,9 @@ final class CompositorProjectPersistence {
             initialFingerprintHex: initial?.hex,
             lastSavedFingerprintHex: saved?.hex,
             hasSavedSubstantiveEdit: hasSavedSubstantiveEdit,
-            updatedAt: date
+            updatedAt: date,
+            savedProjectDigest: savedProjectDigest?.value,
+            isModified: session.history.isModified
         )
     }
 

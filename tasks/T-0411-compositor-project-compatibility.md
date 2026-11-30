@@ -49,3 +49,5 @@ updated: 2026-11-30
 - 2026-11-29　创建任务卡，待 T-0410 工作区验收后执行。
 - 2026-11-30　T-0410 完整验收已核实。自累计提交 `e8234d102f87727a78080ca94d6e5b61adb55f2a` 创建 `codex/t-0411-compositor-project-compatibility`。对照正常入口当前调用的 `ProjectWorkspace.open`、`ProjectController.save` 及旧 `PhotoEditingSession`，保留上游 `EditorSession` 持有唯一文档。用两个已回读样本建立兼容回归，已复查样本来源、逐文件哈希和测试目标边界。
 - 2026-11-30　旧工程基线用例提交为 `d77fa838c7e62badbb5aa63798c988b4fb36b3ef`，诊断 run `46465921288` 已派发，截至实现提交前仍排队。实现接通同一保存事务的回忆事件和新工程 ID，复用旧草稿格式并按标签存储双槽；回归覆盖两组原件逐文件字节、复制重开、权限冲突重试、回忆重开和双标签草稿。当前 `git diff --check` 与 `python tools/check_repo.py` 通过（0 error，0 warning）；等待候选的 macOS 编译、宿主、UI、截图和签名包实启。
+- 2026-11-30　实现候选 `c45b86e9db305ecc3cdcfa3e64a8aaa39d53a5be` 的 [run 46468453784](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46468453784) 已通过 SwiftPM 和 Release 构建，正在跑 AppMac 测试。基线 run `46465921288` 首次未分配托管 runner，保留注解于 `artifacts/compositor-compatibility/46465921288/attempt-1/`，已按相同 SHA 重试。
+- 2026-11-30　独立复核后的改动：以安装到编辑会话的规范快照作为旧工程基线，跨窗口检查保存目的路径；提供备用工作区索引并保护首次写入中断后的有效槽；恢复时核对磁盘项目 ID、保存代次与草稿状态，内容冲突时用新 ID 另存；取消的预览不会进入草稿，主动退出提交变换。新增宿主回归需要在精确新 SHA 上验证。

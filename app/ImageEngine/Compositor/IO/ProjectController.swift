@@ -10,6 +10,12 @@ final class ProjectController {
     weak var window: NSWindow?
     weak var workspace: ProjectWorkspace?
     private static var pendingDestinations: Set<URL> = []
+    private(set) var conflictingDraftSource: URL?
+    private var conflictingDraftDigest: ProjectDigest?
+    private var checksRestoredDraftSourceOnSave = false
+    var draftSourceDigest: ProjectDigest? {
+        conflictingDraftSource == nil ? externalChanges.knownDigest : conflictingDraftDigest
+    }
     private var saveGeneration = 0
     /// Keeps the document in step with its package when something else writes it. See ProjectController+ExternalChanges.
     let externalChanges = ExternalChangeState()
@@ -53,11 +59,12 @@ final class ProjectController {
         guard session.document != nil else { return false }
         await finishWriting()
         guard begin() else { return false }
-        let prepared = await prepareSave(asNew: asNew, to: destination)
+        let savesCopy = asNew || conflictingDraftSource != nil
+        let prepared = await prepareSave(asNew: savesCopy, to: destination)
         // Editing can continue once the destination and captured revision are known.
         session.isProjectBusy = false
         guard let prepared else { return false }
-        try await write(prepared.snapshot, to: prepared.destination, revision: prepared.revision, asNew: asNew)
+        try await write(prepared.snapshot, to: prepared.destination, revision: prepared.revision, asNew: savesCopy)
         return true
     }
 
@@ -365,9 +372,10 @@ final class ProjectController {
 
     private func saveCurrent(asNew: Bool = false) async -> Bool {
         guard session.document != nil else { return true }
-        guard let prepared = await prepareSave(asNew: asNew, to: nil) else { return false }
+        let savesCopy = asNew || conflictingDraftSource != nil
+        guard let prepared = await prepareSave(asNew: savesCopy, to: nil) else { return false }
         do {
-            try await write(prepared.snapshot, to: prepared.destination, revision: prepared.revision, asNew: asNew)
+            try await write(prepared.snapshot, to: prepared.destination, revision: prepared.revision, asNew: savesCopy)
             return true
         } catch {
             await showError(String(localized: "无法保存工程"), error: error)
@@ -409,7 +417,7 @@ final class ProjectController {
             url?.resolvingSymlinksInPath().standardizedFileURL == canonical
         }
         guard !(asNew && matchesDestination(session.projectURL)), !matchesDestination(session.sourceImageURL),
-              workspace?.tabs.contains(where: { $0.controller !== self && matchesDestination($0.session.projectURL) }) != true,
+              !ProjectWorkspace.isOpen(canonical, excluding: self),
               Self.pendingDestinations.insert(canonical).inserted else {
             throw CocoaError(.fileWriteFileExists, userInfo: [
                 NSLocalizedDescriptionKey: String(localized: "该路径属于原件或另一份打开的工程。请选择其他名称或位置。")
@@ -423,15 +431,28 @@ final class ProjectController {
             externalChanges.saving = true
             defer { externalChanges.saving = false }
             let quickLook = await ImageExporter.shared.quickLookImages(captured)
+            if !asNew, checksRestoredDraftSourceOnSave, matchesDestination(session.projectURL),
+               let expected = externalChanges.knownDigest, (try? ProjectDigest.compute(for: destination)) != expected {
+                conflictingDraftSource = destination
+                conflictingDraftDigest = expected
+                session.history.markUnsaved()
+                stopWatchingProject()
+                throw CocoaError(.fileWriteFileExists, userInfo: [
+                    NSLocalizedDescriptionKey: String(localized: "磁盘工程在恢复草稿后有变化。请保存为新的工程。")
+                ])
+            }
             try await ProjectStore.shared.save(captured, to: destination, quickLook: quickLook)
             let savedAt = Date()
+            await rememberProjectDigest(for: destination)
             let notify = persistence.recordSave(captured, asNew: asNew)
             if asNew { session.adoptDocumentID(captured.manifest.documentID) }
+            conflictingDraftSource = nil
+            conflictingDraftDigest = nil
+            checksRestoredDraftSourceOnSave = false
             session.projectURL = destination
             session.history.markSaved(revision)
             saveGeneration += 1
             RecentProjects.shared.note(destination)
-            await rememberProjectDigest(for: destination)
             watchProject(at: destination)
             if notify, let onSubstantiveProjectSaved {
                 let event = await CompositorProjectPersistence.savedEvent(captured, to: destination, asNew: asNew, at: savedAt)
@@ -482,7 +503,9 @@ final class ProjectController {
                 snapshot = try await ProjectStore.shared.load(from: source)
             }
             session.installProject(snapshot, from: source)
-            persistence.begin(snapshot, alreadySaved: true)
+            conflictingDraftSource = nil
+            checksRestoredDraftSourceOnSave = false
+            recordOpenedBaseline()
             RecentProjects.shared.note(source)
             await rememberProjectDigest(for: source)
             watchProject(at: source)
@@ -535,6 +558,51 @@ final class ProjectController {
         let response = await show(alert)
         if response == .alertFirstButtonReturn { return await saveCurrent() }
         return response == .alertThirdButtonReturn
+    }
+
+    /// Uses the editor's canonical representation, including default values in older versions.
+    func recordOpenedBaseline() {
+        if let snapshot = session.projectSnapshot() {
+            persistence.begin(snapshot, alreadySaved: true)
+        }
+    }
+
+    /// Recovers local edits and checks the saved package before allowing writes back to it.
+    func restoreDraft(_ draft: RestoredPhotoDraft) async {
+        let metadata = draft.metadata
+        let projectURL = metadata.projectURLPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        session.installProject(draft.snapshot, from: projectURL)
+        defer { session.sourceImageURL = metadata.sourceImageURLPath.map { URL(fileURLWithPath: $0) } }
+        persistence.restore(metadata)
+        let wasEdited = metadata.isModified ?? (metadata.lastSavedFingerprintHex != PhotoContentFingerprint.compute(for: draft.snapshot).hex)
+        if wasEdited || projectURL == nil { session.history.markUnsaved() }
+        guard let projectURL else { return }
+
+        let scoped = projectURL.startAccessingSecurityScopedResource()
+        defer { if scoped { projectURL.stopAccessingSecurityScopedResource() } }
+        await rememberProjectDigest(for: projectURL)
+        let initialDigest = externalChanges.knownDigest
+        let original = try? await ProjectStore.shared.load(from: projectURL)
+        await rememberProjectDigest(for: projectURL)
+        let stableRead = initialDigest != nil && initialDigest == externalChanges.knownDigest
+        let sameDocument = stableRead && original?.manifest.documentID == draft.snapshot.manifest.documentID
+        let sameVersion = matchesDraftSource(original, recorded: metadata)
+        if let original, sameDocument, !wasEdited {
+            session.reloadProject(original)
+            if !sameVersion { recordOpenedBaseline() }
+        } else if !sameDocument || !sameVersion {
+            conflictingDraftSource = projectURL
+            conflictingDraftDigest = metadata.savedProjectDigest.map(ProjectDigest.init(value:))
+            session.history.markUnsaved()
+            return
+        }
+        checksRestoredDraftSourceOnSave = true
+        watchProject(at: projectURL)
+    }
+
+    private func matchesDraftSource(_ original: ProjectSnapshot?, recorded metadata: PhotoDraftMetadata) -> Bool {
+        if let expected = metadata.savedProjectDigest { return externalChanges.knownDigest?.value == expected }
+        return original.map { PhotoContentFingerprint.compute(for: $0).hex } == metadata.lastSavedFingerprintHex
     }
 
     private func showError(_ title: String, error: Error) async {
