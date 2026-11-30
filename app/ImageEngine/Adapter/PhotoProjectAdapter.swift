@@ -174,6 +174,7 @@ nonisolated struct RestoredPhotoDraft: @unchecked Sendable {
 /// Stores auto-saved photo drafts atomically with a fallback backup slot so corrupt writes never lose the latest valid draft.
 actor PhotoDraftRecoveryStore {
     private let directory: URL
+    private var writeTail: Task<Void, Error>?
 
     init(directory: URL) {
         self.directory = directory
@@ -181,6 +182,17 @@ actor PhotoDraftRecoveryStore {
 
     /// Writes a staged draft and promotes it atomically; the previous valid draft moves to backup.
     func save(snapshot: ProjectSnapshot, metadata: PhotoDraftMetadata) async throws {
+        let previous = writeTail
+        let task = Task {
+            if let previous { _ = await previous.result }
+            try await write(snapshot: snapshot, metadata: metadata)
+        }
+        writeTail = task
+        defer { if writeTail == task { writeTail = nil } }
+        try await task.value
+    }
+
+    private func write(snapshot: ProjectSnapshot, metadata: PhotoDraftMetadata) async throws {
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         let staging = directory.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
@@ -197,12 +209,21 @@ actor PhotoDraftRecoveryStore {
         let latest = directory.appendingPathComponent("latest", isDirectory: true)
         let backup = directory.appendingPathComponent("backup", isDirectory: true)
         if fm.fileExists(atPath: latest.path) {
-            if fm.fileExists(atPath: backup.path) {
-                try? fm.removeItem(at: backup)
+            // Promote a verified generation only. A corrupt primary must never replace its valid backup.
+            if await loadSlot(latest) != nil {
+                let stagedBackup = directory.appendingPathComponent(".backup-\(UUID().uuidString)", isDirectory: true)
+                defer { try? fm.removeItem(at: stagedBackup) }
+                try fm.copyItem(at: latest, to: stagedBackup)
+                if fm.fileExists(atPath: backup.path) {
+                    _ = try fm.replaceItemAt(backup, withItemAt: stagedBackup, backupItemName: nil)
+                } else {
+                    try fm.moveItem(at: stagedBackup, to: backup)
+                }
             }
-            try? fm.moveItem(at: latest, to: backup)
+            _ = try fm.replaceItemAt(latest, withItemAt: staging, backupItemName: nil)
+        } else {
+            try fm.moveItem(at: staging, to: latest)
         }
-        try fm.moveItem(at: staging, to: latest)
     }
 
     /// Restores the latest valid draft, falling back to the backup slot if `latest` is missing or damaged.
@@ -237,6 +258,7 @@ actor PhotoDraftRecoveryStore {
             let metadata = try JSONDecoder().decode(PhotoDraftMetadata.self, from: Data(contentsOf: metadataURL))
             guard metadata.schemaVersion == PhotoDraftMetadata.currentSchemaVersion else { return nil }
             let snapshot = try await ProjectStore.shared.load(from: packageURL)
+            guard snapshot.manifest.documentID == metadata.projectID.rawValue else { return nil }
             return RestoredPhotoDraft(snapshot: snapshot, metadata: metadata)
         } catch {
             return nil

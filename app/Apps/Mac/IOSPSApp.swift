@@ -16,6 +16,7 @@ struct IOSPSApp: App {
     @State private var photoMemories: PhotoMemorySession
     @State private var photoMovie: PhotoMovieSession
     @State private var editor: VideoEditingSession
+    @State private var compositorRecovery: CompositorWorkspaceRecovery?
     @State private var birthday = Self.makeBirthdaySession()
     @State private var celebration = BirthdayCelebrationPanel()
 
@@ -38,6 +39,10 @@ struct IOSPSApp: App {
         _photoMemories = State(wrappedValue: photoMemories)
         _photoMovie = State(wrappedValue: PhotoMovieSession(library: library))
         _editor = State(wrappedValue: VideoEditingSession(library: library, drafts: drafts))
+        _compositorRecovery = State(wrappedValue: Self.usesCompositorWorkspace ? CompositorWorkspaceRecovery(
+            directory: local.appending(path: "CompositorDrafts", directoryHint: .isDirectory),
+            legacyDirectory: local.appending(path: "PhotoDrafts", directoryHint: .isDirectory)
+        ) : nil)
     }
 
     var body: some Scene {
@@ -67,7 +72,7 @@ struct IOSPSApp: App {
             birthday: birthday,
             celebration: celebration,
             appDelegate: appDelegate,
-            usesCompositorWorkspace: Self.usesCompositorWorkspace,
+            compositorRecovery: compositorRecovery,
             largeText: Self.prefersLargeText()
         )
         #if DEBUG
@@ -96,9 +101,6 @@ struct IOSPSApp: App {
             return URL(fileURLWithPath: directory, isDirectory: true)
         }
         #endif
-        if usesCompositorWorkspace {
-            return applicationDirectory.appending(path: "CompositorMigration", directoryHint: .isDirectory)
-        }
         return applicationDirectory
     }
 
@@ -120,6 +122,7 @@ struct IOSPSApp: App {
 @MainActor
 final class IOSPSAppDelegate: NSObject, NSApplicationDelegate {
     private let compositorWorkspaces = NSHashTable<ProjectWorkspace>.weakObjects()
+    var compositorRecovery: CompositorWorkspaceRecovery?
     var hasPendingDraftFlush: (@MainActor () -> Bool)?
     var flushBeforeTermination: (@MainActor () async -> Void)?
 
@@ -134,8 +137,15 @@ final class IOSPSAppDelegate: NSObject, NSApplicationDelegate {
             return .terminateNow
         }
         Task { @MainActor in
-            for workspace in workspaces {
-                guard await workspace.confirmQuit() else {
+            if let compositorRecovery {
+                for workspace in workspaces {
+                    guard await workspace.prepareForDraftShutdown() else {
+                        compositorRecovery.noteBusyWorkspace()
+                        sender.reply(toApplicationShouldTerminate: false)
+                        return
+                    }
+                }
+                guard await compositorRecovery.flush() else {
                     sender.reply(toApplicationShouldTerminate: false)
                     return
                 }
@@ -169,7 +179,7 @@ private struct MainWindow: View {
     let birthday: BirthdayHomeSession
     let celebration: BirthdayCelebrationPanel
     let appDelegate: IOSPSAppDelegate
-    let usesCompositorWorkspace: Bool
+    let compositorRecovery: CompositorWorkspaceRecovery?
     let largeText: Bool
     @State private var compositorWorkspace: ProjectWorkspace?
     @State private var pageSelection = Page.birthday
@@ -188,28 +198,38 @@ private struct MainWindow: View {
                 }
             }
             .onAppear {
-                if usesCompositorWorkspace, compositorWorkspace == nil {
-                    let workspace = ProjectWorkspace()
-                    compositorWorkspace = workspace
-                    appDelegate.registerCompositorWorkspace(workspace)
-                }
                 appDelegate.hasPendingDraftFlush = {
-                    photoEditor.needsDraftFlush || photoMemories.hasInFlightPublication
+                    (compositorRecovery == nil && photoEditor.needsDraftFlush) || photoMemories.hasInFlightPublication
                 }
                 appDelegate.flushBeforeTermination = {
-                    await photoEditor.flushDraftBeforeQuit()
+                    if compositorRecovery == nil { await photoEditor.flushDraftBeforeQuit() }
                     await photoMemories.waitForInFlightPublications()
                 }
             }
             .task {
                 guard !checkedFirstLaunch else { return }
                 checkedFirstLaunch = true
-                _ = await photoEditor.restoreLatestValidDraftIfNeeded()
+                if let compositorRecovery {
+                    let workspace = ProjectWorkspace()
+                    workspace.onSubstantiveProjectSaved = { [weak photoMemories] event in
+                        _ = photoMemories?.handleProjectSaved(event)
+                    }
+                    compositorRecovery.register(workspace)
+                    appDelegate.compositorRecovery = compositorRecovery
+                    appDelegate.registerCompositorWorkspace(workspace)
+                    compositorWorkspace = workspace
+                    await compositorRecovery.restoreOnce(in: workspace)
+                } else {
+                    _ = await photoEditor.restoreLatestValidDraftIfNeeded()
+                }
                 await photoMemories.reload()
                 if let day = birthday.day(), birthday.shouldPresentAutomatically(on: day), presentCelebration() {
                     birthday.recordAutomaticPresentation(on: day)
                 }
             }
+            .onChange(of: compositorWorkspace?.draftRevisions) { _, _ in scheduleCompositorDraft() }
+            .onChange(of: compositorWorkspace?.selectedID) { _, _ in scheduleCompositorDraft() }
+            .onDisappear { scheduleCompositorDraft() }
             .focusedSceneValue(\.birthdayActions, BirthdayActions(
                 openEgg: openEasterEgg,
                 replay: replay,
@@ -253,7 +273,7 @@ private struct MainWindow: View {
             )
         case .photo:
             if let compositorWorkspace {
-                ProjectWorkspaceView(workspace: compositorWorkspace)
+                ProjectWorkspaceView(workspace: compositorWorkspace, recovery: compositorRecovery)
             } else {
                 PhotoEditorView(session: photoEditor)
             }
@@ -265,6 +285,12 @@ private struct MainWindow: View {
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 greeting(at: context.date)
             }
+        }
+    }
+
+    private func scheduleCompositorDraft() {
+        if let compositorWorkspace {
+            compositorRecovery?.schedule(from: compositorWorkspace)
         }
     }
 

@@ -18,10 +18,11 @@ final class DocumentHistory {
     private var past: [Entry] = []
     private var future: [Entry] = []
     private var revision = UUID()
-    private var savedRevision: UUID?
+    private(set) var savedRevision: UUID?
     private var pending: Snapshot?
     private var pendingName = "Edit"
     private var depth = 0
+    @ObservationIgnored var onInitialDocumentCommitted: (() -> Void)?
     let entryLimit: Int
     let retainedByteLimit: Int
 
@@ -39,6 +40,7 @@ final class DocumentHistory {
     var undoCount: Int { past.count }
     var redoCount: Int { future.count }
     func markSaved() { savedRevision = revision }
+    func markUnsaved() { savedRevision = nil }
     /// Updates the document UUID across recorded snapshots when Save As forks an independent project.
     func replaceDocumentID(_ id: UUID) {
         func rewritten(_ snapshot: Snapshot) -> Snapshot {
@@ -85,6 +87,7 @@ final class DocumentHistory {
         guard before.document != nil else {
             past.removeAll()
             future.removeAll()
+            onInitialDocumentCommitted?()
             return
         }
         past.append(Entry(name: pendingName, before: before,

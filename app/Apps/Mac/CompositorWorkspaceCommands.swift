@@ -5,7 +5,19 @@ struct CompositorWorkspaceCommands: Commands {
     @FocusedValue(\.compositorWorkspace) private var workspace
     private var session: EditorSession? { workspace?.current.session }
 
+    private var canSave: Bool {
+        workspace?.canSwitch == true && session?.document != nil && session?.cropRect == nil
+    }
+
     var body: some Commands {
+        CommandGroup(replacing: .saveItem) {
+            Button("保存工程") { Task { await workspace?.current.controller.save() } }
+                .keyboardShortcut("s")
+                .disabled(!canSave)
+            Button("另存工程…") { Task { await workspace?.current.controller.save(asNew: true) } }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(!canSave)
+        }
         CommandGroup(replacing: .undoRedo) {
             Button("撤销") {
                 if let manager = responderUndoManager { manager.undo() }

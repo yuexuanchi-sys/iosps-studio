@@ -203,6 +203,13 @@ jobs:
             --output-path "$output" --test-id 'PhotoPrintTemplateUITests/testChooseTemplatePasteChinesePreviewSaveAndRestore()'
           grep -F 'print-panel-light' "$output/manifest.json"
           grep -F 'print-restored-dark' "$output/manifest.json"
+          output="$RUNNER_TEMP/iosps-artifacts/compositor-compatibility"
+          mkdir -p "$output"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output" \
+            --test-id 'CompositorProjectCompatibilityUITests/testOpenHistoricalProjectsAndSaveCopyThroughNormalEntry()'
+          grep -F 'legacy-workspace-light' "$output/manifest.json"
+          grep -F 'legacy-draft-dark' "$output/manifest.json"
           output="$RUNNER_TEMP/iosps-artifacts/compositor-workspace"
           mkdir -p "$output/light" "$output/dark"
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
@@ -291,6 +298,7 @@ jobs:
           executable="$signed_app/Contents/MacOS/IOSPS"
           codesign --verify --deep --strict --verbose=2 "$signed_app"
           test ! -e "$signed_app/Contents/Resources/PhotoBackgroundFixtures"
+          test ! -e "$signed_app/Contents/Resources/CompositorMigrationFixtures"
           test ! -e "$signed_app/Contents/Resources/PhotoBeautyFixtures"
           test "$(lipo -archs "$executable")" = arm64
           test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$signed_app/Contents/Info.plist")" = 26.0
@@ -358,6 +366,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/photo-print/
             ${{ runner.temp }}/iosps-artifacts/photo-collage/
             ${{ runner.temp }}/iosps-artifacts/compositor-workspace/
+            ${{ runner.temp }}/iosps-artifacts/compositor-compatibility/
             ${{ runner.temp }}/iosps-artifacts/photo-export/
             ${{ runner.temp }}/iosps-artifacts/photo-memories/
             ${{ runner.temp }}/iosps-artifacts/photo-movie/

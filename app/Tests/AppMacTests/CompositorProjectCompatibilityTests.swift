@@ -20,6 +20,7 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
                 .appendingPathComponent("CompositorMigrationFixtures/\(fixture)", isDirectory: true)
             let original = source.appendingPathComponent("baseline.comp", isDirectory: true)
             let manifest = try Data(contentsOf: original.appendingPathComponent("manifest.json"))
+            let sourceBytes = try packageBytes(original)
             let project = directory.appendingPathComponent("\(fixture).comp", isDirectory: true)
             try FileManager.default.copyItem(at: original, to: project)
             let reopened = await workspace.open(project)
@@ -42,9 +43,196 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
             let sample = try XCTUnwrap(CGImageSourceCreateWithURL(source.appendingPathComponent("composite.png") as CFURL, nil))
             let reference = try XCTUnwrap(CGImageSourceCreateImageAtIndex(sample, 0, nil))
             XCTAssertEqual(try pixels(rendered), try pixels(reference))
-            XCTAssertEqual(try Data(contentsOf: original.appendingPathComponent("manifest.json")), manifest)
+            let fork = directory.appendingPathComponent("\(fixture)-copy.comp", isDirectory: true)
+            let saved = try await workspace.current.controller.save(to: fork, asNew: true)
+            XCTAssertTrue(saved)
+            let forkID = try XCTUnwrap(session.document?.id)
+            XCTAssertNotEqual(forkID, sourceManifest.documentID)
+            let reopenedWorkspace = ProjectWorkspace()
+            let openedCopy = await reopenedWorkspace.open(fork)
+            XCTAssertTrue(openedCopy)
+            let copy = try XCTUnwrap(reopenedWorkspace.current.session.projectSnapshot())
+            XCTAssertEqual(copy.manifest.documentID, forkID)
+            XCTAssertEqual(copy.manifest.layers.map(\.id), snapshot.manifest.layers.map(\.id))
+            XCTAssertEqual(copy.manifest.layers.map(\.parentID), snapshot.manifest.layers.map(\.parentID))
+            XCTAssertEqual(copy.manifest.layers.map(\.isGroup), snapshot.manifest.layers.map(\.isGroup))
+            XCTAssertEqual(Set(copy.images.keys), Set(snapshot.images.keys))
+            XCTAssertEqual(copy.manifest.layers.map(\.transform), snapshot.manifest.layers.map(\.transform))
+            XCTAssertEqual(copy.manifest.layers.map(\.text), snapshot.manifest.layers.map(\.text))
+            XCTAssertEqual(Set(copy.masks.keys), Set(snapshot.masks.keys))
+            let copyImage = try await ImageExporter.shared.render(copy).image
+            XCTAssertEqual(try pixels(copyImage), try pixels(reference))
+            XCTAssertEqual(try packageBytes(project), sourceBytes)
+            XCTAssertEqual(try packageBytes(original), sourceBytes)
         }
-        XCTAssertEqual(workspace.tabs.map(\.title), ["prototype", "iosps"])
+        XCTAssertEqual(workspace.tabs.map(\.title), ["prototype-copy", "iosps-copy"])
+    }
+
+    @MainActor
+    func testSaveEventsRetainIdentityAndProtectConflictingDestinations() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = try copyProject("prototype", named: "original", into: root)
+        let occupied = try copyProject("iosps", named: "occupied", into: root)
+        let otherBytes = try Data(contentsOf: occupied.appendingPathComponent("manifest.json"))
+        let workspace = ProjectWorkspace()
+        var events: [PhotoProjectSavedEvent] = []
+        workspace.onSubstantiveProjectSaved = { events.append($0) }
+        let originalOpened = await workspace.open(original)
+        XCTAssertTrue(originalOpened)
+        let source = workspace.current
+        let sourceID = try XCTUnwrap(source.session.document?.id)
+        let otherOpened = await workspace.open(occupied)
+        XCTAssertTrue(otherOpened)
+        workspace.select(source.id)
+
+        let savedWithoutChanges = try await source.controller.save(to: original)
+        XCTAssertTrue(savedWithoutChanges)
+        XCTAssertTrue(events.isEmpty)
+        source.session.rotateCanvas(clockwise: true)
+        let saved = try await source.controller.save(to: original)
+        XCTAssertTrue(saved)
+        XCTAssertEqual(events.map { $0.reference.projectID.rawValue }, [sourceID])
+        XCTAssertEqual(events.first?.pixelWidth, 224)
+        XCTAssertFalse(events.first?.previewPNGData.isEmpty ?? true)
+
+        let again = try await source.controller.save(to: original)
+        XCTAssertTrue(again)
+        XCTAssertEqual(events.count, 1)
+        let output = root.appendingPathComponent("copy.png")
+        let snapshot = try XCTUnwrap(source.session.projectSnapshot())
+        try await ImageExporter.shared.exportPNG(snapshot, to: output)
+        XCTAssertNotNil(CGImageSourceCreateWithURL(output as CFURL, nil))
+        XCTAssertEqual(events.count, 1)
+        let previous = try Data(contentsOf: original.appendingPathComponent("manifest.json"))
+        do {
+            _ = try await source.controller.save(to: occupied, asNew: true)
+            XCTFail("An open document already owns the destination.")
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .fileWriteFileExists)
+        }
+        do {
+            _ = try await source.controller.save(to: original, asNew: true)
+            XCTFail("Save As must not replace the original identity at the same URL.")
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .fileWriteFileExists)
+        }
+        let folder = root.appendingPathComponent("read-only", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o500])
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
+        let fork = folder.appendingPathComponent("fork.comp", isDirectory: true)
+        do {
+            _ = try await source.controller.save(to: fork, asNew: true)
+            XCTFail("Read-only destination must report a write failure.")
+        } catch {
+            XCTAssertEqual(source.session.document?.id, sourceID)
+        }
+        XCTAssertEqual(events.count, 1)
+        XCTAssertEqual(try Data(contentsOf: original.appendingPathComponent("manifest.json")), previous)
+        XCTAssertEqual(try Data(contentsOf: occupied.appendingPathComponent("manifest.json")), otherBytes)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        let retried = try await source.controller.save(to: fork, asNew: true)
+        XCTAssertTrue(retried)
+        let newID = try XCTUnwrap(source.session.document?.id)
+        XCTAssertNotEqual(newID, sourceID)
+        XCTAssertEqual(events.map { $0.reference.projectID.rawValue }, [sourceID, newID])
+        XCTAssertTrue(events.last?.isSavedAsNew == true)
+        source.session.undo()
+        XCTAssertEqual(source.session.document?.id, newID)
+        let forkSnapshot = try await ProjectStore.shared.load(from: fork)
+        XCTAssertEqual(forkSnapshot.manifest.documentID, newID)
+        let savedRevision = try await source.controller.save(to: fork)
+        XCTAssertTrue(savedRevision)
+        XCTAssertEqual(events.map { $0.reference.projectID.rawValue }, [sourceID, newID, newID])
+        XCTAssertFalse(events.last?.isSavedAsNew ?? true)
+        XCTAssertEqual(try Data(contentsOf: original.appendingPathComponent("manifest.json")), previous)
+    }
+
+    @MainActor
+    func testRestoreLegacyDraftAndRecoverOneDamagedTabWithoutChangingTheOther() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let legacy = root.appendingPathComponent("PhotoDrafts")
+        let drafts = root.appendingPathComponent("CompositorDrafts")
+        let original = try copyProject("prototype", named: "original", into: root)
+        let other = try copyProject("iosps", named: "other", into: root)
+        let snapshot = try await ProjectStore.shared.load(from: original)
+        let state = CompositorProjectPersistence()
+        state.begin(snapshot, alreadySaved: true)
+        let editor = EditorSession()
+        editor.installProject(snapshot, from: original)
+        let metadata = state.metadata(for: editor, title: "original", documentID: snapshot.manifest.documentID, at: Date())
+        try await PhotoDraftRecoveryStore(directory: legacy).save(snapshot: snapshot, metadata: metadata)
+
+        var events = 0
+        let firstWorkspace = ProjectWorkspace()
+        firstWorkspace.onSubstantiveProjectSaved = { _ in events += 1 }
+        let recovery = CompositorWorkspaceRecovery(directory: drafts, legacyDirectory: legacy)
+        recovery.register(firstWorkspace)
+        await recovery.restoreOnce(in: firstWorkspace)
+        let firstTab = firstWorkspace.current
+        XCTAssertTrue(firstTab.wasRestored)
+        XCTAssertEqual(firstTab.session.document?.id, snapshot.manifest.documentID)
+        let oldBytes = try Data(contentsOf: legacy.appendingPathComponent("latest/draft.comp/manifest.json"))
+
+        let opened = await firstWorkspace.open(other)
+        XCTAssertTrue(opened)
+        let otherTab = firstWorkspace.current
+        recovery.schedule(from: firstWorkspace)
+        let firstSave = await recovery.flush()
+        XCTAssertTrue(firstSave)
+        firstWorkspace.select(firstTab.id)
+        firstTab.session.rotateCanvas(clockwise: true)
+        let edited = await recovery.flush()
+        XCTAssertTrue(edited)
+        firstWorkspace.select(otherTab.id)
+        let selected = await recovery.flush()
+        XCTAssertTrue(selected)
+
+        let primary = drafts.appendingPathComponent(firstTab.id.uuidString + "/latest/draft.comp/manifest.json")
+        try Data("invalid manifest".utf8).write(to: primary, options: .atomic)
+        let resumedWorkspace = ProjectWorkspace()
+        let resumed = CompositorWorkspaceRecovery(directory: drafts, legacyDirectory: legacy)
+        resumedWorkspace.onSubstantiveProjectSaved = { _ in events += 1 }
+        resumed.register(resumedWorkspace)
+        await resumed.restoreOnce(in: resumedWorkspace)
+        XCTAssertEqual(resumedWorkspace.tabs.map(\.id), [firstTab.id, otherTab.id])
+        XCTAssertEqual(resumedWorkspace.current.id, otherTab.id)
+        XCTAssertEqual(resumedWorkspace.tabs.first?.session.document?.size, CGSize(width: 320, height: 224))
+        XCTAssertEqual(resumedWorkspace.current.session.document?.size, CGSize(width: 451, height: 300))
+        XCTAssertEqual(events, 0)
+        XCTAssertEqual(try Data(contentsOf: legacy.appendingPathComponent("latest/draft.comp/manifest.json")), oldBytes)
+
+        let replaced = await resumed.flush()
+        XCTAssertTrue(replaced)
+        let fallback = drafts.appendingPathComponent(firstTab.id.uuidString + "/backup/draft.comp/manifest.json")
+        let decoded = try JSONDecoder().decode(ProjectManifest.self, from: Data(contentsOf: fallback))
+        XCTAssertEqual(decoded.documentID, snapshot.manifest.documentID)
+    }
+
+    private func copyProject(_ fixture: String, named name: String, into directory: URL) throws -> URL {
+        let resources = try XCTUnwrap(Bundle(for: Self.self).resourceURL)
+        let source = resources.appendingPathComponent("CompositorMigrationFixtures/\(fixture)/baseline.comp", isDirectory: true)
+        let copy = directory.appendingPathComponent(name + ".comp", isDirectory: true)
+        try FileManager.default.copyItem(at: source, to: copy)
+        return copy
+    }
+
+    private func packageBytes(_ url: URL) throws -> [String: Data] {
+        let files = try XCTUnwrap(FileManager.default.enumerator(
+            at: url, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]
+        ))
+        var bytes: [String: Data] = [:]
+        for case let file as URL in files {
+            if try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
+                let relativePath = String(file.path.dropFirst(url.path.count + 1))
+                bytes[relativePath] = try Data(contentsOf: file)
+            }
+        }
+        return bytes
     }
 
     private func pixels(_ image: CGImage) throws -> Data {

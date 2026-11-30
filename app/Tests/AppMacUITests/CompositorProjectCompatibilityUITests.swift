@@ -41,6 +41,7 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(save.waitForNonExistence(timeout: 10))
         XCTAssertEqual(try projectID(original), originalID)
+        rotate(in: app)
 
         app.typeKey("s", modifierFlags: [.command, .shift])
         XCTAssertTrue(save.waitForExistence(timeout: 15))
@@ -53,8 +54,67 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
         confirm(save, title: "保存")
         let saved = window.buttons.matching(identifier: "compositor-project-tab").matching(NSPredicate(format: "label == %@", "Legacy Copy")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 20), window.debugDescription)
-        XCTAssertNotEqual(try projectID(directory.appendingPathComponent("Legacy Copy.comp")), originalID)
+        let fork = directory.appendingPathComponent("Legacy Copy.comp")
+        let forkID = try projectID(fork)
+        XCTAssertNotEqual(forkID, originalID)
         XCTAssertEqual(try projectID(original), originalID)
+        let persisted = try Data(contentsOf: fork.appendingPathComponent("manifest.json"))
+
+        let close = window.buttons["Close Legacy Copy"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        close.click()
+        XCTAssertTrue(saved.waitForNonExistence(timeout: 15))
+
+        let memories = window.toolbars.buttons["memories-entry"]
+        memories.click()
+        let entry = window.buttons["memory-row-edit-0"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), window.debugDescription)
+        entry.click()
+        XCTAssertTrue(saved.waitForExistence(timeout: 15))
+        XCTAssertEqual(window.buttons.matching(identifier: "compositor-project-tab").count, 2)
+        XCTAssertTrue(window.tables["layersList"].buttons["Select image: synthetic"].waitForExistence(timeout: 15))
+        verifySize("224 × 320 px", in: window)
+        capture(window, name: "legacy-workspace-light")
+        rotate(in: app)
+        verifySize("320 × 224 px", in: window)
+
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 15))
+        app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = "dark"
+        app.launch()
+        if !window.waitForExistence(timeout: 5) { app.typeKey("n", modifierFlags: .command) }
+        XCTAssertTrue(window.waitForExistence(timeout: 15))
+        window.toolbars.buttons["photo-editor-entry"].click()
+        XCTAssertTrue(window.staticTexts["compositor-draft-restored"].waitForExistence(timeout: 15))
+        XCTAssertEqual(window.buttons.matching(identifier: "compositor-project-tab").count, 2)
+        XCTAssertTrue(saved.isSelected)
+        verifySize("320 × 224 px", in: window)
+        XCTAssertEqual(try projectID(fork), forkID)
+        XCTAssertEqual(try Data(contentsOf: fork.appendingPathComponent("manifest.json")), persisted)
+        capture(window, name: "legacy-draft-dark")
+    }
+
+    @MainActor
+    private func rotate(in app: XCUIApplication) {
+        app.menuBars.menuBarItems["图像"].click()
+        let command = app.menuItems["顺时针旋转 90°"]
+        XCTAssertTrue(command.exists && command.isEnabled)
+        command.click()
+    }
+
+    @MainActor
+    private func verifySize(_ size: String, in window: XCUIElement) {
+        let status = window.staticTexts.matching(identifier: "canvasDimensions")
+            .matching(NSPredicate(format: "label == %@ OR value == %@", size, size)).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 15), window.debugDescription)
+    }
+
+    @MainActor
+    private func capture(_ window: XCUIElement, name: String) {
+        let capture = XCTAttachment(screenshot: window.screenshot())
+        capture.name = name
+        capture.lifetime = .keepAlways
+        add(capture)
     }
 
     @MainActor

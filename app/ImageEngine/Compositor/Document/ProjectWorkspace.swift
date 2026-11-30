@@ -4,13 +4,19 @@ import UniformTypeIdentifiers
 
 @MainActor
 @Observable final class ProjectTab: Identifiable {
-    let id = UUID()
+    let id: UUID
     let session: EditorSession
     let controller: ProjectController
     /// Shown until the project is saved: Untitled, the opened file's name, or a Photoshop artboard's.
     var defaultName: String
     var title: String { session.projectURL?.deletingPathExtension().lastPathComponent ?? defaultName }
-    init(name: String) {
+    var wasRestored = false
+    var draftRevision: WorkspaceDraftRevision {
+        WorkspaceDraftRevision(tabID: id, documentID: session.document?.id, revision: session.history.currentRevision,
+                               savedRevision: session.history.savedRevision, projectURL: session.projectURL, title: title)
+    }
+    init(name: String, id: UUID = UUID()) {
+        self.id = id
         defaultName = name
         session = EditorSession()
         controller = ProjectController(session: session)
@@ -23,6 +29,8 @@ final class ProjectWorkspace {
     private(set) var selectedID: UUID
     var isManaging = false
     @ObservationIgnored weak var window: NSWindow?
+    @ObservationIgnored var onSubstantiveProjectSaved: (@MainActor (PhotoProjectSavedEvent) -> Void)?
+    var draftRevisions: [WorkspaceDraftRevision] { tabs.map(\.draftRevision) }
     var current: ProjectTab { tabs.first { $0.id == selectedID } ?? tabs[0] }
     var canSwitch: Bool {
         let s = current.session
@@ -59,6 +67,9 @@ final class ProjectWorkspace {
     /// Gives `tab` the way to open a Photoshop file's artboards, each as a document in a tab of its own: the first in
     /// `tab` while it's still empty, the rest in new tabs named for them.
     private func attach(_ tab: ProjectTab) {
+        tab.controller.onSubstantiveProjectSaved = { [weak self] event in
+            self?.onSubstantiveProjectSaved?(event)
+        }
         tab.session.opensArtboard = { [weak self, weak tab] document, name in
             guard let self, let tab else { return }
             let target: ProjectTab
@@ -181,6 +192,36 @@ final class ProjectWorkspace {
         }
         return true
     }
+    func prepareForDraftShutdown() async -> Bool {
+        guard !isManaging, finishTextEditing() else { return false }
+        await settlePendingEdits()
+        guard canSwitch, tabs.allSatisfy({ $0.session.canStartProjectOperation }) else { return false }
+        for tab in tabs { await tab.controller.finishWriting() }
+        return true
+    }
+
+    func installRecoveredTabs(_ recovery: CompositorWorkspaceDraftStore.Recovery) {
+        guard !recovery.entries.isEmpty, tabs.count == 1, current.session.document == nil else { return }
+        tabs = recovery.entries.map { entry in
+            let draft = entry.draft
+            let metadata = draft.metadata
+            let tab = ProjectTab(name: metadata.displayName, id: entry.tabID)
+            tab.controller.workspace = self
+            tab.controller.window = window
+            attach(tab)
+            let project = metadata.projectURLPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+            tab.session.installProject(draft.snapshot, from: project)
+            tab.session.sourceImageURL = metadata.sourceImageURLPath.map { URL(fileURLWithPath: $0) }
+            tab.controller.persistence.restore(metadata)
+            if project == nil || metadata.lastSavedFingerprintHex != PhotoContentFingerprint.compute(for: draft.snapshot).hex {
+                tab.session.history.markUnsaved()
+            }
+            tab.wasRestored = true
+            return tab
+        }
+        selectedID = tabs.first(where: { $0.id == recovery.selected })?.id ?? tabs[0].id
+    }
+
     func closeWindow(_ window: NSWindow) async {
         guard await confirmQuit() else { return }
         tabs.removeAll(); _ = addTab(reuseEmpty: false)

@@ -5,6 +5,7 @@ import Combine
 
 struct ProjectWorkspaceView: View {
     let workspace: ProjectWorkspace
+    let recovery: CompositorWorkspaceRecovery?
     @State private var choosingImages = false
 
     var body: some View {
@@ -13,6 +14,16 @@ struct ProjectWorkspaceView: View {
             if !tab.session.canvasOnly {
                 documentBar
                 Divider()
+                if let recovery, let message = recovery.errorMessage {
+                    HStack {
+                        Text(message)
+                        Spacer()
+                        Button("重试草稿保存") { Task { await recovery.flush() } }
+                    }
+                    .font(.callout)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                }
             }
             ContentView(session: tab.session, workspace: workspace)
                 .id(tab.id)
@@ -35,6 +46,12 @@ struct ProjectWorkspaceView: View {
             .disabled(!workspace.canSwitch)
             .modifier(NewProjectDropTarget(workspace: workspace))
             ProjectTabStrip(workspace: workspace)
+            if tab.wasRestored {
+                Text("已恢复草稿")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("compositor-draft-restored")
+            }
             Button("选取照片…") { Task { await chooseImages() } }
                 .disabled(!workspace.canSwitch || choosingImages)
                 .accessibilityIdentifier("compositor-workspace-import")

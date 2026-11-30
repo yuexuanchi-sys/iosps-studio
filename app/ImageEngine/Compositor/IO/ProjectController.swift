@@ -5,8 +5,11 @@ import SwiftUI
 @MainActor
 final class ProjectController {
     let session: EditorSession
+    let persistence = CompositorProjectPersistence()
+    var onSubstantiveProjectSaved: (@MainActor (PhotoProjectSavedEvent) -> Void)?
     weak var window: NSWindow?
     weak var workspace: ProjectWorkspace?
+    private static var pendingDestinations: Set<URL> = []
     private var saveGeneration = 0
     /// Keeps the document in step with its package when something else writes it. See ProjectController+ExternalChanges.
     let externalChanges = ExternalChangeState()
@@ -16,6 +19,11 @@ final class ProjectController {
     init(session: EditorSession) {
         self.session = session
         session.exportsLayers = { [weak self] in await self?.exportLayers() }
+        session.history.onInitialDocumentCommitted = { [weak self] in
+            if let self, let snapshot = self.session.projectSnapshot() {
+                self.persistence.begin(snapshot, alreadySaved: false)
+            }
+        }
     }
 
     private func begin() -> Bool {
@@ -28,21 +36,34 @@ final class ProjectController {
 
     @discardableResult
     func save(asNew: Bool = false) async -> Bool {
-        guard session.document != nil else { return false }
-        // Another save still writing finishes first; then this one saves whatever has changed since.
-        await finishWriting()
-        guard begin() else { return false }
-        let prepared = await prepareSave(asNew: asNew)
-        // Only the snapshot (and the Save panel) holds the tools. The document is captured, so editing can go on
-        // while the package is written in the background, as in Photoshop.
-        session.isProjectBusy = false
-        guard let prepared else { return false }
-        return await write(prepared.snapshot, to: prepared.destination, revision: prepared.revision)
+        do { return try await saveProject(to: nil, asNew: asNew) }
+        catch {
+            await showError(String(localized: "无法保存工程"), error: error)
+            return false
+        }
     }
 
-    /// The save still writing, if any. Close, quit and replacing the document wait for it.
-    private var writing: Task<Bool, Never>?
-    func finishWriting() async { if let writing { _ = await writing.value } }
+    /// Saves a captured project to an already-selected destination.
+    @discardableResult
+    func save(to destination: URL, asNew: Bool = false) async throws -> Bool {
+        try await saveProject(to: destination, asNew: asNew)
+    }
+
+    private func saveProject(to destination: URL?, asNew: Bool) async throws -> Bool {
+        guard session.document != nil else { return false }
+        await finishWriting()
+        guard begin() else { return false }
+        let prepared = await prepareSave(asNew: asNew, to: destination)
+        // Editing can continue once the destination and captured revision are known.
+        session.isProjectBusy = false
+        guard let prepared else { return false }
+        try await write(prepared.snapshot, to: prepared.destination, revision: prepared.revision, asNew: asNew)
+        return true
+    }
+
+    /// The save still writing, if any. Close, quit and replacement wait for its owner to report the result.
+    private var writing: Task<Void, Error>?
+    func finishWriting() async { if let writing { _ = await writing.result } }
 
     /// Writes the canvas at its current pixel dimensions using the original export encoder.
     func exportGiftPhoto(_ format: ExportFormat) async {
@@ -344,15 +365,21 @@ final class ProjectController {
 
     private func saveCurrent(asNew: Bool = false) async -> Bool {
         guard session.document != nil else { return true }
-        guard let prepared = await prepareSave(asNew: asNew) else { return false }
-        return await write(prepared.snapshot, to: prepared.destination, revision: prepared.revision)
+        guard let prepared = await prepareSave(asNew: asNew, to: nil) else { return false }
+        do {
+            try await write(prepared.snapshot, to: prepared.destination, revision: prepared.revision, asNew: asNew)
+            return true
+        } catch {
+            await showError(String(localized: "无法保存工程"), error: error)
+            return false
+        }
     }
 
     /// The document as it is now, and where it goes: asks with the Save panel when it has no file yet (or Save As).
-    private func prepareSave(asNew: Bool) async -> (snapshot: ProjectSnapshot, destination: URL, revision: UUID)? {
+    private func prepareSave(asNew: Bool, to suppliedURL: URL?) async -> (snapshot: ProjectSnapshot, destination: URL, revision: UUID)? {
         let revision = session.history.currentRevision
         guard let snapshot = session.projectSnapshot() else { return nil }
-        var destination = asNew ? nil : session.projectURL
+        var destination = suppliedURL ?? (asNew ? nil : session.projectURL)
         if destination == nil {
             let panel = NSSavePanel()
             panel.prompt = String(localized: "保存")
@@ -376,32 +403,44 @@ final class ProjectController {
     }
 
     /// Writes a captured document in the background. Only that captured version counts as saved.
-    private func write(_ snapshot: ProjectSnapshot, to destination: URL, revision: UUID) async -> Bool {
-        let task = Task { @MainActor [self] () -> Bool in
+    private func write(_ snapshot: ProjectSnapshot, to destination: URL, revision: UUID, asNew: Bool) async throws {
+        let canonical = destination.resolvingSymlinksInPath().standardizedFileURL
+        let matchesDestination: (URL?) -> Bool = { url in
+            url?.resolvingSymlinksInPath().standardizedFileURL == canonical
+        }
+        guard !(asNew && matchesDestination(session.projectURL)), !matchesDestination(session.sourceImageURL),
+              workspace?.tabs.contains(where: { $0.controller !== self && matchesDestination($0.session.projectURL) }) != true,
+              Self.pendingDestinations.insert(canonical).inserted else {
+            throw CocoaError(.fileWriteFileExists, userInfo: [
+                NSLocalizedDescriptionKey: String(localized: "该路径属于原件或另一份打开的工程。请选择其他名称或位置。")
+            ])
+        }
+        defer { Self.pendingDestinations.remove(canonical) }
+        let captured = asNew ? snapshot.withDocumentID(UUID()) : snapshot
+        let task = Task { @MainActor [self] in
             let scoped = destination.startAccessingSecurityScopedResource()
             defer { if scoped { destination.stopAccessingSecurityScopedResource() } }
-            // Our own save changes the package too; the watch ignores events until the saved bytes are remembered.
             externalChanges.saving = true
             defer { externalChanges.saving = false }
-            do {
-                let quickLook = await ImageExporter.shared.quickLookImages(snapshot)
-                try await ProjectStore.shared.save(snapshot, to: destination, quickLook: quickLook)
-                session.projectURL = destination
-                session.history.markSaved(revision)
-                saveGeneration += 1
-                RecentProjects.shared.note(destination)
-                await rememberProjectDigest(for: destination)
-                watchProject(at: destination)
-                return true
-            } catch {
-                await showError(String(localized: "无法保存工程"), error: error)
-                return false
+            let quickLook = await ImageExporter.shared.quickLookImages(captured)
+            try await ProjectStore.shared.save(captured, to: destination, quickLook: quickLook)
+            let savedAt = Date()
+            let notify = persistence.recordSave(captured, asNew: asNew)
+            if asNew { session.adoptDocumentID(captured.manifest.documentID) }
+            session.projectURL = destination
+            session.history.markSaved(revision)
+            saveGeneration += 1
+            RecentProjects.shared.note(destination)
+            await rememberProjectDigest(for: destination)
+            watchProject(at: destination)
+            if notify, let onSubstantiveProjectSaved {
+                let event = await CompositorProjectPersistence.savedEvent(captured, to: destination, asNew: asNew, at: savedAt)
+                onSubstantiveProjectSaved(event)
             }
         }
         writing = task
-        let saved = await task.value
-        if writing == task { writing = nil }
-        return saved
+        defer { if writing == task { writing = nil } }
+        try await task.value
     }
 
     @discardableResult
@@ -443,6 +482,7 @@ final class ProjectController {
                 snapshot = try await ProjectStore.shared.load(from: source)
             }
             session.installProject(snapshot, from: source)
+            persistence.begin(snapshot, alreadySaved: true)
             RecentProjects.shared.note(source)
             await rememberProjectDigest(for: source)
             watchProject(at: source)
