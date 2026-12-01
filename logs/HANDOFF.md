@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-01 · T-0413 独立验收完成
+
+- **已核实**　[T-0413](../tasks/T-0413-compositor-layers-transforms.md) 已完成。补齐 `CompositorWorkspaceCommands` 全部图层/图像/显示菜单命令、双语搜索别名及快捷键重绑注册；修复 `Crop.swift` 竖屏比例居中裁剪与重置/自定义比例校验；补齐 `CropControls` 的 `3:2`/`2:1`/`Reset` 入口与无障碍标识。候选 `d0e03788cd8b63b304cc34171f85cdebd788e865` 先过定向预检 [run 46663942392](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46663942392)，再于 [全量 run 46666318661](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46666318661) 一次性 172/172 通过（73 SwiftPM + 70 AppMac 宿主 + 29 原生 UI，零失败、零跳过）。全部 4 张 960×640 原生截图（浅色/深色图层面板、15° 编组精确变换、4:5 裁剪预览）已亲自打开验视，签名 Release ZIP（10,580,383 字节）、arm64 / macOS 26.0 / ad-hoc 1743 页与 50 项资源封印 / 空权限及 `--compositor-workspace` 实启 Mach-O 哈希一致。
+- **证据**　`artifacts/compositor-layers/46666318661/` 下保留 UTF-8 `run.json`、`ci.log`、签名 ZIP、4 张截图、复合 PNG 及独立回读 `windows-readback.txt`（验视脚本 `artifacts/compositor-layers/verify_t0413.py`）；预检归档于 `46663942392/`。
+- **接续**　从 T-0413 收口提交建立 `codex/t-0414-compositor-selections-masks` 隔离工作树，按原编号将 T-0414 详案迁入 `tasks/` 并推进选区、蒙版与上游通道工具恢复及回归验收。
+
+---
+
 ## 2026-12-01 · T-0413 图层管理、非破坏变换与裁剪开工
 
 - **当前唯一切片**　[T-0413](../tasks/T-0413-compositor-layers-transforms.md) 已按原编号从详案迁入 `tasks/`，基于 T-0412 收口提交 `c8e68957a01be852654a8bb049130b7b81d9af4f` 建立隔离工作树 `artifacts/worktrees/t-0413-compositor-layers-transforms`（分支 `codex/t-0413-compositor-layers-transforms`）。
