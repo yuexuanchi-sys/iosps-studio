@@ -2,7 +2,7 @@
 id: T-0411
 title: 保留旧修图工程、草稿和回忆连接
 milestone: M4
-status: in-progress
+status: done
 priority: P0
 modules: ImageEngine, AppMac, MediaIO, BirthdayCore
 features: F-02, F-14, F-31
@@ -24,9 +24,9 @@ updated: 2026-12-01
 
 ## 验收标准
 
-- [ ] AC1　T-0409 两组历史 `.comp` 可用正常入口读取、副本保存、关闭和重开。对照项目 ID、画布、层级、变换、蒙版、文字／贴纸及基准渲染。无法读取的版本或资源有可恢复提示，源工程的文件校验和保持。（L2/L3）
-- [ ] AC2　一次实质保存更新一次原回忆条目；另存为分配新工程标识，后续保存更新相应项目。取消、失败、仅导出、草稿写入和恢复保持回忆列表不变。以既有边界用例覆盖写入失败、重复保存、目标冲突及重试。（L2）
-- [ ] AC3　同一文档退出后从有效草稿或回忆重开。主槽损坏使用备槽，失败不覆盖有效文件，多个标签顺序写入各自的草稿。签名 Release 实启、浅深色恢复截图及仓库检查有独立证据。（L0/L2/L3）
+- [x] AC1　T-0409 两组历史 `.comp` 可用正常入口读取、副本保存、关闭和重开。对照项目 ID、画布、层级、变换、蒙版、文字／贴纸及基准渲染。无法读取的版本或资源有可恢复提示，源工程的文件校验和保持。（L2/L3）
+- [x] AC2　一次实质保存更新一次原回忆条目；另存为分配新工程标识，后续保存更新相应项目。取消、失败、仅导出、草稿写入和恢复保持回忆列表不变。以既有边界用例覆盖写入失败、重复保存、目标冲突及重试。（L2）
+- [x] AC3　同一文档退出后从有效草稿或回忆重开。主槽损坏使用备槽，失败不覆盖有效文件，多个标签顺序写入各自的草稿。签名 Release 实启、浅深色恢复截图及仓库检查有独立证据。（L0/L2/L3）
 
 ## 实施要点
 
@@ -60,3 +60,18 @@ updated: 2026-12-01
 - 2026-12-01　产品候选 `6226254ef1e4fa9d4a5ef3263a566798f5bbeda2` 在 [run 46607793667](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667) 通过 73 个 SwiftPM、52 个 AppMac 宿主、23 个原生 UI。独立打开两张 960×640 截图，并回读签名 ZIP 的 1722 个代码页、50 个资源封印、空权限和实际带参数的实启 Mach-O。证据在 `artifacts/compositor-compatibility/46607793667/windows-readback.txt`。逐条回查发现 AC1 的坏版本／坏图片正常入口提示缺单独证据。补充同一原生用例验证提示、保留当前标签和继续操作，并从普通导出入口验证实质编辑后取消另存与只导出时回忆为空。产品源码与通过上述回归的候选逐字节一致。
 - 2026-12-01　补证提交 `9d160281d35ae6678a435c3d145a6c82dc0fefa3` 只改原生测试和任务卡。[定向 run 46615396274](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46615396274) 已确认 SHA，首次查询排队。
 - 2026-12-01　[定向 run 46615396274](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46615396274) 通过 8 个宿主测试，坏版本的 NSAlert 标题与详情断言通过。测试原先复用 Finder 保存按钮定位，无法匹配警告的 `action-button-1`。改按实际警告按钮操作并断言警告关闭。日志和失败附件已保存。
+- 2026-12-01　补证提交 `3b285167981d75dcadedd869b3edc4e925f46b32` 的定向 [run 46616728619](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46616728619) 已确认 SHA，当前排队。
+
+## 验收记录
+
+产品候选 `6226254ef1e4fa9d4a5ef3263a566798f5bbeda2` 使用 Xcode 27.1 的 [完整 run 46607793667](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667)。SwiftPM 73/73、AppMac 宿主 52/52、原生 UI 23/23，零失败及跳过。补证候选 `3b285167981d75dcadedd869b3edc4e925f46b32` 的 [run 46616728619](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46616728619) 通过 8 个定向宿主和 1 个强化原生 UI。用 `git diff --exit-code <产品候选>..<补证候选> -- app ':(exclude)app/Tests' .github tools` 确认产品及构建输入无差异。
+
+| 验收项 | 操作及结果 | 依据 |
+|---|---|---|
+| AC1 | 正常窗口从系统工程面板打开原型及 IOSPS v22 工程。宿主校验 ID、画布、层级、图层资源、文字、变换、蒙版及可信合成像素；逐字节比对原件、存储副本并用工作区重新打开。补证通过不受支持的版本和损坏图层实体，确认原生警告详情、可关闭及当前标签、图层、尺寸保持。 | `CompositorProjectCompatibilityTests/testHistoricalFixturesOpenWithEditableLayersAndBaselinePixels`、`CompositorProjectCompatibilityUITests/testOpenHistoricalProjectsAndSaveCopyThroughNormalEntry`。原始 14 个样本文件核对在 `artifacts/compositor-compatibility/pinned-fixture-readback.txt`，补证日志位于 `artifacts/compositor-compatibility/46616728619/ci.log`。 |
+| AC2 | 原生另存取消后从导出菜单写出 PNG，回忆仍为空。成功另存分配新 ID，回忆「继续编辑」重开已关闭副本。宿主验证无变化保存、旧版本升级、同路径或跨窗口冲突、权限失败重试、后续同 ID 保存，以及协调替换保护等长资源变更。原回忆至短片的原生回归继续通过。 | `testSaveEventsRetainIdentityAndProtectConflictingDestinations`、`testUneditedHistoricalFormatUpgradeDoesNotPublishAnEditedMemory`、`testCoordinatedReplacementDetectsSameSizeExternalAssetChange`、`PhotoMemoryUITests/testEmptyStateSaveTwoMemoriesReorderContinueEditMovieHandoffRestartAndAppearances`。 |
+| AC3 | 旧双槽只读迁移，主槽和主索引损坏可回退，首次索引缺失可从有效槽恢复。正常退出提交变换，取消的预览不进入草稿；另一窗口可同步持久化自己的标签。改动过的磁盘包和冲突草稿均可保留。正常 App 重启恢复两个有序标签、选中当前标签和未保存旋转；保存包内容维持原已保存状态。 | `testRestoreLegacyDraftAndRecoverOneDamagedTabWithoutChangingTheOther`、`testIndexedDraftsSurviveMissingFirstIndexAndCorruptPrimaryIndex`、`testDraftShutdownCommitsTransformAndExcludesCancelledAdjustmentPreview`、`testRecoveryUsesNewerSavedPackageAndPreservesConflictingDraft` 与强化原生 UI。 |
+
+已独立打开两张 960×640 PNG。浅色 `artifacts/compositor-compatibility/46607793667/compositor-compatibility/4C4D2485-84ED-4DC0-BDF2-FE9A68281DFC.png` 显示由回忆重开的 `Legacy Copy`，画布 224×320，文字选区与合成图层可见。深色 `C1704072-4A21-4741-A7F7-8BF10E0983C1.png` 处于同一目录，显示活跃副本的未保存标记、已恢复草稿提示及 320×224 画布。顶部悬停提示来自原生按钮，选中标签及恢复提示仍清楚可读。
+
+已下载并校验 `artifacts/compositor-compatibility/46607793667/IOSPS.app.zip`（10,496,492 字节，SHA-256 `9ac734f6d88660d302483b02c6d5bfcf9359b0792e2d6573ae5609fab79afe32`）。独立回读 arm64、部署下限 macOS 26.0、ad-hoc 签名、1722 个代码页和 50 个资源封印、空 entitlements。解包 Mach-O SHA-256 `f7a1b0ba577e4067f0c367169a9429344486b5e70f9b9084ee66937d61962bb7` 与 run 记录的 `--compositor-workspace` 实启一致。详细命令、校验和及路径见同一目录的 `windows-readback.txt`。本地 `git diff --check`、`python tools/check_repo.py` 通过，0 error、0 warning。

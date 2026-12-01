@@ -51,6 +51,7 @@
 - **人像美颜**：T-0703 的 `PhotoBeautySettings` 使用本地 Vision 面部特征点生成软遮罩，在 Compositor 滤镜会话中复用代理预览、原图对比、单步提交与全尺寸渲染。磨皮和提亮分别调节，眼眉、嘴唇及未覆盖区域保持。
 - **验证**：L2（CI 单测：用固定测试图渲染，比对像素或哈希）+ L3（截图）。
 - **恢复设计**：Compositor 的工作区、文档会话和 `ProjectStore` 持有修图状态；现有 `PhotoProjectReference`、`PhotoProjectSavedEvent`、原子保存和草稿恢复适配 IOSPS 数据及礼物动作。快捷区与完整工具共享文档、渲染和历史。按[恢复计划](../workflow/compositor-restoration-plan.md)逐项恢复入口、迁移扩展和验收旧工程。
+- **工程与草稿**：T-0411 通过同一 `ProjectController` 保存事务持有工程身份和成功写入版本。实质保存向回忆发送事件，另存后编辑会话与撤销栈采用新 ID。派生工作区的 `CompositorWorkspaceRecovery` 复用双槽为每个标签写入草稿和备用顺序索引。恢复会核对链接工程的完整内容，冲突时保留草稿和磁盘工程并要求另存。已验收历史工程、基准像素及真实回忆重开，见 [T-0411](../../tasks/T-0411-compositor-project-compatibility.md)。
 - **任务**：T-0401–T-0430、T-0701–T-0704
 
 ### VideoEngine

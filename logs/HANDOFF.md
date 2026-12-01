@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-01 · T-0411 独立验收完成
+
+- **已核实**　[T-0411](../tasks/T-0411-compositor-project-compatibility.md) 已完成。产品 `6226254ef1e4fa9d4a5ef3263a566798f5bbeda2` 的 [全量 run 46607793667](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667) 通过 148 项。两张原生截图、签名 ZIP 与实启 Mach-O 独立验收齐全。测试专用 `3b285167981d75dcadedd869b3edc4e925f46b32` 的 [run 46616728619](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46616728619) 补证坏版本／坏资源的原生错误恢复、取消另存和仅导出，8 个宿主及 1 个原生 UI 通过，产品及构建输入与签名候选保持一致。
+- **证据**　`artifacts/compositor-compatibility/46607793667/` 下保留 `run.json`、`ci.log`、签名 ZIP 和两张截图，独立校验在 `windows-readback.txt`。
+- **接续**　沿 T-0412 恢复菜单、命令和工作区。产品兼容保护保留为基线。
+
+---
+
 ## 2026-11-30 · T-0411 从工作区验收候选开始
 
 - **唯一切片**　[T-0411](../tasks/T-0411-compositor-project-compatibility.md) 工作树 `artifacts/worktrees/t-0411-compositor-project-compatibility`，从 T-0410 文档收口提交 `e8234d102f87727a78080ca94d6e5b61adb55f2a` 开工。
