@@ -182,11 +182,17 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
         let readyPredicate = NSPredicate(format: "enabled == true")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: readyPredicate, object: confirm)], timeout: 10),
                        .completed, sheet.debugDescription)
+        let cancel = sheet.buttons["exportAsCancel"]
+        XCTAssertTrue(cancel.exists)
+        XCTAssertGreaterThan(sheet.staticTexts["channelPackLabelRed"].frame.width, 10, sheet.debugDescription)
+        XCTAssertGreaterThan(sheet.staticTexts["channelPackLabelGreen"].frame.width, 10, sheet.debugDescription)
+        XCTAssertGreaterThan(sheet.staticTexts["channelPackLabelBlue"].frame.width, 10, sheet.debugDescription)
+        XCTAssertGreaterThan(sheet.staticTexts["channelPackLabelAlpha"].frame.width, 10, sheet.debugDescription)
+        XCTAssertLessThanOrEqual(cancel.frame.maxY, window.frame.maxY, sheet.debugDescription)
+        XCTAssertLessThanOrEqual(confirm.frame.maxY, window.frame.maxY, sheet.debugDescription)
         captureWorkspace(window, name: "compositor-channel-pack")
 
         // Cancel preserves the document completely untouched.
-        let cancel = sheet.buttons["exportAsCancel"]
-        XCTAssertTrue(cancel.exists)
         cancel.click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
         XCTAssertEqual(list.tableRows.count, 4)

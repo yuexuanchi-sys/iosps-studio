@@ -94,13 +94,16 @@ struct ExportAsSheet: View {
     /// The preview's zoom, 1 being 100%; nil fits the whole image.
     @State private var zoom: Double?
     @Environment(\.displayScale) private var displayScale
+    private var previewFrame: CGSize {
+        CGSize(width: JPEGPreview.frame.width, height: format == .channelPack ? 200 : JPEGPreview.frame.height)
+    }
     private var shownZoom: Double {
-        zoom ?? JPEGPreview.fitZoom(width: width, height: height, in: JPEGPreview.frame, displayScale: displayScale)
+        zoom ?? JPEGPreview.fitZoom(width: width, height: height, in: previewFrame, displayScale: displayScale)
     }
 
     var body: some View { sheet.roundedControls() }
     @ViewBuilder private var sheet: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: format == .channelPack ? 10 : 16) {
             HStack(spacing: 8) {
                 Text("Export As").font(.title2.bold())
                 Spacer()
@@ -125,7 +128,7 @@ struct ExportAsSheet: View {
                     .disabled(JPEGPreview.step(from: shownZoom, in: -1) == nil)
                     .help("Zoom out (⌘−), now \(percent)")
             }
-            .padding(.bottom, -8)
+            .padding(.bottom, format == .channelPack ? -4 : -8)
             ZStack {
                 Color(white: 0.12)
                 if let result {
@@ -135,9 +138,9 @@ struct ExportAsSheet: View {
                 if !isReady && error == nil {
                     ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                 }
-            }.frame(width: JPEGPreview.frame.width, height: JPEGPreview.frame.height).clipped()
+            }.frame(width: previewFrame.width, height: previewFrame.height).clipped()
                 .help("Enabled masks apply here, as on the canvas. Drag or scroll to move around; double-click switches between Fit and 100%.")
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 12) {
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: format == .channelPack ? 8 : 12) {
                 GridRow {
                     Text("Format")
                     // The everyday formats side by side, JPEG first; the rest (PDF, and EXR with an HDR layer) in a menu beside them,
@@ -207,19 +210,20 @@ struct ExportAsSheet: View {
                 }
                 if format == .channelPack {
                     GridRow {
-                        Text("Red")
-                        HStack(spacing: 12) {
-                            channelPicker(0, channel: .red)
-                            Text("Green")
-                            channelPicker(1, channel: .green)
-                        }
-                    }
-                    GridRow {
-                        Text("Blue")
-                        HStack(spacing: 12) {
-                            channelPicker(2, channel: .blue)
-                            Text("Alpha")
-                            channelPicker(3, channel: .alpha)
+                        Text("Channels")
+                        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 8) {
+                            GridRow {
+                                Text("Red").fixedSize().accessibilityIdentifier("channelPackLabelRed")
+                                channelPicker(0, channel: .red)
+                                Text("Green").fixedSize().padding(.leading, 8).accessibilityIdentifier("channelPackLabelGreen")
+                                channelPicker(1, channel: .green)
+                            }
+                            GridRow {
+                                Text("Blue").fixedSize().accessibilityIdentifier("channelPackLabelBlue")
+                                channelPicker(2, channel: .blue)
+                                Text("Alpha").fixedSize().padding(.leading, 8).accessibilityIdentifier("channelPackLabelAlpha")
+                                channelPicker(3, channel: .alpha)
+                            }
                         }
                     }
                     GridRow {
@@ -276,12 +280,14 @@ struct ExportAsSheet: View {
                     }
                 }
             }
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Text(format == .psd ? "Layers, folders and masks kept · sRGB"
-                     : format == .channelPack ? "Each channel from a layer, read as grayscale · PNG"
+                     : format == .channelPack ? "Each channel from a layer as grayscale · PNG"
                      : format == .gif ? "Up to 256 colors · sRGB" : format == .exr ? "Brighter than white kept · Transparency kept"
                      : takesCMYK && cmyk ? "CMYK – \(profile?.name ?? "No profile")"
                      : format == .png || format == .tiff ? "Transparency kept · sRGB" : "sRGB")
+                    .font(format == .channelPack ? .callout : .body)
+                    .lineLimit(1)
                     .foregroundStyle(.secondary)
                 Spacer()
                 if isReady, let result {
@@ -305,7 +311,7 @@ struct ExportAsSheet: View {
             }
             if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).frame(maxWidth: JPEGPreview.frame.width, alignment: .leading) }
         }
-        .padding(24)
+        .padding(format == .channelPack ? 18 : 24)
         .onAppear {
             setScale(Double(width) / Double(raster.image.width))
             session.previewZoom = { command in
@@ -501,7 +507,8 @@ struct ExportAsSheet: View {
                 Text(layer.name).tag(ChannelPack.Source.layer(layer.id))
             }
         }
-        .labelsHidden().frame(width: 168)
+        .labelsHidden()
+        .frame(width: 140, alignment: .leading)
         .accessibilityIdentifier("channelPack\(channel.rawValue)")
         .help("What fills the \(channel.rawValue.lowercased()) channel: a layer or group read as grayscale, or solid black or white")
     }
