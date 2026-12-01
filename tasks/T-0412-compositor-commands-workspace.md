@@ -2,7 +2,7 @@
 id: T-0412
 title: 菜单、命令、快捷键、标签与工作区
 milestone: M4
-status: in-progress
+status: done
 priority: P0
 modules: ImageEngine, AppMac
 features: F-31
@@ -30,9 +30,9 @@ updated: 2026-12-01
 
 ## 验收标准
 
-- [ ] AC1　在 A 文档建组并把组复制或拖到 B，命令搜索执行一次可撤销编辑。核对 A/B 活跃图层及历史独立，`⌘Z` 随焦点作用。可重绑快捷键在重启后保留。
-- [ ] AC2　缩放时验证标尺、参考线拖入、网格吸附和导航缩略图，切换全屏再退出后原面板与焦点恢复。保存浅深色原生证据。
-- [ ] AC3　写入自身保存一次、合规外部修改一次及外部冲突一次，分别校对刷新与提示。无未保存修改被静默覆盖，另存／恢复并重开证据可回读。
+- [x] AC1　在 A 文档建组并把组复制或拖到 B，命令搜索执行一次可撤销编辑。核对 A/B 活跃图层及历史独立，`⌘Z` 随焦点作用。可重绑快捷键在重启后保留。
+- [x] AC2　缩放时验证标尺、参考线拖入、网格吸附和导航缩略图，切换全屏再退出后原面板与焦点恢复。保存浅深色原生证据。
+- [x] AC3　写入自身保存一次、合规外部修改一次及外部冲突一次，分别校对刷新与提示。无未保存修改被静默覆盖，另存／恢复并重开证据可回读。
 
 ## 验证与交接
 
@@ -56,3 +56,22 @@ updated: 2026-12-01
 - 2026-12-01　增补原生双语搜索、跨标签组复制、重绑冲突提示和重启、标尺拖入且保存重开、缩略图和全屏回到原框，以及外部包冲突后恢复副本真实保存重开；宿主增加像素及层级、网格吸附和保存回读。维护原产物门槛，新增对应浅深色截图的导出检查。上轮全量运行约 45 分钟，本轮新增多段原生交互，将 CI 作业上限设为 65 分钟。
 - 2026-12-01　原生扩展候选 `66e967ead13523edaa5c54c15fd8e61816306eec` 已推送，定向 [run 46623221052](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46623221052) 已核对 SHA，首次查询排队。工作树与根目录仓库检查 0 error、0 warning，CI YAML 和 9 段 Bash 语法通过。
 - 2026-12-01　独立复核后让冲突副本先使用现有双槽及顺序索引落盘，若写入失败或当前编辑在等待中改变就保留实时工程。补充故障与重试的宿主用例。外部复载等待未提交历史事务，连续强摘要核对非协调磁盘重写；全屏恢复关联进入时的会话，窗口切换与关闭确认按原布局还原。新建及关闭工程接入可重绑命令，键盘设置仅列已连到产品的菜单并保留原注册；原生用例在重启后验证新键。
+- 2026-12-01　复核修订 `eadef9b0242ea07047544fffda9361e526b56322` 已推送。上一候选 run 46623221052 已获得 runner，正在跑原生检查。等待日志再派发复核修订，避免重复运行。
+- 2026-12-01　下载 [run 46623221052](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46623221052) 日志与失败附件（`artifacts/compositor-commands/46623221052/`）：5 项宿主测试和命令搜索原生用例通过；两项 UI 失败定位为：`CompositorWorkspaceCommands` 替换 `.pasteboard` 时遗漏「全选（`⌘A`）」，导致保存面板及快捷键搜索框无法全选文本，另补齐辅助窗口焦点下的剪贴板分流；以及 `FloatingPanelController` 在 AX 树中为 `Dialog`、静态文本需匹配 `value`、标尺与导航缩略图补齐 `accessibilityIdentifier`。修复提交为 `b87a66481a928788c340a4ea94aa80cf986ca72f`，定向 [run 46628656526](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46628656526) 通过全部 73 项 SwiftPM、6 项 `CompositorWorkspaceTests` 与 3 项新增 `CompositorWorkspaceUITests`（归档于 `artifacts/compositor-commands/46628656526/`）。
+- 2026-12-01　全量 [run 46630664070](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46630664070)（`b87a664`）通过 155/156 项，唯一失败为 `CompositorProjectCompatibilityUITests` 第 174 行 `app.menuItems["导出 PNG…"]` 因顶部「文件」菜单与工作区「导出」下拉菜单同名而命中多个元素（附件存档于 `artifacts/compositor-commands/46630664070/`）。将该查询限定到点击的导出菜单提交为 `aa06c27b2fe4ee06e911b9090d457c01f6533e48`，[全量 run 46640066978](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46640066978) 156/156 全绿通过。已完成独立产物回读、两张 960×640 浅深色截图亲自验视、签名 Release 实启核对与自查清单核验（无占位/TODO/未登记依赖，仓库检查 0 error / 0 warning），自查通过。
+
+## 验收记录
+
+候选 `aa06c27b2fe4ee06e911b9090d457c01f6533e48` 使用 Xcode 27.1 运行 [全量 run 46640066978](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46640066978)，SwiftPM 73/73（59 XCTest + 14 Swift Testing）、AppMac 宿主 57/57、原生 UI 26/26（共 156 项，零失败、零跳过）。
+
+| 验收项 | 操作及结果 | 依据 |
+|---|---|---|
+| AC1 | 正常修图入口导入两张合成照片，通过 `⌘F` 命令搜索执行英文 `rotate clockwise` 与中文 `顺时针旋转`；在 A 文档执行 `group layers` 建 `Folder 1` 并用 `⌘C`/`⌘V` 跨标签复制到 B，分别验证活跃图层与 `⌘Z` 历史独立。打开「键盘快捷键」面板验证 `⌘S` 冲突提示与禁存，将 `Show Rulers`→`⇧⌘K`、`New Canvas`→`⌃⌘N`、`Close Project`→`⌃⌘W` 重绑并重启后逐项执行生效。宿主比对跨标签层级、像素字节与独立撤销，以及双语别名和设置持久。 | `CompositorWorkspaceUITests/testCommandSearchEditsTheActiveProjectAndReturnsKeyboardFocus`、`testRulersNavigatorAndCanvasOnlyWithPersistentShortcut`、`CompositorWorkspaceTests/testCopyGroupAcrossTabsKeepsHierarchyPixelsAndSeparateUndo`、`testBilingualCommandAliasesAndShortcutConflictPersistence`、`testProjectsKeepTheirOwnLayerPixelsAndHistoryAcrossTabs`（run `46640066978`）。 |
+| AC2 | 使用重绑后的 `⇧⌘K` 显示标尺、`⌘'` 显示网格、命令搜索开启「吸附到 网格」，从水平标尺真实拖入参考线并 `⌘S` 保存为 `Guide.comp`，回读 `manifest.json` 确认水平参考线坐标；`⌘1` 后放大至 400% 验证导航缩略图出现；`F` 进入纯画布全屏隐藏面板、`Esc` 退出恢复精确原窗口尺寸、图层面板、标尺、缩略图与快捷键焦点；重启深色模式确认参考线坐标与「显示 › 清除参考线」可用。宿主验证网格吸附、关闭网格取消吸附与保存重开一致。 | `CompositorWorkspaceUITests/testRulersNavigatorAndCanvasOnlyWithPersistentShortcut`、`CompositorWorkspaceTests/testDraggedGuideSnapsToVisibleGridAndSurvivesPackageSave`（run `46640066978`）。 |
+| AC3 | 宿主验证自身保存不重复刷新（`reloadCount == 0`）、编辑不透明度事务中延后外部复载并在提交后自动复载（`reloadCount == 1`）、未保存冲突不覆盖当前编辑并拒绝覆写原路径、另存为 `Kept.comp` 分配新 ID；另验冲突副本写入双槽草稿失败时保持实时编辑与不留残余标签，清理故障重试后草稿持久落盘。原生 UI 验证 `Watched.comp` 清洁外部复载（`320×224`→`384×224`）、未保存冲突弹出「磁盘上的工程已修改」并含双按钮，点击「重载并保留副本」后原标签更新至 `416×224` 且保留 `Watched（恢复副本）`（`224×384`），另存 `Recovered.comp`（新 `documentID`、原 `Watched.comp` 字节不变）并关闭重开通过。 | `CompositorWorkspaceTests/testProjectFileWatcherReloadsAnExternalPackageAndProtectsDirtyEdits`、`testConflictCopyRequiresDurableDraftAndCanRetryWithoutLosingCurrentEdit`、`CompositorWorkspaceUITests/testExternalPackageChangeReloadsAndPreservesAnEditableCopy` 与全量兼容回归 `CompositorProjectCompatibilityUITests`（run `46640066978`）。 |
+
+已亲自打开并验视两张 960×640 原生 PNG 截图：
+- 浅色 `artifacts/compositor-commands/46640066978/compositor-commands/1CEE2144-F553-48D7-AEFE-6BF10C89D1D2.png`（SHA-256 `59c860685bac7377c167f396af4502c9f655f447a28a8a35db9055f463529957`）：浅色标题栏与文档标签栏清晰可读，画布 400% 缩放，顶部/左侧像素标尺、网格及细分线、青色水平参考线与右上角导航缩略图完整呈现，底部状态栏与右侧图层面板无裁切重叠。
+- 深色 `artifacts/compositor-commands/46640066978/compositor-commands/A4ED9637-51E8-4ED4-A303-12F58F3C82B9.png`（SHA-256 `96bb9f4aa186fc364edea0e34d499f6a0e2ace7fb8747c4b9f241e35ce87e5d5`）：重启深色外观下显示「已恢复草稿」标记、100% 缩放 `360 × 240 px` 变换框、持久化重绑按键切出的标尺、网格及同一青色参考线，对比度与焦点反馈正常。
+
+已下载并独立核对 `artifacts/compositor-commands/46640066978/IOSPS.app.zip`（10,554,745 字节，SHA-256 `22594a51576a6288d4f45ee6944f6fe24fedd5ee7a09e8616a4754b73920720c` 与随包 `.sha256` 一致）：arm64、部署下限 macOS 26.0（`Info.plist` 与 `vtool` 一致）、ad-hoc 签名（1735 页、50 个资源封印）、空 entitlements、无测试夹具/Sparkle/未核权二进制；解包 Mach-O SHA-256 `1f548d4db20ff6a91fcf976b63d84d12dc3430f78d5d4b049901a9f23dda0b48` 与 `--compositor-workspace` 实启记录一致。独立回读清单保存于 `artifacts/compositor-commands/46640066978/windows-readback.txt`。本地 `git diff --check` 与 `python tools/check_repo.py` 均为 0 error、0 warning。

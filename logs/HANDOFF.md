@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-01 · T-0412 独立验收完成
+
+- **已核实**　[T-0412](../tasks/T-0412-compositor-commands-workspace.md) 已完成。修复 `.pasteboard` 遗漏「全选（`⌘A`）」与辅助窗口焦点剪贴板分流、补齐标尺/导航缩略图无障碍标识，并限定 `CompositorProjectCompatibilityUITests` 的「导出 PNG…」菜单查询。候选 `aa06c27b2fe4ee06e911b9090d457c01f6533e48` 的 [全量 run 46640066978](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46640066978) 156/156 通过（73 SwiftPM + 57 AppMac 宿主 + 26 原生 UI）。两张 960×640 浅深色原生截图已亲自打开验视，签名 Release ZIP（10,554,745 字节）、arm64 / macOS 26.0 / ad-hoc 签名 / 空权限及 `--compositor-workspace` 实启 Mach-O 哈希一致。
+- **证据**　`artifacts/compositor-commands/46640066978/` 下保留 `run.json`、`ci.log`、签名 ZIP、两张截图及独立回读 `windows-readback.txt`；前置诊断留档于 `46623221052/`、`46628656526/`、`46630664070/`。
+- **接续**　从 T-0412 收口提交建立 `codex/t-0413-compositor-layers-transforms` 隔离工作树，按原编号将 T-0413 详案迁入 `tasks/` 并推进图层管理、非破坏变换与裁剪回归。
+
+---
+
 ## 2026-12-01 · T-0412 菜单、快捷键与工作区开工
 
 - **当前唯一切片**　[T-0412](../tasks/T-0412-compositor-commands-workspace.md) 从已验收累计提交 `5eb2a9cdefc0dd5fb1797ffcbdd1b4ef085f182b` 建立 `artifacts/worktrees/t-0412-compositor-commands-workspace`。当前目录内卡片按原编号从详案迁入。
