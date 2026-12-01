@@ -3,7 +3,7 @@ import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 import XCTest
-@testable import AppMac
+@testable import IOSPS
 
 final class CompositorPaintRetouchTypeTests: XCTestCase {
     @MainActor
