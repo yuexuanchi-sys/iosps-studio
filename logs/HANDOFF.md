@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-01 · 领取 T-0415 绘画、修复、形状与画布内排字
+
+- **基线**　在线确认 T-0414 的全量 [run 46714901164](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164) 与预检均为成功。隔离工作树 `artifacts/worktrees/t-0415-compositor-paint-retouch-type` 基于仅更新状态文档的收口提交 `7d1177f4e238e2d0617f08f7b3c790f84b6abb17`。
+- **接续**　[T-0415](../tasks/T-0415-compositor-paint-retouch-type.md) 已领取。先以原生入口验证现有缺口，再补接马赛克与内容感知填充、字体查验和可回改渐变。AC 映射见任务卡。
+
+---
+
 ## 2026-12-01 · T-0414 独立验收完成（按用户指令暂停于 T-0415 开工前）
 
 - **已核实**　[T-0414](../tasks/T-0414-compositor-selections-masks.md) 已完成并独立验收。在 `CompositorWorkspaceCommands` 补齐「选择」菜单、前景/背景填充（保留输入框原生 `⌥Delete`/`⌘Delete` 行为）与清除选区像素、剪贴蒙版与图层蒙版子菜单、图像反相与拆分 RGBA 通道为图层及双语搜索/快捷键注册；新增工具栏固定编辑目标徽标 `EditTargetBadge` 与蒙版黑/50%灰/白直接绘填；修复组蒙版独立偏移渲染、上游 `SubjectRemoval.MaskCache` 仅存 `ObjectIdentifier` 引发的跨画布 ABA 指针复用漏洞、`ChannelPack` 过滤调整层与源层校验，以及 `ExportAsSheet` 在 Channel Pack 模式下 640pt 窗高底部裁切与 `Green`/`Alpha` 标签压塌问题。最终候选 `5d7c3ce6c2de8849c35fb8fb16ce109933a60135` 先过预检 [run 46711684284](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46711684284)，再于 [全量 run 46714901164](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164) 178/178 全绿（73 SwiftPM + 74 AppMac 宿主 + 31 原生 UI，0 失败、0 跳过）。三张 960×640 原生截图（浅色/深色选区蒙版剪贴与 `compositor-channel-pack`）已全部亲自打开目视验过，AC1/AC2 `.comp` 重开合成图字节一致，AC3 64×48 直通 RGBA PNG 全部 3072/3072 像素（含 `alpha = 0` 下 RGB）逐像素匹配；签名 Release ZIP（10,632,846 字节，SHA-256 `6db145b51a92187da71c7d9fd8eb8d375ee8dc75cec476a1ab17c2bda0547842`）、arm64 / macOS 26.0 / ad-hoc 1762+3 页与 50 项资源封印 / 空权限 `{}` 及 `--compositor-workspace` 实启 Mach-O 哈希（`b5b3f060303638755e9aff6b12f60f2110c7565a0e557069bb01827716e9cce1`）完全一致。

@@ -55,4 +55,4 @@ updated: 2026-12-01
 
 ## 验证与交接
 
-已按[恢复计划](../docs/workflow/compositor-restoration-plan.md)在隔离任务分支 `codex/t-0414-compositor-selections-masks` 完成 L0/L2/L3 全部验证、独立产物回读与三张原生 960×640 截图目视核验。下一张待领取任务卡为 [T-0415 绘画、修复、形状与画布内排字](../docs/workflow/compositor-task-drafts/T-0415-compositor-paint-retouch-type.md)。
+已按[恢复计划](../docs/workflow/compositor-restoration-plan.md)在隔离任务分支 `codex/t-0414-compositor-selections-masks` 完成 L0/L2/L3 全部验证、独立产物回读与三张原生 960×640 截图目视核验。下一张待领取任务卡为 [T-0415 绘画、修复、形状与画布内排字](T-0415-compositor-paint-retouch-type.md)。

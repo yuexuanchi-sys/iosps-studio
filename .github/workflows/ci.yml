@@ -80,9 +80,7 @@ jobs:
         run: |
           selection=()
           if [[ "$WORKSPACE_PREFLIGHT" == true ]]; then
-            selection+=("-only-testing:AppMacTests/CompositorSelectionsMasksTests")
-            selection+=("-only-testing:AppMacTests/CompositorChannelPackTests")
-            selection+=("-only-testing:AppMacUITests/CompositorSelectionsMasksUITests")
+            selection+=("-only-testing:AppMacUITests/CompositorPaintRetouchTypeUITests")
           fi
           xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Debug \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/iosps-build" \
