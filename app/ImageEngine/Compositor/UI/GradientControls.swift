@@ -33,7 +33,7 @@ struct GradientControls: View {
             }
             .scrollIndicators(.never)
             Spacer(minLength: 0)
-            if session.isMaskSelected { Text("Mask").foregroundStyle(.secondary) }
+            EditTargetBadge(session: session)
             if session.gradientEdit != nil {
                 Button("Cancel") { session.cancelGradient() }
                 Button("Apply") { Task { await session.commitGradient() } }

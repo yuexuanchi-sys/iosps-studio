@@ -28,7 +28,7 @@ nonisolated enum ChannelPack {
     /// A channel's source when none has been chosen: a layer named for it (R, Red, …), otherwise black, or white for
     /// alpha, so an unused alpha leaves the texture opaque.
     static func defaultSource(for channel: Channel, in layers: [ProjectLayerRecord]) -> Source {
-        let named = layers.last { channel.names.contains($0.name.trimmingCharacters(in: .whitespaces).lowercased()) }
+        let named = layers.last { $0.adjustment == nil && channel.names.contains($0.name.trimmingCharacters(in: .whitespaces).lowercased()) }
         return named.map { .layer($0.id) } ?? (channel == .alpha ? .white : .black)
     }
 
@@ -156,6 +156,9 @@ extension ImageExporter {
             case .black: planes.append([UInt8](repeating: 0, count: width * height))
             case .white: planes.append([UInt8](repeating: 255, count: width * height))
             case .layer(let id):
+                guard snapshot.manifest.layers.contains(where: { $0.id == id && $0.adjustment == nil }) else {
+                    throw ProjectError.missingImage
+                }
                 if let plane = rendered[id] { planes.append(plane); continue }
                 let raster = try render(ChannelPack.isolating(id, in: snapshot))
                 let plane = try ChannelPack.gray(raster.image, width: width, height: height)

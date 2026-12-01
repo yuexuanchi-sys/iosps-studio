@@ -62,6 +62,7 @@ struct TransformInspector: View {
                 .padding(.horizontal, 18)
           }.scrollIndicators(.never)
             .accessibilityIdentifier("transformFieldsScroll")
+          EditTargetBadge(session: session)
           // Only an edit that waits for them — typed values, ⌘T, a distortion — has anything to cancel or apply. A
           // handle drag applies itself on release, and ghosted buttons after it read as the pixels being resampled,
           // which they never are. Left in place unseen, so Escape and Return still reach a drag in progress.

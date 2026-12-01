@@ -21,6 +21,9 @@ struct CompositorWorkspaceCommands: Commands {
             "图像 › 逆时针旋转 90°": "Rotate 90° Counterclockwise",
             "图像 › 水平翻转画布": "Flip Canvas Horizontal",
             "图像 › 垂直翻转画布": "Flip Canvas Vertical",
+            "图像 › 反相": "Invert Pixels",
+            "图像 › 反相蒙版": "Invert Mask",
+            "图像 › 拆分 RGBA 通道为图层": "Split Channels Split to Layers RGBA",
             "图层 › 新建空白图层": "New Blank Layer",
             "图层 › 新建编组": "New Folder Group",
             "图层 › 复制图层": "Duplicate Layer via Copy",
@@ -31,6 +34,7 @@ struct CompositorWorkspaceCommands: Commands {
             "图层 › 显示所选图层": "Show Layers",
             "图层 › 隐藏所选图层": "Hide Layers",
             "图层 › 删除图层": "Delete Layer",
+            "图层 › 删除蒙版": "Delete Mask",
             "图层 › 编组图层": "Group Layers",
             "图层 › 取消编组": "Ungroup Layers",
             "图层 › 移出编组": "Move Out of Folder Group",
@@ -39,6 +43,19 @@ struct CompositorWorkspaceCommands: Commands {
             "图层 › 向下合并": "Merge Down",
             "图层 › 合并图层": "Merge Layers",
             "图层 › 合并编组": "Merge Group",
+            "图层 › 创建剪贴蒙版": "Create Clipping Mask",
+            "图层 › 释放剪贴蒙版": "Release Clipping Mask",
+            "图层 › 图层蒙版 › 显示全部（白色）": "Add Layer Mask Reveal All White",
+            "图层 › 图层蒙版 › 隐藏全部（黑色）": "Add Layer Mask Hide All Black",
+            "图层 › 图层蒙版 › 显示选区": "Add Layer Mask Reveal Selection",
+            "图层 › 图层蒙版 › 隐藏选区": "Add Layer Mask Hide Selection",
+            "图层 › 图层蒙版 › 启用蒙版": "Enable Layer Mask",
+            "图层 › 图层蒙版 › 停用蒙版": "Disable Layer Mask",
+            "图层 › 图层蒙版 › 链接蒙版": "Link Layer Mask",
+            "图层 › 图层蒙版 › 取消链接蒙版": "Unlink Layer Mask",
+            "图层 › 图层蒙版 › 单独查看蒙版": "View Mask Alone",
+            "图层 › 图层蒙版 › 退出单独查看蒙版": "Stop Viewing Mask Alone",
+            "图层 › 图层蒙版 › 删除蒙版": "Delete Layer Mask",
             "图层 › 自由变换": "Transform Layer Selection",
             "图层 › 水平翻转图层": "Flip Layer Horizontal",
             "图层 › 垂直翻转图层": "Flip Layer Vertical",
@@ -52,8 +69,30 @@ struct CompositorWorkspaceCommands: Commands {
             "图层 › 分布 › 水平等距分布": "Distribute Horizontal Spacing",
             "图层 › 分布 › 垂直居中分布": "Distribute Vertical Centers",
             "图层 › 分布 › 垂直等距分布": "Distribute Vertical Spacing",
+            "选择 › 取消选择": "Deselect",
+            "选择 › 反选": "Inverse Selection",
+            "选择 › 选择主体": "Select Subject",
+            "选择 › 色彩范围…": "Color Range",
+            "选择 › 载入图层像素": "Load Layer Pixels Selection",
+            "选择 › 载入蒙版黑色区域": "Load Mask Black Areas Selection",
+            "选择 › 修改 › 扩展…": "Modify Expand Selection",
+            "选择 › 修改 › 收缩…": "Modify Contract Selection",
+            "选择 › 修改 › 羽化…": "Modify Feather Selection",
             "显示 › 图层距离": "Show Distances",
             "编辑 › 全选": "Select All",
+            "编辑 › 填充前景色": "Fill with Foreground",
+            "编辑 › 填充背景色": "Fill with Background",
+            "编辑 › 清除选区像素": "Clear Selection Pixels",
+            "Layer › Add Layer Mask": "添加图层蒙版 显示全部",
+            "Layer › Add Layer Mask (Hide All)": "添加黑色蒙版 隐藏全部",
+            "Layer › Add Layer Mask from Selection": "从选区添加蒙版 显示选区",
+            "Layer › Add Layer Mask Hiding Selection": "从选区隐藏蒙版",
+            "Tool › Rectangular Marquee": "矩形选框",
+            "Tool › Elliptical Marquee": "椭圆选框",
+            "Tool › Lasso": "自由套索",
+            "Tool › Polygonal Lasso": "多边形套索",
+            "Tool › Magic Wand": "魔棒",
+            "Tool › Object Selection": "物体选区 对象选区",
             "Tool › Crop": "裁剪",
             "Tool › Brush": "画笔",
             "Tool › Move / Transform": "移动 变换",
@@ -63,9 +102,10 @@ struct CompositorWorkspaceCommands: Commands {
     private static let boundMenuShortcuts: Set<String> = [
         "Undo", "Redo", "New Canvas", "Open Project", "Save", "Save As", "Export PNG", "Export As", "Close Project",
         "Fit Canvas", "Search Commands", "Actual Pixels", "Zoom In", "Zoom Out", "Show Transform Controls", "Hide Compositor",
-        "Cut", "Copy", "Paste", "Select All",
-        "Canvas Size", "Image Size",
-        "New Blank Layer", "Duplicate / Layer via Copy", "Group Layers", "Ungroup Layers",
+        "Cut", "Copy", "Paste", "Fill with Foreground", "Fill with Background",
+        "Select All", "Deselect", "Inverse Selection", "Select Subject",
+        "Invert Pixels / Mask", "Canvas Size", "Image Size",
+        "New Blank Layer", "Duplicate / Layer via Copy", "Toggle Clipping Mask", "Group Layers", "Ungroup Layers",
         "Move Layer Up", "Move Layer Down", "Merge Layers", "Transform Layer / Selection",
         "Show Grid", "Show Guides", "Show Rulers", "Snap", "Lock Guides",
     ]
@@ -90,6 +130,16 @@ struct CompositorWorkspaceCommands: Commands {
         case (false, true): return "隐藏所选图层"
         case (false, false): return "隐藏图层"
         }
+    }
+
+    private var layerDeleteTitle: String {
+        if session?.isMaskSelected == true,
+           let layer = session?.activeLayer,
+           session?.selectedMask(for: layer) != nil,
+           (session?.selectedLayerIDs.count ?? 0) <= 1 {
+            return "删除蒙版"
+        }
+        return "删除图层"
     }
 
     private var layerMergeTitle: String {
@@ -169,6 +219,15 @@ struct CompositorWorkspaceCommands: Commands {
                 .keyboardShortcut(workspace == nil ? KeyboardShortcut("a") : ShortcutSettings.shared.menu("a", modifiers: .command).keyboardShortcut)
         }
         CommandGroup(after: .pasteboard) {
+            Button("填充前景色", action: fillForeground)
+                .keyboardShortcut(workspace == nil ? nil : ShortcutSettings.shared.menu(.delete, modifiers: .option).keyboardShortcut)
+                .disabled(workspace == nil || (!usesNativeTextCommands && session?.canEditPixels != true))
+            Button("填充背景色", action: fillBackground)
+                .keyboardShortcut(workspace == nil ? nil : ShortcutSettings.shared.menu(.delete, modifiers: .command).keyboardShortcut)
+                .disabled(workspace == nil || (!usesNativeTextCommands && session?.canEditPixels != true))
+            Button("清除选区像素") { Task { await session?.clearSelectedPixels() } }
+                .disabled(session?.selection == nil || session?.canEditPixels != true)
+            Divider()
             Button("键盘快捷键…") {
                 ShortcutSettings.shared.show(availableMenuShortcuts: Self.boundMenuShortcuts)
             }
@@ -246,8 +305,48 @@ struct CompositorWorkspaceCommands: Commands {
                 .disabled(session?.canEditLayers != true || session?.activeLayer == nil || session?.selectedLayerIDs.count != 1)
                 Button(layerVisibilityTitle) { session?.toggleSelectedLayersVisibility() }
                     .disabled(session?.canEditLayers != true || session?.activeLayer == nil)
-                Button("删除图层") { session?.deleteLayerOrMask() }
+                Button(layerDeleteTitle) { session?.deleteLayerOrMask() }
                     .disabled(session?.canEditLayers != true || session?.activeLayer == nil)
+            }
+            Group {
+                Divider()
+                Button(session?.releasesSelectedClipping == true ? "释放剪贴蒙版" : "创建剪贴蒙版") {
+                    if !isEditingText { session?.toggleSelectedClipping() }
+                }
+                .configuredKeyboardShortcut("g", modifiers: [.command, .option])
+                .disabled(session?.canToggleSelectedClipping != true)
+                Menu("图层蒙版") {
+                    Group {
+                        Button("显示全部（白色）") { session?.addLayerMask(revealing: true) }
+                            .disabled(session?.canEditMask != true || session?.activeLayer?.mask != nil)
+                        Button("隐藏全部（黑色）") { session?.addLayerMask(revealing: false) }
+                            .disabled(session?.canEditMask != true || session?.activeLayer?.mask != nil)
+                        Button("显示选区") { session?.addMask(revealing: true) }
+                            .disabled(session?.canEditMask != true || session?.activeLayer?.mask != nil || session?.selection == nil)
+                        Button("隐藏选区") { session?.addMask(revealing: false) }
+                            .disabled(session?.canEditMask != true || session?.activeLayer?.mask != nil || session?.selection == nil)
+                    }
+                    Group {
+                        Divider()
+                        Button(session?.activeLayer?.mask?.isEnabled == false ? "启用蒙版" : "停用蒙版") {
+                            session?.toggleLayerMask()
+                        }
+                        .disabled(session?.canEditMask != true || session?.activeLayer?.mask == nil)
+                        Button(session?.activeLayer?.mask?.isLinked == false ? "链接蒙版" : "取消链接蒙版") {
+                            if let id = session?.activeLayerID { session?.toggleMaskLink(id) }
+                        }
+                        .disabled(session?.canEditMask != true || session?.activeLayer?.mask == nil
+                                  || session?.activeLayer?.isGroup != false || session?.activeLayer?.adjustment != nil)
+                        Button(session?.viewsMaskAlone == true ? "退出单独查看蒙版" : "单独查看蒙版") {
+                            if let id = session?.activeLayerID { session?.toggleMaskAlone(id) }
+                        }
+                        .disabled(session?.canEditMask != true || session?.activeLayer?.mask == nil)
+                        Divider()
+                        Button("删除蒙版") { session?.deleteLayerMask() }
+                            .disabled(session?.canEditMask != true || session?.activeLayer?.mask == nil)
+                    }
+                }
+                .disabled(session?.canEditMask != true)
             }
             Group {
                 Divider()
@@ -302,23 +401,76 @@ struct CompositorWorkspaceCommands: Commands {
             }
         }
         CommandMenu("图像") {
-            Button("画布大小…") { Task { [controller = workspace?.current.controller] in await controller?.canvasSize() } }
-                .configuredKeyboardShortcut("c", modifiers: [.command, .option])
-                .disabled(!canResizeDocument)
-            Button("图像大小…") { Task { [controller = workspace?.current.controller] in await controller?.imageSize() } }
-                .configuredKeyboardShortcut("i", modifiers: [.command, .option])
-                .disabled(!canResizeDocument)
-            Button("裁切透明边…") { Task { [controller = workspace?.current.controller] in await controller?.trim() } }
-                .disabled(!canResizeDocument)
-            Divider()
-            Button("顺时针旋转 90°") { session?.rotateCanvas(clockwise: true) }
-                .disabled(session?.canEditLayers != true)
-            Button("逆时针旋转 90°") { session?.rotateCanvas(clockwise: false) }
-                .disabled(session?.canEditLayers != true)
-            Button("水平翻转画布") { session?.flipCanvas(horizontally: true) }
-                .disabled(session?.canEditLayers != true)
-            Button("垂直翻转画布") { session?.flipCanvas(horizontally: false) }
-                .disabled(session?.canEditLayers != true)
+            Group {
+                Button("画布大小…") { Task { [controller = workspace?.current.controller] in await controller?.canvasSize() } }
+                    .configuredKeyboardShortcut("c", modifiers: [.command, .option])
+                    .disabled(!canResizeDocument)
+                Button("图像大小…") { Task { [controller = workspace?.current.controller] in await controller?.imageSize() } }
+                    .configuredKeyboardShortcut("i", modifiers: [.command, .option])
+                    .disabled(!canResizeDocument)
+                Button("裁切透明边…") { Task { [controller = workspace?.current.controller] in await controller?.trim() } }
+                    .disabled(!canResizeDocument)
+                Divider()
+                Button("顺时针旋转 90°") { session?.rotateCanvas(clockwise: true) }
+                    .disabled(session?.canEditLayers != true)
+                Button("逆时针旋转 90°") { session?.rotateCanvas(clockwise: false) }
+                    .disabled(session?.canEditLayers != true)
+                Button("水平翻转画布") { session?.flipCanvas(horizontally: true) }
+                    .disabled(session?.canEditLayers != true)
+                Button("垂直翻转画布") { session?.flipCanvas(horizontally: false) }
+                    .disabled(session?.canEditLayers != true)
+            }
+            Group {
+                Divider()
+                Button(session?.isMaskSelected == true ? "反相蒙版" : "反相") {
+                    if !isEditingText { Task { await session?.invertPixels() } }
+                }
+                .configuredKeyboardShortcut("i")
+                .disabled(session?.canInvert != true)
+                Button("拆分 RGBA 通道为图层") { session?.splitChannels() }
+                    .disabled(session?.canSplitChannels != true)
+            }
+        }
+        CommandMenu("选择") {
+            Group {
+                Button("取消选择") {
+                    if !isEditingText { session?.deselect() }
+                }
+                .configuredKeyboardShortcut("d")
+                .disabled(session?.canEditSelection != true || session?.selection == nil)
+                Button("反选") {
+                    if !isEditingText { session?.invertSelection() }
+                }
+                .configuredKeyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(session?.canEditSelection != true || session?.selection == nil)
+                Divider()
+                Button("选择主体") {
+                    if !isEditingText { Task { await session?.selectSubject() } }
+                }
+                .configuredKeyboardShortcut("a", modifiers: [.command, .option])
+                .disabled(session?.canSelectSubject != true)
+                Button("色彩范围…") { session?.beginColorRange() }
+                    .disabled(session?.canSelectColorRange != true)
+            }
+            Group {
+                Divider()
+                Button("载入图层像素") {
+                    if let id = session?.activeLayerID { session?.loadLayerSelection(layerID: id) }
+                }
+                .disabled(session?.canEditSelection != true || session?.activeLayer?.isGroup != false
+                          || session?.activeLayer?.asset == nil)
+                Button("载入蒙版黑色区域") {
+                    if let id = session?.activeLayerID { session?.loadMaskSelection(layerID: id) }
+                }
+                .disabled(session?.canEditSelection != true || session?.activeLayer?.mask == nil)
+                Divider()
+                Menu("修改") {
+                    Button("扩展…") { session?.promptSelectionAmount(.expand) }
+                    Button("收缩…") { session?.promptSelectionAmount(.contract) }
+                    Button("羽化…") { session?.promptSelectionAmount(.feather) }
+                }
+                .disabled(session?.canModifySelection != true)
+            }
         }
     }
 
@@ -390,6 +542,22 @@ struct CompositorWorkspaceCommands: Commands {
             return
         }
         session.selectAll()
+    }
+
+    private func fillForeground() {
+        guard let session, !usesNativeTextCommands else {
+            NSApp.sendAction(#selector(NSResponder.deleteWordBackward(_:)), to: nil, from: nil)
+            return
+        }
+        Task { await session.fillSelection(with: .foreground) }
+    }
+
+    private func fillBackground() {
+        guard let session, !usesNativeTextCommands else {
+            NSApp.sendAction(#selector(NSResponder.deleteToBeginningOfLine(_:)), to: nil, from: nil)
+            return
+        }
+        Task { await session.fillSelection(with: .background) }
     }
 
     private var usesNativeUndo: Bool { usesNativeTextCommands }

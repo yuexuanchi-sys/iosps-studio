@@ -24,14 +24,26 @@ extension EditorSession {
     }
     var canEditPalette: Bool { _ = showsBusy; return !isProjectBusy && brushStroke == nil }
     func paletteColor(background: Bool) -> PaletteColor {
-        if isMaskSelected { return (background ? !maskPaintWhite : maskPaintWhite) ? .white : .black }
+        if isMaskSelected {
+            let gray = background ? maskBackgroundGray : maskForegroundGray
+            return PaletteColor(red: gray, green: gray, blue: gray)
+        }
         return background ? backgroundColor : foregroundColor
     }
     func setPaletteColor(_ color: PaletteColor, background: Bool) {
         guard canEditPalette else { return }
         if isMaskSelected {
-            let white = color == .white
-            maskPaintWhite = background ? !white : white
+            let gray = min(1, max(0, 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue))
+            if background {
+                maskBackgroundGray = gray
+            } else {
+                maskForegroundGray = gray
+                if gray <= 0.05, maskBackgroundGray <= 0.05 { maskBackgroundGray = 1 }
+                else if gray >= 0.95, maskBackgroundGray >= 0.95 { maskBackgroundGray = 0 }
+                syncingMaskTone = true
+                maskPaintWhite = gray >= 0.75
+                syncingMaskTone = false
+            }
         } else if background { backgroundColor = color }
         else {
             foregroundColor = color
@@ -44,7 +56,19 @@ extension EditorSession {
     }
     func swapPaletteColors() {
         guard canEditPalette else { return }
-        if isMaskSelected { maskPaintWhite.toggle() }
+        if isMaskSelected {
+            if abs(maskForegroundGray - maskBackgroundGray) < 0.001 {
+                maskForegroundGray = maskForegroundGray >= 0.5 ? 0 : 1
+                maskBackgroundGray = 1 - maskForegroundGray
+            } else {
+                let old = maskForegroundGray
+                maskForegroundGray = maskBackgroundGray
+                maskBackgroundGray = old
+            }
+            syncingMaskTone = true
+            maskPaintWhite = maskForegroundGray >= 0.75
+            syncingMaskTone = false
+        }
         else {
             let old = foregroundColor
             setPaletteColor(backgroundColor, background: false)
@@ -53,7 +77,13 @@ extension EditorSession {
     }
     func resetPaletteColors() {
         guard canEditPalette else { return }
-        if isMaskSelected { maskPaintWhite = false }
+        if isMaskSelected {
+            maskForegroundGray = 0
+            maskBackgroundGray = 1
+            syncingMaskTone = true
+            maskPaintWhite = false
+            syncingMaskTone = false
+        }
         else { setPaletteColor(.black, background: false); backgroundColor = .white }
     }
 

@@ -77,9 +77,10 @@ actor ImageExporter {
             }
             live.prepareStacks(LayerHierarchy.visibleLayers(snapshot.manifest.layers).map(\.id), parent: { records[$0]?.parentID }, blend: { records[$0]?.blendMode ?? .normal })
             FolderMaskClip.draw(LayerHierarchy.visibleLayers(snapshot.manifest.layers).map(\.id), parent: { records[$0]?.parentID }, clip: { id in
-                guard let folder = records[id], let image = snapshot.mask(for: folder)?.enabledImage else { return nil }
-                let clip = FolderMaskClip(image: image, transform: folder.transform)
-                return { clip.apply(center: folder.transform.center, in: $0) }
+                guard let folder = records[id], let mask = snapshot.mask(for: folder), let image = mask.enabledImage else { return nil }
+                let transform = mask.placement ?? folder.transform
+                let clip = FolderMaskClip(image: image, transform: transform)
+                return { clip.apply(center: transform.center, in: $0) }
             }, in: context) { live.drawComposite($0, in: context) }
             guard let image = context.makeImage() else { throw ExportError.render }
             return ExportRaster(image: image, resolution: snapshot.manifest.resolution ?? 72)

@@ -206,10 +206,39 @@ struct ExportAsSheet: View {
                     }
                 }
                 if format == .channelPack {
-                    ForEach(Array(ChannelPack.Channel.allCases.enumerated()), id: \.offset) { index, channel in
-                        GridRow {
-                            Text(channel.rawValue)
-                            channelPicker(index, channel: channel)
+                    GridRow {
+                        Text("Red")
+                        HStack(spacing: 12) {
+                            channelPicker(0, channel: .red)
+                            Text("Green")
+                            channelPicker(1, channel: .green)
+                        }
+                    }
+                    GridRow {
+                        Text("Blue")
+                        HStack(spacing: 12) {
+                            channelPicker(2, channel: .blue)
+                            Text("Alpha")
+                            channelPicker(3, channel: .alpha)
+                        }
+                    }
+                    GridRow {
+                        Text("Mapping")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(channelPackSummary)
+                                .font(.callout.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: 420, alignment: .leading)
+                                .accessibilityIdentifier("channelPackMappingSummary")
+                            if let notice = channelPackNotice {
+                                Text(notice)
+                                    .font(.callout)
+                                    .foregroundStyle(.orange)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: 420, alignment: .leading)
+                                    .accessibilityIdentifier("channelPackNotice")
+                            }
                         }
                     }
                 }
@@ -261,13 +290,16 @@ struct ExportAsSheet: View {
                     Text(format == .gif ? gifProgress.map { "Encoding frame \(min($0.completed + 1, $0.total)) of \($0.total)…" } ?? "Updating…" : "Updating…")
                         .foregroundStyle(.secondary).monospacedDigit()
                 }
-                Button("Cancel") { DialogColorSwatch.closePicker(session); finish(nil) }.configuredNativeShortcut(.escape)
+                Button("Cancel") { DialogColorSwatch.closePicker(session); finish(nil) }
+                    .accessibilityIdentifier("exportAsCancel")
+                    .configuredNativeShortcut(.escape)
                 Button("Export…") {
                     DialogColorSwatch.closePicker(session)
                     if format == .jpeg { UserDefaults.standard.set(options.quality, forKey: Self.qualityKey) }
                     if format == .channelPack, let snapshot { Self.channelChoices[snapshot.manifest.documentID] = channels }
                     if let result { finish((result.data, result.settings.format)) }
                 }
+                    .accessibilityIdentifier("exportAsConfirm")
                     .configuredNativeShortcut(.return)
                     .disabled(!isReady)
             }
@@ -423,22 +455,54 @@ struct ExportAsSheet: View {
             .pickerStyle(.inline).labelsHidden()
         }
         .menuStyle(.button).fixedSize()
+        .accessibilityIdentifier("exportMoreFormats")
         .help("Other formats: TIFF, PDF and GIF\(others.contains(.exr) ? ", EXR to keep light brighter than white" : ""), Channel Pack for game textures, and PSD to keep the layers for Photoshop")
         if chosen { menu.buttonStyle(.borderedProminent) } else { menu.buttonStyle(.bordered) }
     }
 
+    private var channelPackLayerOptions: [ProjectLayerRecord] {
+        (snapshot?.manifest.layers ?? []).reversed().filter { $0.adjustment == nil }
+    }
+
+    private var channelPackSummary: String {
+        let layers = snapshot?.manifest.layers ?? []
+        let labels = ["R", "G", "B", "A"]
+        return zip(labels, channels).map { label, source in
+            switch source {
+            case .black: return "\(label): Black"
+            case .white: return "\(label): White"
+            case .layer(let id):
+                let name = layers.first(where: { $0.id == id })?.name ?? "Missing"
+                return "\(label): \(name)"
+            }
+        }.joined(separator: " · ")
+    }
+
+    private var channelPackNotice: String? {
+        if channelPackLayerOptions.isEmpty {
+            return "当前工程没有可用的像素或编组源图层，各通道将使用默认黑／白值导出。"
+        }
+        let labels = ["R", "G", "B", "A"]
+        let constants = zip(labels, channels).compactMap { label, source -> String? in
+            if case .layer = source { return nil }
+            return label
+        }
+        guard !constants.isEmpty else { return nil }
+        return "未指定源图层的通道（\(constants.joined(separator: "、"))）将使用纯黑／纯白常量填充。"
+    }
+
     /// A channel's source: one of the document's layers or groups, top first, or solid black or white.
     private func channelPicker(_ index: Int, channel: ChannelPack.Channel) -> some View {
-        let layers = snapshot?.manifest.layers ?? []
         return Picker(channel.rawValue, selection: $channels[index]) {
             Text("Black").tag(ChannelPack.Source.black)
             Text("White").tag(ChannelPack.Source.white)
             Divider()
-            ForEach(layers.reversed().filter { $0.adjustment == nil }, id: \.id) { layer in
+            ForEach(channelPackLayerOptions, id: \.id) { layer in
                 Text(layer.name).tag(ChannelPack.Source.layer(layer.id))
             }
         }
-        .labelsHidden().frame(width: 260)
+        .labelsHidden().frame(width: 168)
+        .accessibilityIdentifier("channelPack\(channel.rawValue)")
         .help("What fills the \(channel.rawValue.lowercased()) channel: a layer or group read as grayscale, or solid black or white")
     }
 

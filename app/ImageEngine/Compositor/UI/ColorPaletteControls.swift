@@ -78,6 +78,7 @@ struct ColorPaletteControls: View {
                 Text(choosingMaskBackground == true ? "Mask background" : "Mask foreground").font(.headline)
                 HStack {
                     Button("Black · Hide") { chooseMask(.black) }
+                    Button("Gray · 50%") { chooseMask(PaletteColor(red: 0.5, green: 0.5, blue: 0.5)) }
                     Button("White · Reveal") { chooseMask(.white) }
                 }
             }.padding(16)

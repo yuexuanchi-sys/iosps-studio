@@ -84,7 +84,7 @@ extension EditorSession {
             if tool != .brush { settings.pressureSize = false; settings.pressureOpacity = false; settings.antialiased = true }
             // A pencil is always hard.
             if !settings.antialiased { settings.hardness = 1 }
-            if isMaskSelected { settings.red = maskPaintWhite ? 1 : 0; settings.green = settings.red; settings.blue = settings.red }
+            if isMaskSelected { settings.red = maskForegroundGray; settings.green = settings.red; settings.blue = settings.red }
             var stroke = try makeRasterEdit(for: layer, settings: settings, growsMask: tool == .brush)
             if let offset = sourceOffset {
                 guard let sample = cloneSample(document, for: stroke, offset: offset) else { return }

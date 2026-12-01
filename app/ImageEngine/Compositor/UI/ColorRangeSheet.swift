@@ -29,18 +29,23 @@ struct ColorRangeSheet: View {
                 AppSlider(value: fuzziness, in: ColorRangeEdit.fuzzinessRange)
                 TextField("Fuzziness", value: fuzziness, format: .number.precision(.fractionLength(0)))
                     .frame(width: 48).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
+                    .accessibilityIdentifier("colorRangeFuzziness")
             }
             .help("How far a color may be from the picked ones and still be selected")
             Toggle("Invert", isOn: Binding(get: { edit?.invert ?? false }, set: { edit?.invert = $0; session.updateColorRange() }))
+                .accessibilityIdentifier("colorRangeInvert")
                 .help("Select everything except those colors, such as all but a green screen")
             if let error = edit?.error {
                 Text(error).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             Divider()
             HStack {
-                Button("Cancel") { session.cancelColorRange() }.configuredNativeShortcut(.escape)
+                Button("Cancel") { session.cancelColorRange() }
+                    .accessibilityIdentifier("colorRangeCancel")
+                    .configuredNativeShortcut(.escape)
                 Spacer()
                 Button("OK") { session.commitColorRange() }
+                    .accessibilityIdentifier("colorRangeOK")
                     .configuredNativeShortcut(.return).buttonStyle(.borderedProminent)
             }
         }

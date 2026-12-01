@@ -80,10 +80,9 @@ jobs:
         run: |
           selection=()
           if [[ "$WORKSPACE_PREFLIGHT" == true ]]; then
-            selection+=("-only-testing:AppMacTests/CompositorLayersTransformsTests")
-            selection+=("-only-testing:AppMacTests/CompositorTransformGeometryTests")
-            selection+=("-only-testing:AppMacTests/PhotoCropOrientationTests")
-            selection+=("-only-testing:AppMacUITests/CompositorLayersTransformsUITests")
+            selection+=("-only-testing:AppMacTests/CompositorSelectionsMasksTests")
+            selection+=("-only-testing:AppMacTests/CompositorChannelPackTests")
+            selection+=("-only-testing:AppMacUITests/CompositorSelectionsMasksUITests")
           fi
           xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Debug \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/iosps-build" \
@@ -205,6 +204,31 @@ jobs:
             --output-path "$output" --test-id 'PhotoPrintTemplateUITests/testChooseTemplatePasteChinesePreviewSaveAndRestore()'
           grep -F 'print-panel-light' "$output/manifest.json"
           grep -F 'print-restored-dark' "$output/manifest.json"
+          output="$RUNNER_TEMP/iosps-artifacts/compositor-selections"
+          mkdir -p "$output/ui-masks" "$output/ui-channels" "$output/host-ac1" "$output/host-ac2" "$output/host-ac3"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/ui-masks" \
+            --test-id 'CompositorSelectionsMasksUITests/testSelectionsMasksClippingAndTargetBadgeLightAndDark()'
+          grep -F 'compositor-selections-light' "$output/ui-masks/manifest.json"
+          grep -F 'compositor-selections-dark' "$output/ui-masks/manifest.json"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/ui-channels" \
+            --test-id 'CompositorSelectionsMasksUITests/testChannelPackMappingPreviewCancelAndSplitChannels()'
+          grep -F 'compositor-channel-pack' "$output/ui-channels/manifest.json"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/host-ac1" \
+            --test-id 'CompositorSelectionsMasksTests/testFurSampleSelectionsFeatherMaskBlackGrayWhiteTransformAndReopen()'
+          grep -F 'selections-ac1-before-save' "$output/host-ac1/manifest.json"
+          grep -F 'selections-ac1-reopened' "$output/host-ac1/manifest.json"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/host-ac2" \
+            --test-id 'CompositorSelectionsMasksTests/testLayerFolderAndClippingMasksTargetRoutingAndUndo()'
+          grep -F 'selections-ac2-composite' "$output/host-ac2/manifest.json"
+          grep -F 'selections-ac2-reopened' "$output/host-ac2/manifest.json"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/host-ac3" \
+            --test-id 'CompositorChannelPackTests/testChannelPackAndSplitChannelsRoundTripPixelByPixel()'
+          grep -F 'channel-pack-straight-rgba' "$output/host-ac3/manifest.json"
           output="$RUNNER_TEMP/iosps-artifacts/compositor-layers"
           mkdir -p "$output/ui-groups" "$output/ui-transform" "$output/ui-crop" "$output/host-nested" "$output/host-merge"
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
@@ -406,6 +430,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/compositor-compatibility/
             ${{ runner.temp }}/iosps-artifacts/compositor-commands/
             ${{ runner.temp }}/iosps-artifacts/compositor-layers/
+            ${{ runner.temp }}/iosps-artifacts/compositor-selections/
             ${{ runner.temp }}/iosps-artifacts/photo-export/
             ${{ runner.temp }}/iosps-artifacts/photo-memories/
             ${{ runner.temp }}/iosps-artifacts/photo-movie/

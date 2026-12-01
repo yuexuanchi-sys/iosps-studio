@@ -16,6 +16,7 @@ struct LassoControls: View {
                             ForEach(LassoKind.marqueeChoices, id: \.self) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
+                        .accessibilityIdentifier("marqueeShapePicker")
                         .help("Press M to switch between Rectangle and Ellipse")
                     }
                     if session.tool == .wand {
@@ -26,6 +27,7 @@ struct LassoControls: View {
                             ForEach(WandMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
+                        .accessibilityIdentifier("wandModePicker")
                         .help("Press Tab to switch between Wand and Object")
                     }
                     if session.tool == .lasso {
@@ -36,6 +38,7 @@ struct LassoControls: View {
                             ForEach(LassoKind.lassoChoices, id: \.self) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
+                        .accessibilityIdentifier("lassoKindPicker")
                         .help("Press L to switch between Freehand and Polygonal")
                     }
                     // Shows held Shift/Option (or an outline's mode) live; clicking sets the choice.
@@ -44,6 +47,7 @@ struct LassoControls: View {
                         ForEach(SelectionMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                                                       .pickerStyle(.segmented).labelsHidden().fixedSize()
+                                                      .accessibilityIdentifier("selectionModePicker")
                                                       .help("Hold Shift to add or Option to subtract for one outline")
                     if session.tool == .wand, session.wandMode == .wand { wandControls }
                     if session.tool == .wand, session.wandMode == .object { objectSelectionControls }
@@ -58,9 +62,12 @@ struct LassoControls: View {
             }
             .scrollIndicators(.never)
             Spacer(minLength: 0)
+            EditTargetBadge(session: session)
             if let selection = session.selection {
                 if selection.isEmpty { Text("Empty selection").foregroundStyle(.secondary) }
-                Button("Deselect") { session.deselect() }.disabled(!session.canEditSelection)
+                Button("Deselect") { session.deselect() }
+                    .accessibilityIdentifier("selectionDeselectButton")
+                    .disabled(!session.canEditSelection)
             }
         }
         .padding(.horizontal, 18).toolHeaderBar().releasesFocusOnCommit(session)
@@ -128,6 +135,7 @@ struct LassoControls: View {
                                              set: { session.selectionModifyAmount = min(500, max(1, $0)) }),
                       format: .number)
                 .frame(width: ToolHeaderStyle.threeDigits).textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("selectionModifyAmount")
                 .arrowSteps(value: { Double(session.selectionModifyAmount) },
                             change: { session.selectionModifyAmount = Int(min(500, max(1, $0.rounded()))) })
             ToolHeaderPill {
@@ -138,6 +146,7 @@ struct LassoControls: View {
                         SelectionModifyIcon(operation: operation).frame(width: 14, height: 14)
                     }
                     .accessibilityLabel(operation.rawValue)
+                    .accessibilityIdentifier("selectionModify\(operation.rawValue)")
                     .help("\(operation.rawValue) the selection by this many pixels")
                 }
             }
@@ -256,6 +265,7 @@ struct SelectionAmountSheet: View {
                 TextField("Amount", text: $input)
                     .frame(width: 56).textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing).focused($focused)
+                    .accessibilityIdentifier("selectionAmountField")
                     .unitSuffix("px")
             }
             Text("Enter a whole number from 1 to \(maximum) px.")
@@ -264,11 +274,13 @@ struct SelectionAmountSheet: View {
             Divider()
             HStack {
                 Button("Cancel") { session.selectionAmountOperation = nil }
+                    .accessibilityIdentifier("selectionAmountCancel")
                     .configuredNativeShortcut(.escape)
                 Spacer()
                 Button("OK") {
                     if let amount { session.confirmSelectionAmount(amount) }
                 }
+                .accessibilityIdentifier("selectionAmountOK")
                 .configuredNativeShortcut(.return).buttonStyle(.borderedProminent)
                 .disabled(amount == nil)
             }

@@ -12,6 +12,7 @@ struct LayerMaskMenu: View {
         .help(session.selection == nil ? "Add layer mask (Option-click for a black mask)"
               : "Add layer mask revealing the selection (Option-click to hide it)")
         .accessibilityLabel("Add layer mask")
+        .accessibilityIdentifier("addLayerMask")
         .disabled(!session.layersLookEditable || session.selectedLayerIDs.count != 1 || session.activeLayer == nil
                   || session.activeLayer?.mask != nil)
     }

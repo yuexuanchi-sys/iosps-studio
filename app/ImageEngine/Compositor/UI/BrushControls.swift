@@ -14,6 +14,28 @@ struct BrushControls: View {
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                         .help("Paint with the foreground color (B), or erase pixels away (E)")
                     }
+                    if session.isMaskSelected {
+                        Picker("Paint", selection: Binding<Int>(
+                            get: {
+                                if session.maskForegroundGray >= 0.75 { return 2 }
+                                if session.maskForegroundGray >= 0.25 { return 1 }
+                                return 0
+                            },
+                            set: { choice in
+                                switch choice {
+                                case 2: session.setPaletteColor(.white, background: false)
+                                case 1: session.setPaletteColor(PaletteColor(red: 0.5, green: 0.5, blue: 0.5), background: false)
+                                default: session.setPaletteColor(.black, background: false)
+                                }
+                            }
+                        )) {
+                            Text("Black · Hide").tag(0)
+                            Text("Gray · 50%").tag(1)
+                            Text("White · Reveal").tag(2)
+                        }
+                        .frame(width: 148)
+                        .accessibilityIdentifier("maskPaintTonePicker")
+                    }
                     if session.tool == .blur {
                         Picker("Mode", selection: $session.blurMode) {
                             ForEach(BlurToolMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -119,20 +141,14 @@ struct BrushControls: View {
                         Toggle("Anti-alias", isOn: $session.brushSettings.antialiased)
                             .help("Smooth edges; turn off for hard pixel edges, like a pencil")
                     }
-                    if session.isMaskSelected {
-                        Picker("Paint", selection: $session.maskPaintWhite) {
-                            Text("Black · Hide").tag(false)
-                            Text("White · Reveal").tag(true)
-                        }.frame(width: 180)
-                    }
                     Spacer(minLength: 0)
                     if session.tool == .cloneStamp, session.cloneSource == nil {
                         Text("Option-click to set the source").foregroundStyle(.secondary)
                     }
-                    if session.isMaskSelected { Text("Mask").foregroundStyle(.secondary) }
                 }
             }
             .scrollIndicators(.never)
+            EditTargetBadge(session: session)
         }
         .padding(.horizontal, 18).toolHeaderBar().releasesFocusOnCommit(session)
         .disabled(session.showsBusy)

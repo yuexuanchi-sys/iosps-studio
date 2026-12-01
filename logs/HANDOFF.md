@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-01 · T-0414 选区、蒙版与上游通道工具开工
+
+- **当前唯一切片**　[T-0414](../tasks/T-0414-compositor-selections-masks.md) 已按原编号从详案迁入 `tasks/`，基于 T-0413 收口提交 `c39bced325b5d1812527bcbd98dfa22cad78a751` 建立隔离工作树 `artifacts/worktrees/t-0414-compositor-selections-masks`（分支 `codex/t-0414-compositor-selections-masks`）。
+- **源码核查与第一步**　上游选区、魔棒、Vision 物体／主体选区、色彩范围、图层／组／剪贴蒙版与 `ChannelPack`／`SplitChannels` 核心引擎已就位。缺口定位清晰：（1）`CompositorWorkspaceCommands` 缺少「选择」菜单、前景／背景填充与清除选区像素、剪贴／图层蒙版菜单、图像反相与通道拆层命令及对应快捷键／搜索别名；（2）工具栏当前编辑目标仅在 `BrushControls` 滚动区尾端显示 `Mask` 易被滚出视野，且蒙版调色板缺少直接 50% 灰阶入口；（3）`ChannelPack.defaultSource` 未过滤调整层、缺失源层未校验，且 `ExportAsSheet` 的 Channel Pack 缺少导出前映射摘要与空通道／无可用源层提示。按计划补齐后编写宿主与原生 UI 回归并推进 macOS CI 验收。
+
+---
+
 ## 2026-12-01 · T-0413 独立验收完成
 
 - **已核实**　[T-0413](../tasks/T-0413-compositor-layers-transforms.md) 已完成。补齐 `CompositorWorkspaceCommands` 全部图层/图像/显示菜单命令、双语搜索别名及快捷键重绑注册；修复 `Crop.swift` 竖屏比例居中裁剪与重置/自定义比例校验；补齐 `CropControls` 的 `3:2`/`2:1`/`Reset` 入口与无障碍标识。候选 `d0e03788cd8b63b304cc34171f85cdebd788e865` 先过定向预检 [run 46663942392](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46663942392)，再于 [全量 run 46666318661](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46666318661) 一次性 172/172 通过（73 SwiftPM + 70 AppMac 宿主 + 29 原生 UI，零失败、零跳过）。全部 4 张 960×640 原生截图（浅色/深色图层面板、15° 编组精确变换、4:5 裁剪预览）已亲自打开验视，签名 Release ZIP（10,580,383 字节）、arm64 / macOS 26.0 / ad-hoc 1743 页与 50 项资源封印 / 空权限及 `--compositor-workspace` 实启 Mach-O 哈希一致。

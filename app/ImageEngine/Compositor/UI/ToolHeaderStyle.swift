@@ -73,3 +73,56 @@ extension View {
             .fixedSize(horizontal: false, vertical: true)
     }
 }
+
+/// Always-visible badge in the tool header naming whether edits target the active layer's pixels, a folder, or a mask.
+struct EditTargetBadge: View {
+    let session: EditorSession
+
+    private var descriptor: (symbol: String, prefix: String, name: String, isMask: Bool)? {
+        guard let layer = session.activeLayer else { return nil }
+        if session.isMaskSelected, session.selectedMask(for: layer) != nil {
+            let prefix = layer.isGroup ? "组蒙版" : "蒙版"
+            return ("rectangle.inset.filled", prefix, layer.name, true)
+        }
+        if session.selectedLayerIDs.count > 1 {
+            return ("square.3.layers.3d", "多图层", "\(session.selectedLayerIDs.count) 项", false)
+        }
+        if layer.isGroup {
+            return ("folder", "编组", layer.name, false)
+        }
+        if layer.maskSourceID != nil {
+            return ("arrow.turn.down.right", "剪贴层", layer.name, false)
+        }
+        return ("square.stack", "图层", layer.name, false)
+    }
+
+    var body: some View {
+        if let info = descriptor {
+            HStack(spacing: 4) {
+                Image(systemName: info.symbol)
+                    .font(.system(size: 10, weight: .semibold))
+                Text("\(info.prefix) · \(info.name)")
+                    .font(.system(size: 11, weight: info.isMask ? .semibold : .medium))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .foregroundStyle(info.isMask ? Color.white : Color.secondary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(
+                info.isMask ? Color.accentColor.opacity(0.32) : Color.white.opacity(0.08),
+                in: Capsule()
+            )
+            .overlay {
+                Capsule().strokeBorder(info.isMask ? Color.accentColor.opacity(0.85) : Color.white.opacity(0.12), lineWidth: 1)
+            }
+            .frame(maxWidth: 150)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("当前目标：\(info.prefix) \(info.name)")
+            .accessibilityValue("\(info.prefix) · \(info.name)")
+            .accessibilityIdentifier("editTargetBadge")
+            .help(info.isMask ? "当前画笔、填充与反相作用于「\(info.name)」的蒙版" : "当前编辑作用于「\(info.name)」")
+        }
+    }
+}

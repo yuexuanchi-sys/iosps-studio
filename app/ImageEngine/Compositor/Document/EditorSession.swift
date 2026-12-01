@@ -370,7 +370,18 @@ final class EditorSession {
     @ObservationIgnored var parkedBrushTips: [Int: (diameter: CGFloat, hardness: CGFloat, opacity: CGFloat)] = [1: (40, 0, 1), 2: (40, 0, 1)]
     private static func tipFamily(_ tool: NavigationTool) -> Int { tool == .cloneStamp ? 1 : tool == .blur ? 2 : 0 }
     @ObservationIgnored var cloneOffset: CGSize?
-    var maskPaintWhite = false { didSet { refreshGradient() } }
+    /// Grayscale foreground/background levels (0 = black/hide, 0.5 = 50% gray, 1 = white/reveal) when editing a mask.
+    var maskForegroundGray: CGFloat = 0 { didSet { refreshGradient() } }
+    var maskBackgroundGray: CGFloat = 1 { didSet { refreshGradient() } }
+    @ObservationIgnored var syncingMaskTone = false
+    var maskPaintWhite = false {
+        didSet {
+            guard !syncingMaskTone else { return }
+            maskForegroundGray = maskPaintWhite ? 1 : 0
+            maskBackgroundGray = maskPaintWhite ? 0 : 1
+            refreshGradient()
+        }
+    }
     var backgroundColor = PaletteColor.white { didSet { refreshGradient() } }
     var gradientSettings = GradientSettings() { didSet { refreshGradient() } }
     var gradientEdit: GradientEdit?
