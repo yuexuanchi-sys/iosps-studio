@@ -9,7 +9,7 @@ features: F-02, F-14, F-31
 depends: T-0410, T-0302
 verify: L0,L2,L3
 owner: AI
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # T-0411 · 保留旧修图工程、草稿和回忆连接
@@ -53,3 +53,7 @@ updated: 2026-11-30
 - 2026-11-30　独立复核后的改动：以安装到编辑会话的规范快照作为旧工程基线，跨窗口检查保存目的路径；提供备用工作区索引并保护首次写入中断后的有效槽；恢复时核对磁盘项目 ID、保存代次与草稿状态，内容冲突时用新 ID 另存；取消的预览不会进入草稿，主动退出提交变换。新增宿主回归需要在精确新 SHA 上验证。
 - 2026-11-30　run 46472187072 对应 `5065350e0435315c976eecb7b92516731ca01963`，因未获托管 runner 终止，AppMac 未运行。注解位于 `artifacts/compositor-compatibility/46472187072/annotations.json`。复核修订将完整内容比对放进协调替换，使用最新已提交标签名单镜像为备用索引，其他窗口的已提交编辑可在当前窗口预览时独立写入。新宿主回归及独立产物仍待验证。
 - 2026-11-30　首轮完整 [run 46468453784](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46468453784) 在 `c45b86e9db305ecc3cdcfa3e64a8aaa39d53a5be` 通过 SwiftPM、Release 编译、46/47 宿主和 23/23 原生 UI。保存事件、损坏主槽回退、真实另存与取消、回忆重开和重启均通过。唯一失败用例在 `packageBytes` 以未解析的 /var 路径长度截取 /private/var 路径，两个项目的相对键均被截错。修复比较规范化路径组件，保留所有文件的逐字节断言。日志和失败附件位于 `artifacts/compositor-compatibility/46468453784/`。失败 run 未进入签名包回读与成功截图导出。
+- 2026-11-30　当前候选 `301d1f7e9b96495fa33dee459b5774bd95e40a02` 已推送，[完整 run 46475747896](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46475747896) 已核对 SHA，首次查询排队。
+- 2026-12-01　run 46475747896 第一次未分配托管 runner，注解已保存在 `artifacts/compositor-compatibility/46475747896/attempt-1/`。第二次完整运行仍为同一 SHA，已开始 SwiftPM。
+- 2026-12-01　同一 run 的第二次尝试通过 73 个 SwiftPM 测试，固定 XcodeGen 下载收到 HTTP 618。已存日志和注解于 `artifacts/compositor-compatibility/46475747896/attempt-2/`。同一公开资产重新下载后两个请求均返回 200，SHA-256 均与固定值一致。第三次仍为同一候选，已经通过下载并开始 Release 构建。
+- 2026-12-01　run 46475747896 第三次尝试通过 SwiftPM 和固定 XcodeGen 下载，Release 编译的唯一报错为草稿恢复文件读取 `NSWindow.isKeyWindow` 时在 `MemberImportVisibility` 下缺少显式 AppKit 导入。日志保存于 `artifacts/compositor-compatibility/46475747896/attempt-3/`。已补显式导入，继续验收精确新候选。
