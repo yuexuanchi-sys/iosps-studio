@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-01 · T-0414 独立验收完成（按用户指令暂停于 T-0415 开工前）
+
+- **已核实**　[T-0414](../tasks/T-0414-compositor-selections-masks.md) 已完成并独立验收。在 `CompositorWorkspaceCommands` 补齐「选择」菜单、前景/背景填充（保留输入框原生 `⌥Delete`/`⌘Delete` 行为）与清除选区像素、剪贴蒙版与图层蒙版子菜单、图像反相与拆分 RGBA 通道为图层及双语搜索/快捷键注册；新增工具栏固定编辑目标徽标 `EditTargetBadge` 与蒙版黑/50%灰/白直接绘填；修复组蒙版独立偏移渲染、上游 `SubjectRemoval.MaskCache` 仅存 `ObjectIdentifier` 引发的跨画布 ABA 指针复用漏洞、`ChannelPack` 过滤调整层与源层校验，以及 `ExportAsSheet` 在 Channel Pack 模式下 640pt 窗高底部裁切与 `Green`/`Alpha` 标签压塌问题。最终候选 `5d7c3ce6c2de8849c35fb8fb16ce109933a60135` 先过预检 [run 46711684284](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46711684284)，再于 [全量 run 46714901164](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164) 178/178 全绿（73 SwiftPM + 74 AppMac 宿主 + 31 原生 UI，0 失败、0 跳过）。三张 960×640 原生截图（浅色/深色选区蒙版剪贴与 `compositor-channel-pack`）已全部亲自打开目视验过，AC1/AC2 `.comp` 重开合成图字节一致，AC3 64×48 直通 RGBA PNG 全部 3072/3072 像素（含 `alpha = 0` 下 RGB）逐像素匹配；签名 Release ZIP（10,632,846 字节，SHA-256 `6db145b51a92187da71c7d9fd8eb8d375ee8dc75cec476a1ab17c2bda0547842`）、arm64 / macOS 26.0 / ad-hoc 1762+3 页与 50 项资源封印 / 空权限 `{}` 及 `--compositor-workspace` 实启 Mach-O 哈希（`b5b3f060303638755e9aff6b12f60f2110c7565a0e557069bb01827716e9cce1`）完全一致。
+- **证据**　`artifacts/compositor-selections/46714901164/` 下保留 UTF-8 `run.json`、`ci.log`、签名 ZIP、三张 960×640 截图、AC1/AC2/AC3 产物 PNG 及独立回读 `windows-readback.txt`（验视脚本 `artifacts/compositor-selections/verify_t0414.py`）；预检与前置诊断留档于 `46711684284/`、`46698336932/`、`46685506880/`、`46683486245/`、`46680974036/`。
+- **接续**　按用户指令在 T-0414 收口后停止本会话，交由下一会话接续。下一步直接基于 `codex/t-0414-compositor-selections-masks` 最新收口提交创建隔离工作树 `artifacts/worktrees/t-0415-compositor-paint-retouch-type`（分支 `codex/t-0415-compositor-paint-retouch-type`），将 `docs/workflow/compositor-task-drafts/T-0415-compositor-paint-retouch-type.md` 沿原编号迁入 `tasks/` 并同步 `BOARD.md`、`STATUS.md`、`HANDOFF.md` 后推进 T-0415（绘画、修复、形状与画布内排字）。
+
+---
+
 ## 2026-12-01 · T-0414 选区、蒙版与上游通道工具开工
 
 - **当前唯一切片**　[T-0414](../tasks/T-0414-compositor-selections-masks.md) 已按原编号从详案迁入 `tasks/`，基于 T-0413 收口提交 `c39bced325b5d1812527bcbd98dfa22cad78a751` 建立隔离工作树 `artifacts/worktrees/t-0414-compositor-selections-masks`（分支 `codex/t-0414-compositor-selections-masks`）。

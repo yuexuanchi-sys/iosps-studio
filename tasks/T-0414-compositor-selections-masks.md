@@ -2,7 +2,7 @@
 id: T-0414
 title: 选区、蒙版与上游通道工具
 milestone: M4
-status: in-progress
+status: done
 priority: P0
 modules: ImageEngine, AppMac
 features: F-31
@@ -38,10 +38,21 @@ updated: 2026-12-01
 
 ## 验收标准
 
-- [ ] AC1　在包含毛发边缘和透明区域的有许可样本中，用选区增减和羽化生成蒙版。用黑、白、灰编辑并变换蒙版，保存重开后像素和蒙版仍可改。
-- [ ] AC2　对两层及嵌套组分别验证图层、组和剪贴蒙版，切目标时画笔更新正确层或蒙版，每次命令可以撤销。跑浅深色原生截图。
-- [ ] AC3　用四张不同灰度标记图打包再拆分 RGBA，逐通道对照像素与透明度。取消或无有效目标保持工程，导出前能看出通道映射。
+- [x] AC1　在包含毛发边缘和透明区域的有许可样本中，用选区增减和羽化生成蒙版。用黑、白、灰编辑并变换蒙版，保存重开后像素和蒙版仍可改。 — 证据：候选 SHA `5d7c3ce6c2de8849c35fb8fb16ce109933a60135` 全量 [run 46714901164](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164) 通过 `CompositorSelectionsMasksTests/testFurSampleSelectionsFeatherMaskBlackGrayWhiteTransformAndReopen`；Windows 独立回读 `artifacts/compositor-selections/46714901164/windows-readback.txt` 核实保存前与重开合成图 520×360 字节一致（SHA-256 `a864d6b190cd2ab37857ae87d961b5c0335b53bcfa905e0e14d89659f7aef1cd`），并修复 `SubjectRemoval.MaskCache` 仅存 `ObjectIdentifier` 引发的跨画布 ABA 指针复用漏洞。
+- [x] AC2　对两层及嵌套组分别验证图层、组和剪贴蒙版，切目标时画笔更新正确层或蒙版，每次命令可以撤销。跑浅深色原生截图。 — 证据：[run 46714901164](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164) 通过 `CompositorSelectionsMasksTests/testLayerFolderAndClippingMasksTargetRoutingAndUndo` 与 `CompositorSelectionsMasksUITests/testSelectionsMasksClippingAndTargetBadgeLightAndDark`；160×120 组/剪贴重开合成图字节一致（SHA-256 `329a2d3427f050904e9a15bb00b0096489fbc32c334d14fd39d6e306a3282408`）；亲自打开并目视验过 960×640 浅色截图 `B370F996-0F0F-433F-BF87-14DEEA527382.png`（SHA-256 `79f9b4a000cc795fe2f6c447dc15b069dc431009861de6791ca3c74afee37d3f`）与深色截图 `3A2F6420-AF6F-419A-A159-1D1D88908205.png`（SHA-256 `c8dd149a2344fa3d8b378eb9055b8e057a8024d979e70ddae1606746ac41b802`），固定 `EditTargetBadge`（`蒙版 · Accent`）、`Gray · 50%` / `Black · Hide`、选区蚂蚁线与 `↳ Card / Clipped to Sky` 清晰无遮挡。
+- [x] AC3　用四张不同灰度标记图打包再拆分 RGBA，逐通道对照像素与透明度。取消或无有效目标保持工程，导出前能看出通道映射。 — 证据：[run 46714901164](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164) 通过 `CompositorChannelPackTests/testChannelPackAndSplitChannelsRoundTripPixelByPixel`、`CompositorChannelPackTests/testChannelPackDefaultsEmptyChannelsAndInvalidTargetGuards` 与 `CompositorSelectionsMasksUITests/testChannelPackMappingPreviewCancelAndSplitChannels`；Windows 纯 Python PNG IDAT 独立回读 64×48 直通 RGBA 全部 3072/3072 像素（含 `alpha = 0` 下 RGB 保真，SHA-256 `00cffe30d9463f4998f648920d45ed8bbb488ac78c60496e48386f57dfefa8e5`）；亲自打开并目视验过修复后的 960×640 `compositor-channel-pack` 截图 `C747FE7D-6370-469F-834F-ED8B38B367E1.png`（SHA-256 `9d13f4ab4b445c3039ad480b5077d4b6dfdce753baa0b19e2e37eb78819456c8`），确认 `Red`/`Green`/`Blue`/`Alpha` 四标签、通道映射摘要与底部 `Cancel`/`Export…` 按钮全部完整可见无裁切。
+
+## 验收证据与进度日志
+
+- **2026-12-01 · 最终全量验收通过**：
+  - 最终候选 SHA：`5d7c3ce6c2de8849c35fb8fb16ce109933a60135`（分支 `codex/t-0414-compositor-selections-masks`）。
+  - 定向预检 CI：[run 46711684284](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46711684284)（通过，归档于 `artifacts/compositor-selections/46711684284/`）。
+  - 全量验收 CI：[run 46714901164](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164) — 178/178 全部通过（73 SwiftPM [59 XCTest + 14 Swift Testing] + 74 AppMac 宿主 + 31 AppMac 原生 UI，0 失败、0 跳过）。
+  - 签名 Release 包与实启：ZIP `10,632,846` 字节（SHA-256 `6db145b51a92187da71c7d9fd8eb8d375ee8dc75cec476a1ab17c2bda0547842`），实启 Mach-O SHA-256 `b5b3f060303638755e9aff6b12f60f2110c7565a0e557069bb01827716e9cce1`（`--compositor-workspace`），arm64 / macOS 26.0 / `adhoc`（`hashes=1762+3`、`Sealed Resources files=50`、`CDHash=4203d2c6f9246186ccdf6d5177f50773a6941a8e`）/ 空 entitlements `{}` / 禁含夹具与外部二进制均缺席。
+  - 过程中发现并修复的两处真实问题：（1）全量回归 [run 46685506880](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46685506880) 暴露上游 `SubjectRemoval.MaskCache` 仅以 `ObjectIdentifier` 缓存而未持有源 `CGImage` 导致的跨画布 ABA 指针复用漏洞，已改为持有 `key: CGImage?` 并用 `key === image` 校验（对齐同模块 `RimLight.MaskCache`）；（2）[run 46698336932](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46698336932) 截图目视验收发现 `ExportAsSheet` 在 Channel Pack 模式下 640pt 窗高底部按钮裁切与 `Green`/`Alpha` 标签被压塌，已改用 200pt 紧凑预览高度与显式 4 列内嵌 `Grid` 并在 UI 测试补齐防回归坐标/宽度断言。
+  - 独立回读脚本与证据：`artifacts/compositor-selections/verify_t0414.py`、`artifacts/compositor-selections/46714901164/windows-readback.txt`（前置诊断留档于 `46680974036/`、`46683486245/`、`46685506880/`、`46698336932/`）。
+  - 完成前自查：全部验收项均有独立证据；新增 `app/` 变更零 `TODO`/`FIXME`/`fatalError`/`XCTSkip`；模块依赖与许可合规（测试样本仅用 CC0 1.0 `PhotoBackgroundFixtures/chelsea.png` 及合成图像，未打入 Release ZIP）；`git diff --check` 与 `python tools/check_repo.py` 均为 0 error — **自查通过**。
 
 ## 验证与交接
 
-依[恢复计划](../docs/workflow/compositor-restoration-plan.md)在隔离任务分支 `codex/t-0414-compositor-selections-masks` 运行本地仓库检查（`git diff --check`、`python tools/check_repo.py`）和对应层级（L0/L2/L3）的 macOS CI（SwiftPM + AppMac 宿主 + AppMac 原生 UI + Release 签名 ZIP 与实启），独立回读产物并亲自打开浅深色原生截图后才可标 `done`。
+已按[恢复计划](../docs/workflow/compositor-restoration-plan.md)在隔离任务分支 `codex/t-0414-compositor-selections-masks` 完成 L0/L2/L3 全部验证、独立产物回读与三张原生 960×640 截图目视核验。下一张待领取任务卡为 [T-0415 绘画、修复、形状与画布内排字](../docs/workflow/compositor-task-drafts/T-0415-compositor-paint-retouch-type.md)。

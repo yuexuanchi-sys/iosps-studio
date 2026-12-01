@@ -73,7 +73,7 @@ T-0409–T-0430 的 ID 均可点击打开对应卡片。T-0415–T-0430 已预�
 | [T-0411](T-0411-compositor-project-compatibility.md) | 保留旧修图工程、草稿和回忆连接 | done | P0 | ImageEngine, AppMac, MediaIO, BirthdayCore | T-0410, T-0302 | F-02, F-14, F-31 |
 | [T-0412](T-0412-compositor-commands-workspace.md) | 菜单、命令、快捷键、标签与工作区 | done | P0 | ImageEngine, AppMac | T-0411 | F-31 |
 | [T-0413](T-0413-compositor-layers-transforms.md) | 图层管理、非破坏变换与裁剪 | done | P0 | ImageEngine, AppMac | T-0412, T-0402 | F-07, F-31 |
-| [T-0414](T-0414-compositor-selections-masks.md) | 选区、蒙版与上游通道工具 | in-progress | P0 | ImageEngine, AppMac | T-0413 | F-31 |
+| [T-0414](T-0414-compositor-selections-masks.md) | 选区、蒙版与上游通道工具 | done | P0 | ImageEngine, AppMac | T-0413 | F-31 |
 | [T-0415](../docs/workflow/compositor-task-drafts/T-0415-compositor-paint-retouch-type.md) | 绘画、修复、形状与画布内排字 | backlog | P0 | ImageEngine, AppMac | T-0414, T-0405, T-0407 | F-10, F-12, F-31 |
 | [T-0416](../docs/workflow/compositor-task-drafts/T-0416-compositor-adjustments-effects.md) | 调色、滤镜与图层效果 | backlog | P0 | ImageEngine, AppMac | T-0415, T-0403, T-0404 | F-08, F-31 |
 | [T-0417](../docs/workflow/compositor-task-drafts/T-0417-compositor-raw-offline.md) | RAW 显影、相机调整及离线色表核对 | backlog | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
