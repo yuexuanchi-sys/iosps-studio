@@ -80,6 +80,7 @@ jobs:
         run: |
           selection=()
           if [[ "$WORKSPACE_PREFLIGHT" == true ]]; then
+            selection+=("-only-testing:AppMacTests/CompositorPaintRetouchTypeTests")
             selection+=("-only-testing:AppMacUITests/CompositorPaintRetouchTypeUITests")
           fi
           xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Debug \
@@ -104,6 +105,35 @@ jobs:
           name: iosps-macos-test-failures
           path: ${{ runner.temp }}/iosps-test-failures/
           if-no-files-found: ignore
+          retention-days: 7
+      - name: Export Compositor paint, retouch and type evidence
+        run: |
+          result="$RUNNER_TEMP/iosps-tests.xcresult"
+          output="$RUNNER_TEMP/iosps-artifacts/compositor-paint-retouch-type"
+          export_case() {
+            mkdir -p "$output/$1"
+            xcrun xcresulttool export attachments --path "$result" --output-path "$output/$1" --test-id "$2()"
+            local directory="$output/$1"
+            shift 2
+            for name in "$@"; do grep -F "$name" "$directory/manifest.json"; done
+          }
+          export_case host-ac1 CompositorPaintRetouchTypeTests/testBrushPressureMosaicAndTargetProtection \
+            paint-ac1-before-mosaic paint-ac1-mosaic
+          export_case host-ac2 CompositorPaintRetouchTypeTests/testCloneHealingAndContentFillPreserveSource \
+            retouch-ac2-original-source retouch-ac2-source-after retouch-ac2-before-fill retouch-ac2-filled
+          export_case host-ac3 CompositorPaintRetouchTypeTests/testEditableGradientShapeAndOfflineTypeRoundTrip \
+            paint-ac3-project paint-ac3-before-save paint-ac3-reopened paint-ac3-edited
+          export_case ui-retouch CompositorPaintRetouchTypeUITests/testNativeMosaicAndRetouchCommands \
+            compositor-retouch-light compositor-mosaic-light
+          export_case ui-type CompositorPaintRetouchTypeUITests/testNativeTypeShapeGradientSaveAndReopen \
+            compositor-type-light compositor-gradient-dark compositor-shape-dark
+      - name: Upload Compositor preflight evidence
+        if: ${{ inputs.workspace_preflight }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: iosps-macos-preflight
+          path: ${{ runner.temp }}/iosps-artifacts/compositor-paint-retouch-type/
+          if-no-files-found: error
           retention-days: 7
       - name: Export AppMac UI evidence
         if: ${{ !inputs.workspace_preflight }}
@@ -429,6 +459,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/compositor-commands/
             ${{ runner.temp }}/iosps-artifacts/compositor-layers/
             ${{ runner.temp }}/iosps-artifacts/compositor-selections/
+            ${{ runner.temp }}/iosps-artifacts/compositor-paint-retouch-type/
             ${{ runner.temp }}/iosps-artifacts/photo-export/
             ${{ runner.temp }}/iosps-artifacts/photo-memories/
             ${{ runner.temp }}/iosps-artifacts/photo-movie/

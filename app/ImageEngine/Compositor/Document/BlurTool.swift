@@ -16,8 +16,8 @@ extension EditorSession {
         let map = stroke.pixelToDocument
         let perPixel = max(1e-6, abs(map.a * map.d - map.b * map.c).squareRoot())
         let sidePixels = max(stroke.sourceRect.width, stroke.sourceRect.height)
-        let isMosaic = !stroke.isMask && brushSettings.mosaicBlockSize > 0
-        let sigma = min(Double(min(50, max(0.5, brushSettings.blurRadius))) / perPixel, sidePixels / 2)
+        let isMosaic = stroke.settings.mosaicBlockSize > 0
+        let sigma = min(Double(min(50, max(0.5, stroke.settings.blurRadius))) / perPixel, sidePixels / 2)
         // Room for the blur to spread past the pixels' edges, as it does on the canvas.
         let margin: CGFloat = isMosaic ? 0 : ceil(3 * sigma)
         let region = stroke.sourceRect.insetBy(dx: -margin, dy: -margin)
@@ -37,7 +37,7 @@ extension EditorSession {
         }
         BrushRaster.draw(image, in: placed, mask: stroke.isMask, context: context)
         guard let sharp = context.makeImage() else { return nil }
-        let mosaicScale = max(2.0, (Double(min(64, max(2, brushSettings.mosaicBlockSize))) / perPixel) * fit)
+        let mosaicScale = max(2.0, (Double(stroke.settings.mosaicBlockSize) / perPixel) * fit)
         let source = CIImage(cgImage: sharp)
         let soft: CIImage
         if isMosaic {

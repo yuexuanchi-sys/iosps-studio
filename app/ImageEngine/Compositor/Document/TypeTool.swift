@@ -403,14 +403,13 @@ extension EditorSession {
     nonisolated static func textAttributes(_ style: LayerTextStyle) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = style.alignment == .left ? .left : style.alignment == .center ? .center : .right
-        let font = NSFont(name: style.fontName, size: style.fontSize) ?? NSFont.systemFont(ofSize: style.fontSize)
+        let font = InstalledPhotoFonts.resolvedFont(named: style.fontName, size: style.fontSize)
         // Leading is the line's whole height, so the lines close up (and eventually overlap) as it comes down,
         // exactly as Photoshop's does. Auto is 120% of the size.
-        _ = font
         paragraph.minimumLineHeight = style.lineHeight
         paragraph.maximumLineHeight = style.lineHeight
         paragraph.lineBreakMode = .byWordWrapping
-        return [.font: NSFont(name: style.fontName, size: style.fontSize) ?? NSFont.systemFont(ofSize: style.fontSize),
+        return [.font: font,
                 .foregroundColor: NSColor(srgbRed: style.red, green: style.green, blue: style.blue, alpha: 1),
                 .paragraphStyle: paragraph, .kern: style.tracking]
     }
@@ -432,7 +431,7 @@ extension EditorSession {
     static func attributedText(_ style: LayerTextStyle) -> NSMutableAttributedString {
         let string = NSMutableAttributedString(string: style.content, attributes: textAttributes(style))
         for run in style.fontRuns ?? [] where Self.containsTextRun(run.location, run.length, in: string.length) {
-            let font = NSFont(name: run.fontName, size: style.fontSize) ?? NSFont.systemFont(ofSize: style.fontSize)
+            let font = InstalledPhotoFonts.resolvedFont(named: run.fontName, size: style.fontSize)
             string.addAttribute(.font, value: font, range: NSRange(location: run.location, length: run.length))
         }
         for run in style.colorRuns ?? [] where Self.containsTextRun(run.location, run.length, in: string.length) {

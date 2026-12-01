@@ -109,8 +109,9 @@ enum FontMenuFaces {
     /// families out of that list (Rockwell, Athelas, Seravek and others it bundles), though their faces still draw when
     /// named; text set in one of them, often from an imported Photoshop file, would otherwise offer none of its siblings.
     static func names(available: [String] = NSFontManager.shared.availableFonts, inUse: [String]) -> [String] {
-        var names = Set(available)
-        for name in inUse where !name.isEmpty {
+        var names = Set(available).intersection(InstalledPhotoFonts.names)
+        names.formUnion(InstalledPhotoFonts.chineseFallbackNames.filter { InstalledPhotoFonts.names.contains($0) })
+        for name in inUse where InstalledPhotoFonts.names.contains(name) {
             names.insert(name)
             names.formUnion(family(of: name))
         }
@@ -125,7 +126,8 @@ enum FontMenuFaces {
             let words = words.prefix(count)
             for name in [words.joined(separator: " "), words.map(\.capitalized).joined(separator: " ")] {
                 if let members = NSFontManager.shared.availableMembers(ofFontFamily: name), !members.isEmpty {
-                    return members.compactMap { $0.first as? String }
+                    let installed = members.compactMap { $0.first as? String }.filter { InstalledPhotoFonts.names.contains($0) }
+                    if !installed.isEmpty { return installed }
                 }
             }
         }
@@ -139,9 +141,9 @@ enum FontMenuFaces {
 
     /// The faces of `name`'s family, by PostScript name, including families macOS doesn't list.
     static func family(of name: String) -> [String] {
-        guard let family = NSFont(name: name, size: NSFont.systemFontSize)?.familyName,
+        guard let family = InstalledPhotoFonts.font(named: name, size: NSFont.systemFontSize)?.familyName,
               let members = NSFontManager.shared.availableMembers(ofFontFamily: family) else { return [] }
-        return members.compactMap { $0.first as? String }
+        return members.compactMap { $0.first as? String }.filter { InstalledPhotoFonts.names.contains($0) }
     }
 }
 
@@ -275,7 +277,7 @@ private struct TypeFontPicker: NSViewRepresentable {
         @MainActor static func prepareStyledNames() {
             guard !preparing, styledNames.isEmpty else { return }
             preparing = true
-            let names = NSFontManager.shared.availableFonts
+            let names = FontMenuFaces.names(inUse: [])
             Task.detached(priority: .utility) {
                 let made = Made(names: Dictionary(uniqueKeysWithValues: names.map { ($0, makeStyledName($0)) }))
                 await MainActor.run { styledNames.merge(made.names) { current, _ in current } }
@@ -284,7 +286,7 @@ private struct TypeFontPicker: NSViewRepresentable {
         /// Finished strings, never changed after they're made, handed over to the main thread.
         private nonisolated struct Made: @unchecked Sendable { let names: [String: NSAttributedString] }
         nonisolated private static func makeStyledName(_ name: String) -> NSAttributedString {
-            guard let font = NSFont(name: name, size: NSFont.systemFontSize),
+            guard let font = InstalledPhotoFonts.font(named: name, size: NSFont.systemFontSize),
                   name.unicodeScalars.filter({ $0.properties.isAlphabetic }).allSatisfy({ font.coveredCharacterSet.contains($0) })
             else { return NSAttributedString() }
             return NSAttributedString(string: name, attributes: [.font: font])

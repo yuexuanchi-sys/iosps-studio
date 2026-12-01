@@ -59,6 +59,8 @@ nonisolated struct ProjectLayerRecord: Codable, Sendable {
     /// The stroke and drop shadow drawn around the layer.
     var effects: LayerEffects? = nil
     var text: LayerTextStyle? = nil
+    /// Editable IOSPS gradients also carry the rendered PNG for older readers.
+    var gradient: LayerGradientStyle? = nil
     /// The embedded animation and masks scoped to individual frames. Missing before version 27.
     var gif: ProjectGIFRecord? = nil
 }
@@ -436,6 +438,12 @@ actor ProjectStore {
                       let red = shape.strokeRed, let green = shape.strokeGreen, let blue = shape.strokeBlue,
                       red.isFinite, green.isFinite, blue.isFinite,
                       (0...1).contains(red), (0...1).contains(green), (0...1).contains(blue) else { throw ProjectError.invalid }
+            }
+            if let gradient = layer.gradient {
+                guard gradient.isValid, layer.imageFile?.hasSuffix(".png") == true, layer.isGroup != true,
+                      layer.adjustment == nil, layer.text == nil, layer.shape == nil, layer.gif == nil else {
+                    throw ProjectError.invalid
+                }
             }
             if let text = layer.text {
                 // Per-letter colors arrived in version 10, per-letter faces in version 11.

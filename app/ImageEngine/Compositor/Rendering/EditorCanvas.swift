@@ -3260,8 +3260,9 @@ extension CanvasView {
             } else if let edit = session.gradientEdit, edit.raster === stroke {
                 // The gradient drawn here as it's dragged; its tiles are filled once, when it's committed.
                 grid = oldPixels(stroke).map { inGrid($0, stroke: stroke) } ?? CIImage.empty()
-                if edit.hasLine, let fill = edit.fill, let fillImage = gradient(fill, stroke: stroke) {
-                    grid = fillImage.composited(over: grid)
+                if edit.hasLine, let fill = edit.fill,
+                   let fillImage = gradient(fill, stroke: stroke, inSourceGrid: edit.editsLayerGradient) {
+                    grid = edit.editsLayerGradient ? fillImage : fillImage.composited(over: grid)
                 }
                 grid = grid.cropped(to: gridRect)
             } else {
@@ -3277,7 +3278,7 @@ extension CanvasView {
             return GPUBlend.faded(image, opacity)
         }
         // A gradient fill in the stroke's grid: over the canvas and the selection, at the fill's opacity.
-        func gradient(_ fill: GradientEdit.Fill, stroke: BrushStroke) -> CIImage? {
+        func gradient(_ fill: GradientEdit.Fill, stroke: BrushStroke, inSourceGrid: Bool = false) -> CIImage? {
             func color(_ value: CGColor) -> CIColor {
                 // A mask's gray is its value, as it's drawn into the mask's gray pixels; colors are converted to sRGB.
                 let c = value.colorSpace?.model == .monochrome ? value.components ?? [0, 1]
@@ -3297,6 +3298,9 @@ extension CanvasView {
                     kCIInputCenterKey: CIVector(cgPoint: fill.start), "inputRadius0": 0,
                     "inputRadius1": hypot(fill.end.x - fill.start.x, fill.end.y - fill.start.y),
                     "inputColor0": color(fill.colors[0]), "inputColor1": color(fill.colors[1])])
+            }
+            if inSourceGrid {
+                return GPUBlend.faded(shading.cropped(to: stroke.sourceRect), Double(fill.opacity))
             }
             let toGrid = stroke.pixelToDocument.inverted()
             var coverage = CIImage(color: .white).cropped(to: stroke.canvas)

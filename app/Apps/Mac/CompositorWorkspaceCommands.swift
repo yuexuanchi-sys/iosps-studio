@@ -83,6 +83,8 @@ struct CompositorWorkspaceCommands: Commands {
             "编辑 › 填充前景色": "Fill with Foreground",
             "编辑 › 填充背景色": "Fill with Background",
             "编辑 › 清除选区像素": "Clear Selection Pixels",
+            "编辑 › 内容感知填充…": "Content-Aware Fill",
+            "编辑 › 马赛克画笔": "Mosaic Brush",
             "Layer › Add Layer Mask": "添加图层蒙版 显示全部",
             "Layer › Add Layer Mask (Hide All)": "添加黑色蒙版 隐藏全部",
             "Layer › Add Layer Mask from Selection": "从选区添加蒙版 显示选区",
@@ -102,7 +104,7 @@ struct CompositorWorkspaceCommands: Commands {
     private static let boundMenuShortcuts: Set<String> = [
         "Undo", "Redo", "New Canvas", "Open Project", "Save", "Save As", "Export PNG", "Export As", "Close Project",
         "Fit Canvas", "Search Commands", "Actual Pixels", "Zoom In", "Zoom Out", "Show Transform Controls", "Hide Compositor",
-        "Cut", "Copy", "Paste", "Fill with Foreground", "Fill with Background",
+        "Cut", "Copy", "Paste", "Fill with Foreground", "Fill with Background", "Content-Aware Fill",
         "Select All", "Deselect", "Inverse Selection", "Select Subject",
         "Invert Pixels / Mask", "Canvas Size", "Image Size",
         "New Blank Layer", "Duplicate / Layer via Copy", "Toggle Clipping Mask", "Group Layers", "Ungroup Layers",
@@ -227,6 +229,14 @@ struct CompositorWorkspaceCommands: Commands {
                 .disabled(workspace == nil || (!usesNativeTextCommands && session?.canEditPixels != true))
             Button("清除选区像素") { Task { await session?.clearSelectedPixels() } }
                 .disabled(session?.selection == nil || session?.canEditPixels != true)
+            Button("内容感知填充…") {
+                guard !usesNativeTextCommands else { return }
+                session?.beginFilter(.contentAwareFill)
+            }
+            .keyboardShortcut(workspace == nil ? nil : ShortcutSettings.shared.menu(.delete, modifiers: .shift).keyboardShortcut)
+            .disabled(usesNativeTextCommands || session?.canContentAwareFill != true)
+            Button("马赛克画笔") { session?.activateQuickMosaic() }
+                .disabled(usesNativeTextCommands || session?.canEditLayers != true)
             Divider()
             Button("键盘快捷键…") {
                 ShortcutSettings.shared.show(availableMenuShortcuts: Self.boundMenuShortcuts)

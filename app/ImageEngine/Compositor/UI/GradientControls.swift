@@ -36,7 +36,17 @@ struct GradientControls: View {
             EditTargetBadge(session: session)
             if session.gradientEdit != nil {
                 Button("Cancel") { session.cancelGradient() }
+                    .accessibilityIdentifier("gradientCancel")
                 Button("Apply") { Task { await session.commitGradient() } }
+                    .accessibilityIdentifier("gradientApply")
+            } else if session.canEditActiveGradient {
+                Button("编辑渐变") { session.editActiveGradient() }
+                    .accessibilityIdentifier("editSavedGradient")
+            } else if session.canEditLayers, !session.isMaskSelected, session.selection == nil,
+                      session.activeLayer?.asset != nil {
+                Button("新建渐变图层") { session.addBlankLayer() }
+                    .accessibilityIdentifier("newEditableGradientLayer")
+                    .help("在空白图层拖出渐变，保存后可重新调整端点。")
             }
         }
         .padding(.horizontal, 18).toolHeaderBar().releasesFocusOnCommit(session)

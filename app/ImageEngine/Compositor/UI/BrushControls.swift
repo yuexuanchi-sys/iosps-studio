@@ -4,7 +4,7 @@ struct BrushControls: View {
     @Bindable var session: EditorSession
     var body: some View {
         HStack(spacing: 12) {
-            Text(session.tool == .spotHealing ? "Spot Healing" : session.tool == .cloneStamp ? "Clone Stamp" : session.tool == .blur ? "Smear" : session.brushMode == .erase ? "Eraser" : "Brush").font(ToolHeaderStyle.titleFont)
+            Text(session.tool == .spotHealing ? "Spot Healing" : session.tool == .cloneStamp ? "Clone Stamp" : session.tool == .blur ? session.blurMode.rawValue : session.brushMode == .erase ? "Eraser" : "Brush").font(ToolHeaderStyle.titleFont)
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
                     if session.tool == .brush {
@@ -38,10 +38,13 @@ struct BrushControls: View {
                     }
                     if session.tool == .blur {
                         Picker("Mode", selection: $session.blurMode) {
-                            ForEach(BlurToolMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                            ForEach(BlurToolMode.allCases, id: \.self) { mode in
+                                Text(mode == .mosaic ? "马赛克" : mode.rawValue).tag(mode)
+                            }
                         }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize()
-                        .help("Liquify pushes pixels · Blur softens · Smudge drags color along")
+                        .labelsHidden().fixedSize()
+                        .accessibilityIdentifier("smearMode")
+                        .help("Liquify pushes pixels · Blur softens · Smudge drags color · Mosaic pixelates")
                     }
                     if session.tool == .spotHealing {
                         Picker("Type", selection: $session.spotHealingMode) {
@@ -71,6 +74,9 @@ struct BrushControls: View {
                         .onChange(of: session.brushSettings.diameter) { _, value in
                             session.brushSettings.diameter = value.isFinite ? min(2000, max(1, value)) : 40
                         }
+                    }
+                    if session.isMosaicBrush {
+                        mosaicBlockControl
                     }
                     // A pen's pressure, as Photoshop's buttons beside Size and Opacity: only once a tablet pen has
                     // been used since the app opened.
@@ -148,10 +154,31 @@ struct BrushControls: View {
                 }
             }
             .scrollIndicators(.never)
+            if session.isMosaicBrush, let notice = session.mosaicTargetNotice {
+                Image(systemName: "arrow.turn.down.right")
+                    .help(notice).accessibilityLabel(notice)
+                    .accessibilityIdentifier("mosaicTargetNotice")
+            }
             EditTargetBadge(session: session)
         }
         .padding(.horizontal, 18).toolHeaderBar().releasesFocusOnCommit(session)
         .disabled(session.showsBusy)
+    }
+
+    private var mosaicBlockControl: some View {
+        let blockSize = Binding<Double>(
+            get: { session.brushSettings.mosaicBlockSize > 0 ? Double(session.brushSettings.mosaicBlockSize) : 16 },
+            set: { session.brushSettings.mosaicBlockSize = $0.isFinite ? CGFloat(min(48, max(6, $0))) : 16 }
+        )
+        return HStack(spacing: 6) {
+            Text("方块大小").scrubbable(sensitivity: 1, value: blockSize, range: 6...48)
+            TextField("方块大小", value: blockSize, format: .number.precision(.fractionLength(0)))
+                .frame(width: 48).textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("mosaicBlockSize")
+                .arrowSteps(value: { blockSize.wrappedValue }, change: { blockSize.wrappedValue = $0 })
+                .unitSuffix("px")
+        }
+        .fixedSize()
     }
 }
 

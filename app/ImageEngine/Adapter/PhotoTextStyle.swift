@@ -1,6 +1,5 @@
 import AppKit
 import CoreGraphics
-import CoreText
 import Foundation
 
 /// Curated offline macOS Chinese fonts built into macOS 26+ (zero external font license risk).
@@ -12,12 +11,6 @@ nonisolated enum PhotoTextFont: String, CaseIterable, Identifiable, Codable, Equ
     case songti = "songti"
     case kaiti = "kaiti"
     case heiti = "heiti"
-
-    /// Snapshot of PostScript font names physically installed on this Mac (never triggers on-demand downloads).
-    private static let installedPostScriptNames: Set<String> = {
-        let names = (CTFontManagerCopyAvailablePostScriptNames() as? [String]) ?? []
-        return Set(names)
-    }()
 
     var id: String { rawValue }
 
@@ -37,7 +30,7 @@ nonisolated enum PhotoTextFont: String, CaseIterable, Identifiable, Codable, Equ
     var postScriptCandidates: [String] {
         switch self {
         case .pingFangRegular:
-            ["PingFangSC-Regular", "PingFangTC-Regular", "HiraginoSansGB-W3"]
+            InstalledPhotoFonts.chineseFallbackNames
         case .pingFangSemibold:
             ["PingFangSC-Semibold", "PingFangSC-Medium", "HiraginoSansGB-W6"]
         case .songti:
@@ -51,7 +44,7 @@ nonisolated enum PhotoTextFont: String, CaseIterable, Identifiable, Codable, Equ
 
     /// Resolves instantaneously to a locally installed PostScript font name without triggering network font downloads.
     var resolvedPostScriptName: String {
-        for name in postScriptCandidates where Self.installedPostScriptNames.contains(name) {
+        for name in postScriptCandidates where InstalledPhotoFonts.names.contains(name) {
             return name
         }
         return NSFont.systemFont(ofSize: 24).fontName

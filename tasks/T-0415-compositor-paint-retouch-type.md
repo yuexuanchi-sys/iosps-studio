@@ -57,6 +57,8 @@ updated: 2026-12-01
 
 - 2026-12-01：核对全量 run 46714901164 和预检 run 46711684284 均已结束并成功，headSha 为 T-0414 候选 `5d7c3ce6c2de8849c35fb8fb16ce109933a60135`。从其仅含状态文档改动的收口提交新建隔离工作树，领取本卡。
 - 2026-12-01：[首轮预检 46729394659](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46729394659) 在候选 87cdb9152a3d761d39e7fc1ad539f66581f1e59a 编译通过。真实失败在 `CompositorWorkspaceUITests.swift:424`，新用例将 PNG 交给 `ProjectWorkspace.open` 的 .comp 专用系统面板。改用既有 `compositor-workspace-import` 导入后复跑，原断言保持。UTF-8 日志留在 `artifacts/compositor-paint-retouch-type/46729394659/`。
+- 2026-12-01：[定向复现 46731015414](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46731015414) 从真实修图入口导入照片并打开「编辑」菜单。候选 `8c7b773` 在新用例第 32 行准确复现缺少内容感知填充菜单，完整 UTF-8 日志与附件目录已保存。
+- 2026-12-01：接入内容感知填充及快捷马赛克，在现有模糊笔刷加入马赛克模式。空白层的无选区渐变将端点和调节参数纳入图层记录，重开后用原渐变控制点编辑。像素层和显式蒙版仍沿用上游渐变。类型与字体清单统一使用本机字体索引。AC1–AC3 测试与产物提取已接入 CI，运行及截图验收待完成。
 
 ## 验证与交接
 

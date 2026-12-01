@@ -11,6 +11,18 @@ nonisolated enum BlurToolMode: String, CaseIterable, Sendable {
     case liquify = "Liquify"
     case blur = "Blur"
     case smudge = "Smudge"
+    case mosaic = "Mosaic"
+
+    var samplesPixels: Bool { self == .blur || self == .mosaic }
+
+    var dragInstruction: String {
+        switch self {
+        case .blur: "Drag to soften"
+        case .smudge: "Drag to smudge"
+        case .liquify: "Drag to push pixels"
+        case .mosaic: "拖动涂抹马赛克"
+        }
+    }
 }
 
 /// A Smudge or Liquify stroke in progress. It works on the active layer as the canvas shows it, at document size,

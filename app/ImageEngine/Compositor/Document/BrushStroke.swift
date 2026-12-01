@@ -808,20 +808,10 @@ final class BrushStroke {
     /// Replaces this edit with a gradient over the whole canvas (or the selection),
     /// composited onto the original pixels. Redrawing restarts from each tile's original
     /// content, so moving the line never accumulates earlier previews.
-    func fillGradient(_ shape: GradientShape, from start: CGPoint, to end: CGPoint, colors: [CGColor], opacity: CGFloat) throws {
-        let space = isMask ? CGColorSpaceCreateDeviceGray() : CGColorSpace(name: CGColorSpace.sRGB)!
-        guard let gradient = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: [0, 1]) else { throw ExportError.render }
-        try paintCanvas { context in
-            context.setAlpha(min(1, max(0, opacity)))
-            switch shape {
-            case .linear:
-                context.drawLinearGradient(gradient, start: start, end: end,
-                                           options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-            case .radial:
-                context.drawRadialGradient(gradient, startCenter: start, startRadius: 0, endCenter: start,
-                                           endRadius: hypot(end.x - start.x, end.y - start.y),
-                                           options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-            }
+    func fillGradient(_ fill: GradientEdit.Fill, replacingSource: Bool) throws {
+        let mask = isMask
+        try paintCanvas(inSourceGrid: replacingSource) { context in
+            try fill.draw(in: context, mask: mask)
         }
     }
 
@@ -845,13 +835,15 @@ final class BrushStroke {
     /// Runs `draw` in document coordinates over every tile the canvas and selection
     /// cover (only the layer's existing pixels with `withinSource`), clipped to both,
     /// starting from each tile's original content.
-    private func paintCanvas(withinSource: Bool = false, _ draw: @escaping (CGContext) throws -> Void) throws {
-        canvasPaint = (draw, withinSource)
+    private func paintCanvas(withinSource: Bool = false, inSourceGrid: Bool = false,
+                             _ draw: @escaping (CGContext) throws -> Void) throws {
+        canvasPaint = inSourceGrid ? nil : (draw, withinSource)
         var area = canvas
         if let selectionClip { area = area.intersection(selectionClip.rect) }
         guard !area.isNull, !area.isEmpty else { return }
         let inverse = pixelToDocument.inverted()
-        var affected = area.applying(inverse).integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        var affected = inSourceGrid ? sourceRect
+            : area.applying(inverse).integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
         if withinSource { affected = affected.intersection(sourceRect) }
         guard !affected.isNull, !affected.isEmpty else { return }
         let columns = (width + Self.tileSize - 1) / Self.tileSize
@@ -863,14 +855,20 @@ final class BrushStroke {
                 let context = tile.context
                 let local = CGRect(origin: .zero, size: tile.rect.size)
                 context.clear(local)
-                if source != nil, let base = tile.base { BrushRaster.draw(base, in: local, mask: isMask, context: context) }
+                if !inSourceGrid, source != nil, let base = tile.base {
+                    BrushRaster.draw(base, in: local, mask: isMask, context: context)
+                }
                 context.saveGState()
+                defer { context.restoreGState() }
                 context.translateBy(x: -tile.rect.minX, y: -tile.rect.minY)
-                context.concatenate(inverse)
-                context.clip(to: canvas)
-                selectionClip?.apply(to: context)
+                if inSourceGrid {
+                    context.clip(to: sourceRect)
+                } else {
+                    context.concatenate(inverse)
+                    context.clip(to: canvas)
+                    selectionClip?.apply(to: context)
+                }
                 try draw(context)
-                context.restoreGState()
                 guard let image = context.makeImage() else { throw ExportError.render }
                 tiles[key]?.image = image
             }

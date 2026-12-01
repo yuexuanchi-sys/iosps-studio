@@ -1,11 +1,43 @@
 import AppKit
 
 extension EditorSession {
+    var isMosaicBrush: Bool { tool == .blur && blurMode == .mosaic }
+
+    private func canPixelate(_ layer: ImageLayer) -> Bool {
+        layer.asset != nil && layer.liveText == nil && layer.liveShape == nil && layer.liveGradient == nil
+    }
+
+    func activateQuickMosaic() {
+        guard canEditLayers, let document, let layer = activeLayer else { return }
+        guard !isMaskSelected else {
+            brushError = String(localized: "请先选择要打码的像素图层。")
+            return
+        }
+        mosaicTargetNotice = nil
+        if layer.liveText != nil || PhotoSticker.isStickerLayerName(layer.name) {
+            let visible = document.effectiveVisibleIDs
+            let pixels = document.layers.filter { visible.contains($0.id) && canPixelate($0) }
+            guard let index = PhotoBackground.baseIndex(in: pixels) else {
+                brushError = String(localized: "当前工程没有可打码的可见照片图层。")
+                return
+            }
+            let target = pixels[index]
+            selectLayer(target.id)
+            selectTool(.blur)
+            mosaicTargetNotice = String(localized: "已定位像素图层「\(target.name)」。")
+        } else {
+            selectTool(.blur)
+        }
+        blurMode = .mosaic
+        canvasFocusRequest += 1
+    }
+
     /// An explicitly empty selection leaves nothing paintable, so painting never starts.
     var canPaint: Bool {
         let targetMask = activeLayer.flatMap { selectedMask(for: $0) }
         // A folder has no pixels of its own, so only its mask can be painted.
-        return canEditLayers && selectedLayerIDs.count == 1 && (activeLayer?.isGroup == false || isMaskSelected) && selection?.isEmpty != true
+        let canMosaic = !isMosaicBrush || (!isMaskSelected && activeLayer.map { canPixelate($0) } == true)
+        return canMosaic && canEditLayers && selectedLayerIDs.count == 1 && (activeLayer?.isGroup == false || isMaskSelected) && selection?.isEmpty != true
             && activeLayerID.map { document?.effectiveVisibleIDs.contains($0) == true } == true
             && (!isMaskSelected || targetMask?.isEnabled == true)
             && (isMaskSelected || activeLayer?.adjustment == nil)
@@ -26,6 +58,9 @@ extension EditorSession {
         }
         if !isMaskSelected, layer.adjustment != nil {
             return "“\(layer.name)” is an adjustment layer, with no pixels to paint. Paint on its mask instead."
+        }
+        if isMosaicBrush, isMaskSelected || !canPixelate(layer) {
+            return String(localized: "马赛克需要像素图层。请选择图层的图像缩略图。")
         }
         if selection?.isEmpty == true {
             return "Nothing is selected, so there’s nowhere to paint. Choose Select › Deselect (⌘D) to paint anywhere."
@@ -63,7 +98,7 @@ extension EditorSession {
     /// `pressure` is a pen's, 0–1; nil for a mouse or trackpad, which presses fully.
     func beginBrush(at point: CGPoint, pressure: CGFloat? = nil) {
         // Spot Healing and Clone Stamp rework image pixels; they have nothing to do on a mask.
-        if tool == .blur, blurMode != .blur { beginWarp(at: point); return }
+        if tool == .blur, !blurMode.samplesPixels { beginWarp(at: point); return }
         guard tool == .brush || tool == .blur || (tool.isBrushTool && !isMaskSelected) else { return }
         guard canPaint, let layer = activeLayer, let document else { brushError = paintRefusal; return }
         var sourceOffset: CGSize?
@@ -77,6 +112,10 @@ extension EditorSession {
         finishOpacityEdit()
         do {
             var settings = brushSettings
+            settings.mosaicBlockSize = isMosaicBrush
+                ? (settings.mosaicBlockSize.isFinite && settings.mosaicBlockSize > 0
+                    ? min(48, max(6, settings.mosaicBlockSize)) : 16)
+                : 0
             settings.healing = tool == .spotHealing
             settings.erasing = tool == .brush && brushMode == .erase && !isMaskSelected
             settings.healingMode = spotHealingMode

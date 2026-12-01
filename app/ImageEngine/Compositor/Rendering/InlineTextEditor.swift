@@ -195,7 +195,7 @@ final class InlineTextEditor: NSView, NSTextViewDelegate {
             if !textView.hasMarkedText() {
                 textView.textStorage?.setAttributes(attributes, range: NSRange(location: 0, length: textView.string.utf16.count))
                 for run in style.fontRuns ?? [] where EditorSession.containsTextRun(run.location, run.length, in: textView.string.utf16.count) {
-                    let font = NSFont(name: run.fontName, size: style.fontSize) ?? NSFont.systemFont(ofSize: style.fontSize)
+                    let font = InstalledPhotoFonts.resolvedFont(named: run.fontName, size: style.fontSize)
                     textView.textStorage?.addAttribute(.font, value: font, range: NSRange(location: run.location, length: run.length))
                 }
                 textView.setSelectedRange(NSRange(location: min(selection.location, textView.string.utf16.count),
@@ -203,7 +203,7 @@ final class InlineTextEditor: NSView, NSTextViewDelegate {
             }
             let caret = selection.length > 0 ? selection.location : max(0, selection.location - 1)
             let face = style.fontName(at: caret)
-            attributes[.font] = NSFont(name: face, size: style.fontSize) ?? NSFont.systemFont(ofSize: style.fontSize)
+            attributes[.font] = InstalledPhotoFonts.resolvedFont(named: face, size: style.fontSize)
             textView.typingAttributes = attributes
             shownStyle = style
             updateInsertionPointColor(style)

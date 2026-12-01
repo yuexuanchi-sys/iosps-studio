@@ -1009,7 +1009,7 @@ final class PhotoEditingSession {
             editor.brushMode = config.erasesPixels ? .erase : .paint
         case .mosaic:
             editor.selectTool(.blur)
-            editor.blurMode = .blur
+            editor.blurMode = .mosaic
         }
         editor.brushSettings = config.makeBrushSettings()
     }
