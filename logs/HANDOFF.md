@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-01 · T-0412 菜单、快捷键与工作区开工
+
+- **当前唯一切片**　[T-0412](../tasks/T-0412-compositor-commands-workspace.md) 从已验收累计提交 `5eb2a9cdefc0dd5fb1797ffcbdd1b4ef085f182b` 建立 `artifacts/worktrees/t-0412-compositor-commands-workspace`。当前目录内卡片按原编号从详案迁入。
+- **第一步**　沿产品正常修图入口核对活动窗口菜单、上游命令搜索和重绑注册、项目标签和焦点，以及 `.comp` 写入后的文件观察语义。每项对应原生 UI 或宿主的真实操作与证据，验收矩阵在卡内。
+
+---
+
 ## 2026-12-01 · T-0411 独立验收完成
 
 - **已核实**　[T-0411](../tasks/T-0411-compositor-project-compatibility.md) 已完成。产品 `6226254ef1e4fa9d4a5ef3263a566798f5bbeda2` 的 [全量 run 46607793667](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667) 通过 148 项。两张原生截图、签名 ZIP 与实启 Mach-O 独立验收齐全。测试专用 `3b285167981d75dcadedd869b3edc4e925f46b32` 的 [run 46616728619](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46616728619) 补证坏版本／坏资源的原生错误恢复、取消另存和仅导出，8 个宿主及 1 个原生 UI 通过，产品及构建输入与签名候选保持一致。

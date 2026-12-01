@@ -97,6 +97,51 @@ final class CompositorWorkspaceUITests: XCTestCase {
     }
 
     @MainActor
+    func testCommandSearchEditsTheActiveProjectAndReturnsKeyboardFocus() throws {
+        continueAfterFailure = false
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let firstImage = directory.appendingPathComponent("First.png")
+        let secondImage = directory.appendingPathComponent("Second.png")
+        let blue = CGColor(srgbRed: 0.15, green: 0.54, blue: 0.7, alpha: 1)
+        try writePhoto(firstImage, size: CGSize(width: 360, height: 240), color: blue)
+        try writePhoto(secondImage, size: CGSize(width: 180, height: 320), color: blue)
+        let app = XCUIApplication()
+        app.launchArguments = ["--compositor-workspace"]
+        app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
+        app.launch()
+        defer { if app.state != .notRunning { app.terminate() } }
+
+        let (window, _) = enterWorkspace(app)
+        let importer = window.buttons["compositor-workspace-import"]
+        XCTAssertTrue(importer.waitForExistence(timeout: 10))
+        importPhoto(firstImage, app: app, importer: importer)
+        importPhoto(secondImage, app: app, importer: importer)
+        verifyCanvas(window, size: "180 × 320 px", layer: "Second")
+
+        app.typeKey("f", modifierFlags: .command)
+        let search = app.textFields["compositor-command-query"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "Command Search must open from the active photo workspace.")
+        app.typeText("rotate clockwise")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(search.waitForNonExistence(timeout: 10))
+        verifyCanvas(window, size: "320 × 180 px", layer: "Second")
+
+        let first = window.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label == %@", "First")).firstMatch
+        first.click()
+        verifyCanvas(window, size: "360 × 240 px", layer: "First")
+        app.typeKey("z", modifierFlags: .command)
+        verifyCanvas(window, size: "360 × 240 px", layer: "First")
+        let second = window.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label == %@", "Second")).firstMatch
+        second.click()
+        app.typeKey("z", modifierFlags: .command)
+        verifyCanvas(window, size: "180 × 320 px", layer: "Second")
+    }
+
+    @MainActor
     private func enterWorkspace(_ app: XCUIApplication) -> (XCUIElement, XCUIElement) {
         let window = app.windows["IOSPS"]
         if !window.waitForExistence(timeout: 5) {

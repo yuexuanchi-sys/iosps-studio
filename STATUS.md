@@ -4,18 +4,18 @@
 
 - **最后更新**：2026-12-01
 - **当前阶段**：M0–M3 既有核心已验收，私人素材和语音留到最后。M4 的 T-0401–T-0408 通过原切片验收。已按 D-12 澄清重排 M4，下一阶段恢复完整 Compositor 编辑工作区，再迁入已有修图和礼物增强。M5 回忆短片及 M6 多段剪辑核心已验收。
-- **当前任务**：无在制，下一张待领取。
+- **当前任务**：[T-0412 菜单、命令、快捷键、标签与工作区](tasks/T-0412-compositor-commands-workspace.md) in-progress。沿已验收的 T-0411 累计提交 `5eb2a9cdefc0dd5fb1797ffcbdd1b4ef085f182b` 开工。
 - **最近验收**：[T-0411 旧工程、草稿与回忆兼容](tasks/T-0411-compositor-project-compatibility.md) 已验收，[完整 run 46607793667](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667) 148 项及签名实启、浅深色截图，另有定向补证 [run 46616728619](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46616728619)。下一张 T-0412。 T-0410 迁移候选 `a604f309f43b80003b85e8b3b1bada7eec3031df` 的 [run 46457269255](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255) 已独立验收，139 项通过，证据位于 `artifacts/compositor-workspace/46457269255/`。T-0409 已完成[能力矩阵](docs/product/compositor-capability-matrix.md)与[两组工程基准](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46384347540)。恢复从 T-0704 已独立验收的 `61f36281e449691984189e52cfb186a225e8a771` 开始，[run 46301911382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46301911382)。
 - **执行方式**：按 [executor-prompt.md](docs/workflow/executor-prompt.md) 连续推进，WIP = 1
 
 ## 新对话接续入口
 
-以 `D:/IOSPS` 根工作区的本文件、[最新交接](logs/HANDOFF.md)、[恢复计划](docs/workflow/compositor-restoration-plan.md)和[看板](tasks/BOARD.md)为准。由旧任务分支另开工作树时，先读根工作区这四份文件。计划和卡片目前保存在本地工作区，远端 `main` 及旧分支可能仍显示历史队列。T-0704、T-0409、T-0410、T-0411 已收口，下一张 T-0412。T-0430 完成后再进入 T-0705、剪辑增强和整体现有队列。
+以 `D:/IOSPS` 根工作区的本文件、[最新交接](logs/HANDOFF.md)、[恢复计划](docs/workflow/compositor-restoration-plan.md)和[看板](tasks/BOARD.md)为准。由旧任务分支另开工作树时，先读根工作区这四份文件。计划和卡片目前保存在本地工作区，远端 `main` 及旧分支可能仍显示历史队列。T-0704、T-0409、T-0410、T-0411 已收口，当前接续 T-0412。T-0430 完成后再进入 T-0705、剪辑增强和整体现有队列。
 
 ## 下一步
 
 1. **T-0704 基线交接已完成**。已通过 73 个 SwiftPM 用例、43 个宿主用例、20 个原生 UI 用例，并回读签名包和两张截图。完整工作区迁移由 T-0424 继续验收。
-2. **T-0412 → T-0430**。沿已验收的工作区，依次接通旧工程和专业工具、迁入快捷中文界面及既有礼物功能、补齐 Photoshop 核心离线工作流并验收。22 张卡已写好，前三张已入正式任务目录，后续 19 张可从看板打开详案，依赖满足时迁为正式卡。
+2. **T-0412 → T-0430**。沿已验收的工作区，依次接通旧工程和专业工具、迁入快捷中文界面及既有礼物功能、补齐 Photoshop 核心离线工作流并验收。22 张卡已写好，前四张已入正式任务目录，后续 18 张可从看板打开详案，依赖满足时迁为正式卡。
 3. **T-0705 → T-0603–T-0606**。全屏生日模式后推进剪辑变速、转场、混音配音和字幕。
 4. **T-0707–T-0709**。整体功能验收后统一全 App 视觉、完善模块动效和礼物特化，并完成正式命名与图标终审（承接 D-09／T-0103）。
 5. **T-0104 → T-0304**。全功能开发收尾后私下准备个人生日祝福、彩蛋及可选语音素材。
