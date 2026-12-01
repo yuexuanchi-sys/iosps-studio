@@ -56,6 +56,7 @@ updated: 2026-12-01
 ## 进度日志
 
 - 2026-12-01：核对全量 run 46714901164 和预检 run 46711684284 均已结束并成功，headSha 为 T-0414 候选 `5d7c3ce6c2de8849c35fb8fb16ce109933a60135`。从其仅含状态文档改动的收口提交新建隔离工作树，领取本卡。
+- 2026-12-01：[首轮预检 46729394659](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46729394659) 在候选 87cdb9152a3d761d39e7fc1ad539f66581f1e59a 编译通过。真实失败在 `CompositorWorkspaceUITests.swift:424`，新用例将 PNG 交给 `ProjectWorkspace.open` 的 .comp 专用系统面板。改用既有 `compositor-workspace-import` 导入后复跑，原断言保持。UTF-8 日志留在 `artifacts/compositor-paint-retouch-type/46729394659/`。
 
 ## 验证与交接
 

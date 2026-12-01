@@ -20,7 +20,9 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         defer { if app.state != .notRunning { app.terminate() } }
 
         let (window, _) = enterWorkspace(app)
-        openProject(source, in: app, window: window)
+        let importer = window.buttons["compositor-workspace-import"]
+        XCTAssertTrue(importer.waitForExistence(timeout: 10), window.debugDescription)
+        importPhoto(source, app: app, importer: importer)
         verifyCanvas(window, size: "320 × 200 px", layer: "Paint Source")
 
         let editMenu = app.menuBars.menuBarItems["编辑"]
