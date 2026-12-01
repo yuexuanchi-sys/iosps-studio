@@ -14,6 +14,19 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
         let product = directory.appendingPathComponent("Legacy IOSPS.comp", isDirectory: true)
         try FileManager.default.copyItem(at: fixtures.appendingPathComponent("prototype/baseline.comp"), to: original)
         try FileManager.default.copyItem(at: fixtures.appendingPathComponent("iosps/baseline.comp"), to: product)
+        let unsupported = directory.appendingPathComponent("Unsupported.comp", isDirectory: true)
+        try FileManager.default.copyItem(at: original, to: unsupported)
+        let unsupportedManifest = unsupported.appendingPathComponent("manifest.json")
+        var manifest = try manifestFields(unsupported)
+        manifest["version"] = 999
+        try JSONSerialization.data(withJSONObject: manifest).write(to: unsupportedManifest, options: .atomic)
+
+        let damaged = directory.appendingPathComponent("Unreadable Layer.comp", isDirectory: true)
+        try FileManager.default.copyItem(at: original, to: damaged)
+        let layers = try XCTUnwrap(try manifestFields(damaged)["layers"] as? [[String: Any]])
+        let imageName = try XCTUnwrap(layers.compactMap { $0["imageFile"] as? String }.first)
+        try Data("invalid PNG".utf8).write(to: damaged.appendingPathComponent("images/" + imageName), options: .atomic)
+
         let originalID = try projectID(original)
         let app = XCUIApplication()
         app.launchArguments = ["--compositor-workspace"]
@@ -35,26 +48,36 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
         prototype.click()
         XCTAssertTrue(window.tables["layersList"].buttons["Select image: synthetic"].waitForExistence(timeout: 15))
 
+        for (project, problem) in [(unsupported, "format version 999"), (damaged, "missing or damaged")] {
+            open(project, in: app, window: window, expectingProblem: problem)
+            XCTAssertTrue(prototype.isSelected)
+            XCTAssertEqual(window.buttons.matching(identifier: "compositor-project-tab").count, 2)
+            XCTAssertTrue(window.tables["layersList"].buttons["Select image: synthetic"].exists)
+            verifySize("320 × 224 px", in: window)
+        }
+
+        rotate(in: app)
         app.typeKey("s", modifierFlags: [.command, .shift])
         let save = app.sheets.firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 10), "Save As must open a save panel for the active Compositor project.")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(save.waitForNonExistence(timeout: 10))
         XCTAssertEqual(try projectID(original), originalID)
-        rotate(in: app)
+        let exported = directory.appendingPathComponent("export-only.png")
+        exportPNG(to: exported, in: app, window: window)
+        let memories = window.toolbars.buttons["memories-entry"]
+        memories.click()
+        XCTAssertTrue(window.staticTexts["还没有已保存的修图作品"].waitForExistence(timeout: 15), window.debugDescription)
+        window.toolbars.buttons["photo-editor-entry"].click()
+        XCTAssertTrue(prototype.isSelected)
+        verifySize("224 × 320 px", in: window)
 
         app.typeKey("s", modifierFlags: [.command, .shift])
         XCTAssertTrue(save.waitForExistence(timeout: 15))
-        goTo(directory, in: app)
-        let filename = save.textFields.firstMatch
-        XCTAssertTrue(filename.waitForExistence(timeout: 10))
-        filename.click()
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText("Legacy Copy.comp")
-        confirm(save, title: "保存")
+        let fork = directory.appendingPathComponent("Legacy Copy.comp")
+        saveFile(fork, through: save, in: app)
         let saved = window.buttons.matching(identifier: "compositor-project-tab").matching(NSPredicate(format: "label == %@", "Legacy Copy")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 20), window.debugDescription)
-        let fork = directory.appendingPathComponent("Legacy Copy.comp")
         let forkID = try projectID(fork)
         XCTAssertNotEqual(forkID, originalID)
         XCTAssertEqual(try projectID(original), originalID)
@@ -65,7 +88,6 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
         close.click()
         XCTAssertTrue(saved.waitForNonExistence(timeout: 15))
 
-        let memories = window.toolbars.buttons["memories-entry"]
         memories.click()
         let entry = window.buttons["memory-row-edit-0"]
         XCTAssertTrue(entry.waitForExistence(timeout: 20), window.debugDescription)
@@ -118,7 +140,7 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
     }
 
     @MainActor
-    private func open(_ url: URL, in app: XCUIApplication, window: XCUIElement) {
+    private func open(_ url: URL, in app: XCUIApplication, window: XCUIElement, expectingProblem: String? = nil) {
         let button = window.buttons["打开工程…"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         button.click()
@@ -126,7 +148,46 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
         XCTAssertTrue(panel.waitForExistence(timeout: 15))
         goTo(url, in: app)
         confirm(panel, title: "打开")
+        if let expectingProblem {
+            let warning = app.sheets.containing(.staticText, identifier: "无法打开工程").firstMatch
+            XCTAssertTrue(warning.waitForExistence(timeout: 15), app.debugDescription)
+            let detail = warning.staticTexts.matching(NSPredicate(
+                format: "label CONTAINS %@ OR value CONTAINS %@", expectingProblem, expectingProblem
+            )).firstMatch
+            XCTAssertTrue(detail.exists, warning.debugDescription)
+            confirm(warning, title: "好")
+        }
         XCTAssertTrue(panel.waitForNonExistence(timeout: 15))
+    }
+
+    @MainActor
+    private func exportPNG(to url: URL, in app: XCUIApplication, window: XCUIElement) {
+        let export = [window.popUpButtons["导出"], window.menuButtons["导出"], window.buttons["导出"]]
+            .first { $0.exists && $0.isHittable }
+        XCTAssertNotNil(export, window.debugDescription)
+        export?.click()
+        let command = app.menuItems["导出 PNG…"]
+        XCTAssertTrue(command.waitForExistence(timeout: 10), app.debugDescription)
+        command.click()
+        let panel = app.sheets.firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 15))
+        saveFile(url, through: panel, in: app)
+        let pngHeader = Data([137, 80, 78, 71, 13, 10, 26, 10])
+        let written = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (try? Data(contentsOf: url).prefix(8)) == pngHeader
+        }, object: nil)
+        wait(for: [written], timeout: 15)
+    }
+
+    @MainActor
+    private func saveFile(_ url: URL, through panel: XCUIElement, in app: XCUIApplication) {
+        goTo(url.deletingLastPathComponent(), in: app)
+        let filename = panel.textFields.firstMatch
+        XCTAssertTrue(filename.waitForExistence(timeout: 10))
+        filename.click()
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText(url.lastPathComponent)
+        confirm(panel, title: "保存")
     }
 
     @MainActor
@@ -146,8 +207,11 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
     }
 
     private func projectID(_ project: URL) throws -> String {
+        try XCTUnwrap(try manifestFields(project)["documentID"] as? String)
+    }
+
+    private func manifestFields(_ project: URL) throws -> [String: Any] {
         let manifest = try Data(contentsOf: project.appendingPathComponent("manifest.json"))
-        let fields = try XCTUnwrap(try JSONSerialization.jsonObject(with: manifest) as? [String: Any])
-        return try XCTUnwrap(fields["documentID"] as? String)
+        return try XCTUnwrap(try JSONSerialization.jsonObject(with: manifest) as? [String: Any])
     }
 }
