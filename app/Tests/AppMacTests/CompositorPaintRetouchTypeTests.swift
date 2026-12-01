@@ -197,7 +197,8 @@ final class CompositorPaintRetouchTypeTests: XCTestCase {
         session.setCloneSource(CGPoint(x: 20, y: 30))
         draw(session, from: CGPoint(x: 27, y: 69), to: CGPoint(x: 30, y: 69))
         draw(session, from: CGPoint(x: 54, y: 69), to: CGPoint(x: 57, y: 69))
-        XCTAssertEqual(try layerPixels(session).at(54, 69), base.at(47, 30))
+        let alignedAcrossLayers = try exportPixels(await saveComposite(session, name: "retouch-aligned-all", in: folder, attach: false))
+        XCTAssertEqual(alignedAcrossLayers.at(54, 69), base.at(47, 30))
         session.deleteLayer(blank)
 
         session.selectTool(.spotHealing)
