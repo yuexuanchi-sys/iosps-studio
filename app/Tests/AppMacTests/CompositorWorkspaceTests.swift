@@ -105,6 +105,85 @@ final class CompositorWorkspaceTests: XCTestCase {
     }
 
     @MainActor
+    func testCopyGroupAcrossTabsKeepsHierarchyPixelsAndSeparateUndo() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let a = directory.appendingPathComponent("A.png")
+        let b = directory.appendingPathComponent("B.png")
+        try writeImage(a, width: 80, height: 40)
+        try writeImage(b, width: 30, height: 90)
+        let workspace = ProjectWorkspace()
+        await workspace.receive([a, b])
+        let source = try XCTUnwrap(workspace.tabs.first)
+        let destination = workspace.current
+        let oldDestination = try XCTUnwrap(destination.session.projectSnapshot())
+        let beforeDestination = try await ImageExporter.shared.pngData(oldDestination)
+        workspace.select(source.id)
+        source.session.groupSelectedLayers()
+        let folderID = try XCTUnwrap(source.session.activeLayerID)
+        let sourceSnapshot = try XCTUnwrap(source.session.projectSnapshot())
+        let sourceChild = try XCTUnwrap(sourceSnapshot.manifest.layers.first { $0.parentID == folderID })
+        let pixels = try XCTUnwrap(sourceSnapshot.images[sourceChild.id]?.image.dataProvider?.data)
+        let sourceHistory = source.session.history.undoCount
+
+        await workspace.copyLayers([folderID], into: destination.id)
+        let added = try XCTUnwrap(destination.session.projectSnapshot())
+        let newFolder = try XCTUnwrap(added.manifest.layers.first { $0.isGroup == true })
+        let newChild = try XCTUnwrap(added.manifest.layers.first { $0.parentID == newFolder.id })
+        XCTAssertNotEqual(newFolder.id, folderID)
+        XCTAssertNotEqual(newChild.id, sourceChild.id)
+        let copiedPixels = try XCTUnwrap(added.images[newChild.id]?.image.dataProvider?.data)
+        XCTAssertEqual(copiedPixels as Data, pixels as Data)
+        XCTAssertEqual(source.session.history.undoCount, sourceHistory)
+        XCTAssertEqual(source.session.activeLayerID, folderID)
+        XCTAssertEqual(destination.session.history.undoCount, 1)
+
+        workspace.select(destination.id)
+        destination.session.undo()
+        let restored = try XCTUnwrap(destination.session.projectSnapshot())
+        XCTAssertEqual(restored.manifest.layers.map(\.id), oldDestination.manifest.layers.map(\.id))
+        let output = try await ImageExporter.shared.pngData(restored)
+        XCTAssertEqual(output, beforeDestination)
+        XCTAssertEqual(source.session.history.undoCount, sourceHistory)
+    }
+
+    @MainActor
+    func testDraggedGuideSnapsToVisibleGridAndSurvivesPackageSave() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let image = directory.appendingPathComponent("Guide.png")
+        try writeImage(image, width: 80, height: 40)
+        let workspace = ProjectWorkspace()
+        await workspace.receive([image])
+        let tab = workspace.current
+        let session = tab.session
+        session.zoom(to: 1)
+        session.layoutGrid = LayoutGrid(spacing: 32, subdivisions: 4)
+        session.showsGrid = true
+        session.snapEnabled = true
+        session.snapToGrid = true
+        session.snapToGuides = false
+        session.snapToDocumentBounds = false
+        session.snapToLayers = false
+        session.beginGuideCreation(axis: .horizontal, at: 3)
+        session.moveGuideDrag(to: 15)
+        session.finishGuideDrag(delete: false)
+        let guide = try XCTUnwrap(session.document?.guides.first)
+        XCTAssertEqual(guide.position, 16)
+        XCTAssertTrue(session.canUndo)
+
+        let project = directory.appendingPathComponent("Guided.comp", isDirectory: true)
+        let saved = try await tab.controller.save(to: project)
+        XCTAssertTrue(saved)
+        let stored = try await ProjectStore.shared.load(from: project)
+        XCTAssertEqual(stored.manifest.guides, [guide])
+        session.showsGrid = false
+        XCTAssertEqual(session.snappedGuidePosition(15, axis: .horizontal, excluding: nil), 15)
+    }
+
+    @MainActor
     func testBilingualCommandAliasesAndShortcutConflictPersistence() throws {
         let clockwise = CommandPaletteEntry(id: "图像 › 顺时针旋转 90°", shortcut: nil, isEnabled: true, perform: {})
         let counterclockwise = CommandPaletteEntry(id: "图像 › 逆时针旋转 90°", shortcut: nil, isEnabled: true, perform: {})

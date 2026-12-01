@@ -26,6 +26,8 @@ final class ProjectController {
         session.exportsLayers = { [weak self] in await self?.exportLayers() }
         session.history.onInitialDocumentCommitted = { [weak self] in
             if let self, let snapshot = self.session.projectSnapshot() {
+                self.draftSourceDigest = nil
+                self.stopWatchingProject()
                 self.persistence.begin(snapshot, alreadySaved: false)
             }
         }

@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 import SwiftUI
 
 nonisolated struct ShortcutChord: Codable, Equatable, Hashable, Sendable {
@@ -145,7 +146,15 @@ struct ShortcutDefinition: Identifiable {
 
 @MainActor @Observable
 final class ShortcutSettings {
-    static let shared = ShortcutSettings()
+    static let shared: ShortcutSettings = {
+        #if DEBUG
+        if let suite = ProcessInfo.processInfo.environment["IOSPS_TEST_SHORTCUT_SUITE"],
+           let defaults = UserDefaults(suiteName: suite) {
+            return ShortcutSettings(defaults: defaults)
+        }
+        #endif
+        return ShortcutSettings()
+    }()
     private(set) var overrides: [String: ShortcutChord] = [:]
     @ObservationIgnored private let panel = FloatingPanelController(name: "keyboardShortcuts")
     private static let storageKey = "keyboardShortcuts.v1"
@@ -272,7 +281,9 @@ private struct KeyboardShortcutsSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Click a shortcut, then press its new key combination, or ⊗ to remove it. Changes apply when you save.")
                 .foregroundStyle(.secondary)
-            TextField("Search shortcuts", text: $search).textFieldStyle(.roundedBorder)
+            TextField("Search shortcuts", text: $search)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("compositor-shortcut-query")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     ForEach(["Menus", "Canvas & Layers", "Text Editing"], id: \.self) { group in
@@ -281,7 +292,7 @@ private struct KeyboardShortcutsSheet: View {
                             HStack {
                                 Text(definition.title)
                                 Spacer()
-                                ShortcutRecorder(chord: draft[definition.id] ?? definition.original,
+                                ShortcutRecorder(shortcutID: definition.id, chord: draft[definition.id] ?? definition.original,
                                     recording: recording == definition.id,
                                     start: { recording = definition.id },
                                     finish: { chord in
@@ -329,6 +340,7 @@ private struct KeyboardShortcutsSheet: View {
 }
 
 private struct ShortcutRecorder: NSViewRepresentable {
+    let shortcutID: String
     let chord: ShortcutChord
     let recording: Bool
     let start: () -> Void
@@ -338,6 +350,7 @@ private struct ShortcutRecorder: NSViewRepresentable {
         button.start = start; button.finish = finish; button.recording = recording
         button.title = recording ? "Press keys…" : chord.label
         button.setAccessibilityLabel(recording ? "Press a shortcut" : chord.label)
+        button.setAccessibilityIdentifier("compositor-shortcut-\(shortcutID)")
         if recording, button.window?.firstResponder !== button { button.window?.makeFirstResponder(button) }
     }
     final class RecorderButton: NSButton {

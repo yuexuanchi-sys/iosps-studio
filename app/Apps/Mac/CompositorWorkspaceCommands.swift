@@ -25,6 +25,8 @@ struct CompositorWorkspaceCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
+            Button("新建画布") { workspace?.newCanvas() }
+                .disabled(workspace?.canSwitch != true)
             Button("打开工程…") { Task { await workspace?.open() } }
                 .configuredKeyboardShortcut("o")
                 .disabled(workspace?.canSwitch != true)
@@ -55,17 +57,17 @@ struct CompositorWorkspaceCommands: Commands {
         }
         CommandGroup(replacing: .undoRedo) {
             Button("撤销") {
-                if let manager = responderUndoManager { manager.undo() }
+                if usesNativeUndo { responderUndoManager?.undo() }
                 else { session?.undo() }
             }
             .configuredKeyboardShortcut("z")
-            .disabled(!(responderUndoManager?.canUndo ?? session?.canUndo ?? false))
+            .disabled(usesNativeUndo ? responderUndoManager?.canUndo != true : session?.canUndo != true)
             Button("重做") {
-                if let manager = responderUndoManager { manager.redo() }
+                if usesNativeUndo { responderUndoManager?.redo() }
                 else { session?.redo() }
             }
             .configuredKeyboardShortcut("z", modifiers: [.command, .shift])
-            .disabled(!(responderUndoManager?.canRedo ?? session?.canRedo ?? false))
+            .disabled(usesNativeUndo ? responderUndoManager?.canRedo != true : session?.canRedo != true)
         }
         CommandGroup(replacing: .pasteboard) {
             Button("剪切", action: cut)
@@ -98,6 +100,11 @@ struct CompositorWorkspaceCommands: Commands {
                 .disabled(session?.document == nil)
             Group {
                 viewToggle("像素网格（800% 起）", \.showsPixelGrid)
+                if session?.tool == .move {
+                    viewToggle("显示变换控件", \.showsTransformControls).configuredKeyboardShortcut("h")
+                } else {
+                    viewToggle("显示辅助元素", \.showsExtras).configuredKeyboardShortcut("h")
+                }
                 viewToggle("标尺", \.showsRulers).configuredKeyboardShortcut("r")
                 viewToggle("参考线", \.showsGuides).configuredKeyboardShortcut(";")
                 viewToggle("网格", \.showsGrid).configuredKeyboardShortcut("'")
@@ -122,13 +129,20 @@ struct CompositorWorkspaceCommands: Commands {
                     .disabled(session?.canClearGuides != true)
             }
         }
+        CommandGroup(replacing: .appVisibility) {
+            Button("隐藏 IOSPS") { NSApp.hide(nil) }
+                .keyboardShortcut(workspace == nil ? KeyboardShortcut("h") : nil)
+            Button("隐藏其他应用") { NSApp.hideOtherApplications(nil) }
+                .configuredKeyboardShortcut("h", modifiers: [.command, .option])
+            Button("显示全部应用") { NSApp.unhideAllApplications(nil) }
+        }
         CommandMenu("图层") {
             Button("编组图层") { session?.groupSelectedLayers() }
                 .configuredKeyboardShortcut("g")
                 .disabled(session?.canEditLayers != true)
             Button("取消编组") { session?.ungroupLayers() }
                 .configuredKeyboardShortcut("g", modifiers: [.command, .shift])
-                .disabled(session?.canEditLayers != true)
+                .disabled(session?.canUngroupLayers != true)
         }
         CommandMenu("图像") {
             Button("顺时针旋转 90°") { session?.rotateCanvas(clockwise: true) }
@@ -190,6 +204,8 @@ struct CompositorWorkspaceCommands: Commands {
             else { NSSound.beep() }
         }
     }
+
+    private var usesNativeUndo: Bool { isEditingText || workspace == nil }
 
     private var responderUndoManager: UndoManager? {
         let window = NSApp.keyWindow

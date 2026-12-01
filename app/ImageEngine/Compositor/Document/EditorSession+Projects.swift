@@ -43,6 +43,7 @@ extension EditorSession {
             layers: snapshot.documentLayers, resolution: manifest.resolution ?? 72, guides: manifest.guides ?? [])
         activeLayerID = manifest.activeLayerID
         projectURL = url
+        conflictingProjectURL = nil
         sourceImageURL = nil
         renamingLayerID = nil
         history.reset()
@@ -79,6 +80,7 @@ extension EditorSession {
         activeLayerID = nil
         renamingLayerID = nil
         projectURL = nil
+        conflictingProjectURL = nil
         sourceImageURL = nil
         history.reset()
     }

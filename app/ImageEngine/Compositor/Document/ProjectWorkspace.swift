@@ -291,8 +291,8 @@ final class ProjectWorkspace {
     }
 
     func closeWindow(_ window: NSWindow) async {
-        leaveCanvasOnly()
         guard await confirmQuit() else { return }
+        leaveCanvasOnly()
         tabs.removeAll(); _ = addTab(reuseEmpty: false)
         window.close()
     }
