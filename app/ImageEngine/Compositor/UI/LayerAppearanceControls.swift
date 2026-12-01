@@ -25,6 +25,7 @@ struct LayerAppearanceControls: View {
                 HStack(spacing: 2) {
                     TextField("Opacity percent", text: $percentage)
                         .textFieldStyle(.roundedBorder).frame(width: 44).focused($focused)
+                        .accessibilityIdentifier("layerOpacityField")
                         .onSubmit { releaseFocus() }
                         .onExitCommand { releaseFocus() }
                         .onChange(of: focused) { _, isFocused in if !isFocused { applyPercentage() } }

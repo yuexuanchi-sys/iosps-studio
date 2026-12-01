@@ -34,7 +34,7 @@ defaults:
 jobs:
   macos:
     runs-on: xcode-27
-    timeout-minutes: 65
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -80,10 +80,10 @@ jobs:
         run: |
           selection=()
           if [[ "$WORKSPACE_PREFLIGHT" == true ]]; then
-            selection+=("-only-testing:AppMacTests/CompositorWorkspaceTests")
-            selection+=("-only-testing:AppMacUITests/CompositorWorkspaceUITests/testCommandSearchEditsTheActiveProjectAndReturnsKeyboardFocus")
-            selection+=("-only-testing:AppMacUITests/CompositorWorkspaceUITests/testRulersNavigatorAndCanvasOnlyWithPersistentShortcut")
-            selection+=("-only-testing:AppMacUITests/CompositorWorkspaceUITests/testExternalPackageChangeReloadsAndPreservesAnEditableCopy")
+            selection+=("-only-testing:AppMacTests/CompositorLayersTransformsTests")
+            selection+=("-only-testing:AppMacTests/CompositorTransformGeometryTests")
+            selection+=("-only-testing:AppMacTests/PhotoCropOrientationTests")
+            selection+=("-only-testing:AppMacUITests/CompositorLayersTransformsUITests")
           fi
           xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Debug \
             -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/iosps-build" \
@@ -205,6 +205,34 @@ jobs:
             --output-path "$output" --test-id 'PhotoPrintTemplateUITests/testChooseTemplatePasteChinesePreviewSaveAndRestore()'
           grep -F 'print-panel-light' "$output/manifest.json"
           grep -F 'print-restored-dark' "$output/manifest.json"
+          output="$RUNNER_TEMP/iosps-artifacts/compositor-layers"
+          mkdir -p "$output/ui-groups" "$output/ui-transform" "$output/ui-crop" "$output/host-nested" "$output/host-merge"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/ui-groups" \
+            --test-id 'CompositorLayersTransformsUITests/testGroupBlendOpacityOrderAndMergeAfterReopen()'
+          grep -F 'compositor-layers-light' "$output/ui-groups/manifest.json"
+          grep -F 'compositor-layers-dark' "$output/ui-groups/manifest.json"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/ui-transform" \
+            --test-id 'CompositorLayersTransformsUITests/testAlignDistributeAndTransformGroupedLayers()'
+          grep -F 'compositor-transform' "$output/ui-transform/manifest.json"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/ui-crop" \
+            --test-id 'CompositorLayersTransformsUITests/testCropRatioPreviewApplyAndUndo()'
+          grep -F 'compositor-crop' "$output/ui-crop/manifest.json"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/host-nested" \
+            --test-id 'CompositorLayersTransformsTests/testNestedLayersSurvivePackageAndGroupMerge()'
+          grep -F 'layers-nested-manifest' "$output/host-nested/manifest.json"
+          grep -F 'layers-before-save' "$output/host-nested/manifest.json"
+          grep -F 'layers-reopened' "$output/host-nested/manifest.json"
+          grep -F 'layers-merged-group' "$output/host-nested/manifest.json"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+            --output-path "$output/host-merge" \
+            --test-id 'CompositorLayersTransformsTests/testMergeDownAndMultipleLayersPreservePixelsAndUndo()'
+          grep -F 'layers-before-merge' "$output/host-merge/manifest.json"
+          grep -F 'layers-merged-down' "$output/host-merge/manifest.json"
+          grep -F 'layers-merged-multiple' "$output/host-merge/manifest.json"
           output="$RUNNER_TEMP/iosps-artifacts/compositor-commands"
           mkdir -p "$output"
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
@@ -377,6 +405,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/compositor-workspace/
             ${{ runner.temp }}/iosps-artifacts/compositor-compatibility/
             ${{ runner.temp }}/iosps-artifacts/compositor-commands/
+            ${{ runner.temp }}/iosps-artifacts/compositor-layers/
             ${{ runner.temp }}/iosps-artifacts/photo-export/
             ${{ runner.temp }}/iosps-artifacts/photo-memories/
             ${{ runner.temp }}/iosps-artifacts/photo-movie/

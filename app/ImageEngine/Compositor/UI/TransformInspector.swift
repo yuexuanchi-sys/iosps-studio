@@ -61,6 +61,7 @@ struct TransformInspector: View {
             }
                 .padding(.horizontal, 18)
           }.scrollIndicators(.never)
+            .accessibilityIdentifier("transformFieldsScroll")
           // Only an edit that waits for them — typed values, ⌘T, a distortion — has anything to cancel or apply. A
           // handle drag applies itself on release, and ghosted buttons after it read as the pixels being resampled,
           // which they never are. Left in place unseen, so Escape and Return still reach a drag in progress.
@@ -176,6 +177,7 @@ private struct AlignButton: View {
 
     var body: some View {
         Button("Align") { showing.toggle() }
+            .accessibilityIdentifier("alignLayersButton")
             .disabled(!session.canAlignLayers)
             .help("Line layers up with each other, the selection, or the canvas when one is selected")
             .popover(isPresented: $showing, arrowEdge: .bottom) {

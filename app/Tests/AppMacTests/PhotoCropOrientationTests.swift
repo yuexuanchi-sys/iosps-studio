@@ -19,7 +19,7 @@ final class PhotoCropOrientationTests: XCTestCase {
         let root = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appendingPathComponent("canvas.png")
-        try writeFourQuadrantPNG(to: source, width: 400, height: 300)
+        try writeQuadrants(to: source, width: 400, height: 300)
 
         let session = PhotoEditingSession(
             draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts", isDirectory: true))
@@ -28,18 +28,6 @@ final class PhotoCropOrientationTests: XCTestCase {
         XCTAssertTrue(imported)
         XCTAssertEqual(session.pixelWidth, 400)
         XCTAssertEqual(session.pixelHeight, 300)
-
-        let expectedSizes: [(PhotoCropAspect, Int, Int)] = [
-            (.free, 400, 300),
-            (.original, 400, 300),
-            (.square, 300, 300),
-            (.fourThree, 400, 300),
-            (.threeFour, 225, 300),
-            (.threeTwo, 400, 266),
-            (.sixteenNine, 400, 225),
-            (.nineSixteen, 168, 300),
-            (.twoOne, 400, 200),
-        ]
 
         for (aspect, expectedW, expectedH) in expectedSizes {
             session.beginCrop(aspect)
@@ -103,7 +91,7 @@ final class PhotoCropOrientationTests: XCTestCase {
         let root = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appendingPathComponent("quadrants.png")
-        try writeFourQuadrantPNG(to: source, width: 160, height: 120)
+        try writeQuadrants(to: source, width: 160, height: 120)
         let originalBytes = try Data(contentsOf: source)
 
         let recorder = CropTestEventRecorder()
@@ -203,7 +191,141 @@ final class PhotoCropOrientationTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: source), originalBytes)
     }
 
+    @MainActor
+    func testWorkspaceCropRatiosOnOrientedJPEGAndOneStepHistory() async throws {
+        let root = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("portrait-right.jpg")
+        try writeQuadrants(to: source, width: 300, height: 400, type: .jpeg, orientation: .right)
+        let sourceBytes = try Data(contentsOf: source)
+        let workspace = ProjectWorkspace()
+        await workspace.receive([source])
+        let editor = workspace.current.session
+        let full = CGRect(x: 0, y: 0, width: 400, height: 300)
+        XCTAssertEqual(editor.document?.size, full.size)
+        let baseline = try await renderEditor(editor)
+        XCTAssertEqual(try quadrantColors(of: baseline), [.blue, .red, .yellow, .green])
+        let originalPixels = try rgbaBytes(of: baseline)
+
+        editor.selectTool(.crop)
+        for (choice, width, height) in expectedSizes.map({ ($0.0.compositorChoice, $0.1, $0.2) }) + [("2.39:1", 400, 168)] {
+            editor.cropRatioChoice = choice
+            editor.changeCropRatio()
+            let rect = try XCTUnwrap(editor.cropRect)
+            XCTAssertTrue(full.contains(rect), choice)
+            XCTAssertEqual(rect.size, CGSize(width: width, height: height), choice)
+            XCTAssertEqual(rect.midX, full.midX, accuracy: 0.5)
+            XCTAssertEqual(rect.midY, full.midY, accuracy: 0.5)
+        }
+        XCTAssertTrue(editor.setCustomCropRatio(" 5 : 4 "))
+        let custom = try XCTUnwrap(editor.cropRect)
+        XCTAssertEqual(custom.size, CGSize(width: 375, height: 300))
+        for invalid in ["", "0:2", "1:nan", "-1:3", "9:0", "1:2:3"] {
+            XCTAssertFalse(editor.setCustomCropRatio(invalid))
+            XCTAssertEqual(editor.cropRatioChoice, "5:4")
+            XCTAssertEqual(editor.cropRect, custom)
+        }
+        editor.cropRatioChoice = "Free"
+        editor.changeCropRatio()
+        XCTAssertEqual(editor.cropRect, custom)
+        editor.resetCrop()
+        XCTAssertEqual(editor.cropRect, full)
+        editor.cancelCrop()
+        XCTAssertNil(editor.cropRect)
+        XCTAssertEqual(editor.history.undoCount, 0)
+        XCTAssertTrue(editor.setCustomCropRatio("5:4"))
+        await editor.commitCrop()
+        XCTAssertEqual(editor.document?.size, custom.size)
+        XCTAssertEqual(editor.history.undoCount, 1)
+        editor.undo()
+        let restored = try await renderEditor(editor)
+        XCTAssertEqual(try rgbaBytes(of: restored), originalPixels)
+        editor.redo()
+        XCTAssertEqual(editor.document?.size, custom.size)
+        editor.undo()
+        editor.selectTool(.move)
+
+        editor.rotateCanvas(clockwise: false)
+        let ccw = try await renderEditor(editor)
+        XCTAssertEqual(try quadrantColors(of: ccw), [.red, .green, .blue, .yellow])
+        editor.rotateCanvas(clockwise: true)
+        for _ in 0..<4 { editor.rotateCanvas(clockwise: true) }
+        let revolved = try await renderEditor(editor)
+        XCTAssertEqual(try rgbaBytes(of: revolved), originalPixels)
+        for horizontal in [true, false] {
+            editor.flipCanvas(horizontally: horizontal)
+            let flipped = try await renderEditor(editor)
+            XCTAssertEqual(try quadrantColors(of: flipped), horizontal
+                ? [.red, .blue, .green, .yellow] : [.yellow, .green, .blue, .red])
+            editor.flipCanvas(horizontally: horizontal)
+            let restored = try await renderEditor(editor)
+            XCTAssertEqual(try rgbaBytes(of: restored), originalPixels)
+        }
+        XCTAssertEqual(try Data(contentsOf: source), sourceBytes)
+    }
+
+    @MainActor
+    func testWorkspaceCanvasSizeTrimAndImageSizeKeepEditableHistory() async throws {
+        let root = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("quadrants.png")
+        try writeQuadrants(to: source, width: 80, height: 60)
+        let workspace = ProjectWorkspace()
+        await workspace.receive([source])
+        let editor = workspace.current.session
+        let original = try XCTUnwrap(editor.projectSnapshot())
+        let layerID = try XCTUnwrap(editor.activeLayerID)
+        let full = try await renderEditor(editor)
+        let pixels = try rgbaBytes(of: full)
+        let expanded = try await CanvasResizer.shared.resize(original, to: CanvasSizeOptions(width: 104, height: 86))
+        editor.applyDocumentSize(expanded, actionName: "Canvas Size", keepingZoom: true)
+        XCTAssertEqual(editor.document?.size, CGSize(width: 104, height: 86))
+        let trimmed = try await editor.trim()
+        XCTAssertTrue(trimmed)
+        let afterTrim = try await renderEditor(editor)
+        XCTAssertEqual(try rgbaBytes(of: afterTrim), pixels)
+
+        // Bottom-right anchor (8) with opaque white extension and top-left pixel color trim.
+        let anchored = try await CanvasResizer.shared.resize(
+            XCTUnwrap(editor.projectSnapshot()),
+            to: CanvasSizeOptions(width: 104, height: 86, anchor: 8, fill: CanvasExtensionColor(red: 1, green: 1, blue: 1))
+        )
+        editor.applyDocumentSize(anchored, actionName: "Canvas Size", keepingZoom: true)
+        XCTAssertEqual(editor.document?.layers.first { $0.id == layerID }?.origin, CGPoint(x: 24, y: 26))
+        let colorTrimmed = try await editor.trim(options: TrimOptions(basedOn: .topLeftPixelColor))
+        XCTAssertTrue(colorTrimmed)
+        XCTAssertEqual(editor.document?.size, CGSize(width: 80, height: 60))
+        let afterColorTrim = try await renderEditor(editor)
+        XCTAssertEqual(try rgbaBytes(of: afterColorTrim), pixels)
+
+        let options = ImageSizeOptions(width: 40, height: 30, resolution: 144)
+        let resized = try await ImageResizer.shared.resize(XCTUnwrap(editor.projectSnapshot()), to: options)
+        editor.applyImageSize(resized)
+        XCTAssertEqual(editor.document?.size, CGSize(width: 40, height: 30))
+        XCTAssertEqual(editor.document?.resolution, 144)
+        XCTAssertEqual(editor.activeLayerID, layerID)
+        let small = try await renderEditor(editor)
+        XCTAssertEqual(try quadrantColors(of: small), [.red, .green, .blue, .yellow])
+        XCTAssertEqual(editor.history.undoCount, 5)
+        for _ in 0..<5 { editor.undo() }
+        XCTAssertEqual(editor.document?.size, CGSize(width: 80, height: 60))
+        let undone = try await renderEditor(editor)
+        XCTAssertEqual(try rgbaBytes(of: undone), pixels)
+    }
+
     // MARK: - Helpers
+
+    private var expectedSizes: [(PhotoCropAspect, Int, Int)] {
+        [(.free, 400, 300), (.original, 400, 300), (.square, 300, 300),
+         (.fourThree, 400, 300), (.threeFour, 225, 300), (.threeTwo, 400, 266),
+         (.sixteenNine, 400, 225), (.nineSixteen, 168, 300), (.twoOne, 400, 200)]
+    }
+
+    @MainActor
+    private func renderEditor(_ editor: EditorSession) async throws -> CGImage {
+        let snapshot = try XCTUnwrap(editor.projectSnapshot())
+        return try await ImageExporter.shared.render(snapshot).image
+    }
 
     private enum QuadrantColor: Equatable {
         case red, green, blue, yellow, other
@@ -211,8 +333,7 @@ final class PhotoCropOrientationTests: XCTestCase {
 
     @MainActor
     private func renderCurrentImage(of session: PhotoEditingSession) async throws -> CGImage {
-        let snapshot = try XCTUnwrap(session.editor.projectSnapshot())
-        return try await ImageExporter.shared.render(snapshot).image
+        try await renderEditor(session.editor)
     }
 
     private func rgbaBytes(of image: CGImage) throws -> Data {
@@ -264,8 +385,9 @@ final class PhotoCropOrientationTests: XCTestCase {
         return dir
     }
 
-    /// Writes an asymmetric 4-quadrant PNG: visual TL=Red, TR=Green, BL=Blue, BR=Yellow.
-    private func writeFourQuadrantPNG(to url: URL, width: Int, height: Int) throws {
+    /// The encoded raster has red, green, blue and yellow corners before EXIF orientation.
+    private func writeQuadrants(to url: URL, width: Int, height: Int, type: UTType = .png,
+                                orientation: CGImagePropertyOrientation = .up) throws {
         let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try XCTUnwrap(CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -284,8 +406,8 @@ final class PhotoCropOrientationTests: XCTestCase {
         context.fill(CGRect(x: halfW, y: 0, width: width - halfW, height: halfH)) // Visual Bottom-Right (Yellow)
 
         let image = try XCTUnwrap(context.makeImage())
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, image, nil)
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, [kCGImagePropertyOrientation: orientation.rawValue] as CFDictionary)
         XCTAssertTrue(CGImageDestinationFinalize(destination))
     }
 }

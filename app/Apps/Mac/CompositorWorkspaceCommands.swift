@@ -14,10 +14,45 @@ struct CompositorWorkspaceCommands: Commands {
     /// Product menu titles keep established English queries available in the upstream palette.
     private var searchAliases: [String: String] {
         [
+            "图像 › 画布大小…": "Canvas Size",
+            "图像 › 图像大小…": "Image Size",
+            "图像 › 裁切透明边…": "Trim",
             "图像 › 顺时针旋转 90°": "Rotate 90° Clockwise",
             "图像 › 逆时针旋转 90°": "Rotate 90° Counterclockwise",
+            "图像 › 水平翻转画布": "Flip Canvas Horizontal",
+            "图像 › 垂直翻转画布": "Flip Canvas Vertical",
+            "图层 › 新建空白图层": "New Blank Layer",
+            "图层 › 新建编组": "New Folder Group",
+            "图层 › 复制图层": "Duplicate Layer via Copy",
+            "图层 › 通过拷贝的图层": "Layer via Copy Duplicate",
+            "图层 › 重命名图层…": "Rename Layer",
+            "图层 › 显示图层": "Show Layer",
+            "图层 › 隐藏图层": "Hide Layer",
+            "图层 › 显示所选图层": "Show Layers",
+            "图层 › 隐藏所选图层": "Hide Layers",
+            "图层 › 删除图层": "Delete Layer",
             "图层 › 编组图层": "Group Layers",
             "图层 › 取消编组": "Ungroup Layers",
+            "图层 › 移出编组": "Move Out of Folder Group",
+            "图层 › 上移一层": "Move Layer Up",
+            "图层 › 下移一层": "Move Layer Down",
+            "图层 › 向下合并": "Merge Down",
+            "图层 › 合并图层": "Merge Layers",
+            "图层 › 合并编组": "Merge Group",
+            "图层 › 自由变换": "Transform Layer Selection",
+            "图层 › 水平翻转图层": "Flip Layer Horizontal",
+            "图层 › 垂直翻转图层": "Flip Layer Vertical",
+            "图层 › 对齐 › 左边缘": "Align Left Edges",
+            "图层 › 对齐 › 水平居中": "Align Horizontal Centers",
+            "图层 › 对齐 › 右边缘": "Align Right Edges",
+            "图层 › 对齐 › 顶边缘": "Align Top Edges",
+            "图层 › 对齐 › 垂直居中": "Align Vertical Centers",
+            "图层 › 对齐 › 底边缘": "Align Bottom Edges",
+            "图层 › 分布 › 水平居中分布": "Distribute Horizontal Centers",
+            "图层 › 分布 › 水平等距分布": "Distribute Horizontal Spacing",
+            "图层 › 分布 › 垂直居中分布": "Distribute Vertical Centers",
+            "图层 › 分布 › 垂直等距分布": "Distribute Vertical Spacing",
+            "显示 › 图层距离": "Show Distances",
             "编辑 › 全选": "Select All",
             "Tool › Crop": "裁剪",
             "Tool › Brush": "画笔",
@@ -28,8 +63,42 @@ struct CompositorWorkspaceCommands: Commands {
     private static let boundMenuShortcuts: Set<String> = [
         "Undo", "Redo", "New Canvas", "Open Project", "Save", "Save As", "Export PNG", "Export As", "Close Project",
         "Fit Canvas", "Search Commands", "Actual Pixels", "Zoom In", "Zoom Out", "Show Transform Controls", "Hide Compositor",
-        "Cut", "Copy", "Paste", "Select All", "Group Layers", "Ungroup Layers", "Show Grid", "Show Guides", "Show Rulers", "Snap", "Lock Guides",
+        "Cut", "Copy", "Paste", "Select All",
+        "Canvas Size", "Image Size",
+        "New Blank Layer", "Duplicate / Layer via Copy", "Group Layers", "Ungroup Layers",
+        "Move Layer Up", "Move Layer Down", "Merge Layers", "Transform Layer / Selection",
+        "Show Grid", "Show Guides", "Show Rulers", "Snap", "Lock Guides",
     ]
+
+    private var canResizeDocument: Bool {
+        workspace?.canSwitch == true && session?.document != nil && session?.canStartProjectOperation == true
+    }
+
+    private var canLayerViaCopy: Bool {
+        guard let session, session.canEditLayers, let layer = session.activeLayer, session.selection?.isEmpty != true else {
+            return false
+        }
+        return session.selection == nil || !layer.isGroup
+    }
+
+    private var layerVisibilityTitle: String {
+        let show = session?.activeLayer?.isVisible == false
+        let multiple = (session?.selectedLayerIDs.count ?? 0) > 1
+        switch (show, multiple) {
+        case (true, true): return "显示所选图层"
+        case (true, false): return "显示图层"
+        case (false, true): return "隐藏所选图层"
+        case (false, false): return "隐藏图层"
+        }
+    }
+
+    private var layerMergeTitle: String {
+        switch session?.mergeTitle {
+        case "Merge Group": return "合并编组"
+        case "Merge Layers": return "合并图层"
+        default: return "向下合并"
+        }
+    }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -132,6 +201,7 @@ struct CompositorWorkspaceCommands: Commands {
                 viewToggle("标尺", \.showsRulers).configuredKeyboardShortcut("r")
                 viewToggle("参考线", \.showsGuides).configuredKeyboardShortcut(";")
                 viewToggle("网格", \.showsGrid).configuredKeyboardShortcut("'")
+                viewToggle("图层距离", \.showsDistances)
                 Button("网格设置…") { Task { await workspace?.current.controller.gridSettings() } }
                     .disabled(session?.document == nil)
                 Button(session?.canvasOnly == true ? "退出全屏画布" : "全屏画布") {
@@ -161,17 +231,93 @@ struct CompositorWorkspaceCommands: Commands {
             Button("显示全部应用") { NSApp.unhideAllApplications(nil) }
         }
         CommandMenu("图层") {
-            Button("编组图层") { session?.groupSelectedLayers() }
-                .configuredKeyboardShortcut("g")
-                .disabled(session?.canEditLayers != true)
-            Button("取消编组") { session?.ungroupLayers() }
-                .configuredKeyboardShortcut("g", modifiers: [.command, .shift])
-                .disabled(session?.canUngroupLayers != true)
+            Group {
+                Button("新建空白图层") { session?.addBlankLayer() }
+                    .configuredKeyboardShortcut("n", modifiers: [.command, .shift])
+                    .disabled(session?.canEditLayers != true)
+                Button("新建编组") { session?.addGroup() }
+                    .disabled(session?.canEditLayers != true)
+                Button(session?.selection != nil ? "通过拷贝的图层" : "复制图层") { session?.layerViaCopy() }
+                    .configuredKeyboardShortcut("j")
+                    .disabled(!canLayerViaCopy)
+                Button("重命名图层…") {
+                    if let id = session?.activeLayerID { session?.renamingLayerID = id }
+                }
+                .disabled(session?.canEditLayers != true || session?.activeLayer == nil || session?.selectedLayerIDs.count != 1)
+                Button(layerVisibilityTitle) { session?.toggleSelectedLayersVisibility() }
+                    .disabled(session?.canEditLayers != true || session?.activeLayer == nil)
+                Button("删除图层") { session?.deleteLayerOrMask() }
+                    .disabled(session?.canEditLayers != true || session?.activeLayer == nil)
+            }
+            Group {
+                Divider()
+                Button("编组图层") { session?.groupSelectedLayers() }
+                    .configuredKeyboardShortcut("g")
+                    .disabled(session?.canEditLayers != true)
+                Button("取消编组") { session?.ungroupLayers() }
+                    .configuredKeyboardShortcut("g", modifiers: [.command, .shift])
+                    .disabled(session?.canUngroupLayers != true)
+                Button("移出编组") { session?.moveActiveLayerOutOfGroup() }
+                    .disabled(session?.canEditLayers != true || session?.activeLayer?.parentID == nil)
+            }
+            Group {
+                Divider()
+                Button("上移一层") { session?.moveActiveLayer(by: 1) }
+                    .configuredKeyboardShortcut("]")
+                    .disabled(session?.canMoveActiveLayer(by: 1) != true)
+                Button("下移一层") { session?.moveActiveLayer(by: -1) }
+                    .configuredKeyboardShortcut("[")
+                    .disabled(session?.canMoveActiveLayer(by: -1) != true)
+                Button(layerMergeTitle) { session?.mergeLayers() }
+                    .configuredKeyboardShortcut("e")
+                    .disabled(session?.canMergeLayers != true)
+            }
+            Group {
+                Divider()
+                Button("自由变换") { session?.transformCommand() }
+                    .configuredKeyboardShortcut("t")
+                    .disabled(session?.canTransform != true && session?.canTransformSelection != true)
+                Button("水平翻转图层") { session?.flipLayers(horizontally: true) }
+                    .disabled(session?.canTransform != true)
+                Button("垂直翻转图层") { session?.flipLayers(horizontally: false) }
+                    .disabled(session?.canTransform != true)
+                Menu("对齐") {
+                    Button("左边缘") { session?.alignLayers(.left) }
+                    Button("水平居中") { session?.alignLayers(.horizontalCenter) }
+                    Button("右边缘") { session?.alignLayers(.right) }
+                    Divider()
+                    Button("顶边缘") { session?.alignLayers(.top) }
+                    Button("垂直居中") { session?.alignLayers(.verticalCenter) }
+                    Button("底边缘") { session?.alignLayers(.bottom) }
+                }
+                .disabled(session?.canAlignLayers != true)
+                Menu("分布") {
+                    Button("水平居中分布") { session?.distributeLayers(.horizontalCenters) }
+                    Button("水平等距分布") { session?.distributeLayers(.horizontalSpacing) }
+                    Divider()
+                    Button("垂直居中分布") { session?.distributeLayers(.verticalCenters) }
+                    Button("垂直等距分布") { session?.distributeLayers(.verticalSpacing) }
+                }
+                .disabled(session?.canDistributeLayers != true)
+            }
         }
         CommandMenu("图像") {
+            Button("画布大小…") { Task { [controller = workspace?.current.controller] in await controller?.canvasSize() } }
+                .configuredKeyboardShortcut("c", modifiers: [.command, .option])
+                .disabled(!canResizeDocument)
+            Button("图像大小…") { Task { [controller = workspace?.current.controller] in await controller?.imageSize() } }
+                .configuredKeyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(!canResizeDocument)
+            Button("裁切透明边…") { Task { [controller = workspace?.current.controller] in await controller?.trim() } }
+                .disabled(!canResizeDocument)
+            Divider()
             Button("顺时针旋转 90°") { session?.rotateCanvas(clockwise: true) }
                 .disabled(session?.canEditLayers != true)
             Button("逆时针旋转 90°") { session?.rotateCanvas(clockwise: false) }
+                .disabled(session?.canEditLayers != true)
+            Button("水平翻转画布") { session?.flipCanvas(horizontally: true) }
+                .disabled(session?.canEditLayers != true)
+            Button("垂直翻转画布") { session?.flipCanvas(horizontally: false) }
                 .disabled(session?.canEditLayers != true)
         }
     }

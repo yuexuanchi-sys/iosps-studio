@@ -233,12 +233,23 @@ extension EditorSession {
         }
     }
     func cancelCrop() { cropRect = nil }
+    /// Resets the active crop frame to full-canvas free mode without exiting the Crop tool.
+    func resetCrop() {
+        guard tool == .crop, let document else { return }
+        cropRatioChoice = PhotoCropAspect.free.compositorChoice
+        cropRect = PhotoCropAspect.centeredCropRect(in: document.size, ratio: nil)
+    }
     func changeCropRatio() {
-        guard let rect = visibleCropRect, let ratio = cropRatio else { return }
-        let height = min(DocumentLimits.maxSideExtent, max(1, rect.width / ratio))
-        let width = height * ratio
-        let next = CropGeometry.snapped(CGRect(x: rect.minX, y: rect.midY - height / 2, width: width, height: height))
+        // Unlocking the ratio keeps the frame the user placed. Reset explicitly restores the canvas.
+        guard tool == .crop, let document, let ratio = cropRatio else { return }
+        let next = PhotoCropAspect.centeredCropRect(in: document.size, ratio: ratio)
         if CropGeometry.valid(next) { cropRect = next }
+    }
+    func setCustomCropRatio(_ value: String) -> Bool {
+        guard tool == .crop, document != nil, let normalized = PhotoCropAspect.normalizedCustomRatio(value) else { return false }
+        cropRatioChoice = normalized.choice
+        changeCropRatio()
+        return true
     }
     func commitCrop() async {
         guard canStartProjectOperation, let rect = cropRect, CropGeometry.valid(rect),

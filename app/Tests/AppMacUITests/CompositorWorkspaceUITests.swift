@@ -5,7 +5,7 @@ import ImageIO
 import UniformTypeIdentifiers
 import XCTest
 
-final class CompositorWorkspaceUITests: XCTestCase {
+final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
     @MainActor
     func testActiveProjectAndKeyboardRoutingThroughProductNavigation() throws {
         continueAfterFailure = false
@@ -348,20 +348,23 @@ final class CompositorWorkspaceUITests: XCTestCase {
         verifyCanvas(window, size: "224 × 384 px", layer: "synthetic")
     }
 
-    private func projectFields(_ package: URL) throws -> [String: Any] {
+}
+
+class CompositorNavigationUITestCase: XCTestCase {
+    func projectFields(_ package: URL) throws -> [String: Any] {
         let bytes = try Data(contentsOf: package.appendingPathComponent("manifest.json"))
         return try XCTUnwrap(try JSONSerialization.jsonObject(with: bytes) as? [String: Any])
     }
 
     @MainActor
-    private func openProject(_ url: URL, in app: XCUIApplication, window: XCUIElement) {
+    func openProject(_ url: URL, in app: XCUIApplication, window: XCUIElement) {
         let button = window.buttons["打开工程…"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         importPhoto(url, app: app, importer: button)
     }
 
     @MainActor
-    private func saveProject(_ url: URL, in app: XCUIApplication) {
+    func saveProject(_ url: URL, in app: XCUIApplication) {
         let sheet = app.sheets.firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 15))
         goTo(url.deletingLastPathComponent(), in: app)
@@ -379,7 +382,7 @@ final class CompositorWorkspaceUITests: XCTestCase {
     }
 
     @MainActor
-    private func runCommand(_ query: String, in app: XCUIApplication) {
+    func runCommand(_ query: String, in app: XCUIApplication) {
         app.typeKey("f", modifierFlags: .command)
         let search = app.textFields["compositor-command-query"]
         XCTAssertTrue(search.waitForExistence(timeout: 10), "Command Search must open from the active photo workspace.")
@@ -395,7 +398,7 @@ final class CompositorWorkspaceUITests: XCTestCase {
     }
 
     @MainActor
-    private func enterWorkspace(_ app: XCUIApplication) -> (XCUIElement, XCUIElement) {
+    func enterWorkspace(_ app: XCUIApplication) -> (XCUIElement, XCUIElement) {
         let window = app.windows["IOSPS"]
         if !window.waitForExistence(timeout: 5) {
             app.typeKey("n", modifierFlags: .command)
@@ -408,7 +411,7 @@ final class CompositorWorkspaceUITests: XCTestCase {
     }
 
     @MainActor
-    private func importPhoto(_ url: URL, app: XCUIApplication, importer: XCUIElement) {
+    func importPhoto(_ url: URL, app: XCUIApplication, importer: XCUIElement) {
         importer.click()
         let sheet = app.sheets.firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 15))
@@ -429,7 +432,7 @@ final class CompositorWorkspaceUITests: XCTestCase {
     }
 
     @MainActor
-    private func verifyCanvas(_ window: XCUIElement, size: String, layer: String) {
+    func verifyCanvas(_ window: XCUIElement, size: String, layer: String) {
         let dimensions = window.staticTexts.matching(identifier: "canvasDimensions")
             .matching(NSPredicate(format: "label == %@ OR value == %@", size, size)).firstMatch
         XCTAssertTrue(dimensions.waitForExistence(timeout: 15), window.debugDescription)
@@ -439,7 +442,7 @@ final class CompositorWorkspaceUITests: XCTestCase {
     }
 
     @MainActor
-    private func rotate(_ app: XCUIApplication) {
+    func rotate(_ app: XCUIApplication) {
         app.menuBars.menuBarItems["图像"].click()
         let command = app.menuItems["顺时针旋转 90°"]
         XCTAssertTrue(command.exists)
@@ -448,14 +451,14 @@ final class CompositorWorkspaceUITests: XCTestCase {
     }
 
     @MainActor
-    private func attach(_ window: XCUIElement, name: String) {
+    func attach(_ window: XCUIElement, name: String) {
         let capture = XCTAttachment(screenshot: window.screenshot())
         capture.name = name
         capture.lifetime = .keepAlways
         add(capture)
     }
 
-    private func writePhoto(_ url: URL, size: CGSize, color: CGColor) throws {
+    func writePhoto(_ url: URL, size: CGSize, color: CGColor) throws {
         let colorSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let bitmap = try XCTUnwrap(CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
             bytesPerRow: 0, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))

@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-01 · T-0413 图层管理、非破坏变换与裁剪开工
+
+- **当前唯一切片**　[T-0413](../tasks/T-0413-compositor-layers-transforms.md) 已按原编号从详案迁入 `tasks/`，基于 T-0412 收口提交 `c8e68957a01be852654a8bb049130b7b81d9af4f` 建立隔离工作树 `artifacts/worktrees/t-0413-compositor-layers-transforms`（分支 `codex/t-0413-compositor-layers-transforms`）。
+- **源码核查与第一步**　上游 `LayersPanel`、`NativeLayerList`、`LayerAppearanceControls`、`BlendModePicker`、`TransformInspector`、`CropControls` 与底层引擎均已就位。接下来补齐 `CompositorWorkspaceCommands` 缺失的图层/图像/显示菜单与快捷键、修复 `Crop.swift` 的竖向比例越界并补齐 `CropControls` 的 `3:2`/`2:1` 预设与重置入口，再编写宿主与原生 UI 回归测试并推进 macOS CI 验证。
+
+---
+
 ## 2026-12-01 · T-0412 独立验收完成
 
 - **已核实**　[T-0412](../tasks/T-0412-compositor-commands-workspace.md) 已完成。修复 `.pasteboard` 遗漏「全选（`⌘A`）」与辅助窗口焦点剪贴板分流、补齐标尺/导航缩略图无障碍标识，并限定 `CompositorProjectCompatibilityUITests` 的「导出 PNG…」菜单查询。候选 `aa06c27b2fe4ee06e911b9090d457c01f6533e48` 的 [全量 run 46640066978](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46640066978) 156/156 通过（73 SwiftPM + 57 AppMac 宿主 + 26 原生 UI）。两张 960×640 浅深色原生截图已亲自打开验视，签名 Release ZIP（10,554,745 字节）、arm64 / macOS 26.0 / ad-hoc 签名 / 空权限及 `--compositor-workspace` 实启 Mach-O 哈希一致。
