@@ -10,7 +10,8 @@ struct CommandPaletteView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Search commands and tools", text: $model.query)
+            TextField("搜索命令和工具", text: $model.query)
+                .accessibilityIdentifier("compositor-command-query")
                 .textFieldStyle(.plain).font(.system(size: 17))
                 .padding(.horizontal, 16).padding(.vertical, 13)
                 .focused($searching)
@@ -33,7 +34,7 @@ struct CommandPaletteView: View {
                 }
                 .frame(maxHeight: .infinity)
                 .overlay {
-                    if model.results.isEmpty { Text("No commands match").foregroundStyle(.secondary) }
+                    if model.results.isEmpty { Text("没有匹配的命令").foregroundStyle(.secondary) }
                 }
                 .onChange(of: model.selection) { _, _ in
                     if let id = model.selected?.id { scroller.scrollTo(id) }
@@ -72,7 +73,7 @@ struct CommandPaletteView: View {
 final class CommandPaletteController {
     static let shared = CommandPaletteController()
     /// Left out of the palette: the palette itself and the system menus.
-    static let skipped: Set<String> = ["Search Commands…", "Window", "Help", "Services"]
+    static let skipped: Set<String> = ["Search Commands…", "搜索命令…", "Window", "Help", "Services", "窗口", "帮助", "服务"]
 
     private(set) var panel: PalettePanel?
     private weak var window: NSWindow?
@@ -80,13 +81,15 @@ final class CommandPaletteController {
 
     /// F on the canvas: opens the palette over `window`, or closes it when it's already open. `menu` is the menu bar to list,
     /// the app's own unless a test passes one.
-    func toggle(session: EditorSession, over window: NSWindow?, menu: NSMenu? = nil) {
+    func toggle(
+        session: EditorSession, over window: NSWindow?, menu: NSMenu? = nil, aliases: [String: String] = [:]
+    ) {
         if isOpen { close(); return }
         self.window = window
         let bar = menu ?? NSApp.mainMenu
         let entries = (bar.map { CommandPaletteMenu.entries(in: $0, skipping: Self.skipped) } ?? []) + CommandPaletteEntry.layerCommands(for: session)
             + CommandPaletteEntry.tools(for: session)
-        let model = CommandPaletteModel(entries: entries)
+        let model = CommandPaletteModel(entries: entries, aliases: aliases)
         let panel = self.panel ?? makePanel()
         let host = NSHostingView(rootView: CommandPaletteView(model: model, run: { [weak self] in self?.run($0) },
                                                              close: { [weak self] in self?.close() }))

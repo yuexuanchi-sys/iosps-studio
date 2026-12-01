@@ -1181,7 +1181,10 @@ final class LayerTableView: NSTableView {
     override func keyDown(with event: NSEvent) {
         guard let event = ShortcutSettings.shared.canvasEvent(event) else { return }
         let plain = event.modifierFlags.intersection([.command, .control, .option]).isEmpty
-        if event.keyCode == 53, session?.transformEdit != nil {
+        if plain, !event.modifierFlags.contains(.shift), !event.isARepeat,
+           event.charactersIgnoringModifiers?.lowercased() == "f" {
+            session?.togglesCanvasOnly?()
+        } else if event.keyCode == 53, session?.transformEdit != nil {
             session?.cancelTransform()
         } else if [36, 76].contains(event.keyCode), session?.transformEdit != nil {
             session?.commitTransform()

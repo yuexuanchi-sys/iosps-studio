@@ -10,9 +10,11 @@ final class ProjectController {
     weak var window: NSWindow?
     weak var workspace: ProjectWorkspace?
     private static var pendingDestinations: Set<URL> = []
-    private(set) var conflictingDraftSource: URL?
+    private(set) var conflictingDraftSource: URL? {
+        get { session.conflictingProjectURL }
+        set { session.conflictingProjectURL = newValue }
+    }
     private(set) var draftSourceDigest: ProjectDigest?
-    private var checksRestoredDraftSourceOnSave = false
     private var saveGeneration = 0
     /// Keeps the document in step with its package when something else writes it. See ProjectController+ExternalChanges.
     let externalChanges = ExternalChangeState()
@@ -428,27 +430,22 @@ final class ProjectController {
             externalChanges.saving = true
             defer { externalChanges.saving = false }
             let quickLook = await ImageExporter.shared.quickLookImages(captured)
-            let expected = !asNew && checksRestoredDraftSourceOnSave && matchesDestination(session.projectURL)
-                ? draftSourceDigest : nil
+            let expected = !asNew && matchesDestination(session.projectURL) ? draftSourceDigest : nil
             do {
                 let digest = try await ProjectStore.shared.save(
                     captured, to: destination, quickLook: quickLook, recordingDigest: true, ifUnchanged: expected
                 )
-                draftSourceDigest = digest
+                if let digest { recordDraftSourceBaseline(digest) }
             } catch ProjectError.destinationChanged {
-                conflictingDraftSource = destination
-                session.history.markUnsaved()
-                stopWatchingProject()
+                protectConflictingProject(at: destination)
                 throw CocoaError(.fileWriteFileExists, userInfo: [
                     NSLocalizedDescriptionKey: ProjectError.destinationChanged.localizedDescription
                 ])
             }
             let savedAt = Date()
-            await rememberProjectDigest(for: destination)
             let notify = persistence.recordSave(captured, asNew: asNew)
             if asNew { session.adoptDocumentID(captured.manifest.documentID) }
             conflictingDraftSource = nil
-            checksRestoredDraftSourceOnSave = false
             session.projectURL = destination
             session.history.markSaved(revision)
             saveGeneration += 1
@@ -504,10 +501,8 @@ final class ProjectController {
             }
             session.installProject(stored.snapshot, from: source)
             conflictingDraftSource = nil
-            checksRestoredDraftSourceOnSave = false
             recordOpenedBaseline()
             RecentProjects.shared.note(source)
-            await rememberProjectDigest(for: source)
             recordDraftSourceBaseline(stored.digest)
             watchProject(at: source)
             return true
@@ -571,6 +566,13 @@ final class ProjectController {
     /// Only loading or successfully writing the package advances the draft's on-disk baseline.
     func recordDraftSourceBaseline(_ digest: ProjectDigest) {
         draftSourceDigest = digest
+        externalChanges.knownDigest = digest
+    }
+
+    func protectConflictingProject(at url: URL) {
+        conflictingDraftSource = url
+        session.history.markUnsaved()
+        stopWatchingProject()
     }
 
     /// Recovers local edits and checks the saved package before allowing writes back to it.
@@ -589,8 +591,7 @@ final class ProjectController {
         defer { if scoped { projectURL.stopAccessingSecurityScopedResource() } }
         guard let stored = try? await ProjectStore.shared.loadWithDigest(from: projectURL),
               stored.snapshot.manifest.documentID == draft.snapshot.manifest.documentID else {
-            conflictingDraftSource = projectURL
-            session.history.markUnsaved()
+            protectConflictingProject(at: projectURL)
             return
         }
         let sameVersion = metadata.savedProjectDigest.map { $0 == stored.digest.value }
@@ -599,13 +600,10 @@ final class ProjectController {
             session.reloadProject(stored.snapshot)
             if !sameVersion { recordOpenedBaseline() }
         } else if !sameVersion {
-            conflictingDraftSource = projectURL
-            session.history.markUnsaved()
+            protectConflictingProject(at: projectURL)
             return
         }
-        checksRestoredDraftSourceOnSave = true
         recordDraftSourceBaseline(stored.digest)
-        await rememberProjectDigest(for: projectURL)
         watchProject(at: projectURL)
     }
 

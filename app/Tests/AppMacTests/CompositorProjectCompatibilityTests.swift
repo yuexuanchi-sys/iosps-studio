@@ -321,7 +321,7 @@ final class CompositorProjectCompatibilityTests: XCTestCase {
         try await ProjectStore.shared.save(externallyEdited, to: original)
         let currentBytes = try packageBytes(original)
         // The watcher can acknowledge a change without reloading the editor's baseline.
-        await cleanTab.controller.rememberProjectDigest(for: original)
+        cleanTab.controller.externalChanges.knownDigest = try ProjectDigest.compute(for: original, includingAssetContents: true)
         do {
             _ = try await cleanTab.controller.save(to: original)
             XCTFail("Acknowledging an external version must keep the original draft baseline.")

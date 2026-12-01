@@ -49,3 +49,5 @@ updated: 2026-12-01
 ## 进度日志
 
 - 2026-12-01　T-0411 完整及补证均已验收，从收口提交 `5eb2a9cdefc0dd5fb1797ffcbdd1b4ef085f182b` 建立 `codex/t-0412-compositor-commands-workspace`。产品当前 `CompositorWorkspaceCommands` 仅将保存、撤销和旋转注册到活动场景。上游命令搜索、快捷键、画布布局与包观察器源码在树内，先核对产品实际入口和命令路径。
+- 2026-12-01　先行的原生用例 `CompositorWorkspaceUITests/testCommandSearchEditsTheActiveProjectAndReturnsKeyboardFocus` 由正常修图入口导入两张合成照片，要求活跃标签使用命令搜索并恢复键盘撤销。基线 `1cb2c6f3f221894aba08f1f5600847c5788dcd2e` 的 [run 46619298880](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46619298880) 最新仍排队。
+- 2026-12-01　复用固定 Compositor 的原菜单实现、`CommandPaletteController`、`ShortcutSettings`、`ProjectWorkspace`、标尺／网格／缩放及 `ProjectWatcher`。目前工作树已接通双语关键词、菜单和剪贴板焦点、显示控制与全屏状态恢复；外部变化在已校验的正常包上区分自身保存、清洁复载与未保存冲突。重载时以新的未保存标签保留冲突版本。宿主回归覆盖上述文件实际写入，以及原有设置的冲突和持久化。尚需验证原生重绑、参考线拖入、跨文档编组／拖层、全屏和冲突提示，以及独立截图和签名包。

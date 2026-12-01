@@ -476,6 +476,8 @@ final class EditorSession {
     var extrasHideGuides = false
     /// F: the canvas alone on black, filling the screen, with every panel and bar put away. F again brings them back.
     var canvasOnly = false
+    @ObservationIgnored var togglesCanvasOnly: (() -> Void)?
+    var conflictingProjectURL: URL?
     /// Nothing in progress for Escape to cancel (a transform, crop, lasso, shape, gradient, stroke or text), so in
     /// fullscreen it leaves fullscreen instead.
     var escapeHasNothingToCancel: Bool {

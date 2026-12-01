@@ -86,9 +86,10 @@ enum CommandPaletteSearch {
 
     /// The entries that match, best first, with enabled ones ahead of disabled; with no query, all of them in menu
     /// order, enabled first.
-    static func rank(_ entries: [CommandPaletteEntry], query: String) -> [CommandPaletteEntry] {
+    static func rank(_ entries: [CommandPaletteEntry], query: String, aliases: [String: String] = [:]) -> [CommandPaletteEntry] {
         let scored = entries.enumerated().compactMap { index, entry in
-            score(query, in: entry.title).map { (entry, $0, index) }
+            let titles = [entry.title, aliases[entry.title]].compactMap { $0 }
+            return titles.compactMap { score(query, in: $0) }.max().map { (entry, $0, index) }
         }
         return scored.sorted { a, b in
             if a.0.isEnabled != b.0.isEnabled { return a.0.isEnabled }
@@ -231,14 +232,18 @@ extension CommandPaletteEntry {
 @MainActor @Observable
 final class CommandPaletteModel {
     let entries: [CommandPaletteEntry]
+    let aliases: [String: String]
     // Only a real change goes back to the top: pressing Return writes the same text back, which used to move the
     // choice to the first row just before it ran.
     var query = "" { didSet { if query != oldValue { selection = 0 } } }
     var selection = 0
 
-    init(entries: [CommandPaletteEntry]) { self.entries = entries }
+    init(entries: [CommandPaletteEntry], aliases: [String: String] = [:]) {
+        self.entries = entries
+        self.aliases = aliases
+    }
 
-    var results: [CommandPaletteEntry] { CommandPaletteSearch.rank(entries, query: query) }
+    var results: [CommandPaletteEntry] { CommandPaletteSearch.rank(entries, query: query, aliases: aliases) }
     var selected: CommandPaletteEntry? {
         let results = results
         return results.indices.contains(selection) ? results[selection] : nil

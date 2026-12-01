@@ -15,7 +15,7 @@ struct ProjectWorkspaceView: View {
                 documentBar
                 Divider()
                 if tab.controller.conflictingDraftSource != nil {
-                    Text("草稿与当前磁盘工程无法匹配。保存会要求选取新位置并保留原工程。")
+                    Text("当前编辑与磁盘工程不一致。保存时请选择新位置，磁盘工程会保留。")
                         .font(.callout)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12)

@@ -445,12 +445,13 @@ private struct MainWindow: View {
 
 private struct BirthdayCommands: Commands {
     @FocusedValue(\.birthdayActions) private var actions
+    @FocusedValue(\.compositorWorkspace) private var compositorWorkspace
     let reload: () -> Void
 
     var body: some Commands {
         CommandMenu("生日") {
             Button("打开彩蛋") { actions?.openEgg() }
-                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .keyboardShortcut(compositorWorkspace == nil ? KeyboardShortcut("e", modifiers: [.command, .shift]) : nil)
                 .disabled(actions == nil)
             Button("重播生日祝福") { actions?.replay() }
                 .disabled(actions?.canReplay != true)

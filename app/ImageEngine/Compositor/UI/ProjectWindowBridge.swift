@@ -35,9 +35,12 @@ final class ProjectWindowView: NSView {
 
     func updateWindow() {
         guard let window else { return }
+        if !showsEditor { workspace.leaveCanvasOnly() }
         let tab = workspace.current
         workspace.window = window
+        workspace.isEditorVisible = showsEditor
         tab.controller.window = window
+        if showsEditor, window.isKeyWindow { tab.controller.resumeExternalChangeCheck() }
         window.representedURL = showsEditor ? tab.session.projectURL : nil
         window.isDocumentEdited = showsEditor && tab.session.isModified
     }
@@ -60,6 +63,7 @@ final class ProjectWindowView: NSView {
     }
 
     func restoreDelegate() {
+        workspace.leaveCanvasOnly()
         guard let window, window.delegate === proxy else { return }
         window.delegate = proxy.previous
     }
@@ -73,6 +77,11 @@ private final class ProjectWindowDelegate: NSObject, NSWindowDelegate {
         guard let workspace else { return previous?.windowShouldClose?(sender) ?? true }
         Task { await workspace.closeWindow(sender) }
         return false
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        previous?.windowDidBecomeKey?(notification)
+        if let workspace, workspace.isEditorVisible { workspace.current.controller.resumeExternalChangeCheck() }
     }
 
     nonisolated override func responds(to selector: Selector!) -> Bool {

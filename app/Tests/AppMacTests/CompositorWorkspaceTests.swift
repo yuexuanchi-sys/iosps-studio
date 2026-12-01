@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import SwiftUI
 import UniformTypeIdentifiers
 import XCTest
 @testable import IOSPS
@@ -40,6 +41,95 @@ final class CompositorWorkspaceTests: XCTestCase {
         workspace.current.session.undo()
         XCTAssertEqual(first.session.document?.size, CGSize(width: 80, height: 40))
         XCTAssertFalse(first.session.canUndo)
+    }
+
+    @MainActor
+    func testProjectFileWatcherReloadsAnExternalPackageAndProtectsDirtyEdits() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let image = directory.appendingPathComponent("Photo.png")
+        let project = directory.appendingPathComponent("Shared.comp", isDirectory: true)
+        try writeImage(image, width: 80, height: 40)
+        let workspace = ProjectWorkspace()
+        await workspace.receive([image])
+        let tab = workspace.current
+        let initialSave = try await tab.controller.save(to: project)
+        XCTAssertTrue(initialSave)
+
+        tab.session.rotateCanvas(clockwise: true)
+        let ownSave = try await tab.controller.save(to: project)
+        XCTAssertTrue(ownSave)
+        try await Task.sleep(for: ProjectWatcher.coalescing + .milliseconds(250))
+        XCTAssertEqual(tab.controller.externalChanges.reloadCount, 0)
+
+        let otherEditor = EditorSession()
+        let firstVersion = try await ProjectStore.shared.load(from: project)
+        otherEditor.installProject(firstVersion, from: project)
+        otherEditor.rotateCanvas(clockwise: false)
+        let secondVersion = try XCTUnwrap(otherEditor.projectSnapshot())
+        try await ProjectStore.shared.save(secondVersion, to: project)
+        let deadline = ContinuousClock.now + .seconds(8)
+        while tab.controller.externalChanges.reloadCount == 0 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(tab.controller.externalChanges.reloadCount, 1)
+        XCTAssertEqual(tab.session.document?.size, CGSize(width: 80, height: 40))
+        XCTAssertFalse(tab.session.canUndo)
+
+        tab.session.rotateCanvas(clockwise: true)
+        otherEditor.rotateCanvas(clockwise: true)
+        otherEditor.rotateCanvas(clockwise: true)
+        let thirdVersion = try XCTUnwrap(otherEditor.projectSnapshot())
+        try await ProjectStore.shared.save(thirdVersion, to: project)
+        try await Task.sleep(for: ProjectWatcher.coalescing + .milliseconds(250))
+        XCTAssertEqual(tab.controller.externalChanges.reloadCount, 1)
+        XCTAssertTrue(tab.session.isModified)
+        XCTAssertEqual(tab.session.document?.size, CGSize(width: 40, height: 80))
+        let digest = try ProjectDigest.compute(for: project, includingAssetContents: true)
+        do {
+            _ = try await tab.controller.save(to: project)
+            XCTFail("Dirty work must save to a new path after the linked disk version changes.")
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .fileWriteFileExists)
+        }
+        XCTAssertEqual(try ProjectDigest.compute(for: project, includingAssetContents: true), digest)
+        XCTAssertEqual(tab.controller.conflictingDraftSource, project)
+        let fork = directory.appendingPathComponent("Kept.comp", isDirectory: true)
+        let kept = try await tab.controller.save(to: fork)
+        XCTAssertTrue(kept)
+        let reopened = try await ProjectStore.shared.load(from: fork)
+        XCTAssertNotEqual(reopened.manifest.documentID, thirdVersion.manifest.documentID)
+        XCTAssertEqual(reopened.manifest.width, 40)
+        XCTAssertEqual(reopened.manifest.height, 80)
+    }
+
+    @MainActor
+    func testBilingualCommandAliasesAndShortcutConflictPersistence() throws {
+        let clockwise = CommandPaletteEntry(id: "图像 › 顺时针旋转 90°", shortcut: nil, isEnabled: true, perform: {})
+        let counterclockwise = CommandPaletteEntry(id: "图像 › 逆时针旋转 90°", shortcut: nil, isEnabled: true, perform: {})
+        let palette = CommandPaletteModel(entries: [counterclockwise, clockwise], aliases: [
+            clockwise.title: "Rotate 90° Clockwise",
+            counterclockwise.title: "Rotate 90° Counterclockwise",
+        ])
+        palette.query = "rotate clockwise"
+        XCTAssertEqual(palette.selected?.id, clockwise.id)
+        palette.query = "顺时针旋转"
+        XCTAssertEqual(palette.selected?.id, clockwise.id)
+
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = ShortcutSettings(defaults: defaults)
+        let ruler = try XCTUnwrap(ShortcutDefinition.all.first { $0.title == "Show Rulers" })
+        let save = try XCTUnwrap(ShortcutDefinition.all.first { $0.title == "Save" })
+        XCTAssertNotNil(ShortcutSettings.problem(in: [ruler.id: save.original]))
+        let newKey = ShortcutChord("k", 9)
+        XCTAssertNil(ShortcutSettings.problem(in: [ruler.id: newKey]))
+        settings.save([ruler.id: newKey])
+        let restarted = ShortcutSettings(defaults: defaults)
+        XCTAssertEqual(restarted.chord(ruler), newKey)
+        XCTAssertEqual(restarted.menu("r", modifiers: .command), newKey)
     }
 
     private func writeImage(_ url: URL, width: Int, height: Int) throws {

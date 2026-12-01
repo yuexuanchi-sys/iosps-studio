@@ -2412,6 +2412,15 @@ final class CanvasView: NSView {
     override func keyDown(with event: NSEvent) {
         let physicalKey = event.keyCode
         guard let event = ShortcutSettings.shared.canvasEvent(event) else { return }
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if !event.isARepeat, modifiers.isEmpty, event.charactersIgnoringModifiers?.lowercased() == "f" {
+            session.togglesCanvasOnly?()
+            return
+        }
+        if event.keyCode == 53, session.canvasOnly, session.escapeHasNothingToCancel {
+            session.togglesCanvasOnly?()
+            return
+        }
         if handleKeyboardZoom(event) { return }
         if event.keyCode == 53, textBoxAnchor != nil { textBoxAnchor = nil; textBoxRect = nil; needsDisplay = true; return }
         if event.keyCode == 53, session.textDraft != nil { session.cancelText(); return }

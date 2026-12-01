@@ -3,19 +3,54 @@ import SwiftUI
 
 struct CompositorWorkspaceCommands: Commands {
     @FocusedValue(\.compositorWorkspace) private var workspace
+    @AppStorage("navigator.visible") private var showsNavigator = false
     private var session: EditorSession? { workspace?.current.session }
 
     private var canSave: Bool {
         workspace?.canSwitch == true && session?.document != nil && session?.cropRect == nil
     }
 
+    /// Product menu titles keep established English queries available in the upstream palette.
+    private var searchAliases: [String: String] {
+        [
+            "图像 › 顺时针旋转 90°": "Rotate 90° Clockwise",
+            "图像 › 逆时针旋转 90°": "Rotate 90° Counterclockwise",
+            "图层 › 编组图层": "Group Layers",
+            "图层 › 取消编组": "Ungroup Layers",
+            "Tool › Crop": "裁剪",
+            "Tool › Brush": "画笔",
+            "Tool › Move / Transform": "移动 变换",
+        ]
+    }
+
     var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button("打开工程…") { Task { await workspace?.open() } }
+                .configuredKeyboardShortcut("o")
+                .disabled(workspace?.canSwitch != true)
+            Menu("最近打开的工程") {
+                ForEach(RecentProjects.shared.urls, id: \.self) { url in
+                    Button(url.deletingPathExtension().lastPathComponent) { Task { await workspace?.open(url) } }
+                }
+                Divider()
+                Button("清除菜单") { RecentProjects.shared.clear() }
+                    .disabled(RecentProjects.shared.urls.isEmpty)
+            }
+            .disabled(workspace?.canSwitch != true)
+        }
         CommandGroup(replacing: .saveItem) {
             Button("保存工程") { Task { await workspace?.current.controller.save() } }
-                .keyboardShortcut("s")
+                .configuredKeyboardShortcut("s")
                 .disabled(!canSave)
             Button("另存工程…") { Task { await workspace?.current.controller.save(asNew: true) } }
-                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .configuredKeyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(!canSave)
+            Divider()
+            Button("导出 PNG…") { Task { await workspace?.current.controller.exportPNG() } }
+                .configuredKeyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(!canSave)
+            Button("导出为…") { Task { await workspace?.current.controller.exportAs() } }
+                .configuredKeyboardShortcut("s", modifiers: [.command, .option, .shift])
                 .disabled(!canSave)
         }
         CommandGroup(replacing: .undoRedo) {
@@ -23,20 +58,136 @@ struct CompositorWorkspaceCommands: Commands {
                 if let manager = responderUndoManager { manager.undo() }
                 else { session?.undo() }
             }
-            .keyboardShortcut("z")
+            .configuredKeyboardShortcut("z")
             .disabled(!(responderUndoManager?.canUndo ?? session?.canUndo ?? false))
             Button("重做") {
                 if let manager = responderUndoManager { manager.redo() }
                 else { session?.redo() }
             }
-            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .configuredKeyboardShortcut("z", modifiers: [.command, .shift])
             .disabled(!(responderUndoManager?.canRedo ?? session?.canRedo ?? false))
+        }
+        CommandGroup(replacing: .pasteboard) {
+            Button("剪切", action: cut)
+                .keyboardShortcut(workspace == nil ? KeyboardShortcut("x") : ShortcutSettings.shared.menu("x", modifiers: .command).keyboardShortcut)
+            Button("复制", action: copy)
+                .keyboardShortcut(workspace == nil ? KeyboardShortcut("c") : ShortcutSettings.shared.menu("c", modifiers: .command).keyboardShortcut)
+            Button("粘贴", action: paste)
+                .keyboardShortcut(workspace == nil ? KeyboardShortcut("v") : ShortcutSettings.shared.menu("v", modifiers: .command).keyboardShortcut)
+        }
+        CommandGroup(after: .pasteboard) {
+            Button("键盘快捷键…") { ShortcutSettings.shared.show() }
+                .disabled(workspace == nil)
+        }
+        CommandGroup(after: .toolbar) {
+            Button("搜索命令…") {
+                guard let session, let workspace else { return }
+                CommandPaletteController.shared.toggle(session: session, over: workspace.window, aliases: searchAliases)
+            }
+            .configuredKeyboardShortcut("f")
+            .disabled(workspace?.canSwitch != true)
+            Divider()
+            Group {
+                Button("适合窗口") { zoom(.fit) }.configuredKeyboardShortcut("0")
+                Button("实际像素") { zoom(.actual) }.configuredKeyboardShortcut("1")
+                Button("放大") { zoom(.zoomIn) }.configuredKeyboardShortcut("=")
+                Button("缩小") { zoom(.zoomOut) }.configuredKeyboardShortcut("-")
+            }
+            .disabled(session?.document == nil)
+            Toggle("导航缩略图（300% 起）", isOn: $showsNavigator)
+                .disabled(session?.document == nil)
+            Group {
+                viewToggle("像素网格（800% 起）", \.showsPixelGrid)
+                viewToggle("标尺", \.showsRulers).configuredKeyboardShortcut("r")
+                viewToggle("参考线", \.showsGuides).configuredKeyboardShortcut(";")
+                viewToggle("网格", \.showsGrid).configuredKeyboardShortcut("'")
+                Button("网格设置…") { Task { await workspace?.current.controller.gridSettings() } }
+                    .disabled(session?.document == nil)
+                Button(session?.canvasOnly == true ? "退出全屏画布" : "全屏画布") {
+                    if !isEditingText { workspace?.toggleCanvasOnly() }
+                }
+                .disabled(session?.canToggleCanvasOnly != true)
+            }
+            Group {
+                Divider()
+                viewToggle("吸附", \.snapEnabled).configuredKeyboardShortcut(";", modifiers: [.command, .shift])
+                Menu("吸附到") {
+                    viewToggle("参考线", \.snapToGuides)
+                    viewToggle("网格", \.snapToGrid)
+                    viewToggle("图层", \.snapToLayers)
+                    viewToggle("文档边界", \.snapToDocumentBounds)
+                }
+                viewToggle("锁定参考线", \.locksGuides).configuredKeyboardShortcut(";", modifiers: [.command, .option])
+                Button("清除参考线") { session?.clearGuides() }
+                    .disabled(session?.canClearGuides != true)
+            }
+        }
+        CommandMenu("图层") {
+            Button("编组图层") { session?.groupSelectedLayers() }
+                .configuredKeyboardShortcut("g")
+                .disabled(session?.canEditLayers != true)
+            Button("取消编组") { session?.ungroupLayers() }
+                .configuredKeyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(session?.canEditLayers != true)
         }
         CommandMenu("图像") {
             Button("顺时针旋转 90°") { session?.rotateCanvas(clockwise: true) }
                 .disabled(session?.canEditLayers != true)
             Button("逆时针旋转 90°") { session?.rotateCanvas(clockwise: false) }
                 .disabled(session?.canEditLayers != true)
+        }
+    }
+
+    private func viewToggle(_ title: LocalizedStringKey, _ value: ReferenceWritableKeyPath<EditorSession, Bool>) -> some View {
+        Toggle(title, isOn: Binding(get: { session?[keyPath: value] ?? false }, set: { session?[keyPath: value] = $0 }))
+            .disabled(session?.document == nil)
+    }
+
+    private func zoom(_ action: EditorSession.PreviewZoomCommand) {
+        guard let session else { return }
+        if let preview = session.previewZoom {
+            preview(action)
+            return
+        }
+        guard !isEditingText else { return }
+        switch action {
+        case .fit: session.fit()
+        case .actual: session.zoom(to: 1)
+        case .zoomIn: session.zoomKeyboard(by: 1)
+        case .zoomOut: session.zoomKeyboard(by: -1)
+        }
+    }
+
+    private var isEditingText: Bool {
+        NSApp.keyWindow is NSSavePanel || NSApp.keyWindow?.firstResponder is NSText
+    }
+
+    private func cut() {
+        guard let session, !isEditingText else {
+            NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil)
+            return
+        }
+        if session.selection != nil, session.canCopyPixels { Task { await session.cutSelection() } }
+        else { NSSound.beep() }
+    }
+
+    private func copy() {
+        guard let session, !isEditingText else {
+            NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil)
+            return
+        }
+        if session.canCopyPixels || session.canCopyLayer { session.copySelection() }
+        else { NSSound.beep() }
+    }
+
+    private func paste() {
+        if let session, session.canPasteImageAsNewCanvas {
+            Task { await session.pasteImageAsNewCanvas() }
+        } else if isEditingText || workspace == nil {
+            NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
+        } else if workspace?.pasteCopiedLayer() != true {
+            if session?.canPaste == true { session?.paste() }
+            else { NSSound.beep() }
         }
     }
 

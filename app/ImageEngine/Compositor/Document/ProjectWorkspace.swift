@@ -26,9 +26,12 @@ import UniformTypeIdentifiers
 @MainActor @Observable
 final class ProjectWorkspace {
     private static let openWorkspaces = NSHashTable<ProjectWorkspace>.weakObjects()
+    private static weak var presentingWorkspace: ProjectWorkspace?
+    @ObservationIgnored private var canvasPresentation: CanvasOnlyPresentation?
     private(set) var tabs: [ProjectTab] = []
     private(set) var selectedID: UUID
     var isManaging = false
+    @ObservationIgnored var isEditorVisible = false
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored var onSubstantiveProjectSaved: (@MainActor (PhotoProjectSavedEvent) -> Void)?
     var draftRevisions: [WorkspaceDraftRevision] { tabs.map(\.draftRevision) }
@@ -76,6 +79,7 @@ final class ProjectWorkspace {
     @discardableResult
     func addTab(reuseEmpty: Bool = true) -> ProjectTab {
         if reuseEmpty, tabs.count == 1, current.session.document == nil { return current }
+        leaveCanvasOnly()
         let tab = ProjectTab(name: freeUntitledName)
         tab.controller.workspace = self; tab.controller.window = window
         attach(tab)
@@ -85,6 +89,10 @@ final class ProjectWorkspace {
     /// Gives `tab` the way to open a Photoshop file's artboards, each as a document in a tab of its own: the first in
     /// `tab` while it's still empty, the rest in new tabs named for them.
     private func attach(_ tab: ProjectTab) {
+        tab.session.togglesCanvasOnly = { [weak self, weak tab] in
+            guard let self, self.current === tab else { return }
+            self.toggleCanvasOnly()
+        }
         tab.controller.onSubstantiveProjectSaved = { [weak self] event in
             self?.onSubstantiveProjectSaved?(event)
         }
@@ -116,6 +124,7 @@ final class ProjectWorkspace {
     }
     func select(_ id: UUID) {
         guard id != selectedID, canSwitch, tabs.contains(where: { $0.id == id }) else { return }
+        leaveCanvasOnly()
         current.session.commitTransform()
         selectedID = id
         current.controller.window = window
@@ -149,13 +158,16 @@ final class ProjectWorkspace {
     }
     private func loadProject(_ url: URL) async -> Bool {
         if let existing = tabs.first(where: { $0.session.projectURL?.resolvingSymlinksInPath() == url.resolvingSymlinksInPath() }) {
-            selectedID = existing.id; return true
+            if selectedID != existing.id { leaveCanvasOnly() }
+            selectedID = existing.id
+            return true
         }
         // Load into an unattached session, so a failed open never leaves a broken tab.
         let tab = ProjectTab(name: url.deletingPathExtension().lastPathComponent)
         attach(tab)
         tab.controller.window = window
         guard await tab.controller.open(url) else { return false }
+        leaveCanvasOnly()
         if tabs.count == 1, current.session.document == nil { tabs.removeAll() }
         tab.controller.workspace = self; tabs.append(tab); selectedID = tab.id
         return true
@@ -170,6 +182,7 @@ final class ProjectWorkspace {
     }
     func removeTab(_ id: UUID) {
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
+        if id == selectedID { leaveCanvasOnly() }
         tabs.remove(at: index)
         if tabs.isEmpty { _ = addTab(reuseEmpty: false) }
         else if selectedID == id { selectedID = tabs[min(index, tabs.count-1)].id }
@@ -239,7 +252,46 @@ final class ProjectWorkspace {
         selectedID = tabs.first(where: { $0.id == recovery.selected })?.id ?? tabs[0].id
     }
 
+    /// Keeps the live edits as their own draft when the original tab is reloaded.
+    func preserveUnsavedCopy(from controller: ProjectController) -> Bool {
+        guard let source = tabs.first(where: { $0.controller === controller }),
+              let snapshot = source.session.projectSnapshot() else { return false }
+        let title = String(localized: "\(source.title)（恢复副本）")
+        let recovered = ProjectTab(name: title)
+        recovered.controller.workspace = self
+        recovered.controller.window = window
+        attach(recovered)
+        recovered.session.installProject(snapshot.withDocumentID(UUID()), from: nil)
+        recovered.session.history.markUnsaved()
+        tabs.append(recovered)
+        return true
+    }
+
+    func toggleCanvasOnly() {
+        let session = current.session
+        guard session.canToggleCanvasOnly, let window else { return }
+        if session.canvasOnly {
+            leaveCanvasOnly()
+        } else {
+            Self.presentingWorkspace?.leaveCanvasOnly()
+            Self.presentingWorkspace = self
+            canvasPresentation = CanvasOnlyPresentation(window: window)
+            session.canvasOnly = true
+            session.canvasFocusRequest += 1
+        }
+    }
+
+    func leaveCanvasOnly() {
+        guard let presentation = canvasPresentation else { return }
+        canvasPresentation = nil
+        if Self.presentingWorkspace === self { Self.presentingWorkspace = nil }
+        current.session.canvasOnly = false
+        presentation.restore()
+        current.session.canvasFocusRequest += 1
+    }
+
     func closeWindow(_ window: NSWindow) async {
+        leaveCanvasOnly()
         guard await confirmQuit() else { return }
         tabs.removeAll(); _ = addTab(reuseEmpty: false)
         window.close()

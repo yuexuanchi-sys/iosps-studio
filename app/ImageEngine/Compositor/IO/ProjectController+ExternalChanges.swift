@@ -13,16 +13,12 @@ extension ProjectController {
     }
 
     func stopWatchingProject() {
+        externalChanges.watcher?.stop()
         externalChanges.watcher = nil
         externalChanges.knownDigest = nil
         externalChanges.recheck?.cancel()
         externalChanges.recheck = nil
         externalChanges.pending = false
-    }
-
-    /// Remembers the package as it is now, so the next event compares against it.
-    func rememberProjectDigest(for url: URL) async {
-        externalChanges.knownDigest = await Task.detached(priority: .utility, operation: { try? ProjectDigest.compute(for: url) }).value
     }
 
     /// The tab came to the front: a change that arrived while it had unsaved work and was hidden can be asked about now.
@@ -37,27 +33,49 @@ extension ProjectController {
     }
 
     private func checkExternalChange() async {
+        guard !externalChanges.checking else { return }
         externalChanges.checking = true
         defer { externalChanges.checking = false }
         while externalChanges.pending {
             externalChanges.pending = false
-            guard let url = session.projectURL, session.document != nil, !externalChanges.saving else { return }
-            // Compare content, not modification dates: sync clients touch metadata without changing anything.
-            guard let digest = await Task.detached(priority: .utility, operation: { try? ProjectDigest.compute(for: url) }).value,
-                  digest != externalChanges.knownDigest else { continue }
-            // Wait for an edit in progress to finish rather than pulling the document out from under it.
-            guard session.canStartProjectOperation, session.transformEdit == nil, workspace?.isManaging != true else {
-                scheduleRecheck(); return
-            }
+            guard let url = session.projectURL, session.document != nil, conflictingDraftSource == nil else { return }
+            guard !externalChanges.saving else { scheduleRecheck(); return }
+            let observed = await Task.detached(priority: .utility) {
+                try? ProjectDigest.compute(for: url, includingAssetContents: true)
+            }.value
+            guard let observed, observed != externalChanges.knownDigest, session.projectURL == url else { continue }
+            guard canReloadExternalChange else { scheduleRecheck(); return }
+
+            // Decode the replacement before prompting. Files that are mid-write or invalid leave the tab usable.
+            guard let stored = try? await ProjectStore.shared.loadWithDigest(from: url),
+                  session.projectURL == url, stored.digest != externalChanges.knownDigest else { continue }
+            guard canReloadExternalChange else { scheduleRecheck(); return }
             if session.isModified {
                 guard let window, isFrontmost else { externalChanges.pending = true; return }
-                guard await askToRevert(in: window) else { externalChanges.knownDigest = digest; continue }
+                let reload = await askToReload(in: window)
+                guard session.projectURL == url else { continue }
+                guard reload, workspace?.preserveUnsavedCopy(from: self) == true else {
+                    protectConflictingProject(at: url)
+                    return
+                }
             }
-            await reloadFromDisk(url)
+            session.reloadProject(stored.snapshot)
+            recordOpenedBaseline()
+            recordDraftSourceBaseline(stored.digest)
+            externalChanges.recheckAttempt = 0
+            externalChanges.reloadCount += 1
         }
     }
 
-    private var isFrontmost: Bool { workspace.map { $0.current.controller === self } ?? true }
+    private var canReloadExternalChange: Bool {
+        session.canStartProjectOperation && session.transformEdit == nil && workspace?.isManaging != true
+            && !externalChanges.saving && session.hueSaturation == nil && session.filterEdit == nil
+            && session.gradientEdit == nil && session.pixelMove == nil && session.colorPicker == nil
+    }
+
+    private var isFrontmost: Bool {
+        window?.isKeyWindow == true && (workspace.map { $0.isEditorVisible && $0.current.controller === self } ?? true)
+    }
 
     /// Retries while the session is busy, backing off so a long operation is not polled.
     private func scheduleRecheck() {
@@ -72,29 +90,14 @@ extension ProjectController {
         }
     }
 
-    private func reloadFromDisk(_ url: URL) async {
-        externalChanges.recheckAttempt = 0
-        session.isProjectBusy = true
-        defer { session.isProjectBusy = false }
-        // Loading runs off the main thread, as an open does. A package that fails to load, half written or
-        // mid-sync, leaves the open document alone; the next change on disk is checked afresh.
-        guard let stored = try? await ProjectStore.shared.loadWithDigest(from: url) else { return }
-        guard session.projectURL == url, session.document != nil else { return }
-        session.reloadProject(stored.snapshot)
-        recordOpenedBaseline()
-        // Remember the package as loaded, not as first seen: it may have changed again while a sheet was up.
-        await rememberProjectDigest(for: url)
-        recordDraftSourceBaseline(stored.digest)
-        externalChanges.reloadCount += 1
-    }
-
-    private func askToRevert(in window: NSWindow) async -> Bool {
+    private func askToReload(in window: NSWindow) async -> Bool {
         let alert = NSAlert()
-        alert.messageText = "“\(session.projectURL?.lastPathComponent ?? "Untitled")” was changed on disk."
-        alert.informativeText = "Another app changed this project. You can revert to the version on disk, losing your unsaved changes, or keep what you have."
-        alert.addButton(withTitle: "Revert")
-        alert.addButton(withTitle: "Keep Mine")
-        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+        let name = session.projectURL?.lastPathComponent ?? String(localized: "未命名工程")
+        alert.messageText = String(localized: "磁盘上的工程已修改")
+        alert.informativeText = String(localized: "「\(name)」有新的磁盘版本。你可以保留当前编辑并另存，或重载磁盘版本并把当前编辑保留在恢复副本。")
+        alert.addButton(withTitle: String(localized: "保留当前编辑"))
+        alert.addButton(withTitle: String(localized: "重载并保留副本"))
+        return await alert.beginSheetModal(for: window) == .alertSecondButtonReturn
     }
 }
 
