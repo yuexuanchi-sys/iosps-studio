@@ -119,7 +119,7 @@ struct EditTargetBadge: View {
             .frame(maxWidth: 150)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("当前目标：\(info.prefix) \(info.name)")
+            .accessibilityLabel("当前目标：\(info.prefix) · \(info.name)")
             .accessibilityValue("\(info.prefix) · \(info.name)")
             .accessibilityIdentifier("editTargetBadge")
             .help(info.isMask ? "当前画笔、填充与反相作用于「\(info.name)」的蒙版" : "当前编辑作用于「\(info.name)」")

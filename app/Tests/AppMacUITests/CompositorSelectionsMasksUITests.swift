@@ -116,6 +116,7 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
         XCTAssertTrue(invertMask.waitForExistence(timeout: 5))
         XCTAssertTrue(invertMask.isEnabled)
         invertMask.click()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
         app.typeKey("z", modifierFlags: .command)
 
         app.menuBars.menuBarItems["选择"].click()
