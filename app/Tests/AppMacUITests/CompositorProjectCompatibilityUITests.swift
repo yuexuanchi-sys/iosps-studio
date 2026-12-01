@@ -155,7 +155,10 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
                 format: "label CONTAINS %@ OR value CONTAINS %@", expectingProblem, expectingProblem
             )).firstMatch
             XCTAssertTrue(detail.exists, warning.debugDescription)
-            confirm(warning, title: "好")
+            let dismiss = warning.buttons["action-button-1"]
+            XCTAssertTrue(dismiss.waitForExistence(timeout: 15), warning.debugDescription)
+            dismiss.click()
+            XCTAssertTrue(warning.waitForNonExistence(timeout: 15))
         }
         XCTAssertTrue(panel.waitForNonExistence(timeout: 15))
     }
