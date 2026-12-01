@@ -169,8 +169,8 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
             .first { $0.exists && $0.isHittable }
         XCTAssertNotNil(export, window.debugDescription)
         export?.click()
-        let command = app.menuItems["导出 PNG…"]
-        XCTAssertTrue(command.waitForExistence(timeout: 10), app.debugDescription)
+        let command = (export ?? window).menuItems["导出 PNG…"]
+        XCTAssertTrue(command.waitForExistence(timeout: 10), window.debugDescription)
         command.click()
         let panel = app.sheets.firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 15))
