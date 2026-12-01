@@ -28,6 +28,7 @@ final class ProjectWorkspace {
     private static let openWorkspaces = NSHashTable<ProjectWorkspace>.weakObjects()
     private static weak var presentingWorkspace: ProjectWorkspace?
     @ObservationIgnored private var canvasPresentation: CanvasOnlyPresentation?
+    @ObservationIgnored weak var draftRecovery: CompositorWorkspaceRecovery?
     private(set) var tabs: [ProjectTab] = []
     private(set) var selectedID: UUID
     var isManaging = false
@@ -38,7 +39,7 @@ final class ProjectWorkspace {
     var canCaptureDrafts: Bool {
         !isManaging && tabs.allSatisfy { tab in
             let session = tab.session
-            return session.canStartProjectOperation && session.transformEdit == nil && session.filterEdit == nil
+            return !session.history.isEditing && session.canStartProjectOperation && session.transformEdit == nil && session.filterEdit == nil
                 && session.hueSaturation == nil && session.pixelMove == nil && session.gradientEdit == nil
                 && session.colorPicker == nil && session.shapeStyleEditLayerID == nil
         }
@@ -218,6 +219,7 @@ final class ProjectWorkspace {
         guard canSwitch else { NSSound.beep(); return false }
         isManaging = true; defer { isManaging = false }
         for tab in quitOrder {
+            if selectedID != tab.id { leaveCanvasOnly() }
             selectedID = tab.id; tab.controller.window = window
             guard await tab.controller.confirmQuit() else { return false }
         }
@@ -231,7 +233,9 @@ final class ProjectWorkspace {
             tab.session.commitTransform()
             await tab.controller.finishWriting()
         }
-        return canCaptureDrafts
+        guard canCaptureDrafts else { return false }
+        leaveCanvasOnly()
+        return true
     }
 
     func installRecoveredTabs(_ recovery: CompositorWorkspaceDraftStore.Recovery) async {
@@ -252,10 +256,11 @@ final class ProjectWorkspace {
         selectedID = tabs.first(where: { $0.id == recovery.selected })?.id ?? tabs[0].id
     }
 
-    /// Keeps the live edits as their own draft when the original tab is reloaded.
-    func preserveUnsavedCopy(from controller: ProjectController) -> Bool {
-        guard let source = tabs.first(where: { $0.controller === controller }),
+    /// Commits the live edits as a separate draft before the original tab is reloaded.
+    func preserveUnsavedCopy(from controller: ProjectController) async -> Bool {
+        guard let draftRecovery, let source = tabs.first(where: { $0.controller === controller }),
               let snapshot = source.session.projectSnapshot() else { return false }
+        let revision = source.draftRevision
         let title = String(localized: "\(source.title)（恢复副本）")
         let recovered = ProjectTab(name: title)
         recovered.controller.workspace = self
@@ -264,7 +269,11 @@ final class ProjectWorkspace {
         recovered.session.installProject(snapshot.withDocumentID(UUID()), from: nil)
         recovered.session.history.markUnsaved()
         tabs.append(recovered)
-        return true
+        guard await draftRecovery.commitRecoveryCopy(recovered) else {
+            removeTab(recovered.id)
+            return false
+        }
+        return source.draftRevision == revision && tabs.contains { $0 === source }
     }
 
     func toggleCanvasOnly() {
@@ -275,19 +284,22 @@ final class ProjectWorkspace {
         } else {
             Self.presentingWorkspace?.leaveCanvasOnly()
             Self.presentingWorkspace = self
-            canvasPresentation = CanvasOnlyPresentation(window: window)
+            canvasPresentation = CanvasOnlyPresentation(window: window, session: session)
             session.canvasOnly = true
             session.canvasFocusRequest += 1
         }
+    }
+
+    func windowBecameKey() {
+        if let presenting = Self.presentingWorkspace, presenting !== self { presenting.leaveCanvasOnly() }
+        if isEditorVisible { current.controller.resumeExternalChangeCheck() }
     }
 
     func leaveCanvasOnly() {
         guard let presentation = canvasPresentation else { return }
         canvasPresentation = nil
         if Self.presentingWorkspace === self { Self.presentingWorkspace = nil }
-        current.session.canvasOnly = false
         presentation.restore()
-        current.session.canvasFocusRequest += 1
     }
 
     func closeWindow(_ window: NSWindow) async {

@@ -194,8 +194,9 @@ final class ShortcutSettings {
         guard let definition = ShortcutDefinition.all.first(where: { !$0.isMenu && $0.original == original }) else { return original }
         return chord(definition)
     }
-    func show() {
-        panel.show(title: "Keyboard Shortcuts", content: KeyboardShortcutsSheet(settings: self))
+    func show(availableMenuShortcuts: Set<String>) {
+        let definitions = ShortcutDefinition.all.filter { !$0.isMenu || availableMenuShortcuts.contains($0.title) }
+        panel.show(title: "Keyboard Shortcuts", content: KeyboardShortcutsSheet(settings: self, definitions: definitions))
     }
     func close() { panel.close() }
     func save(_ values: [String: ShortcutChord]) {
@@ -273,10 +274,15 @@ extension View {
 
 private struct KeyboardShortcutsSheet: View {
     let settings: ShortcutSettings
+    let definitions: [ShortcutDefinition]
     @State private var draft: [String: ShortcutChord]
     @State private var search = ""
     @State private var recording: String?
-    init(settings: ShortcutSettings) { self.settings = settings; _draft = State(initialValue: settings.overrides) }
+    init(settings: ShortcutSettings, definitions: [ShortcutDefinition]) {
+        self.settings = settings
+        self.definitions = definitions
+        _draft = State(initialValue: settings.overrides)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Click a shortcut, then press its new key combination, or ⊗ to remove it. Changes apply when you save.")
@@ -288,7 +294,7 @@ private struct KeyboardShortcutsSheet: View {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     ForEach(["Menus", "Canvas & Layers", "Text Editing"], id: \.self) { group in
                         Text(group).font(.headline).padding(.top, 8)
-                        ForEach(ShortcutDefinition.all.filter { $0.group == group && (search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)) }) { definition in
+                        ForEach(definitions.filter { $0.group == group && (search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)) }) { definition in
                             HStack {
                                 Text(definition.title)
                                 Spacer()
@@ -328,7 +334,11 @@ private struct KeyboardShortcutsSheet: View {
             }
             Divider()
             HStack {
-                Button("Restore Defaults") { recording = nil; draft = [:] }
+                Button("Restore Defaults") {
+                    let visibleIDs = Set(definitions.map(\.id))
+                    recording = nil
+                    draft = draft.filter { !visibleIDs.contains($0.key) }
+                }
                 Spacer()
                 Button("Cancel") { settings.close() }.keyboardShortcut(.cancelAction)
                 Button("Save") { settings.save(draft) }.keyboardShortcut(.defaultAction)

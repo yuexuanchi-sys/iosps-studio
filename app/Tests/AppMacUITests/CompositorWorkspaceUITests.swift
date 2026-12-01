@@ -197,6 +197,8 @@ final class CompositorWorkspaceUITests: XCTestCase {
         XCTAssertTrue(conflict.exists, shortcuts.debugDescription)
         recorder.click()
         app.typeKey("k", modifierFlags: [.command, .shift])
+        recordShortcut("New Canvas", key: "n", in: app, panel: shortcuts)
+        recordShortcut("Close Project", key: "w", in: app, panel: shortcuts)
         XCTAssertTrue(save.isEnabled, shortcuts.debugDescription)
         save.click()
         XCTAssertTrue(shortcuts.waitForNonExistence(timeout: 10))
@@ -250,7 +252,26 @@ final class CompositorWorkspaceUITests: XCTestCase {
         XCTAssertEqual(savedGuides.first?["position"] as? Double, guides.first?["position"] as? Double)
         app.typeKey("k", modifierFlags: [.command, .shift])
         XCTAssertTrue(reopened.descendants(matching: .any).matching(identifier: "Horizontal ruler").firstMatch.waitForExistence(timeout: 10))
+        let blank = reopened.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label == %@", "Untitled")).firstMatch
+        app.typeKey("n", modifierFlags: [.command, .control])
+        XCTAssertTrue(blank.waitForExistence(timeout: 10), reopened.debugDescription)
+        app.typeKey("w", modifierFlags: [.command, .control])
+        XCTAssertTrue(blank.waitForNonExistence(timeout: 10))
+        verifyCanvas(reopened, size: "360 × 240 px", layer: "Guide")
         attach(reopened, name: "compositor-command-tools-dark")
+    }
+
+    @MainActor
+    private func recordShortcut(_ title: String, key: String, in app: XCUIApplication, panel: XCUIElement) {
+        let query = panel.textFields["compositor-shortcut-query"]
+        query.click()
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText(title)
+        let recorder = panel.buttons["compositor-shortcut-Menus:" + title]
+        XCTAssertTrue(recorder.waitForExistence(timeout: 10), panel.debugDescription)
+        recorder.click()
+        app.typeKey(key, modifierFlags: [.command, .control])
     }
 
     @MainActor

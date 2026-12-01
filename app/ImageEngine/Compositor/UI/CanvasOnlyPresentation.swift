@@ -4,6 +4,7 @@ import AppKit
 @MainActor
 final class CanvasOnlyPresentation {
     private weak var window: NSWindow?
+    private weak var session: EditorSession?
     private let frame: NSRect
     private let transparentTitlebar: Bool
     private let titleVisibility: NSWindow.TitleVisibility
@@ -13,9 +14,10 @@ final class CanvasOnlyPresentation {
     private let hiddenButtons: [NSWindow.ButtonType: Bool]
     private let changesScreenFrame: Bool
 
-    init(window: NSWindow) {
+    init(window: NSWindow, session: EditorSession) {
         let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
         self.window = window
+        self.session = session
         frame = window.frame
         transparentTitlebar = window.titlebarAppearsTransparent
         titleVisibility = window.titleVisibility
@@ -40,6 +42,8 @@ final class CanvasOnlyPresentation {
     }
 
     func restore() {
+        session?.canvasOnly = false
+        defer { session?.canvasFocusRequest += 1 }
         if changesScreenFrame { NSApp.presentationOptions = presentationOptions }
         guard let window else { return }
         if changesScreenFrame {

@@ -141,7 +141,7 @@ nonisolated struct ProjectSnapshot: @unchecked Sendable {
 }
 
 nonisolated enum ProjectError: LocalizedError {
-    case invalid, version(Int), missingImage, tooLarge, encode, destinationChanged
+    case invalid, version(Int), missingImage, tooLarge, encode, destinationChanged, sourceChangedDuringRead
     var errorDescription: String? {
         switch self {
         case .invalid: "This is not a valid Compositor project, or its metadata is damaged."
@@ -149,7 +149,8 @@ nonisolated enum ProjectError: LocalizedError {
         case .missingImage: "An image inside the project is missing or damaged. The current document has not been replaced."
         case .tooLarge: "This project exceeds the supported canvas, layer, file-size, or \(DocumentLimits.documentBudgetMegapixels)-megapixel document limit."
         case .encode: "An image could not be saved. The previous project has not been replaced."
-        case .destinationChanged: String(localized: "磁盘工程在恢复草稿后有变化。请保存为新的工程。")
+        case .destinationChanged: String(localized: "磁盘工程已有新的版本。请将当前编辑保存为新的工程。")
+        case .sourceChangedDuringRead: String(localized: "磁盘工程正在修改。请等待修改完成后重新打开。")
         }
     }
 }
@@ -270,9 +271,14 @@ actor ProjectStore {
         var result: Result<(ProjectSnapshot, ProjectDigest?), Error>?
         NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { source in
             result = Result {
+                guard recordingDigest else { return (try readPackage(source), nil) }
+                let before = try ProjectDigest.compute(for: source, includingAssetContents: true)
                 let snapshot = try readPackage(source)
-                let digest = recordingDigest ? try ProjectDigest.compute(for: source, includingAssetContents: true) : nil
-                return (snapshot, digest)
+                // The file watcher also accepts atomic replacements by processes outside file coordination.
+                guard try ProjectDigest.compute(for: source, includingAssetContents: true) == before else {
+                    throw ProjectError.sourceChangedDuringRead
+                }
+                return (snapshot, before)
             }
         }
         if let coordinationError { throw coordinationError }

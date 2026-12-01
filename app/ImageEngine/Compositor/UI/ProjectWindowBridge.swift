@@ -81,7 +81,7 @@ private final class ProjectWindowDelegate: NSObject, NSWindowDelegate {
 
     func windowDidBecomeKey(_ notification: Notification) {
         previous?.windowDidBecomeKey?(notification)
-        if let workspace, workspace.isEditorVisible { workspace.current.controller.resumeExternalChangeCheck() }
+        workspace?.windowBecameKey()
     }
 
     nonisolated override func responds(to selector: Selector!) -> Bool {

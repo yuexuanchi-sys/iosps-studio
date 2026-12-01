@@ -123,7 +123,13 @@ final class CompositorWorkspaceRecovery {
     }
 
     func register(_ workspace: ProjectWorkspace) {
+        workspace.draftRecovery = self
         workspaces.add(workspace)
+    }
+
+    func commitRecoveryCopy(_ tab: ProjectTab) async -> Bool {
+        _ = await flush()
+        return persistedTabs.contains(tab.id) && committed[tab.id] == tab.draftRevision
     }
 
     func restoreOnce(in workspace: ProjectWorkspace) async {

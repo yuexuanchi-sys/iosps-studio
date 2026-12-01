@@ -54,7 +54,9 @@ extension ProjectController {
                 guard let window, isFrontmost else { externalChanges.pending = true; return }
                 let reload = await askToReload(in: window)
                 guard session.projectURL == url else { continue }
-                guard reload, workspace?.preserveUnsavedCopy(from: self) == true else {
+                let preserved = reload ? await workspace?.preserveUnsavedCopy(from: self) : nil
+                guard session.projectURL == url else { continue }
+                guard preserved == true, canReloadExternalChange else {
                     protectConflictingProject(at: url)
                     return
                 }
@@ -68,7 +70,8 @@ extension ProjectController {
     }
 
     private var canReloadExternalChange: Bool {
-        session.canStartProjectOperation && session.transformEdit == nil && workspace?.isManaging != true
+        !session.history.isEditing && session.canStartProjectOperation && session.transformEdit == nil
+            && session.guideDrag == nil && workspace?.isManaging != true
             && !externalChanges.saving && session.hueSaturation == nil && session.filterEdit == nil
             && session.gradientEdit == nil && session.pixelMove == nil && session.colorPicker == nil
     }

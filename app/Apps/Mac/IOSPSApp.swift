@@ -46,7 +46,7 @@ struct IOSPSApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup("IOSPS", id: "iosps-main") {
             mainContent
         }
         .defaultSize(width: 960, height: 640)

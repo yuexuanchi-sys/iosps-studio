@@ -68,7 +68,15 @@ final class CompositorWorkspaceTests: XCTestCase {
         otherEditor.installProject(firstVersion, from: project)
         otherEditor.rotateCanvas(clockwise: false)
         let secondVersion = try XCTUnwrap(otherEditor.projectSnapshot())
+        tab.session.beginOpacityEdit()
+        tab.session.setLayerOpacity(0.4)
+        XCTAssertFalse(tab.session.isModified)
         try await ProjectStore.shared.save(secondVersion, to: project)
+        try await Task.sleep(for: ProjectWatcher.coalescing + .milliseconds(250))
+        XCTAssertEqual(tab.controller.externalChanges.reloadCount, 0)
+        XCTAssertEqual(tab.session.activeLayer?.opacity, 0.4)
+        tab.session.setLayerOpacity(1)
+        tab.session.finishOpacityEdit()
         let deadline = ContinuousClock.now + .seconds(8)
         while tab.controller.externalChanges.reloadCount == 0 && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(50))
@@ -102,6 +110,46 @@ final class CompositorWorkspaceTests: XCTestCase {
         XCTAssertNotEqual(reopened.manifest.documentID, thirdVersion.manifest.documentID)
         XCTAssertEqual(reopened.manifest.width, 40)
         XCTAssertEqual(reopened.manifest.height, 80)
+    }
+
+    @MainActor
+    func testConflictCopyRequiresDurableDraftAndCanRetryWithoutLosingCurrentEdit() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let image = root.appendingPathComponent("Photo.png")
+        try writeImage(image, width: 80, height: 40)
+        let drafts = root.appendingPathComponent("CompositorDrafts", isDirectory: true)
+        let legacy = root.appendingPathComponent("PhotoDrafts", isDirectory: true)
+        let workspace = ProjectWorkspace()
+        let recovery = CompositorWorkspaceRecovery(directory: drafts, legacyDirectory: legacy)
+        recovery.register(workspace)
+        await recovery.restoreOnce(in: workspace)
+        await workspace.receive([image])
+        let original = workspace.current
+        original.session.rotateCanvas(clockwise: true)
+        let modified = original.session.history.currentRevision
+
+        try Data("blocked draft directory".utf8).write(to: drafts)
+        let failed = await workspace.preserveUnsavedCopy(from: original.controller)
+        XCTAssertFalse(failed)
+        XCTAssertNotNil(recovery.errorMessage)
+        XCTAssertEqual(workspace.tabs.map(\.id), [original.id])
+        XCTAssertEqual(original.session.history.currentRevision, modified)
+        XCTAssertEqual(original.session.document?.size, CGSize(width: 40, height: 80))
+
+        try FileManager.default.removeItem(at: drafts)
+        let copied = await workspace.preserveUnsavedCopy(from: original.controller)
+        XCTAssertTrue(copied)
+        XCTAssertNil(recovery.errorMessage)
+        let copy = try XCTUnwrap(workspace.tabs.last)
+        XCTAssertNotEqual(copy.id, original.id)
+        let reading = CompositorWorkspaceDraftStore(directory: drafts, legacyDirectory: legacy)
+        let loaded = try await reading.load()
+        let stored = try XCTUnwrap(loaded.entries.first { $0.tabID == copy.id })
+        XCTAssertNotEqual(stored.draft.snapshot.manifest.documentID, original.session.document?.id)
+        XCTAssertEqual(stored.draft.snapshot.manifest.width, 40)
+        XCTAssertEqual(stored.draft.snapshot.manifest.height, 80)
     }
 
     @MainActor

@@ -32,8 +32,9 @@ final class DocumentHistory {
         savedRevision = revision
     }
 
-    var canUndo: Bool { depth == 0 && !past.isEmpty }
-    var canRedo: Bool { depth == 0 && !future.isEmpty }
+    var isEditing: Bool { depth > 0 }
+    var canUndo: Bool { !isEditing && !past.isEmpty }
+    var canRedo: Bool { !isEditing && !future.isEmpty }
     var undoName: String { past.last?.name ?? "" }
     var redoName: String { future.last?.name ?? "" }
     var isModified: Bool { revision != savedRevision }

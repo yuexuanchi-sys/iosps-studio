@@ -3,6 +3,7 @@ import SwiftUI
 
 struct CompositorWorkspaceCommands: Commands {
     @FocusedValue(\.compositorWorkspace) private var workspace
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("navigator.visible") private var showsNavigator = false
     private var session: EditorSession? { workspace?.current.session }
 
@@ -23,10 +24,21 @@ struct CompositorWorkspaceCommands: Commands {
         ]
     }
 
+    private static let boundMenuShortcuts: Set<String> = [
+        "Undo", "Redo", "New Canvas", "Open Project", "Save", "Save As", "Export PNG", "Export As", "Close Project",
+        "Fit Canvas", "Search Commands", "Actual Pixels", "Zoom In", "Zoom Out", "Show Transform Controls", "Hide Compositor",
+        "Cut", "Copy", "Paste", "Group Layers", "Ungroup Layers", "Show Grid", "Show Guides", "Show Rulers", "Snap", "Lock Guides",
+    ]
+
     var body: some Commands {
-        CommandGroup(after: .newItem) {
-            Button("新建画布") { workspace?.newCanvas() }
-                .disabled(workspace?.canSwitch != true)
+        CommandGroup(replacing: .newItem) {
+            if let workspace {
+                Button("新建画布") { workspace.newCanvas() }
+                    .configuredKeyboardShortcut("n")
+                    .disabled(!workspace.canSwitch)
+            }
+            Button("新建窗口") { openWindow(id: "iosps-main") }
+                .keyboardShortcut(workspace == nil ? KeyboardShortcut("n") : nil)
             Button("打开工程…") { Task { await workspace?.open() } }
                 .configuredKeyboardShortcut("o")
                 .disabled(workspace?.canSwitch != true)
@@ -41,19 +53,25 @@ struct CompositorWorkspaceCommands: Commands {
             .disabled(workspace?.canSwitch != true)
         }
         CommandGroup(replacing: .saveItem) {
-            Button("保存工程") { Task { await workspace?.current.controller.save() } }
+            Button("保存工程") { Task { [controller = workspace?.current.controller] in await controller?.save() } }
                 .configuredKeyboardShortcut("s")
                 .disabled(!canSave)
-            Button("另存工程…") { Task { await workspace?.current.controller.save(asNew: true) } }
+            Button("另存工程…") { Task { [controller = workspace?.current.controller] in await controller?.save(asNew: true) } }
                 .configuredKeyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(!canSave)
             Divider()
-            Button("导出 PNG…") { Task { await workspace?.current.controller.exportPNG() } }
+            Button("导出 PNG…") { Task { [controller = workspace?.current.controller] in await controller?.exportPNG() } }
                 .configuredKeyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(!canSave)
-            Button("导出为…") { Task { await workspace?.current.controller.exportAs() } }
+            Button("导出为…") { Task { [controller = workspace?.current.controller] in await controller?.exportAs() } }
                 .configuredKeyboardShortcut("s", modifiers: [.command, .option, .shift])
                 .disabled(!canSave)
+            Divider()
+            if let workspace {
+                Button("关闭工程") { Task { [tabID = workspace.selectedID] in await workspace.close(tabID) } }
+                    .configuredKeyboardShortcut("w")
+                    .disabled(!workspace.canClose(workspace.current) || !workspace.canSwitch)
+            }
         }
         CommandGroup(replacing: .undoRedo) {
             Button("撤销") {
@@ -78,7 +96,9 @@ struct CompositorWorkspaceCommands: Commands {
                 .keyboardShortcut(workspace == nil ? KeyboardShortcut("v") : ShortcutSettings.shared.menu("v", modifiers: .command).keyboardShortcut)
         }
         CommandGroup(after: .pasteboard) {
-            Button("键盘快捷键…") { ShortcutSettings.shared.show() }
+            Button("键盘快捷键…") {
+                ShortcutSettings.shared.show(availableMenuShortcuts: Self.boundMenuShortcuts)
+            }
                 .disabled(workspace == nil)
         }
         CommandGroup(after: .toolbar) {
