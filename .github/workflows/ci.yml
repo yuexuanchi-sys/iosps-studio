@@ -126,7 +126,7 @@ jobs:
           export_case ui-retouch CompositorPaintRetouchTypeUITests/testNativeMosaicAndRetouchCommands \
             compositor-retouch-light compositor-mosaic-light
           export_case ui-type CompositorPaintRetouchTypeUITests/testNativeTypeShapeGradientSaveAndReopen \
-            compositor-type-light compositor-gradient-dark compositor-shape-dark
+            compositor-type-light compositor-gradient-dark compositor-shape-dark compositor-edited-png
       - name: Upload Compositor preflight evidence
         if: ${{ inputs.workspace_preflight }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

@@ -90,6 +90,20 @@ final class CompositorPaintRetouchTypeTests: XCTestCase {
         session.selectLayer(base)
         XCTAssertEqual(try layerPixels(session), mosaic)
 
+        session.brushSettings.diameter = 30
+        session.brushSettings.hardness = 1
+        for mode in [BlurToolMode.smudge, .liquify] {
+            session.blurMode = mode
+            draw(session, from: CGPoint(x: 245, y: 80), to: CGPoint(x: 270, y: 91))
+            let warped = try layerPixels(session)
+            XCTAssertNotEqual(warped, mosaic, "Expected changed pixels for \(mode)")
+            XCTAssertEqual(warped.at(50, 165), mosaic.at(50, 165), "Warp must be local")
+            session.undo()
+            session.selectLayer(base)
+            XCTAssertEqual(try layerPixels(session), mosaic)
+        }
+
+        session.blurMode = .mosaic
         session.addMask(revealing: true)
         XCTAssertTrue(session.isMaskSelected)
         let originalMask = try XCTUnwrap(session.activeLayer?.mask)
@@ -104,11 +118,15 @@ final class CompositorPaintRetouchTypeTests: XCTestCase {
         session.setPaletteColor(.black, background: false)
         draw(session, from: CGPoint(x: 52, y: 145), to: CGPoint(x: 125, y: 145))
         let paintedMask = try XCTUnwrap(session.activeLayer?.mask)
-        XCTAssertNotEqual(paintedMask, originalMask)
+        let paintedMaskPixels = try Pixels(paintedMask.asset.image)
+        XCTAssertEqual(paintedMaskPixels.at(100, 145)[0], 0)
+        XCTAssertEqual(paintedMaskPixels.at(240, 145)[0], 255)
         session.selectTool(.blur)
         session.blurMode = .blur
         draw(session, from: CGPoint(x: 45, y: 133), to: CGPoint(x: 145, y: 133))
-        XCTAssertNotEqual(session.activeLayer?.mask, paintedMask)
+        let blurredMask = try Pixels(XCTUnwrap(session.activeLayer?.mask?.asset.image))
+        XCTAssertNotEqual(blurredMask, paintedMaskPixels)
+        XCTAssertEqual(blurredMask.at(240, 145)[0], 255)
         XCTAssertEqual(try layerPixels(session), mosaic)
         session.undo()
         session.selectLayer(paint)
@@ -175,6 +193,11 @@ final class CompositorPaintRetouchTypeTests: XCTestCase {
         draw(session, from: CGPoint(x: 14, y: 76), to: CGPoint(x: 17, y: 76))
         let cloned = try exportPixels(await saveComposite(session, name: "retouch-cloned", in: folder, attach: false))
         XCTAssertEqual(cloned.at(14, 76), base.at(20, 30))
+        session.cloneSettings.aligned = true
+        session.setCloneSource(CGPoint(x: 20, y: 30))
+        draw(session, from: CGPoint(x: 27, y: 69), to: CGPoint(x: 30, y: 69))
+        draw(session, from: CGPoint(x: 54, y: 69), to: CGPoint(x: 57, y: 69))
+        XCTAssertEqual(try layerPixels(session).at(54, 69), base.at(47, 30))
         session.deleteLayer(blank)
 
         session.selectTool(.spotHealing)
@@ -219,6 +242,23 @@ final class CompositorPaintRetouchTypeTests: XCTestCase {
         session.undo()
         XCTAssertEqual(session.history.currentRevision, fillRevision)
         XCTAssertEqual(try layerPixels(session), healed)
+        session.deselect()
+        let snapshot = try XCTUnwrap(session.projectSnapshot())
+        let expanded = try await CanvasResizer.shared.resize(snapshot, to: CanvasSizeOptions(width: 184, height: 120, anchor: 0))
+        session.applyDocumentSize(expanded, actionName: "Canvas Size")
+        let intact = try exportPixels(await saveComposite(session, name: "retouch-before-extension", in: folder, attach: false))
+        XCTAssertEqual(intact.at(170, 60)[3], 0)
+        session.applySelection(CGPath(rect: CGRect(x: 154, y: 48, width: 30, height: 24), transform: nil),
+                               mode: .replace, name: "Extend Edge")
+        session.beginFilter(.contentAwareFill)
+        await session.commitFilter()
+        let extended = try exportPixels(await saveComposite(session, name: "retouch-extended", in: folder, attach: false))
+        XCTAssertEqual(extended.at(170, 60)[3], 255)
+        XCTAssertEqual(extended.at(148, 60), intact.at(148, 60))
+        XCTAssertEqual(extended.at(170, 90)[3], 0)
+        session.undo()
+        let undone = try exportPixels(await saveComposite(session, name: "retouch-extension-undone", in: folder, attach: false))
+        XCTAssertEqual(undone, intact)
         try record(source, label: "retouch-ac2-source-after")
         XCTAssertEqual(SHA256.hash(data: try Data(contentsOf: source)), hash)
     }
@@ -246,6 +286,16 @@ final class CompositorPaintRetouchTypeTests: XCTestCase {
         let shapeID = try XCTUnwrap(session.activeLayerID)
         XCTAssertNotEqual(shapeID, gradientID)
         XCTAssertEqual(session.activeLayer?.liveShape?.style.kind, .rectangle)
+        for (kind, start, end) in [
+            (ShapeKind.ellipse, CGPoint(x: 185, y: 36), CGPoint(x: 242, y: 79)),
+            (ShapeKind.line, CGPoint(x: 185, y: 95), CGPoint(x: 243, y: 110))
+        ] {
+            session.shapeKind = kind
+            session.beginShape(at: start)
+            session.dragShape(to: end, square: false, fromCenter: false)
+            session.finishShape()
+            XCTAssertEqual(session.activeLayer?.liveShape?.style.kind, kind)
+        }
 
         session.selectTool(.type)
         session.setPaletteColor(.white, background: false)
@@ -292,6 +342,11 @@ final class CompositorPaintRetouchTypeTests: XCTestCase {
         XCTAssertEqual(pixels, before)
         reopened.selectLayer(gradientID)
         reopened.selectTool(.gradient)
+        XCTAssertEqual(reopened.activeLayer?.liveGradient?.style, originalGradient)
+        reopened.editActiveGradient()
+        reopened.gradientSettings.shape = .radial
+        reopened.moveGradient(end: CGPoint(x: 160, y: 210))
+        reopened.cancelGradient()
         XCTAssertEqual(reopened.activeLayer?.liveGradient?.style, originalGradient)
         reopened.editActiveGradient()
         XCTAssertNotNil(reopened.gradientEdit)

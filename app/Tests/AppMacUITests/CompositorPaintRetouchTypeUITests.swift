@@ -21,6 +21,7 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         let (window, _) = enterWorkspace(app)
         importSource(source, in: app, window: window)
         verifyCanvas(window, size: "320 × 200 px", layer: "Paint Source")
+        app.typeKey("0", modifierFlags: .command)
 
         let editMenu = app.menuBars.menuBarItems["编辑"]
         XCTAssertTrue(editMenu.waitForExistence(timeout: 5))
@@ -40,13 +41,14 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         XCTAssertTrue(fill.waitForExistence(timeout: 5))
         XCTAssertTrue(fill.isEnabled)
         fill.click()
-        let panel = app.windows.matching(NSPredicate(format: "identifier == %@ OR label == %@", "filterPanel", "Content-Aware Fill")).firstMatch
+        let panel = app.descendants(matching: .dialog).matching(identifier: "filterPanel").firstMatch
         let cancel = panel.buttons["Cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 10), app.debugDescription)
         cancel.click()
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 10))
         XCTAssertTrue(window.staticTexts["selectionDimensions"].exists)
 
+        window.buttons["tool-hand"].click()
         runCommand("Content-Aware Fill", in: app)
         let apply = panel.buttons.matching(NSPredicate(format: "label == %@ AND enabled == YES", "OK")).firstMatch
         XCTAssertTrue(apply.waitForExistence(timeout: 15), app.debugDescription)
@@ -187,6 +189,22 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         XCTAssertEqual(newShape["cornerRadius"] as? Double, 12)
         let newType = try XCTUnwrap(after.first { $0["text"] != nil }?["text"] as? [String: Any])
         XCTAssertEqual(newType["content"] as? String, "生日快乐\n平安喜乐 🎉！")
+
+        let png = directory.appendingPathComponent("EditedArtwork.png")
+        app.typeKey("e", modifierFlags: [.command, .shift])
+        saveProject(png, in: app)
+        let written = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            FileManager.default.fileExists(atPath: png.path)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [written], timeout: 15), .completed)
+        let pngSource = try XCTUnwrap(CGImageSourceCreateWithURL(png as CFURL, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(pngSource, 0, nil))
+        XCTAssertEqual(image.width, 320)
+        XCTAssertEqual(image.height, 220)
+        let attachment = XCTAttachment(data: try Data(contentsOf: png), uniformTypeIdentifier: UTType.png.identifier)
+        attachment.name = "compositor-edited-png"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func makeFolder() throws -> URL {
