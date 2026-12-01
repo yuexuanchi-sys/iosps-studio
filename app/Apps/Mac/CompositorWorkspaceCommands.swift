@@ -18,6 +18,7 @@ struct CompositorWorkspaceCommands: Commands {
             "图像 › 逆时针旋转 90°": "Rotate 90° Counterclockwise",
             "图层 › 编组图层": "Group Layers",
             "图层 › 取消编组": "Ungroup Layers",
+            "编辑 › 全选": "Select All",
             "Tool › Crop": "裁剪",
             "Tool › Brush": "画笔",
             "Tool › Move / Transform": "移动 变换",
@@ -27,7 +28,7 @@ struct CompositorWorkspaceCommands: Commands {
     private static let boundMenuShortcuts: Set<String> = [
         "Undo", "Redo", "New Canvas", "Open Project", "Save", "Save As", "Export PNG", "Export As", "Close Project",
         "Fit Canvas", "Search Commands", "Actual Pixels", "Zoom In", "Zoom Out", "Show Transform Controls", "Hide Compositor",
-        "Cut", "Copy", "Paste", "Group Layers", "Ungroup Layers", "Show Grid", "Show Guides", "Show Rulers", "Snap", "Lock Guides",
+        "Cut", "Copy", "Paste", "Select All", "Group Layers", "Ungroup Layers", "Show Grid", "Show Guides", "Show Rulers", "Snap", "Lock Guides",
     ]
 
     var body: some Commands {
@@ -94,6 +95,9 @@ struct CompositorWorkspaceCommands: Commands {
                 .keyboardShortcut(workspace == nil ? KeyboardShortcut("c") : ShortcutSettings.shared.menu("c", modifiers: .command).keyboardShortcut)
             Button("粘贴", action: paste)
                 .keyboardShortcut(workspace == nil ? KeyboardShortcut("v") : ShortcutSettings.shared.menu("v", modifiers: .command).keyboardShortcut)
+            Divider()
+            Button("全选", action: selectAll)
+                .keyboardShortcut(workspace == nil ? KeyboardShortcut("a") : ShortcutSettings.shared.menu("a", modifiers: .command).keyboardShortcut)
         }
         CommandGroup(after: .pasteboard) {
             Button("键盘快捷键…") {
@@ -196,8 +200,17 @@ struct CompositorWorkspaceCommands: Commands {
         NSApp.keyWindow is NSSavePanel || NSApp.keyWindow?.firstResponder is NSText
     }
 
+    private var isOtherWindowKey: Bool {
+        guard let keyWindow = NSApp.keyWindow else { return false }
+        return workspace?.window != nil && keyWindow !== workspace?.window
+    }
+
+    private var usesNativeTextCommands: Bool {
+        workspace == nil || isEditingText || isOtherWindowKey
+    }
+
     private func cut() {
-        guard let session, !isEditingText else {
+        guard let session, !usesNativeTextCommands else {
             NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil)
             return
         }
@@ -206,7 +219,7 @@ struct CompositorWorkspaceCommands: Commands {
     }
 
     private func copy() {
-        guard let session, !isEditingText else {
+        guard let session, !usesNativeTextCommands else {
             NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil)
             return
         }
@@ -215,22 +228,30 @@ struct CompositorWorkspaceCommands: Commands {
     }
 
     private func paste() {
-        if let session, session.canPasteImageAsNewCanvas {
-            Task { await session.pasteImageAsNewCanvas() }
-        } else if isEditingText || workspace == nil {
+        if usesNativeTextCommands {
             NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
+        } else if let session, session.canPasteImageAsNewCanvas {
+            Task { await session.pasteImageAsNewCanvas() }
         } else if workspace?.pasteCopiedLayer() != true {
             if session?.canPaste == true { session?.paste() }
             else { NSSound.beep() }
         }
     }
 
-    private var usesNativeUndo: Bool { isEditingText || workspace == nil }
+    private func selectAll() {
+        guard let session, !usesNativeTextCommands, session.document != nil else {
+            NSApp.sendAction(#selector(NSResponder.selectAll(_:)), to: nil, from: nil)
+            return
+        }
+        session.selectAll()
+    }
+
+    private var usesNativeUndo: Bool { usesNativeTextCommands }
 
     private var responderUndoManager: UndoManager? {
         let window = NSApp.keyWindow
         if let textView = window?.firstResponder as? NSTextView { return textView.undoManager }
-        return workspace == nil ? window?.undoManager : nil
+        return workspace == nil || isOtherWindowKey ? window?.undoManager : nil
     }
 }
 

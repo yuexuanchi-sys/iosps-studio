@@ -182,7 +182,7 @@ final class CompositorWorkspaceUITests: XCTestCase {
         importPhoto(source, app: app, importer: importer)
         verifyCanvas(window, size: "360 × 240 px", layer: "Guide")
         runCommand("键盘快捷键", in: app)
-        let shortcuts = app.windows["Keyboard Shortcuts"]
+        let shortcuts = app.dialogs["Keyboard Shortcuts"]
         let query = shortcuts.textFields["compositor-shortcut-query"]
         XCTAssertTrue(query.waitForExistence(timeout: 15), app.debugDescription)
         query.click()
@@ -193,8 +193,10 @@ final class CompositorWorkspaceUITests: XCTestCase {
         app.typeKey("s", modifierFlags: .command)
         let save = shortcuts.buttons["Save"]
         XCTAssertFalse(save.isEnabled)
-        let conflict = shortcuts.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "assigned to both")).firstMatch
-        XCTAssertTrue(conflict.exists, shortcuts.debugDescription)
+        let conflict = shortcuts.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@ OR value CONTAINS %@", "assigned to both", "assigned to both"
+        )).firstMatch
+        XCTAssertTrue(conflict.waitForExistence(timeout: 5), shortcuts.debugDescription)
         recorder.click()
         app.typeKey("k", modifierFlags: [.command, .shift])
         recordShortcut("New Canvas", key: "n", in: app, panel: shortcuts)
@@ -203,7 +205,9 @@ final class CompositorWorkspaceUITests: XCTestCase {
         save.click()
         XCTAssertTrue(shortcuts.waitForNonExistence(timeout: 10))
 
-        let ruler = window.descendants(matching: .any).matching(identifier: "Horizontal ruler").firstMatch
+        let ruler = window.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", "Horizontal ruler", "Horizontal ruler"
+        )).firstMatch
         app.typeKey("k", modifierFlags: [.command, .shift])
         XCTAssertTrue(ruler.waitForExistence(timeout: 10), window.debugDescription)
         let canvas = window.images["editorCanvas"]
@@ -225,7 +229,9 @@ final class CompositorWorkspaceUITests: XCTestCase {
 
         app.typeKey("1", modifierFlags: .command)
         for _ in 0..<5 { app.typeKey("=", modifierFlags: .command) }
-        let navigator = window.descendants(matching: .any).matching(identifier: "Navigator").firstMatch
+        let navigator = window.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", "Navigator", "Navigator"
+        )).firstMatch
         if !navigator.exists { runCommand("导航缩略图", in: app) }
         XCTAssertTrue(navigator.waitForExistence(timeout: 10), window.debugDescription)
         let windowFrame = window.frame
@@ -250,8 +256,14 @@ final class CompositorWorkspaceUITests: XCTestCase {
         verifyCanvas(reopened, size: "360 × 240 px", layer: "Guide")
         let savedGuides = try XCTUnwrap(try projectFields(guideProject)["guides"] as? [[String: Any]])
         XCTAssertEqual(savedGuides.first?["position"] as? Double, guides.first?["position"] as? Double)
+        app.menuBars.menuBarItems["显示"].click()
+        XCTAssertTrue(app.menuItems["清除参考线"].isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+        let reopenedRuler = reopened.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", "Horizontal ruler", "Horizontal ruler"
+        )).firstMatch
         app.typeKey("k", modifierFlags: [.command, .shift])
-        XCTAssertTrue(reopened.descendants(matching: .any).matching(identifier: "Horizontal ruler").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(reopenedRuler.waitForExistence(timeout: 10), reopened.debugDescription)
         let blank = reopened.buttons.matching(identifier: "compositor-project-tab")
             .matching(NSPredicate(format: "label == %@", "Untitled")).firstMatch
         app.typeKey("n", modifierFlags: [.command, .control])
@@ -308,6 +320,7 @@ final class CompositorWorkspaceUITests: XCTestCase {
         try externallySaved.write(to: manifestURL, options: .atomic)
         let alert = app.sheets.containing(.staticText, identifier: "磁盘上的工程已修改").firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 15), window.debugDescription)
+        XCTAssertTrue(alert.buttons["action-button-1"].exists, alert.debugDescription)
         let reload = alert.buttons["action-button-2"]
         XCTAssertTrue(reload.exists, alert.debugDescription)
         reload.click()
@@ -323,7 +336,7 @@ final class CompositorWorkspaceUITests: XCTestCase {
         let saved = directory.appendingPathComponent("Recovered.comp", isDirectory: true)
         saveProject(saved, in: app)
         let close = window.buttons["Close Recovered"]
-        XCTAssertTrue(close.waitForExistence(timeout: 15))
+        XCTAssertTrue(close.waitForExistence(timeout: 15), window.debugDescription)
         let copied = try projectFields(saved)
         XCTAssertNotEqual(copied["documentID"] as? String, originalID)
         XCTAssertEqual(copied["width"] as? Int, 224)
