@@ -16,6 +16,10 @@ struct LevelsSheet: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            ColorPresetPicker(id: "levels-preset", current: settings, values: \.levels) {
+                edit?.sampleMode = nil
+                session.updateLevels($0, preview: true)
+            }
             // The channel at the histogram's left edge, Reset across from it.
             HStack {
                 Picker("通道", selection: Binding(get: { settings.channel }, set: { channel in update { $0.channel = channel } })) {

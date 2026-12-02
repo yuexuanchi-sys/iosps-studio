@@ -165,7 +165,7 @@ extension EditorSession {
                 if let result { edit.histogram = result }
                 edit.histogramReady = true
             }
-        } catch { brushError = error.localizedDescription }
+        } catch { brushError = "无法打开色阶。请确认照片可正常显示后重试。" }
     }
     func updateLevels(_ settings: LevelsSettings, preview: Bool) {
         guard let edit = levels, !edit.committing else { return }
@@ -213,7 +213,8 @@ extension EditorSession {
         defer { levels = nil; isProjectBusy = false; brushRevision += 1 }
         let job = LevelsJob(image: edit.original.image, settings: edit.settings, selection: edit.selection, mapping: edit.mapping)
         let deep: CGImage?
-        do { deep = try DeepLayer.flattened(edit.original) } catch { brushError = error.localizedDescription; return }
+        do { deep = try DeepLayer.flattened(edit.original) }
+        catch { brushError = "无法读取色阶所需的像素。请确认照片可正常显示后重试。"; return }
         do {
             let asset = try await Task.detached(priority: .userInitiated) {
                 // A 16-bit layer keeps its precision (`DeepLayer.run`).
@@ -230,9 +231,9 @@ extension EditorSession {
                   let current = document?.layers[index], displayedAsset(for: current)?.image === edit.original.image,
                   pixelEditTransformMatches(current, transform: edit.transform) else { return }
             let edited = try layerByEditingPixels(current, asset: asset, transform: current.transform, mask: current.mask)
-            beginEdit("Levels")
+            beginEdit("色阶")
             document?.layers[index] = edited
             endEdit()
-        } catch { brushError = error.localizedDescription }
+        } catch { brushError = "无法应用色阶。请调整参数后重试。" }
     }
 }

@@ -35,7 +35,7 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         XCTAssertTrue(selection.fastExists(timeout: 8))
 
         let imageMenu = app.menuBars.menuBarItems["compositor-menu-image"]
-        XCTAssertTrue(imageMenu.fastExists(timeout: 5))
+        XCTAssertTrue(imageMenu.fastExists(timeout: 5), app.menuBars.debugDescription)
         imageMenu.click()
         let levels = app.menuItems["compositor-image-levels"]
         XCTAssertTrue(levels.fastExists(timeout: 5), app.menuBars.debugDescription)
@@ -62,6 +62,24 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         filter.buttons["filter-cancel"].click()
         XCTAssertTrue(filter.fastGone(timeout: 10))
         XCTAssertTrue(selection.exists)
+
+        let adjust = window.buttons["addAdjustmentLayer"]
+        XCTAssertTrue(adjust.fastExists(timeout: 10))
+        adjust.click()
+        let newCurves = app.menuItems["footer-adjustment-curves"]
+        XCTAssertTrue(newCurves.fastExists(timeout: 5), app.debugDescription)
+        newCurves.click()
+        let graph = filter.descendants(matching: .any).matching(identifier: "curves-graph").firstMatch
+        XCTAssertTrue(graph.fastExists(timeout: 10), filter.debugDescription)
+        graph.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: 0.28)).click()
+        filter.buttons["filter-apply"].click()
+        XCTAssertTrue(filter.fastGone(timeout: 10))
+        let row = window.tables["layersList"].buttons["adjustment-layer-curves"]
+        XCTAssertTrue(row.fastExists(timeout: 10), window.debugDescription)
+        row.doubleClick()
+        XCTAssertTrue(graph.fastExists(timeout: 10), filter.debugDescription)
+        filter.buttons["filter-cancel"].click()
+        XCTAssertTrue(filter.fastGone(timeout: 10))
     }
 
     @MainActor
@@ -168,11 +186,17 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
 
         app.typeKey("s", modifierFlags: .command)
         saveProject(project, in: app)
+        let savedTab = window.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label == %@ AND value == 'clean'", "Tone")).firstMatch
+        XCTAssertTrue(savedTab.fastExists(timeout: 15), window.debugDescription)
         app.terminate()
-        launch(app, directory: directory, appearance: "dark")
+        launch(app, directory: directory.appendingPathComponent("DarkSession"), appearance: "dark")
         let (reopenedWindow, _) = enterWorkspace(app)
+        openProject(project, in: app, window: reopenedWindow)
+        let diskTab = reopenedWindow.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label == %@ AND value == 'clean'", "Tone")).firstMatch
+        XCTAssertTrue(diskTab.fastExists(timeout: 15), reopenedWindow.debugDescription)
         let adjustment = reopenedWindow.tables["layersList"].buttons["adjustment-layer-basic-adjustments"]
-        if !adjustment.fastExists(timeout: 5) { openProject(project, in: app, window: reopenedWindow) }
         XCTAssertTrue(adjustment.fastExists(timeout: 10), reopenedWindow.debugDescription)
         adjustment.doubleClick()
         XCTAssertTrue(filter.textFields["basic-temperature"].fastExists(timeout: 10), app.debugDescription)
@@ -196,6 +220,10 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         let png = directory.appendingPathComponent("Tone.png")
         app.typeKey("e", modifierFlags: [.command, .shift])
         saveProject(png, in: app)
+        let exportedFile = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            FileManager.default.fileExists(atPath: png.path)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [exportedFile], timeout: 10), .completed)
         let export = XCTAttachment(data: try Data(contentsOf: png), uniformTypeIdentifier: "public.png")
         export.name = "compositor-adjustments-exported-png"
         export.lifetime = .keepAlways

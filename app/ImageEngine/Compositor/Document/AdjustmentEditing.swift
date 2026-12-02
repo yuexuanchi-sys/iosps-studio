@@ -124,7 +124,11 @@ extension EditorSession {
     /// OK keeps editable settings; Cancel (including the window close button) restores them.
     @discardableResult
     func finishAdjustmentEditing(commit: Bool) -> Bool {
-        guard let id = adjustmentEditingID, let original = adjustmentOriginal else { return false }
+        guard let id = adjustmentEditingID else { return false }
+        guard let original = adjustmentOriginal else {
+            if !commit { adjustmentEditingID = nil }
+            return !commit
+        }
         let value = editedAdjustment ?? original
         if let insertion = basicAdjustmentInsertion, insertion.layerID == id, !commit || value.basicAdjustments.isIdentity {
             document?.layers.removeAll { $0.id == id }

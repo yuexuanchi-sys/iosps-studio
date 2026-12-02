@@ -22,6 +22,11 @@ struct FilterSheet: View {
             case .curves:
                 CurvesControls(settings: Binding(get: { settings.curves }, set: { new in update { $0.curves = new } }))
             case .exposure:
+                ColorPresetPicker(id: "exposure-preset", current: settings.exposure, values: \.exposure) {
+                    var value = settings
+                    value.exposure = $0
+                    session.updateFilter(value, preview: true)
+                }
                 control("曝光", id: "exposure-exposure", \.exposure.exposure, range: ExposureSettings.exposureRange, unit: "", decimals: 2, logarithmic: false)
                 control("偏移", id: "exposure-offset", \.exposure.offset, range: ExposureSettings.offsetRange, unit: "", decimals: 4, logarithmic: false)
                 control("伽马", id: "exposure-gamma", \.exposure.gamma, range: ExposureSettings.gammaRange, unit: "", decimals: 2, logarithmic: true)
@@ -55,6 +60,11 @@ struct FilterSheet: View {
             case .lutFilter, .portraitBeauty:
                 EmptyView()
             case .colorBalance:
+                ColorPresetPicker(id: "color-balance-preset", current: settings.colorBalance, values: \.colorBalance) {
+                    var value = settings
+                    value.colorBalance = $0
+                    session.updateFilter(value, preview: true)
+                }
                 Text("阴影").font(.headline)
                 control("青色／红色", id: "colorBalance-shadowCyanRed", \.colorBalance.shadowCyanRed, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.cyanRedTrack)
                 control("品红／绿色", id: "colorBalance-shadowMagentaGreen", \.colorBalance.shadowMagentaGreen, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.magentaGreenTrack)

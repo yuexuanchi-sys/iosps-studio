@@ -79,6 +79,15 @@ struct ShortcutDefinition: Identifiable {
     let group: String
     let original: ShortcutChord
     var id: String { "\(group):\(title)" }
+    var displayTitle: String {
+        switch title {
+        case "Last Filter": "上次滤镜"
+        case "Curves": AdjustmentKind.curves.displayName
+        case "Levels": AdjustmentKind.levels.displayName
+        case "Hue/Saturation": AdjustmentKind.hsv.displayName
+        default: title
+        }
+    }
     var isMenu: Bool { group == "Menus" }
 
     static let all: [ShortcutDefinition] = {
@@ -294,9 +303,12 @@ private struct KeyboardShortcutsSheet: View {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     ForEach(["Menus", "Canvas & Layers", "Text Editing"], id: \.self) { group in
                         Text(group).font(.headline).padding(.top, 8)
-                        ForEach(definitions.filter { $0.group == group && (search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)) }) { definition in
+                        ForEach(definitions.filter {
+                            $0.group == group && (search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)
+                                || $0.displayTitle.localizedCaseInsensitiveContains(search))
+                        }) { definition in
                             HStack {
-                                Text(definition.title)
+                                Text(definition.displayTitle)
                                 Spacer()
                                 ShortcutRecorder(shortcutID: definition.id, chord: draft[definition.id] ?? definition.original,
                                     recording: recording == definition.id,

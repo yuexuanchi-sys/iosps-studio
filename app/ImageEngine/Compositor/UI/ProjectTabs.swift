@@ -71,6 +71,7 @@ struct ProjectWorkspaceView: View {
                 .accessibilityIdentifier("compositor-workspace-import")
             Button("打开工程…") { Task { await workspace.open() } }
                 .disabled(!workspace.canSwitch)
+                .accessibilityIdentifier("compositor-workspace-open")
             Button("保存工程") { Task { await tab.controller.save() } }
                 .disabled(!workspace.canSwitch || tab.session.document == nil || tab.session.cropRect != nil)
             Menu("导出") {

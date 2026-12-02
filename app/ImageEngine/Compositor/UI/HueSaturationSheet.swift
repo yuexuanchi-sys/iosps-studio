@@ -32,6 +32,11 @@ struct HueSaturationSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            ColorPresetPicker(id: "hue-preset", current: current, values: \.hueSaturation) {
+                session.hueSampleMode = nil
+                session.hueTargeting = false
+                session.updateHueSaturation($0, preview: true)
+            }
             HStack(spacing: 12) {
                 Picker("色域", selection: settings.range) {
                     ForEach(ColorRange.allCases, id: \.self) { range in

@@ -61,3 +61,26 @@ struct BasicAdjustmentControls: View {
         }
     }
 }
+
+struct ColorPresetPicker<Value: Equatable>: View {
+    let id: String
+    let current: Value
+    let values: KeyPath<BasicAdjustmentPreset, Value>
+    let apply: (Value) -> Void
+
+    var body: some View {
+        Picker("场景预设", selection: Binding<BasicAdjustmentPreset?>(get: {
+            BasicAdjustmentPreset.allCases.first { $0[keyPath: values] == current }
+        }, set: { preset in
+            if let preset { apply(preset[keyPath: values]) }
+        })) {
+            Text("自定").tag(nil as BasicAdjustmentPreset?)
+            ForEach(BasicAdjustmentPreset.allCases, id: \.self) { preset in
+                Text(preset.displayName).tag(Optional(preset))
+                    .accessibilityIdentifier(id + "-" + preset.rawValue)
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier(id)
+    }
+}

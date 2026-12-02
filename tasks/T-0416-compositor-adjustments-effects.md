@@ -110,6 +110,11 @@ updated: 2026-12-02
 
 - 2026-12-02：按用户指令完成 macOS CI 编译与 XCUITest 提速改造并实测通过（候选 `24df0e6`）：接入 `actions/cache@v6.1.0` 缓存 SwiftPM、XcodeGen 及 Xcode `DerivedData`（含 `Build/Products/Debug` 与 `xcodegen generate --use-cache`，红灯诊断亦保留编译缓存）、拆分 `Debug: singlefile` 与 `Release: wholemodule`、修复 `ProjectTabs.swift` 空闲态 10Hz 拖拽剪贴板轮询阻塞 XCUITest 空闲检测、新增 `UITestFastIO`（`fastExists`/`fastGone`、短临时目录、回车键快速确认系统面板、`⌘S` 原地保存替代重复 `⇧⌘S` 弹窗）及 `test_filter` 定向过滤与未触碰旧 `PhotoEditorView` 废弃 UI 套件自动跳过（73 SwiftPM + 77 宿主测试始终全跑）。实测 [run 46882117969](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46882117969)、[run 46886075826](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46886075826)、[run 46889110035](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46889110035) 全绿通过，热缓存定向预检由 `12m39s` 降至 `6m52s`，复杂 UI 用例 `testNativeMosaicAndRetouchCommands` 降至 `97.25s`，全量回归预计缩短约 22–25 分钟且测试断言零删减。下一步继续实施本卡全中文调色／滤镜／图层效果功能。
 
+- 2026-12-02：从 `d837cca7df394f635ec1130130caccc9bad1dc82` 接续。候选 `ad9b305f035a7d824aeeadd04996f750fa8b8f7b` 的[定向预检 46915923703](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46915923703) 通过 77 个宿主用例，原生 UI 仍未按标识符定位到「色阶」菜单项。完整日志及空失败附件清单位于 `artifacts/compositor-adjustments-effects/46915923703/`。
+- 2026-12-02：在候选 `a26025206d0076ae7248878675bce3ce9f818b53` 接入 AppKit 菜单无障碍桥、基础调色调整层、中文参数面板与图层样式事务，[定向预检 46918639732](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46918639732) 已进入宿主和原生 UI 测试。候选 `396318b5bc077dabecad56180a16f1d14e26c3a2` 补入色差、扫描线方向、高光泛光阈值、模糊透明度、回改及短片取证，[定向预检 46921148236](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46921148236) 已触发。验收项继续按精确候选回读。
+
+- 2026-12-02：[定向预检 46918639732](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46918639732) 编译通过，78 个宿主用例全绿，色阶、曲线、色彩平衡原生菜单回归及上一片修复画笔回归通过。基础调色用例在重启后进入恢复草稿，标签仍为 `Tone Source / modified`。随后原地保存唤起首次保存弹窗，落盘温度仍为 28。完整日志和两份无障碍树附件位于 `artifacts/compositor-adjustments-effects/46918639732/`。用例已改为等待首存标签变干净，并以独立深色会话显式打开磁盘工程后原地保存，再核对温度 6。
+
 ## 验证与交接
 
 依[恢复计划](../docs/workflow/compositor-restoration-plan.md)在隔离任务分支 `codex/t-0416-compositor-adjustments-effects` 完成本地检查和全量 macOS CI。通过后登记各项入口、像素及原始截图证据。

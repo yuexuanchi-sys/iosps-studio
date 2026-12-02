@@ -353,7 +353,7 @@ class CompositorNavigationUITestCase: XCTestCase {
 
     @MainActor
     func openProject(_ url: URL, in app: XCUIApplication, window: XCUIElement) {
-        let button = window.buttons["打开工程…"]
+        let button = window.buttons["compositor-workspace-open"]
         XCTAssertTrue(button.fastExists(timeout: 10))
         importPhoto(url, app: app, importer: button)
     }

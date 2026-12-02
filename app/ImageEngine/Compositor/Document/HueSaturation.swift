@@ -471,7 +471,7 @@ extension EditorSession {
         do {
             hueSaturation = try HueSaturationEdit(layerID: layer.id, original: asset,
                 selection: try selection?.clip(canvas: document.size), transform: displayedTransform(for: layer))
-        } catch { brushError = error.localizedDescription }
+        } catch { brushError = "无法打开色相／饱和度。请确认照片可正常显示后重试。" }
     }
 
     /// Live preview from the downscaled original. Requests coalesce rather than cancel:
@@ -537,7 +537,8 @@ extension EditorSession {
         // A 16-bit layer keeps its precision (`DeepLayer`).
         let asset: ImportedImage
         let deep: CGImage?
-        do { deep = try DeepLayer.flattened(edit.original) } catch { brushError = error.localizedDescription; return }
+        do { deep = try DeepLayer.flattened(edit.original) }
+        catch { brushError = "无法读取色相／饱和度所需的像素。请确认照片可正常显示后重试。"; return }
         if let deep {
             do {
                 asset = try await Task.detached(priority: .userInitiated) {
@@ -550,7 +551,7 @@ extension EditorSession {
                     }
                     return try DeepLayer.asset(result, name: edit.original.name)
                 }.value
-            } catch { brushError = error.localizedDescription; return }
+            } catch { brushError = "无法读取当前图层的颜色。请重新打开照片后重试。"; return }
         } else {
             guard let adjusted = await adjustedPixels(job) else { return }
             asset = ImportedImage(image: adjusted.image, thumbnail: adjusted.thumbnail ?? adjusted.image, name: edit.original.name)
@@ -559,10 +560,10 @@ extension EditorSession {
               let current = document?.layers[index], displayedAsset(for: current)?.image === edit.original.image else { return }
         do {
             let edited = try layerByEditingPixels(current, asset: asset, transform: current.transform, mask: current.mask)
-            beginEdit("Hue/Saturation")
+            beginEdit("色相／饱和度")
             document?.layers[index] = edited
             endEdit()
-        } catch { brushError = error.localizedDescription }
+        } catch { brushError = "无法应用色相／饱和度。请调整参数后重试。" }
     }
 
     /// The hue under a document point, from the visible composite. Near-neutral pixels

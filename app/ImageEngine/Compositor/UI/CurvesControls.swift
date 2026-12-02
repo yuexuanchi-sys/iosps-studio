@@ -7,6 +7,11 @@ struct CurvesControls: View {
     private var points: [CurvePoint] { settings.channels[settings.channel.index] }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            ColorPresetPicker(id: "curves-preset", current: settings, values: \.curves) {
+                selected = nil
+                dragging = nil
+                settings = $0
+            }
             Picker("通道", selection: $settings.channel) {
                 ForEach(LevelsChannel.allCases, id: \.self) { channel in
                     Text(channel.displayName).tag(channel)

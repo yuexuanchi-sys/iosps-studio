@@ -283,7 +283,7 @@ jobs:
             mkdir -p "$directory"
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
               --output-path "$directory" --test-id "$test_id()"
-            for artifact in "$@"; do grep -F "$artifact" "$directory/manifest.json"; done
+            for artifact in "$@"; do grep -F "${artifact}_" "$directory/manifest.json"; done
           }
           export_adjustments quick-host CompositorAdjustmentsEffectsTests/testQuickAdjustmentsKeepLegacySRGBPixelsAndParameters \
             compositor-basic-adjustments-manifest compositor-basic-adjustments-before-save compositor-basic-adjustments-reopened
