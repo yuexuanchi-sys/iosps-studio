@@ -3,12 +3,10 @@ import Foundation
 import XCTest
 
 enum UITestFastIO {
-    /// Creates a short `/private/tmp/u-...` directory (~21 chars vs 105-char `/var/folders/...`) without symlinks.
+    /// Creates a short subdirectory inside the UI test runner's writable temporary container (saves ~30 chars over UUID paths).
     static func makeShortDirectory() throws -> URL {
         let shortID = String(UUID().uuidString.prefix(6)).lowercased()
-        let base = URL(fileURLWithPath: "/private/tmp", isDirectory: true)
-        let root = FileManager.default.fileExists(atPath: base.path) ? base : FileManager.default.temporaryDirectory
-        let directory = root.appendingPathComponent("u-\(shortID)", isDirectory: true)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("u-\(shortID)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
     }
