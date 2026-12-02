@@ -19,11 +19,11 @@
 
 ## 工作中
 
-- **WIP = 1**：同一时间只允许一个 `in-progress` 任务。
+- **按功能批次（Batch）连续开发、集中测试（WIP = 1 指向当前批次首卡，同批其余卡标 `ready`）**：自 `T-0416` 起严禁单切片跑慢速 UI 回归或打包，也严禁编写重复冗杂的 XCUITest（算法／像素／格式边界一律写进毫秒级 `AppMacTests` 宿主单测，每批次最多合写 1 套 2 个方法的紧凑 UI 套件，整批写齐后跑 1 次 `batch_gate` 或切口 `release_gate` 集中收口）。
 - 范围变了 → 改任务卡；技术选型/架构变了 → 写或改 ADR（[docs/decisions/](docs/decisions/)）；功能变了 → 改 [docs/product/features.md](docs/product/features.md)。
 - 不确定的事实标「待核实」，**不编造**。[docs/research/](docs/research/) 下的调研报告是**只读快照**，更正写进新的复核文件。
 - 代码放 `app/`（M2 阶段创建），遵守 [docs/architecture/modules.md](docs/architecture/modules.md) 的模块依赖规则。
-- 验证按 [docs/workflow/verification.md](docs/workflow/verification.md) 的层级（L0–L4）；做不到的验证要明确写出来，不能假装通过。
+- 验证严格按 [docs/workflow/verification.md](docs/workflow/verification.md) 的三档极速 `ci_mode`（`host_only` / `batch_gate` / `release_gate`）执行；做不到的验证要明确写出来，不能假装通过。
 
 ## 会话结束（必做）
 

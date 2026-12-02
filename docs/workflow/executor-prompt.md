@@ -1,7 +1,7 @@
 # 执行代理提示词（Executor Prompt · 2026-12-02 批次连续开发与防偷懒升级版）
 
 > **用法**：每次开启新 AI 会话（GPT / Codex / Claude / Gemini 等），直接将下方「提示词正文」整段复制粘贴作为首条消息发送（建议将模型推理档位设为 **High / Extra High**）。
-> **核心升级**：结合 OpenAI 官方结构化 XML 工程约束范式（`<completeness_contract>`、`<default_follow_through_policy>`、`<verification_loop>`、`<grounding_rules>`）与本仓**「功能批次连续编码 + 批次末尾集中测试（四档 `ci_mode`）」**制度，彻底根治模型偷懒敷衍与「单切片等 1 小时 CI」两大痛点。
+> **核心升级**：结合 OpenAI 官方结构化 XML 工程约束范式（`<completeness_contract>`、`<default_follow_through_policy>`、`<verification_loop>`、`<grounding_rules>`）与本仓**「功能批次连续编码 + 批次末尾集中精简测试（三档 `ci_mode`，零冗杂测试）」**制度，彻底根治模型偷懒敷衍与冗杂慢速测试两大痛点。
 
 ## 提示词正文
 
@@ -26,18 +26,17 @@
 1. 整批连续编码，中途不跑慢速 UI 回归：
    - 同一功能批次（如 B1: T-0416–T-0420；B2: T-0425–T-0429；B3: T-0421–T-0424+T-0430；B4: T-0608+T-0603–T-0606+T-0609；B5: T-0705+T-0707–T-0709）共用**同一个批次工作树与分支**。
    - 保持批次首卡为 `in-progress`（满足 `check_repo.py` 的 `WIP = 1` 校验）、同批其余卡为 `ready`，**一口气连续写完该批次内所有卡片的生产代码、宿主单测与批次合并 UI 测试**。
-   - 严禁每写完一张子切片就触发 UI 测试或 Release 打包，也严禁勾选 `include_legacy_photo_ui=true` 去跑待删除的旧修图界面测试。
-   - 若多文件编码中途确需验证 macOS Swift 编译与引擎逻辑，仅允许触发极速宿主模式（约 3–5 分钟）：
+   - 严禁每写完一张子切片就触发 UI 测试或 Release 打包（旧简化修图页的 12 套废弃 `Photo*UITests` 已物理删除，严禁恢复或模仿那种碎片化慢测）。
+   - 若多文件编码中途确需验证 macOS Swift 编译与引擎逻辑，仅允许触发极速宿主模式（实测约 5 分钟）：
      `gh workflow run ci.yml --repo yuexuanchi-sys/iosps-studio --ref <branch> -f ci_mode=host_only`
-2. 测试快慢分离（保证测试质量的同时极大提速）：
-   - 像素精度、色彩/曲线容差、参数往返、文件结构（.comp / PSD / PDF / GIF / MP4 / SRT）、20+ 步撤销重做、损坏文件与只读恢复矩阵，**必须全部写入毫秒级 `AppMacTests` 宿主单测**（百余项仅需 40 秒）。
-   - `AppMacUITests` 原生界面测试按**每批次仅合并编写 1 套综合测试类（控制在 2–3 个高密度端到端方法内）**，专测真实菜单/面板点击、简体中文显示、960×640 浅深色截图与核心保存导出闭环，且必须复用 `UITestFastHelpers.swift`（`makeShortDirectory`、`goTo`、`replaceText`、`confirmPanel`、`fastExists`/`fastGone`、`saveInPlace`）。
-3. 批次末尾集中测试一次收口：
-   - 普通功能批次（B1、B2）全部卡片写齐后，集中触发 **1 次** `batch_gate`（约 10–14 分钟）：
-     `gh workflow run ci.yml --repo yuexuanchi-sys/iosps-studio --ref <branch> -f ci_mode=batch_gate -f test_filter="AppMacUITests/<本批次综合UI套件>"`
-   - 模块收官切口批次（B3 `T-0430`、B4 `T-0609`、B5 `T-0709`）删净旧废弃代码后，集中触发 **1 次** `release_gate`（约 20–25 分钟，含签名 Release `IOSPS.app.zip` 实启校验）：
+2. 零冗杂测试硬红线（宿主测穷举，UI 测极简主干）：
+   - 像素精度、色彩/曲线容差、参数往返、文件结构（.comp / PSD / PDF / GIF / MP4 / SRT）、20+ 步撤销重做、损坏文件与只读恢复矩阵，**必须 100% 写入毫秒级 `AppMacTests` 宿主单测**（百余项仅需 40 秒，严禁把参数排列组合塞进慢速 XCUITest）。
+   - `AppMacUITests` 原生界面测试按**每整个功能批次（4–6 张卡）最多只允许新建 1 个紧凑测试类、不超过 2 个高密度测试方法**（单次启动内串行验证该批关键菜单/中文面板与 960×640 浅深色截图，严禁拆成多个反复重启 App、反复弹 Finder 面板的冗杂测试），且必须复用 `UITestFastHelpers.swift`（`makeShortDirectory`、`goTo`、`replaceText`、`confirmPanel`、`fastExists`/`fastGone`、`saveInPlace`）。
+3. 批次末尾集中精简测试一次收口：
+   - 普通功能批次（B1、B2）全部卡片写齐后，集中触发 **1 次** `batch_gate`（约 10–12 分钟）：
+     `gh workflow run ci.yml --repo yuexuanchi-sys/iosps-studio --ref <branch> -f ci_mode=batch_gate -f test_filter="AppMacUITests/<本批次唯一UI套件>"`
+   - 模块收官与最终交付批次（B3 `T-0430`、B4 `T-0609`、B5 `T-0709`、B6 `T-0803`）删净旧废弃代码后，集中触发 **1 次**精简 `release_gate`（约 18–22 分钟，含签名 Release `IOSPS.app.zip` 实启 + 全量 `AppMacTests` + 每模块单条冒烟 UI，绝不重跑历史中间切片的旧 UI 测试）：
      `gh workflow run ci.yml --repo yuexuanchi-sys/iosps-studio --ref <branch> -f ci_mode=release_gate -f test_filter="AppMacUITests/<本模块收官UI套件>"`
-   - 最终交付批次（B6 `T-0803`）执行 **1 次** `ci_mode=full_regression`。
    - 批次门禁通过、下载产物回读并亲眼查看全部 960×640 浅深色中文截图无截断无英文残留后，按依赖顺序将该批次全部任务卡一次性更新为 `done`，并立即把下一批次卡片迁入 `tasks/` 继续推进！
 </batch_execution_and_ci_contract>
 

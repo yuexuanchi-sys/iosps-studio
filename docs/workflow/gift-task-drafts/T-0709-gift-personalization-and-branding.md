@@ -37,7 +37,7 @@ updated: 2026-12-02
 
 - [ ] AC1　Finder 与 Dock 显示正式中文应用名称与高清图标，`Info.plist` 与关于页信息一致且许可齐全。
 - [ ] AC2　实测首页蜡烛许愿互动、多条彩蛋切换与本地心愿便签保存重启恢复；缺省公开态与模拟本地素材态均正常美观。
-- [ ] AC3　全仓测试与签名 Release 包离线实启验收通过，仓库与构建产物零私人隐私文件混入。
+- [ ] AC3　通过单次精简 `ci_mode=release_gate`（SwiftPM + 全量 `AppMacTests` + 各模块单条核心冒烟 UI + 本批合并 `GiftExperienceUITests`）及签名 Release 包离线实启验收，仓库与产物零隐私文件混入。
 
 ## 验证与交接
 

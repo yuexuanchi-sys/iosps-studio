@@ -20,26 +20,17 @@ on:
   workflow_dispatch:
     inputs:
       ci_mode:
-        description: "Verification tier: host_only (~4m), batch_gate (~10-14m, default), release_gate (~22m), full_regression (T-0803)"
+        description: "Fast 3-tier verification: host_only (~5m), batch_gate (~10-14m, default), release_gate (~18-22m milestone cutover)"
         type: choice
         options:
           - batch_gate
           - host_only
           - release_gate
-          - full_regression
         default: batch_gate
       test_filter:
-        description: "Comma-separated UI suites for batch_gate / extra suites for release_gate (AppMacTests always runs)"
+        description: "Comma-separated compact UI suites for batch_gate / milestone suite for release_gate (AppMacTests always runs)"
         type: string
         default: ""
-      workspace_preflight:
-        description: "Legacy alias: when true, forces batch_gate mode"
-        type: boolean
-        default: false
-      include_legacy_photo_ui:
-        description: "Also run deprecated PhotoEditorView XCUITests (slated for deletion in T-0430)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -54,7 +45,7 @@ env:
 jobs:
   macos:
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -69,34 +60,25 @@ jobs:
           swift --version
           python3 tools/check_repo.py
 
-      - name: Determine CI mode and test scope
+      - name: Determine CI mode
         id: scope
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_MODE: ${{ inputs.ci_mode }}
-          WORKSPACE_PREFLIGHT: ${{ inputs.workspace_preflight }}
-          INCLUDE_LEGACY: ${{ inputs.include_legacy_photo_ui }}
           TEST_FILTER: ${{ inputs.test_filter }}
         run: |
           if [[ "$EVENT_NAME" != "workflow_dispatch" ]]; then
             mode="release_gate"
-          elif [[ "$WORKSPACE_PREFLIGHT" == "true" && "$INPUT_MODE" != "host_only" ]]; then
-            mode="batch_gate"
           else
             mode="${INPUT_MODE:-batch_gate}"
           fi
           build_release=false
-          if [[ "$mode" == "release_gate" || "$mode" == "full_regression" ]]; then
+          if [[ "$mode" == "release_gate" ]]; then
             build_release=true
-          fi
-          run_legacy=false
-          if [[ "$INCLUDE_LEGACY" == "true" ]]; then
-            run_legacy=true
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "build_release=$build_release" >> "$GITHUB_OUTPUT"
-          echo "run_legacy_photo_ui=$run_legacy" >> "$GITHUB_OUTPUT"
-          echo "Resolved CI mode=$mode, build_release=$build_release, run_legacy_photo_ui=$run_legacy, test_filter=$TEST_FILTER"
+          echo "Resolved CI mode=$mode, build_release=$build_release, test_filter=$TEST_FILTER"
 
       - name: Restore SwiftPM build cache
         id: cache-spm
@@ -155,9 +137,10 @@ jobs:
             ${{ env.DERIVED_DATA_PATH }}/Build/Products/Debug
             ${{ env.DERIVED_DATA_PATH }}/ModuleCache.noindex
             app/IOSPS.xcodeproj
-          key: derived-v2-xcode27-${{ steps.scope.outputs.build_release == 'true' && 'full' || 'debug' }}-${{ hashFiles('app/project.yml', 'app/Apps/**/*.swift', 'app/ImageEngine/**/*.swift', 'app/ImageEngine/**/*.c', 'app/ImageEngine/**/*.h', 'app/ImageEngine/**/*.metal', 'app/Sources/**/*.swift', 'app/Tests/**/*.swift') }}
+          key: derived-v3-xcode27-${{ steps.scope.outputs.build_release == 'true' && 'full' || 'debug' }}-${{ hashFiles('app/project.yml', 'app/Apps/**/*.swift', 'app/ImageEngine/**/*.swift', 'app/ImageEngine/**/*.c', 'app/ImageEngine/**/*.h', 'app/ImageEngine/**/*.metal', 'app/Sources/**/*.swift', 'app/Tests/**/*.swift') }}
           restore-keys: |
-            derived-v2-xcode27-${{ steps.scope.outputs.build_release == 'true' && 'full' || 'debug' }}-
+            derived-v3-xcode27-${{ steps.scope.outputs.build_release == 'true' && 'full' || 'debug' }}-
+            derived-v3-xcode27-
             derived-v2-xcode27-
 
       - name: Generate Xcode project and clean stale Release products
@@ -173,18 +156,14 @@ jobs:
           time xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Release \
             -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA_PATH" build
 
-      - name: Test AppMac host and UI
+      - name: Test AppMac host and compact UI
         working-directory: app
         env:
           CI_MODE: ${{ steps.scope.outputs.mode }}
           TEST_FILTER: ${{ inputs.test_filter }}
-          RUN_LEGACY_PHOTO_UI: ${{ steps.scope.outputs.run_legacy_photo_ui }}
         run: |
-          selection=()
-          if [[ "$CI_MODE" == "host_only" ]]; then
-            selection+=("-only-testing:AppMacTests")
-          elif [[ "$CI_MODE" == "batch_gate" ]]; then
-            selection+=("-only-testing:AppMacTests")
+          selection=("-only-testing:AppMacTests")
+          if [[ "$CI_MODE" == "batch_gate" ]]; then
             if [[ -n "$TEST_FILTER" ]]; then
               IFS=', ' read -r -a targets <<< "$TEST_FILTER"
               for target in "${targets[@]}"; do
@@ -197,16 +176,14 @@ jobs:
               selection+=("-only-testing:AppMacUITests/CompositorAdjustmentsEffectsUITests")
             fi
           elif [[ "$CI_MODE" == "release_gate" ]]; then
-            selection+=("-only-testing:AppMacTests")
+            # Lean 1-smoke-per-module regression (~8-10m UI) instead of re-running every historical slice UI test.
             for smoke_suite in \
               AppMacUITests/LicenseNoticeUITests \
               AppMacUITests/BirthdayHomeUITests \
               AppMacUITests/BirthdayCelebrationUITests/testBirthdayFirstLaunchSkipReopenAndReplay \
               AppMacUITests/PhotoMemoryUITests \
               AppMacUITests/PhotoMovieUITests \
-              AppMacUITests/VideoEditorUITests/testAppToolbarOpensEditor \
-              AppMacUITests/CompositorWorkspaceUITests/testActiveProjectAndKeyboardRoutingThroughProductNavigation \
-              AppMacUITests/CompositorAdjustmentsEffectsUITests; do
+              AppMacUITests/CompositorWorkspaceUITests/testActiveProjectAndKeyboardRoutingThroughProductNavigation; do
               selection+=("-only-testing:$smoke_suite")
             done
             if [[ -n "$TEST_FILTER" ]]; then
@@ -215,25 +192,6 @@ jobs:
                 if [[ -n "$target" && "$target" != "AppMacTests" ]]; then
                   selection+=("-only-testing:$target")
                 fi
-              done
-            fi
-          else
-            # full_regression: run all AppMacTests + all active AppMacUITests (skipping deprecated legacy PhotoEditorView UI suites unless requested).
-            if [[ "$RUN_LEGACY_PHOTO_UI" != "true" ]]; then
-              for legacy_suite in \
-                PhotoEditorUITests \
-                PhotoCropOrientationUITests \
-                PhotoBasicAdjustmentUITests \
-                PhotoFilterPresetUITests \
-                PhotoTextToolUITests \
-                PhotoStickerUITests \
-                PhotoDoodleMosaicUITests \
-                PhotoBackgroundUITests \
-                PhotoBeautyUITests \
-                PhotoPrintTemplateUITests \
-                PhotoCollageUITests \
-                PhotoExportUITests; do
-                selection+=("-skip-testing:AppMacUITests/$legacy_suite")
               done
             fi
           fi

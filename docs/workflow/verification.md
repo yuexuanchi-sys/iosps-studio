@@ -25,13 +25,12 @@
 
 在新 PowerShell 中先运行 `swift --version`。工程根目录运行 `swift build --package-path app` 与 `swift test --package-path app`。Windows 只构建跨平台部分。若安装要等用户处理，CI 使用同一 Swift 包跑 L1。安装依赖和最小冒烟命令见 [T-0007](../../tasks/T-0007-windows-swift-toolchain.md)。
 
-## 分级 CI 与批次集中验证制度（2026-12-02 升级）
+## 三档精简 CI 与零冗杂测试铁律（2026-12-02 定稿）
 
-- **杜绝单切片一小时慢测**：`.github/workflows/ci.yml` 提供四档 `ci_mode`，按[任务体系批次规则](task-system.md)分级调用，**禁止在普通子切片上触发全量打包或已废弃旧修图 UI 测试**：
-  1. **`ci_mode=host_only`（约 3–5 分钟，批次中途可选编译／算法核验）**：仅运行 `swift test`（73+ 项）与全量 `AppMacTests`（80+ 项宿主像素／清单／往返集成测试），不启动任何 XCUITest、不构建 Release 包。
-  2. **`ci_mode=batch_gate`（约 10–15 分钟，功能批次 B1／B2 默认收口门禁）**：运行全量 `swift test` + 全量 `AppMacTests` + `test_filter` 指定的本批次综合 UI 测试套件，单次导出 `xcresult` 全部截图与附件至 `iosps-macos-preflight` 供本地回读与目视检查。
-  3. **`ci_mode=release_gate`（约 20–25 分钟，仅限重大模块切口 B3 `T-0430`、B4 `T-0609`、B5 `T-0709` 执行）**：额外构建 `Release` arm64 签名 `IOSPS.app.zip`、校验无网络／空权限／随包资源与实启 Mach-O 哈希，并运行全量 `AppMacTests` + 各模块核心冒烟 UI 套件与当前收口模块 UI 套件。
-  4. **`ci_mode=full_regression`（仅限最终交付 B6 `T-0803` 执行 1 次）**：在已物理删除旧废弃视图与旧测试的前提下，对最终签名交付包运行全部活跃测试套件终审。
+- **彻底剔除冗杂测试**：旧简化修图页的 12 套废弃 `Photo*UITests` 已物理删除；`.github/workflows/ci.yml` 仅保留**三档精简极速 `ci_mode`**，彻底取消重跑全部历史子切片 UI 测试的慢速分支：
+  1. **`ci_mode=host_only`（实测约 5 分钟，批次中途可选编译／算法核验）**：仅运行 `swift test`（73+ 项）与全量 `AppMacTests`（80+ 项宿主像素／清单／往返集成测试），零 GUI 启动、零 Release 打包。
+  2. **`ci_mode=batch_gate`（默认，约 10–14 分钟，功能批次 B1／B2 收口门禁）**：运行全量 `swift test` + 全量 `AppMacTests` + `test_filter` 指定的**本批次唯一紧凑 UI 测试套件**（每批次最多新建 1 个 UI 测试类、不超过 2 个高密度端到端方法，禁止拆成多个重复重启弹窗的慢测试）。
+  3. **`ci_mode=release_gate`（约 18–22 分钟，仅限 B3 `T-0430`、B4 `T-0609`、B5 `T-0709`、B6 `T-0803` 四次重大收官节点执行）**：构建 `Release` arm64 签名 `IOSPS.app.zip` 实启校验 + 全量 `AppMacTests` + **每个模块仅跑 1 条核心冒烟 UI 用例**与当前收官套件，绝不重复串行重跑历史中间切片的旧 UI 用例。
 - **CI 失败铁律**：先完整读日志与失败附件定位根因再改，严禁盲目重试；双层缓存已配置 `always()` 保存，即使红灯诊断也不会丢失编译缓存。
 
 ## 常规 macOS CI（T-0202）

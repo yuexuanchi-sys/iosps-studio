@@ -14,7 +14,7 @@ updated: 2026-12-02
 
 # T-0430 · 恢复版整体验收、全中文易用性终审及旧实现清理
 
-> **执行批次归属：批次 B3 收官门禁卡（`T-0421`–`T-0424` + `T-0430` M4 修图整线收官）** —— 在同一工作树完成 `T-0421`–`T-0424` 全部改造、切换默认入口并**物理删除 `PhotoEditorView.swift`、`PhotoEditingSession.swift`、`PhotoCanvasView.swift`、`PhotoPaintTool.swift` 及全部 12 套旧 `Photo*UITests`** 后，触发 **1 次 `ci_mode=release_gate`（约 20–25 分钟）** 一次性完成签名 Release 包、零英文残留与浅深色截图终审。
+> **执行批次归属：批次 B3 收官门禁卡（`T-0421`–`T-0424` + `T-0430` M4 修图整线收官）** —— 在同一工作树完成 `T-0421`–`T-0424` 全部改造、切换默认入口并**物理删除 `PhotoEditorView.swift`、`PhotoEditingSession.swift`、`PhotoCanvasView.swift`、`PhotoPaintTool.swift` **（注：12 套废弃旧 `Photo*UITests` 已提前物理删除） 后，触发 **1 次 `ci_mode=release_gate`（约 20–25 分钟）** 一次性完成签名 Release 包、零英文残留与浅深色截图终审。
 
 ## 目标
 
