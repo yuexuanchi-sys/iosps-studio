@@ -13,7 +13,7 @@ struct CompositorWorkspaceCommands: Commands {
 
     /// Product menu titles keep established English queries available in the upstream palette.
     private var searchAliases: [String: String] {
-        [
+        var aliases = [
             "图像 › 画布大小…": "Canvas Size",
             "图像 › 图像大小…": "Image Size",
             "图像 › 裁切透明边…": "Trim",
@@ -99,6 +99,13 @@ struct CompositorWorkspaceCommands: Commands {
             "Tool › Brush": "画笔",
             "Tool › Move / Transform": "移动 变换",
         ]
+        for kind in AdjustmentKind.imageAdjustments where kind.isEditable {
+            aliases["图像 › \(kind.displayName)…"] = kind.rawValue
+        }
+        for kind in FilterKind.workspaceFilters {
+            aliases["滤镜 › \(kind.displayName)…"] = kind.rawValue
+        }
+        return aliases
     }
 
     private static let boundMenuShortcuts: Set<String> = [
@@ -106,7 +113,7 @@ struct CompositorWorkspaceCommands: Commands {
         "Fit Canvas", "Search Commands", "Actual Pixels", "Zoom In", "Zoom Out", "Show Transform Controls", "Hide Compositor",
         "Cut", "Copy", "Paste", "Fill with Foreground", "Fill with Background", "Content-Aware Fill",
         "Select All", "Deselect", "Inverse Selection", "Select Subject",
-        "Invert Pixels / Mask", "Canvas Size", "Image Size",
+        "Invert Pixels / Mask", "Canvas Size", "Image Size", "Curves", "Levels", "Hue/Saturation",
         "New Blank Layer", "Duplicate / Layer via Copy", "Toggle Clipping Mask", "Group Layers", "Ungroup Layers",
         "Move Layer Up", "Move Layer Down", "Merge Layers", "Transform Layer / Selection",
         "Show Grid", "Show Guides", "Show Rulers", "Snap", "Lock Guides",
@@ -300,6 +307,8 @@ struct CompositorWorkspaceCommands: Commands {
             Button("显示全部应用") { NSApp.unhideAllApplications(nil) }
         }
         CommandMenu("图层") {
+            layerAdjustmentCommands
+            Divider()
             Group {
                 Button("新建空白图层") { session?.addBlankLayer() }
                     .configuredKeyboardShortcut("n", modifiers: [.command, .shift])
@@ -411,6 +420,8 @@ struct CompositorWorkspaceCommands: Commands {
             }
         }
         CommandMenu("图像") {
+            imageAdjustmentCommands
+            Divider()
             Group {
                 Button("画布大小…") { Task { [controller = workspace?.current.controller] in await controller?.canvasSize() } }
                     .configuredKeyboardShortcut("c", modifiers: [.command, .option])
@@ -439,6 +450,20 @@ struct CompositorWorkspaceCommands: Commands {
                 .disabled(session?.canInvert != true)
                 Button("拆分 RGBA 通道为图层") { session?.splitChannels() }
                     .disabled(session?.canSplitChannels != true)
+            }
+        }
+        CommandMenu("滤镜") {
+            Button(session?.lastFilter.map { "上次滤镜 · " + $0.displayName } ?? "上次滤镜") {
+                Task { await session?.repeatLastFilter() }
+            }
+            .configuredKeyboardShortcut("f", modifiers: [.command, .control])
+            .accessibilityIdentifier("compositor-filter-repeat")
+            .disabled(session?.canRepeatLastFilter != true)
+            Divider()
+            ForEach(FilterKind.workspaceFilters, id: \.self) { kind in
+                Button(kind.displayName + "…") { session?.beginFilter(kind) }
+                    .accessibilityIdentifier("compositor-filter-" + kind.controlID)
+                    .disabled(kind == .vignette ? session?.canVignette != true : session?.canAdjustColors != true)
             }
         }
         CommandMenu("选择") {
@@ -482,6 +507,66 @@ struct CompositorWorkspaceCommands: Commands {
                 .disabled(session?.canModifySelection != true)
             }
         }
+    }
+
+    @ViewBuilder private var imageAdjustmentCommands: some View {
+        ForEach(AdjustmentKind.imageAdjustments.filter(\.isEditable), id: \.self) { kind in
+            Button(kind.displayName + "…") {
+                guard let session else { return }
+                switch kind {
+                case .levels: session.beginLevels()
+                case .hsv: session.beginHueSaturation()
+                default:
+                    if let filter = kind.filterKind { session.beginFilter(filter) }
+                }
+            }
+            .keyboardShortcut(imageAdjustmentShortcut(kind))
+            .accessibilityIdentifier("compositor-image-" + kind.controlID)
+            .disabled(session?.canAdjustColors != true)
+        }
+    }
+
+    private func imageAdjustmentShortcut(_ kind: AdjustmentKind) -> KeyboardShortcut? {
+        let key: KeyEquivalent? = switch kind {
+        case .curves: "m"
+        case .levels: "l"
+        case .hsv: "u"
+        default: nil
+        }
+        guard let key else { return nil }
+        return ShortcutSettings.shared.menu(key, modifiers: .command).keyboardShortcut
+    }
+
+    @ViewBuilder private var layerAdjustmentCommands: some View {
+        Menu("新建调整层") {
+            ForEach(AdjustmentKind.imageAdjustments, id: \.self) { kind in
+                Button(kind.displayName + (kind.isEditable ? "…" : "")) { session?.addAdjustment(kind) }
+                    .accessibilityIdentifier("compositor-new-adjustment-" + kind.controlID)
+            }
+        }
+        .accessibilityIdentifier("compositor-new-adjustment")
+        .disabled(session?.canEditLayers != true)
+        Menu("新建滤镜层") {
+            ForEach(AdjustmentKind.filters, id: \.self) { kind in
+                Button(kind.displayName + "…") { session?.addAdjustment(kind) }
+                    .accessibilityIdentifier("compositor-new-filter-layer-" + kind.controlID)
+            }
+        }
+        .accessibilityIdentifier("compositor-new-filter-layer")
+        .disabled(session?.canEditLayers != true)
+        Button("编辑调整…") {
+            if let session { session.adjustmentEditingID = session.activeLayerID }
+        }
+        .accessibilityIdentifier("compositor-edit-adjustment")
+        .disabled(session?.canEditLayers != true || session?.activeLayer?.adjustment?.kind.isEditable != true)
+        Menu("图层样式") {
+            ForEach(LayerEffectKind.allCases, id: \.self) { kind in
+                Button(kind.displayName + "…") { session?.addEffect(kind) }
+                    .accessibilityIdentifier("compositor-layer-effect-" + kind.controlID)
+            }
+        }
+        .accessibilityIdentifier("compositor-layer-effects")
+        .disabled(session?.canEditEffects != true)
     }
 
     private func viewToggle(_ title: LocalizedStringKey, _ value: ReferenceWritableKeyPath<EditorSession, Bool>) -> some View {
