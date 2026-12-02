@@ -142,25 +142,25 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
     @MainActor
     private func open(_ url: URL, in app: XCUIApplication, window: XCUIElement, expectingProblem: String? = nil) {
         let button = window.buttons["打开工程…"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        XCTAssertTrue(button.fastExists(timeout: 10))
         button.click()
         let panel = app.sheets.firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 15))
-        goTo(url, in: app)
+        XCTAssertTrue(panel.fastExists(timeout: 15))
+        UITestFastIO.goTo(url, in: app)
         confirm(panel, title: "打开")
         if let expectingProblem {
             let warning = app.sheets.containing(.staticText, identifier: "无法打开工程").firstMatch
-            XCTAssertTrue(warning.waitForExistence(timeout: 15), app.debugDescription)
+            XCTAssertTrue(warning.fastExists(timeout: 15), app.debugDescription)
             let detail = warning.staticTexts.matching(NSPredicate(
                 format: "label CONTAINS %@ OR value CONTAINS %@", expectingProblem, expectingProblem
             )).firstMatch
             XCTAssertTrue(detail.exists, warning.debugDescription)
             let dismiss = warning.buttons["action-button-1"]
-            XCTAssertTrue(dismiss.waitForExistence(timeout: 15), warning.debugDescription)
+            XCTAssertTrue(dismiss.fastExists(timeout: 15), warning.debugDescription)
             dismiss.click()
-            XCTAssertTrue(warning.waitForNonExistence(timeout: 15))
+            XCTAssertTrue(warning.fastGone(timeout: 15))
         }
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(panel.fastGone(timeout: 15))
     }
 
     @MainActor

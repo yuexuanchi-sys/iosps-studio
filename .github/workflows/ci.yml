@@ -60,8 +60,9 @@ jobs:
           swift --version
           python3 tools/check_repo.py
 
-      - name: Cache SwiftPM build artifacts
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - name: Restore SwiftPM build cache
+        id: cache-spm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: app/.build
           key: spm-xcode27-${{ hashFiles('app/Package.swift', 'app/Sources/**/*.swift', 'app/Tests/BirthdayCoreTests/**/*.swift', 'app/Tests/GiftKitTests/**/*.swift', 'app/Tests/MediaIOTests/**/*.swift', 'app/Tests/TemplateKitTests/**/*.swift', 'app/Tests/TimelineKitTests/**/*.swift') }}
@@ -71,9 +72,16 @@ jobs:
       - name: Run Swift package tests
         run: swift test --package-path app
 
+      - name: Save SwiftPM build cache
+        if: always() && steps.cache-spm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/.build
+          key: ${{ steps.cache-spm.outputs.cache-primary-key }}
+
       - name: Cache pinned XcodeGen
         id: cache-xcodegen
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/iosps-xcodegen-2.48.0
           key: xcodegen-arm64-2.48.0-620c9f0d
@@ -100,8 +108,9 @@ jobs:
           "$executable" --version
           dirname "$executable" >> "$GITHUB_PATH"
 
-      - name: Cache Xcode DerivedData intermediates
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - name: Restore Xcode DerivedData cache
+        id: cache-derived
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ env.DERIVED_DATA_PATH }}/Build/Intermediates.noindex
@@ -186,6 +195,15 @@ jobs:
             -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA_PATH" \
             -resultBundlePath "$RUNNER_TEMP/iosps-tests.xcresult" \
             -parallel-testing-enabled NO "${selection[@]}" test
+
+      - name: Save Xcode DerivedData cache
+        if: always() && steps.cache-derived.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.DERIVED_DATA_PATH }}/Build/Intermediates.noindex
+            ${{ env.DERIVED_DATA_PATH }}/ModuleCache.noindex
+          key: ${{ steps.cache-derived.outputs.cache-primary-key }}
 
       - name: Collect AppMac failure evidence
         if: failure()
