@@ -5,6 +5,25 @@
 
 ---
 
+## 2026-12-02 · 全仓项目规划与架构文档地毯式核查修正及双工作区测试配置对齐
+
+- **根工作区与批次工作树差异核实**　核查确认：12 个废弃旧修图 UI 测试文件（`Photo*UITests.swift`，共 2,220 行）已在活跃批次工作树 `artifacts/worktrees/t-0416-compositor-adjustments-effects`（提交 `2920e80`）彻底物理删除并通过云端 `run 46938910902` 实测；根工作区 `D:/IOSPS` 因停留在早期历史分支 `codex/t-0801-mac-release`（该旧分支下原本就只有 2 个基础 UI 测试，不含 `Photo*UITests`）且此前未同步 `.github/workflows/ci.yml`，因此在编辑器工作区变更列表中看起来改动文件较少。现已将精简三档 `.github/workflows/ci.yml` 同步覆盖至根工作区 `D:/IOSPS/.github/workflows/ci.yml`，保持双工作区完全一致。
+- **全仓规划、章程、产品、架构与验收文档矛盾清零**　通读全仓全部规划、ADR、架构、交互与任务文件，逐一修复早期单轨／手搓简化页阶段遗留的 11 处矛盾与遗漏：
+  1. [charter.md](../docs/charter.md)（升版 `v0.4`）：删除「不做：专业图层编辑、多轨时间轴」的历史冲突表述，明确 Compositor 全功能图层编辑 + NovaCut 可视化多轨时间轴 + 100% 汉化易上手 + 庆生礼物范围，并同步 D-07 云端 CI 验收基线。
+  2. [ux-principles.md](../docs/product/ux-principles.md)：从「不做」表移除已过时的「多轨时间轴、关键帧、曲线变速、逐帧预览」，新增《视频剪辑怎样保留完整开源时间轴并真正好上手》专节。
+  3. [prd.md](../docs/product/prd.md)（升版 `v1.3`）：修正阶段顺序（先底座恢复 B1 与 PS 核心补齐 B2，再内部易上手与礼物融合 B3），删除第 75 行「剪辑继续按现有单轨任务验收」残留句并对齐六大功能批次（B1–B6）。
+  4. [ux-flows.md](../docs/product/ux-flows.md)：将 `#7 照片编辑器` 旧单层简化线框图替换为全中文 Compositor 多标签多图层工作区线框，将 `#11 多段视频剪辑` 旧帧号表单替换为全中文 NovaCut 可视化多轨时间轴工作区线框，补齐 `F-25` 主动全屏庆生与首页四大直达入口。
+  5. [features.md](../docs/product/features.md)：为 `F-06`–`F-14`、`F-21`–`F-24` 补齐在完整 Compositor 工作区的融合迁移任务号（`T-0411`–`T-0424`）。
+  6. [overview.md](../docs/architecture/overview.md)（升版 `v0.3`）与 [modules.md](../docs/architecture/modules.md)：将虚拟目录图更新为真实 `app/ImageEngine/Compositor`、`Adapter`、`Sources/VideoEngine/NovaCut`、`Tests/AppMacTests`、`AppMacUITests` 结构，明确标注旧 `PhotoEditorView`／`PhotoEditingSession`／`VideoEditorView`／`MediaImportView` 为待清理过渡件。
+  7. [README.md](../README.md) 与 [docs/README.md](../docs/README.md)：同步 `macOS 26.0+ / arm64` 与双开源底座现状，在文档总索引补入 `compositor-capability-matrix.md`、`compositor-restoration-plan.md`、`novacut-restoration-plan.md`。
+  8. [ADR-0002](../docs/decisions/ADR-0002-no-ffmpeg.md)、[ADR-0004](../docs/decisions/ADR-0004-build-pipeline.md)、[ADR-0005](../docs/decisions/ADR-0005-distribution.md)：追加 `2026-12-02` 修订记录，固化 NovaCut 纯 Apple 原生零 FFmpeg 边界、`xcode-27` 双层缓存＋三档极速 `ci_mode` 及 D-07 云端签名包验收。
+  9. [session-protocol.md](../docs/workflow/session-protocol.md)、[conventions.md](../docs/workflow/conventions.md)、[verification.md](../docs/workflow/verification.md)：对齐批次连续编码（首卡 `in-progress` + 同批卡 `ready`）、双工作区同步、`xcode-27` 四张首屏变体快照与免代理推送约定。
+  10. [mac-install-guide.md](../docs/workflow/mac-install-guide.md)、[mac-target-acceptance.md](../docs/workflow/mac-target-acceptance.md)、[T-0803](../tasks/T-0803-target-mac-acceptance.md)、[T-0805](../tasks/T-0805-restore-private-repository.md)：将安装与最终包系统下限统一改为 `macOS 26.0+`，为 `T-0803` 补齐 `T-0430, T-0609, T-0709, T-0304` 门禁依赖，并将 `T-0805` 状态由过早 `ready` 校准为 `blocked`（严防提前切回私有仓阻断免费 CI）。
+  11. [T-0416](../tasks/T-0416-compositor-adjustments-effects.md)、[T-0430](../docs/workflow/compositor-task-drafts/T-0430-compositor-release-cutover.md)、[T-0609](../docs/workflow/novacut-task-drafts/T-0609-video-usability-cutover.md)：对齐 B1 末尾 `test_filter`，明确 `T-0430` 走精简 `release_gate` 并移除 `ci.yml` 的 `--compositor-workspace` 临时参数，明确 `T-0609` 同步删除 `VideoEditorUITests.swift`。
+- **验证与下一步**　根工作区与 `t-0416` 工作树双边 `python tools/check_repo.py` 均为 `0 error(s), 0 warning(s)`，文档提交不重跑 `ci.yml` 从而完整保留热编译缓存。下一会话直接在 `artifacts/worktrees/t-0416-compositor-adjustments-effects` 连续编写 `T-0417`–`T-0420`，完成后跑 1 次 `ci_mode=batch_gate` 收口批次 B1。
+
+---
+
 ## 2026-12-02 · 重构为「六大功能批次连续开发 + 批次末尾集中测试」并升级四档极速 CI
 
 - **根因查实**　核查 `T-0416` 运行记录发现：候选 `47fc6cd` 本身在 [预检 46927919711](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46927919711) 仅用 **`9m48s`** 即全绿通过本卡宿主测试与原生中文 UI 用例；但随后 `run 46929469434` 因旧单切片规则要求每片跑全量打包，且旧卡文案显式要求跑 `PhotoFilterPresetUITests` 导致代理传入 `include_legacy_photo_ui=true`，把 12 套待删旧修图 UI 一并拉入串行跑了 36 个 GUI 用例，在最后 1 个未改动用例处触碰 55 分钟上限被取消。若沿用「25 张剩余切片每张单独跑 1 小时全量 CI」，累计纯等待将超过 35 小时。

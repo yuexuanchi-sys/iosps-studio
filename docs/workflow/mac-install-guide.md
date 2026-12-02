@@ -1,12 +1,12 @@
 # 在 Mac 上安装 IOSPS
 
-需要搭载 Apple 芯片的 Mac 和 macOS 14 或更高版本。先在左上角苹果菜单打开「关于本机」，查看「芯片」和 macOS 版本。 [Apple 支持](https://support.apple.com/zh-hans/guide/mac-help/mchlea7173f3/mac)
+需要搭载 Apple 芯片（`arm64`，如 M1–M4）的 Mac 和 **macOS 26.0 或更高版本**。先在左上角苹果菜单打开「关于本机」，查看「芯片」和 macOS 版本。 [Apple 支持](https://support.apple.com/zh-hans/guide/mac-help/mchlea7173f3/mac)
 
 ## 1. 核对安装包
 
 从约定的渠道收下 `IOSPS.app.zip`，并向发送者确认这份包对应的 SHA-256 校验值。在「终端」输入 `shasum -a 256`，按一下空格，把访达里的 ZIP 拖到终端，然后按回车。核对输出第一列的 64 位校验值。若有差异，请先停止安装，让发送者重发。
 
-若收到的是 2026-11-24 测试包，应得到以下校验值。其它候选请以发送者提供的校验值为准。
+以下为早期打包链路基线校验值示例；最终礼物发行包的精确 SHA-256 在收官切片 `T-0803`／`T-0804` 生成并更新至此处及寄送说明，请以发送者随包提供的最新校验值为准。
 
 ```text
 e0e79c9cfef72d460d4325d94b5f4ef6829da5213c24c5f9ae7ce38787c2f0c8

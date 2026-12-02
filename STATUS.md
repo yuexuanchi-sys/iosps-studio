@@ -1,6 +1,6 @@
 # STATUS — 项目当前状态
 
-当前交付目标是 macOS。照片编辑和多段视频剪辑优先，回忆显示 App 内成功保存的修图作品。生日首页保留祝福和彩蛋。范围与分期见 [PRD v1.2](docs/product/prd.md)。
+当前交付目标是 **macOS 26.0+（`arm64`）**。具备基本完整 Photoshop 能力且新手易上手的照片编辑（MIT Compositor）与可视化多轨视频剪辑拼接（MIT NovaCut）是双主线，回忆显示 App 内成功保存的修图作品并可一键生成回忆短片，生日首页承载祝福、彩蛋与庆生小互动。范围与分期见 [PRD v1.3](docs/product/prd.md)。
 
 - **最后更新**：2026-12-02
 - **当前阶段**：M0–M3 既有核心已验收，私人素材和语音留到最后。M4、M6 已按 2026-12-02 全仓审查彻底对齐开源底座复用与去包袱原则：**修图线**先完成 Compositor 开源底座恢复（T-0409–T-0420）与 PS 核心功能补齐（T-0425–T-0429），再完成全量简体中文化清偿、内部易上手改造、轻量引导及旧跑偏代码重构／删除（T-0421–T-0424 → T-0430）；**视频剪辑线**随后直接恢复完整 NovaCut 原生可视化多轨时间轴工作区、100% 汉化原西班牙语界面、兼容手机 VFR 并删除旧手填帧号表单（T-0608 → T-0603–T-0606 → T-0609）；M5 一键回忆短片 8 套中文模板已完备验收。
@@ -10,7 +10,7 @@
 
 ## 新对话接续入口
 
-以 `D:/IOSPS` 根工作区的本文件、[最新交接](logs/HANDOFF.md)、[恢复计划](docs/workflow/compositor-restoration-plan.md)和[看板](tasks/BOARD.md)为准。由旧任务分支另开工作树时，先读根工作区这四份文件。计划和卡片目前保存在本地工作区，远端 `main` 及旧分支可能仍显示历史队列。T-0704、T-0409–T-0415 已收口，在隔离分支 `codex/t-0416-compositor-adjustments-effects` 接续 **T-0416**，起点为 T-0415 收口提交。T-0430 完成后再进入 T-0705、剪辑增强和整体现有队列。
+以 `D:/IOSPS` 根工作区的本文件、[最新交接](logs/HANDOFF.md)、[Compositor 恢复计划](docs/workflow/compositor-restoration-plan.md)、[NovaCut 恢复计划](docs/workflow/novacut-restoration-plan.md)和[看板](tasks/BOARD.md)为准。由旧任务分支另开工作树时，先读根工作区这五份文件。当前处于**批次 B1（`T-0416`–`T-0420`）**，在隔离工作树 `artifacts/worktrees/t-0416-compositor-adjustments-effects`（分支 `codex/t-0416-compositor-adjustments-effects`）从已就绪的 `T-0416` 候选继续完成 `T-0417`–`T-0420` 后集中门禁收口；其后依次推进 **B2（PS 核心补齐）→ B3（修图全汉化易上手与切口删旧 `T-0430`）→ B4（NovaCut 多轨剪辑整线 `T-0608`–`T-0609`）→ B5（庆生氛围与全局导航 `T-0705`–`T-0709`）→ B6（最终签名包交付与恢复私有仓 `T-0104`/`T-0304`/`T-0803`–`T-0805`）**。
 
 ## 下一步（六大集中联调批次路线，告别单切片一小时慢测）
 
@@ -50,7 +50,7 @@
 
 - 冒烟 [run 44775125352](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44775125352) 为 `success`，47 个测试通过，AppMac arm64 Release 和签名通过，已打开首屏 PNG 并验证 ZIP，详见 [T-0005](tasks/T-0005-ci-smoke-test.md)。
 - 主线正式 CI [run 44777973616](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/44777973616) 跑过 47 个 SwiftPM 用例、1 个 AppMac 宿主用例及 Release 签名包回读，详见 [T-0202](tasks/T-0202-mac-ci-pipeline.md)。
-- 隔离原型产物 `artifacts/prototype/44784457809/IOSPSCompositorPrototype.app.zip` 已核对。编译使用 Xcode 27.1／Swift 6.4，原型下限 26.0。主线构建使用 macOS 14.0／arm64 部署目标。
+- 隔离原型产物 `artifacts/prototype/44784457809/IOSPSCompositorPrototype.app.zip` 已核对。编译使用 Xcode 27.1／Swift 6.4，原型下限 26.0；主线构建自 `T-0401` 起已随 D-12 正式升级为 **macOS 26.0／`arm64`** 部署目标（`xcode-27` runner）。
 - Windows 11 有 git、Python 和 Node；Apple 构建使用 macOS GitHub runner。
 - Swift 6、SwiftUI、Core Image/Metal、AVFoundation、Vision；工程先做 AppMac，L1 模块保持跨平台。
 - 构建只含公开资源；个人目录由 `.gitignore` 排除。最低平台见 [ADR-0003](docs/decisions/ADR-0003-target-platform.md)，签名路径见 [ADR-0005](docs/decisions/ADR-0005-distribution.md)。

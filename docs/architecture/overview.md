@@ -1,7 +1,7 @@
 # 架构总览
 
-- **状态**：v0.1（2026-11-20）。分层规则已定（ADR-0006，Accepted）；首版采用 AppMac（ADR-0003）。
-- **关联**：[modules.md](modules.md)、ADR-0001 / 0002 / 0004 / 0006
+- **状态**：v0.3（2026-12-02）。分层规则按 ADR-0006，双开源底座完整复用与全中文化按 [ADR-0007](../decisions/ADR-0007-open-source-editor-reuse.md)，主线交付目标为 **macOS 26.0+／`arm64`（`AppMac`）**。
+- **关联**：[modules.md](modules.md)、ADR-0001 / 0002 / 0003 / 0004 / 0006 / 0007
 
 ## 1. 分层
 
@@ -23,45 +23,47 @@
           资源：Assets（LUT、贴纸、字体、音乐、模板 JSON + 许可证登记）
 ```
 
-**核心思想**：所有"编辑"都是对 L1 中一个 `Codable` 模型的修改（可撤销、可保存）；L2 引擎只负责把模型**渲染**成图片 / 视频；L3 只负责展示模型和发出命令。
+公共素材 ID、作品索引、模板和帧网格留在分层模块。开源底座可保有自己的编辑会话、历史与工程格式，由适配层向 AppMac 提供稳定工程引用、预览、保存和导出。UI 通过既有导航和共享接口组装功能。
 
 ## 2. 数据流（以修图为例）
 
 ```
-用户拖动"亮度"滑杆
-  → L3 发出命令 SetAdjustment(.brightness, 0.2)
-  → L1 BirthdayCore：命令进入撤销栈，修改 PhotoEditDocument（配方 recipe）
-  → L2 ImageEngine：根据 recipe 生成 CIImage 滤镜链 → 渲染预览代理图
-  → L3 刷新画布
-保存时：ImageEngine 用原图分辨率渲染 → MediaIO 写入相册 / 文件
+Finder 导入 → 本地素材引用 → 开源底座编辑、预览和撤销
+成功保存有变化的工程 → 发布稳定工程引用和保存时点
+  → 本地回忆索引按工程更新 → 回忆预览／继续编辑／选入短片
+导出照片 → 按当前实际像素尺寸写 JPEG／PNG
 ```
 
-回忆短片 / 剪辑同理：`TemplateKit` + `TimelineKit` 生成 `Timeline` 模型 → `VideoEngine` 构建 AVComposition 预览 / 导出。
+回忆短片通过 `TemplateKit`、`TimelineKit` 和 `PhotoMovieRenderer` 组装输出 1080p MP4。多段视频剪辑直接复用固定上游 MIT NovaCut 的原生可视化多轨时间轴工作区与 `AVFoundation` 合成管线（`T-0608 → T-0603–T-0606 → T-0609`），统一全中文交互、手机 VFR 自动兼容、草稿恢复与导出分享行为。
 
-## 3. 代码目录与规划
+## 3. 代码目录与实际结构
 
-SwiftPM 已接入四个纯逻辑模块和 macOS 专用 DesignSystem。AppMac 用 XcodeGen 生成工程，共用冒烟首屏快照组件；L2 引擎与正式快照用例随各自切片接入。
+SwiftPM 管理四个跨平台 L1 纯逻辑模块、`MediaIO`、`VideoEngine`（含 `PhotoMovieRenderer` 与 `NovaCut`）及 `DesignSystem`。`AppMac` 由 XcodeGen（`app/project.yml`）生成工程，编译集成 `app/ImageEngine/Compositor/`（MIT Compositor 完整修图工作区与渲染内核）及 `app/ImageEngine/Adapter/`（回忆桥接与礼物特化算法）。
 
 ```
 app/
-├── Package.swift            # SwiftPM：L1 + L2 + DesignSystem
-├── project.yml              # XcodeGen：App target（AppMac）
+├── Package.swift                  # SwiftPM：L1 + MediaIO + VideoEngine + DesignSystem
+├── project.yml                    # XcodeGen：AppMac（macOS 26.0 / arm64，Debug singlefile / Release wholemodule）
+├── ImageEngine/
+│   ├── Compositor/                # 固定上游 MIT Compositor 派生完整修图工作区、图层/滤镜/PSD/Metal 内核
+│   └── Adapter/                   # 工程持久化桥接、原创 LUT/贴纸/海报/拼图/抠图/美颜算法（旧简化会话在 T-0430 清理）
 ├── Sources/
-│   ├── BirthdayCore/  TemplateKit/  TimelineKit/  GiftKit/        # L1
-│   ├── ImageEngine/   VideoEngine/  MediaIO/                       # L2 规划
-│   ├── BirthdaySmokeSnapshot/                                     # 首屏 PNG 入口
-│   └── DesignSystem/                                               # L3 共享
+│   ├── BirthdayCore/  TemplateKit/  TimelineKit/  GiftKit/        # L1 纯逻辑层（Windows + CI 可测）
+│   ├── MediaIO/                                                   # L2 素材库、缩略图、回忆索引、草稿存储
+│   ├── VideoEngine/                                               # L2 PhotoMovieRenderer + NovaCut 多轨剪辑底座
+│   ├── BirthdaySmokeSnapshot/                                     # 生日首屏四变体快照生成可执行入口
+│   └── DesignSystem/                                              # L3 共享主题、生日贺卡与欢庆组件
 ├── Apps/
-│   └── Mac/                 # AppMac 壳
-├── Resources/               # 可以公开的内置素材（LUT、贴纸、模板、字体、音乐）
+│   └── Mac/                       # AppMac 主窗口壳、全局中文菜单命令与 Localizable.xcstrings
+├── Resources/                     # 内置原创 LUT、贴纸、模板、配乐与许可登记（Notices/licenses.json）
 └── Tests/
-    ├── BirthdayCoreTests/ …                                         # L1：Windows + CI
-    ├── ImageEngineTests/ …                                          # L2：CI
-    └── SnapshotTests/                                               # L3：CI 截图
-.github/workflows/ci.yml     # 仓库根目录（T-0005 / T-0202）
+    ├── BirthdayCoreTests/ GiftKitTests/ MediaIOTests/ TemplateKitTests/ TimelineKitTests/  # SwiftPM 测试
+    ├── AppMacTests/               # AppMac 宿主像素/工程往返/音视频解码高速集成测试（主力验证层）
+    └── AppMacUITests/             # 精简 XCUITest 真实窗口冒烟与浅深色截图套件（含 UITestFastIO）
+.github/workflows/ci.yml           # `xcode-27` 双层缓存 + 三档极速模式（host_only / batch_gate / release_gate）
 ```
 
-个人素材在目标 Mac 独立导入，包结构见 [素材清单](../../content/README.md)。
+个人生日素材在目标 Mac 私下准备，结构见 [素材清单](../../content/README.md)。编辑作品索引和预览只在本机生成。
 
 ## 4. macOS 交互适配
 
@@ -77,7 +79,7 @@ app/
 
 | 风险 | 应对 | 任务 |
 |---|---|---|
-| 大图内存（4800 万像素） | 预览用代理图，导出时再按原图分辨率分块渲染 | T-0401 |
-| 色彩空间 / EXIF 方向 | 统一用 Display P3 工作空间，导入时校正方向 | T-0205 |
-| 视频导出发热 / 被系统杀掉 | 进度显示、可取消、分段写入 | T-0505 |
-| 没有 Mac 预览 UI | 截图验证管线 | T-0203 |
+| 大图与多图层内存 | Compositor 瓦片纹理与 Metal 管线 + 16 位色彩与批处理流式释放 | T-0401, T-0428, T-0429 |
+| 色彩空间 / EXIF 方向 / 手机 VFR 视频 | 统一色彩配置与软打样（T-0428）、导入自动校正方向（T-0205）、NovaCut `ConformadoVFR` 自动转恒定帧率（T-0608） | T-0205, T-0428, T-0608 |
+| 视频导出耗时或中断 | 实时进度、随时取消、同目录暂存原子替换防残片 | T-0505, T-0609 |
+| 云端 macOS CI 耗时过长 | 双层编译缓存 + 剔除废弃旧 UI 测试 + 六大功能批次集中三档门禁（`host_only` ~5m / `batch_gate` ~10–14m / `release_gate` ~18–22m） | ADR-0004 |

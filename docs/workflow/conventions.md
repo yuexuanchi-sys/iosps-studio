@@ -21,8 +21,8 @@
 
 ## Git（T-0004 初始化之后生效）
 
-- 默认分支 `main`；每个任务一个分支 `t-MMNN-short-title`，完成后合并回 `main`（也可以按用户的意愿直接在 `main` 上提交，D-05 决定）。
-- 提交信息：`T-MMNN: 动词开头的简述`，例如 `T-0204: add UndoStack with tests`。
+- 默认分支 `main`；按六大内聚功能批次（B1–B6）共用批次分支 `codex/t-MMNN-short-title` 连续开发与集中验证，未经用户明确授权不直接向 `main` 推送（D-05）。本机环境若残留未启动本地代理，推送时使用 `git -c http.proxy= -c https.proxy= push origin <分支>`。
+- 提交信息：`T-MMNN: 动词开头的简述`（同批次多卡合提可写 `T-0416..T-0420: ...`）。
 - 永远不提交：`content/private/`、证书和密钥（`*.p12`、`*.p8`、`*.mobileprovision`）、`.env`、生成的 `.xcodeproj`、构建产物、`artifacts/`。
 - 依据 [STATUS.md 的 D-05](../../STATUS.md) 核对提交与推送权限。2026-11-20 授权覆盖首次上传及本轮 CI 修复和后续任务。
 

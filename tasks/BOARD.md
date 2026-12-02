@@ -147,6 +147,6 @@ T-0803 实体真机已按用户 2026-11-27 决定默认通过，不再卡实体�
 |---|---|---|---|---|---|---|
 | [T-0801](T-0801-mac-release-zip.md) | Mac 签名与打包（ZIP，可选公证） | done | P0 | infra | T-0003, T-0202 | — |
 | [T-0802](T-0802-mac-install-guide.md) | 图文安装说明 | done | P0 | docs | T-0801 | — |
-| [T-0803](T-0803-target-mac-acceptance.md) | 目标设备验收（L4 清单） | blocked | P0 | 全部 | T-0801, T-0802 | — |
+| [T-0803](T-0803-target-mac-acceptance.md) | 目标设备验收（L4 清单） | blocked | P0 | 全部 | T-0801, T-0802, T-0430, T-0609, T-0709, T-0304 | — |
 | [T-0804](../docs/workflow/gift-task-drafts/T-0804-gift-delivery-runbook.md) | 礼物交付校验与生日当天惊喜预案 | backlog | P0 | docs, infra | T-0803 | F-01, F-03, F-04, F-05 |
-| [T-0805](T-0805-restore-private-repository.md) | 最终验收完成后将 GitHub 仓库恢复为私有 | ready | P0 | infra | T-0804 | — |
+| [T-0805](T-0805-restore-private-repository.md) | 最终验收完成后将 GitHub 仓库恢复为私有 | blocked | P0 | infra | T-0804 | — |

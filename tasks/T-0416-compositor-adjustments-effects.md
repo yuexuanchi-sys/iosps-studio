@@ -119,4 +119,4 @@ updated: 2026-12-02
 
 ## 验证与交接
 
-归属**功能批次 B1（`T-0416`–`T-0420` 修图底座收口批次）**首卡。在共享工作树 `artifacts/worktrees/t-0416-compositor-adjustments-effects`（分支 `codex/t-0416-compositor-adjustments-effects`）连续完成 `T-0416`–`T-0420` 全部编码后，运行一次 `ci_mode=batch_gate`（`test_filter="AppMacUITests/CompositorAdjustmentsEffectsUITests,AppMacUITests/CompositorBatchB1UITests"`）集中验证并同步关闭 B1 五张任务卡；Release 签名包校验统一归口批次 B3 收官卡 `T-0430`。
+归属**功能批次 B1（`T-0416`–`T-0420` 修图底座收口批次）**首卡。在共享工作树 `artifacts/worktrees/t-0416-compositor-adjustments-effects`（分支 `codex/t-0416-compositor-adjustments-effects`）连续完成 `T-0416`–`T-0420` 全部编码后，运行一次 `ci_mode=batch_gate`（`test_filter="AppMacUITests/CompositorAdjustmentsEffectsUITests,AppMacUITests/CompositorBatchB1UITests,AppMacUITests/CompositorSelectionsMasksUITests/testChannelPackMappingPreviewCancelAndSplitChannels"`）集中验证并同步关闭 B1 五张任务卡；Release 签名包校验统一归口批次 B3 收官卡 `T-0430`。

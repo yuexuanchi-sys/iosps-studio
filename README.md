@@ -1,13 +1,13 @@
 # 生日礼物 App（IOSPS）
 
-给朋友的生日礼物：一个**简单易用**、又能真正拿来用的 P图 + 视频剪辑 App，带生日主题体验（回忆、彩蛋、祝福）。
+给朋友的离线生日礼物 App。照片编辑和多段视频剪辑是主线，首页显示祝福和彩蛋，「回忆」通过时间线找回在 App 中保存的修图作品。
 
 | 项 | 现状 |
 |---|---|
-| 阶段 | macOS 产品定义及工程准备，进展见 STATUS |
-| 目标平台 | **macOS**（2026-11-20 决定），见 [ADR-0003](docs/decisions/ADR-0003-target-platform.md) |
-| 技术栈 | Swift / SwiftUI / Core Image / Metal / AVFoundation / Vision |
-| 构建方式 | Windows 上写代码 → GitHub Actions 云端 macOS 构建、测试、打包 |
+| 阶段 | M0–M3、M5 已完成；当前按六大集中联调批次（B1–B6）推进 M4 Compositor 修图与 M6 NovaCut 多轨剪辑恢复及全中文化改造 |
+| 目标平台 | **macOS 26.0+（`arm64`）**，见 [ADR-0003](docs/decisions/ADR-0003-target-platform.md) |
+| 技术栈 | MIT Compositor（修图底座）+ MIT NovaCut（多轨剪辑底座）+ Swift 6 / SwiftUI / Core Image / Metal / AVFoundation / Vision |
+| 构建方式 | Windows 上按功能批次连续编码 → GitHub Actions `xcode-27` 云端三档极速构建、测试与签名打包 |
 | 当前进度 | 见 [STATUS.md](STATUS.md) |
 
 ## 从哪里开始看

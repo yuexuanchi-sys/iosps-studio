@@ -2,17 +2,19 @@
 id: T-0805
 title: 最终验收完成后将 GitHub 仓库恢复为私有
 milestone: M8
-status: ready
+status: blocked
 priority: P0
 modules: infra
 features: none
 depends: T-0804
 verify: L0
 owner: AI+用户
-updated: 2026-11-27
+updated: 2026-12-02
 ---
 
 # T-0805 · 最终验收完成后将 GitHub 仓库恢复为私有
+
+> **执行批次归属：批次 B6 终极收官卡** —— 严格保持 `blocked` 直至 `T-0803` 与 `T-0804` 全部验收 `done`，防止开发期间提前改回私有切断免费云端 `xcode-27` CI。
 
 ## 目标与范围
 
@@ -41,3 +43,4 @@ updated: 2026-11-27
 ## 进度日志
 
 - 2026-11-27：按用户指示创建本收尾切片（依赖 `T-0804`），确保全部验收结束后仓库恢复私有。
+- 2026-12-02：状态由 `ready` 校准为 `blocked`（等待前置 `T-0803`、`T-0804` 全部收口后再解锁），确保开发批次队列中仅当前批次卡片处于 `ready`。

@@ -16,18 +16,18 @@
 ## 1. 会话开始检查单
 
 ```
-[ ] 1. 读 STATUS.md（阶段 / 当前任务 / 下一步 / 待决策 / 阻塞）
-[ ] 2. 读 logs/HANDOFF.md 最上面一条
-[ ] 3. 打开当前任务卡，读：目标、范围、验收标准、进度日志最后几条
+[ ] 1. 读根工作区 D:/IOSPS 的 STATUS.md（阶段 / 当前批次与任务 / 下一步 / 待决策 / 阻塞）
+[ ] 2. 读根工作区 D:/IOSPS 的 logs/HANDOFF.md 最上面一条
+[ ] 3. 打开当前功能批次（B1–B6）的全部任务卡，通读目标、实施顺序、验收标准与最新进度日志
 [ ] 4. 运行 python tools/check_repo.py，确认仓库状态一致（不一致就先修）
 [ ] 5. 判断能不能开工：
-       - 依赖任务都是 done 了吗？
+       - 前置批次 / 依赖任务都是 done 了吗？
        - 有没有卡在"待用户决策"？→ 有就先问用户
        - 用户这次的指令和任务卡冲突吗？→ 冲突就先改任务卡并告诉用户
-[ ] 6. 把任务卡状态改为 in-progress（如果之前是 ready），同步 BOARD
+[ ] 6. 激活当前批次：若同批卡片尚在 docs/workflow/*-task-drafts/，一次性迁入 tasks/；批次首卡标 in-progress、同批其余卡标 ready（满足 check_repo.py WIP = 1），同步 BOARD.md
 ```
 
-**用户只说"继续"的时候**：按上面的步骤接着做 STATUS 里的当前任务；当前任务卡在用户那里，就把需要用户回答的问题重新列出来。
+**用户只说"继续"的时候**：按上面的步骤接着做 STATUS 里的当前功能批次：在同一工作树连续写完该批次内全部卡片的代码与测试，中途不跑慢速 UI／Release CI（仅在确实需要检查 Apple API 编译时跑一次约 5 分钟的 `ci_mode=host_only`），待整批编码完成后集中跑 **1 次批次门禁 CI**（`batch_gate` 或里程碑收官 `release_gate`），通过后一次性将该批全部卡片收口为 `done` 并自动推进下一批次。
 
 ## 2. 工作中的规则
 
@@ -49,9 +49,9 @@
 [ ] 3. BOARD.md：同步状态
 [ ] 4. 受影响的文档：features.md / modules.md（模块状态）/ ADR / PRD
 [ ] 5. STATUS.md：当前任务、下一步（≥ 3 条）、待决策、阻塞、最后更新日期
-[ ] 6. logs/HANDOFF.md 顶部追加交接记录
-[ ] 7. python tools/check_repo.py → 0 error
-[ ] 8. Git：按 D-05 的授权执行（未授权时只提示用户"有未提交的改动"）
+[ ] 6. logs/HANDOFF.md 顶部追加交接记录，并将任务卡 / BOARD / STATUS / HANDOFF 同步至根工作区 D:/IOSPS 与当前批次工作树
+[ ] 7. 在双工作区分别运行 python tools/check_repo.py → 必须 0 error
+[ ] 8. Git：按 D-05 的授权在当前批次分支提交并推送（若本机残留死代理则使用 `git -c http.proxy= -c https.proxy= push`；未经明确授权不推 `main`）
 [ ] 9. 给用户一个简短总结：做了什么、验证情况、需要用户做什么
 ```
 

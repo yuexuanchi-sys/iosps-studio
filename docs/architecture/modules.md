@@ -24,8 +24,8 @@
 - **平面模板**：T-0702 的 `BirthdayPrintTemplateCatalog` 校验四套原创布局的归一化照片、文字和贴纸区域及颜色。AppMac 随包加载 JSON，ImageEngine 生成独立图层并保留标题和祝福的固定文本框。
 
 ### TimelineKit
-- **状态**：active（单轨整数帧模型经首次 CI 验证）
-- **职责**：视频时间轴模型与时间计算 —— 片段（素材引用、入点出点、变速）、转场重叠、总时长、按音乐时长 / 节拍给照片分配时长、分割和排序操作（都以命令的形式提供）。
+- **状态**：stable（30 fps 整数帧网格与音乐节拍分配模型经 CI 验证，专职服务 M5 回忆短片；M6 多轨视频剪辑直接采用 `VideoEngine/NovaCut` 多轨时间轴模型）
+- **职责**：回忆短片帧网格与音乐节拍时间计算 —— 片段区间、转场重叠、总时长、按音乐时长 / BPM 节拍给照片分配时长，以及基础单轨命令历史（供 L1 纯逻辑验证与短片渲染使用）。
 - **依赖**：BirthdayCore。
 - **接口**：`TimelineClip` 保存源区间，`Timeline` 校验切点／叠化并生成起始帧及总时长；帧率和时长上限由 BirthdayCore 的 `VideoTiming` 提供。`TimelineEditCommand` 复用 BirthdayCore 撤销栈，执行裁切、分割、删除和换序。`MusicBeatAllocator` 与 `MusicAudioPlan` 提供按音乐时长／BPM 节拍分配镜头帧数、叠化安全钳制、截取校验、循环偏移与淡入淡出线性包络（L1 经 CI 5/5 通过）。
 - **验证**：L1 单测（时间计算必须有充分的边界测试）。
@@ -89,11 +89,11 @@
 - **状态**：AppMac active（arm64 Release 经 CI 构建）；AppiOS 延后，见 [ADR-0003](../decisions/ADR-0003-target-platform.md)。
 - **职责**：App 入口、模块导航、各页面组装、Mac 菜单与快捷键。维护已打开的编辑会话，收到适配层明确的照片保存成功事件才更新回忆。新增模块可用同一导航与媒体／工程接口注册入口。
 - **依赖**：所有下层模块。
-- **素材入口**：AppMac 的共享素材页把系统文件选择和 Finder 文件 URL 交给同一 `MediaLibrary`。本次会话的逐项结果在页面切换后保留，磁盘副本使用应用支持目录与既有 UUID 格式。
-- **回忆入口**：T-0302 从主工具栏 `memories-entry` 进入本地回忆时间线（`PhotoMemorySession` + `PhotoMemoryTimelineView`），订阅 `PhotoEditingSession.onSubstantiveProjectSaved` 串行发布已保存作品；提供空态「去修图」、按日分组倒序卡片、键盘聚焦与位置保持、详情上下张/`Esc` 返回、点击「继续编辑」重开原 `.comp` 工程以及「做短片」将已保存版本交接至 `PhotoMovieSession`。
-- **派生工作区入口**：T-0410 的 `--compositor-workspace` 候选从同一修图导航接入 `ProjectWorkspaceView` 和上游画布。每个产品窗口有自己的 `ProjectWorkspace`，菜单由活跃场景绑定。两文档状态隔离、跨页面焦点和签名实启已验收，旧工程与保存事件接线见 T-0411。
-- **贴纸入口**：T-0406 在修图侧栏「文字与装饰」提供 12 枚随包贴纸，`PhotoEditingSession` 管理预览、单步应用和二次编辑。原生浅色面板与深色恢复截图、贴纸哈希和签名包见 [T-0406 验收记录](../../tasks/T-0406-photo-stickers.md)。
-- **剪辑入口**：T-0602 任务候选从窗口工具栏进入剪辑，素材选择复用 `MediaLibrary`，本机工程由 `FileDraftStore` 写入用户选定的位置，保存帧区间和素材标识，保留旧工程读取。
+- **素材入口**：过渡期 `MediaImportView` 验证了系统文件选择与 Finder 拖放写入 `MediaLibrary`；在 `T-0707` 中收拢独立调试「导入素材」工具栏页，改为首页四大中文直达入口与修图／短片／剪辑内部直接导入。
+- **回忆入口**：T-0302／T-0411 从主导航 `memories-entry` 进入本地回忆时间线（`PhotoMemorySession` + `PhotoMemoryTimelineView`），由 `CompositorProjectPersistence`（及过渡期 `PhotoEditingSession`，于 T-0430 删除）在 `.comp` 有实质编辑且成功保存时串行发布作品；提供空态「去修图」、按日分组倒序卡片、详情上下张/`Esc` 返回、点击「继续编辑」直接在完整 Compositor 工作区重开原 `.comp` 工程以及「做短片」一键交接至 `PhotoMovieSession`（`T-0708` 进一步打通送入剪辑）。
+- **派生修图工作区入口**：`ProjectWorkspaceView` 承载完整中文化 Compositor 多标签修图工作区，每个窗口持有独立 `ProjectWorkspace` 并绑定全局中文菜单命令；在批次 B1–B3 收官卡 `T-0430` 正式切换为默认「修图」入口，移除 `--compositor-workspace` 临时参数并物理删除过渡期旧 `PhotoEditorView`／`PhotoEditingSession`（12 套废弃旧 `Photo*UITests` 已于 2026-12-02 提前物理删除）。
+- **礼物修图资产入口**：12 套原创 LUT（T-0404）、5 款离线中文字体花字（T-0405）、12 枚原创生日贴纸（T-0406）、离线抠图换背景（T-0701）、4 套生日平面模板（T-0702）、五官软遮罩人像美颜（T-0703）与多图拼图（T-0704）在批次 B3（`T-0422`–`T-0424`）全量无损迁入完整 Compositor 工作区原生图层体系。
+- **剪辑入口**：批次 B4（`T-0608 → T-0603–T-0606 → T-0609`）将主导航「剪辑」直接切入 100% 汉化的完整 NovaCut 可视化多轨时间轴工作区，支持手机 VFR 自动兼容、变速转场、共享 LUT、多轨混音闪避、录音配音与可视化字幕，并在 `T-0609` 物理删除 `T-0602` 过渡期手填帧号视图 `VideoEditorView`。
 - **短片入口**：T-0505／T-0506 从主窗口工具栏 `photo-movie-entry` 进入回忆短片页，`PhotoMovieSession` 加载 8 套内置模板与随包原创 M4A 配乐（支持模板默认配乐、自定义音频覆盖、静音及自定义片头祝福），复用 `MediaLibrary` 与 `PhotoMovieRenderer`，通过 AppKit `AVPlayerView` 原地预览并支持后台进度导出、取消、坏音频与只读失败恢复；离开页面自动暂停且保留会话状态。
 - **生日与许可**：首屏从本机 v1 清单读取祝福及彩蛋。生日当天的首次全屏按公历 `LocalDay` 存本机偏好，用户可在同日重播。系统减少动态效果开启时直接显示静态内容。「关于 IOSPS」读取随包许可登记及原文。
 - **验证**：L2 构建 + L3 UI 测试截图 + L4 真机验收。

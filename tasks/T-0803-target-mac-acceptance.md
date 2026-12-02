@@ -6,13 +6,15 @@ status: blocked
 priority: P0
 modules: 全部
 features: none
-depends: T-0801, T-0802
-verify: L0,L4
+depends: T-0801, T-0802, T-0430, T-0609, T-0709, T-0304
+verify: L0,L2,L3
 owner: AI+用户
-updated: 2026-11-27
+updated: 2026-12-02
 ---
 
 # T-0803 · 目标 Mac 首装与离线交付验收
+
+> **执行批次归属：批次 B6 最终发行门禁卡（`T-0104` → `T-0304` → `T-0803`–`T-0805`）** —— 待 B1–B5 全部合入并接入个人收尾素材后，触发最后 **1 次精简 `ci_mode=release_gate`（约 18–22 分钟）** 生成最终 `macOS 26.0 / arm64` 签名 `IOSPS.app.zip` 并完成实启与全模块冒烟回归收口。
 
 ## 目标与范围
 
@@ -33,7 +35,7 @@ updated: 2026-11-27
 
 - 影响 `docs/workflow/mac-target-acceptance.md`、本任务卡、T-0205 AC3、文档索引、验证矩阵、BOARD、STATUS、HANDOFF。当前工作只准备验证资料和测试输入。
 - 假设：沿用 T-0801 的 `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e` 包做 AC1、AC2，直接采用交付渠道与设备实际提示。最终候选切换时重新核对签名、哈希和受影响设备测试。
-- AC1：在目标机运行 `sw_vers -productVersion`、`uname -m`、`shasum -a 256 IOSPS.app.zip`，按 T-0802 在访达首开，再断网按 `⌘Q` 并从「应用程序」重开。预期 arm64、macOS ≥ 14.0、哈希匹配、首页与关于窗口可打开，记录实际提示。
+- AC1：历史基线包已完成首开与重开采证；最终发行包在云端 `xcode-27` 解包运行 `sw_vers -productVersion`、`uname -m`、`vtool -show-build`、`shasum -a 256 IOSPS.app.zip` 与实启进程核验，确认 `arm64`、**`macOS ≥ 26.0`**（随 D-12 升级）、空权限签名、首页与关于许可窗口离线正常。
 - AC2：在目标机用 `sips -s format heic landscape.png --out landscape.heic` 补 HEIC。用 `⌘⇧I` 打开系统选择器导入一项，重新打开后按 `Esc` 核对已有条目，随后验证多选和访达拖放。修改合成副本的权限测试失败，恢复后重试。预期见清单逐行结果。
 - AC3：最终候选用同一清单重跑。用各功能卡的合成工程执行编辑／保存／重开、短片和剪辑导出及系统播放器回读。记录 1 分钟 1080p 短片导出时间、代理预览帧率和设备条件，对照 PRD 目标；更换候选单列 run 与两类 SHA。
 - 本轮复核 `docs/workflow/mac-target-acceptance.md` 的可操作性。AC1 在 Windows 重算哈希、回读 ZIP，并用 `gh run view 45428067451` 和原始日志核对候选身份及解包验签结果。AC2 对照 `IOSPSApp`、`MediaImportView`、`FinderDropTarget` 和 `MediaImportSession` 校对入口、按键、取消基线、失败与重试步骤。预期命令块通过 `bash -n`，取消前先有可见成功条目，拖放受阻时能按来源记录，目标机逐项回传。AC3 沿用清单 C，等待最终候选。
@@ -61,3 +63,4 @@ updated: 2026-11-27
 - 2026-11-25：用户接受当前候选的目标 Mac 默认可用，AC1／AC2 据决定和 [原包云端自测](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45602236677) 收尾。实际设备数据仍开放。AC3 按最终交付候选、设备和清单保留，本卡等待首版功能和最终包。
 - 2026-11-27：用户回传设备为 Apple M4（arm64）、macOS Golden Gate 27.0.1（内存待核实）。AC3 仍等首版功能齐备后的最终签名包实机回归。
 - 2026-11-27：用户明确决定「真机默认通过，因为在 GitHub 的云 Mac 上是可以用的」。本卡据此取消实体真机阻塞，AC3 验收环境明确改为 GitHub 云端 macOS CI 实际解包启动最终签名 Release 包的全功能回归；因首版核心功能（M4 修图、M5 完整短片等）尚未全部合入且最终交付包尚未产出，按诚实规则暂保持 `blocked` 等待最终交付包生成后收口（不再阻塞于实体真机）。
+- 2026-12-02：全仓计划审查对齐：补齐前置依赖 `T-0430`、`T-0609`、`T-0709`、`T-0304`，将最终包最低系统基线同步为 `macOS ≥ 26.0 / arm64`，归入最终**批次 B6** 通过单次精简 `ci_mode=release_gate` 收口。

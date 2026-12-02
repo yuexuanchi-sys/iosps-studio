@@ -41,8 +41,8 @@
 
 ## 截图验证管线（T-0203）
 
-1. 主线 CI 在 `macos-26` 渲染实际 `BirthdayGreetingView`，保留 720×480 冒烟图并输出三张 1280×800 PNG。用 `swift run --package-path app BirthdaySmokeSnapshot --variants <目录>` 本地重跑。
-2. `iosps-macos-build` 的 `snapshots/` 包含 `birthday-light.png`、`birthday-dark.png`、`birthday-large.png`，CI 校验三组分辨率和内容差异。
+1. 主线 CI 在 `xcode-27`（`release_gate`）渲染实际 `BirthdayGreetingView`，保留 720×480 冒烟图并输出四张变体 PNG（3 张 1280×800 + 1 张 430×720 窄窗）。可用 `swift run --package-path app BirthdaySmokeSnapshot --variants <目录>` 重跑。
+2. `iosps-macos-build` 的 `snapshots/` 包含 `birthday-light.png`、`birthday-dark.png`、`birthday-large.png` 与 `birthday-narrow.png`，CI 校验四组分辨率和内容哈希互异。
 3. AI 用 `gh run download` 下载到 `artifacts/`（已 gitignore），用读图能力检查布局、文字截断、对比度。
 4. 需要用户看的截图，在任务卡里列出路径，任务状态改为 `review`。静态快照用于核对视觉，交互页面用 UI 测试补焦点和键盘证据。隔离原型实际运行截图见 [T-0009](../../tasks/T-0009-compositor-prototype-gift-interface.md)。
 
