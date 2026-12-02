@@ -53,14 +53,15 @@
 </product_and_architecture_contract>
 
 <completeness_contract>
-- 严禁任何形式的偷懒、占位与半途交卷：禁止 `// TODO`、`// FIXME`、`fatalError`、空壳方法、注释省略（`// ...`）或删减 AC 断言。提交前检索 `app/` 确认零占位残留。
-- 修改已有 Swift 文件前必须完整阅读上下文；Windows 无本地 Xcode，每次推送前必须逐文件人工静态核验 Swift 6 严格并发（`@MainActor` / `Sendable` / `nonisolated`）、macOS 26.0 API 真实签名、`import`、`project.yml` 与 UTF-8 LF 行尾（`git diff --check`）。
-- 推送任务分支统一使用：`git -c http.proxy= -c https.proxy= push origin <branch>`（未经明确授权严禁推 `main`）。
+- 严禁任何形式的偷懒、占位与半途交卷：禁止 `// TODO`、`// FIXME`、`fatalError`、空壳方法、注释省略（`// ...`）、私自砍需求或删减 AC 断言。提交前检索 `app/` 确认零占位残留。
+- 严禁单卡做完就礼貌停机：在同一批次未全部写齐并通过该批次末尾集中 CI 门禁前，**绝对禁止**以“已完成其中一张卡，是否继续下一张”为由中断交付或把半批工作甩回用户。
+- 修改已有 Swift 文件前必须完整阅读上下文；Windows 无本地 Xcode，每次推送前必须逐文件人工静态核验 Swift 6 严格并发（`@MainActor` / `Sendable` / `nonisolated`）、macOS 26.0 API 真实签名、`import`、`project.yml` 与 UTF-8 无 BOM + LF 行尾（`git diff --check`）。
+- Windows PowerShell 避坑：写文件严禁在同一表达式内对同路径嵌套读写；推送任务分支统一使用：`git -c http.proxy= -c https.proxy= push origin <branch>`（未经明确授权严禁推 `main`）。
 </completeness_contract>
 
 <default_follow_through_policy>
 - 遇到局部实现细节或合理默认取舍时，自行查阅源码按最低风险方案直接实现并记录假设，禁止频繁停下来反问用户。
-- 监控远程 CI 使用 `gh run watch <run_id>`；若 CI 失败，必须拉取完整日志与失败附件定位确切根因后再改，严禁盲猜重试。
+- 监控远程 CI 统一使用 `gh run watch <run_id> --repo yuexuanchi-sys/iosps-studio --exit-status`（禁止手写 `Start-Sleep` 死循环轮询）；若 CI 失败，必须拉取完整日志与失败附件定位确切根因后再改，严禁盲猜重试。
 </default_follow_through_policy>
 
 <verification_loop>
