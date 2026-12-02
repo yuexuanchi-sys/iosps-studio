@@ -114,17 +114,19 @@ jobs:
         with:
           path: |
             ${{ env.DERIVED_DATA_PATH }}/Build/Intermediates.noindex
+            ${{ env.DERIVED_DATA_PATH }}/Build/Products/Debug
             ${{ env.DERIVED_DATA_PATH }}/ModuleCache.noindex
-          key: derived-xcode27-${{ inputs.workspace_preflight && 'debug' || 'full' }}-${{ hashFiles('app/project.yml', 'app/Apps/**/*.swift', 'app/ImageEngine/**/*.swift', 'app/ImageEngine/**/*.c', 'app/ImageEngine/**/*.h', 'app/ImageEngine/**/*.metal', 'app/Sources/**/*.swift', 'app/Tests/**/*.swift') }}
+            app/IOSPS.xcodeproj
+          key: derived-v2-xcode27-${{ inputs.workspace_preflight && 'debug' || 'full' }}-${{ hashFiles('app/project.yml', 'app/Apps/**/*.swift', 'app/ImageEngine/**/*.swift', 'app/ImageEngine/**/*.c', 'app/ImageEngine/**/*.h', 'app/ImageEngine/**/*.metal', 'app/Sources/**/*.swift', 'app/Tests/**/*.swift') }}
           restore-keys: |
-            derived-xcode27-${{ inputs.workspace_preflight && 'debug' || 'full' }}-
-            derived-xcode27-
+            derived-v2-xcode27-${{ inputs.workspace_preflight && 'debug' || 'full' }}-
+            derived-v2-xcode27-
 
-      - name: Generate Xcode project and clean stale products
+      - name: Generate Xcode project and clean stale Release products
         working-directory: app
         run: |
-          rm -rf "$DERIVED_DATA_PATH/Build/Products"
-          xcodegen generate
+          rm -rf "$DERIVED_DATA_PATH/Build/Products/Release"
+          xcodegen generate --use-cache
 
       - name: Determine test scope
         id: scope
@@ -202,7 +204,9 @@ jobs:
         with:
           path: |
             ${{ env.DERIVED_DATA_PATH }}/Build/Intermediates.noindex
+            ${{ env.DERIVED_DATA_PATH }}/Build/Products/Debug
             ${{ env.DERIVED_DATA_PATH }}/ModuleCache.noindex
+            app/IOSPS.xcodeproj
           key: ${{ steps.cache-derived.outputs.cache-primary-key }}
 
       - name: Collect AppMac failure evidence

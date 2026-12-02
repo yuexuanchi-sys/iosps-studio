@@ -158,7 +158,7 @@ final class PhotoMovieUITests: XCTestCase {
         let panel = app.sheets["open-panel"]
         XCTAssertTrue(panel.fastExists(timeout: 15))
         UITestFastIO.goTo(url, in: app)
-        confirm(panel)
+        UITestFastIO.confirmPanel(panel, in: app)
         XCTAssertTrue(panel.fastGone(timeout: 15))
     }
 
@@ -173,19 +173,11 @@ final class PhotoMovieUITests: XCTestCase {
         XCTAssertTrue(panel.fastExists(timeout: 15))
         UITestFastIO.goTo(url.deletingLastPathComponent(), in: app)
         replaceText(in: panel.textFields.firstMatch, with: url.lastPathComponent, app: app)
-        confirm(panel)
+        UITestFastIO.confirmPanel(panel, in: app)
         let written = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             FileManager.default.fileExists(atPath: url.path)
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [written], timeout: 30), .completed)
-    }
-
-    @MainActor
-    private func confirm(_ panel: XCUIElement) {
-        let button = panel.buttons["OKButton"]
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: button)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 20), .completed, panel.debugDescription)
-        button.click()
     }
 
     @MainActor

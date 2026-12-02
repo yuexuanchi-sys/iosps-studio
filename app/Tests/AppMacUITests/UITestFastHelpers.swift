@@ -34,6 +34,21 @@ enum UITestFastIO {
             app.typeKey("v", modifierFlags: .command)
         }
     }
+
+    /// Confirms an NSOpenPanel/NSSavePanel via Return once OKButton is enabled, avoiding multi-second XPC hit-testing.
+    @MainActor
+    static func confirmPanel(_ panel: XCUIElement, in app: XCUIApplication) {
+        let ok = panel.buttons["OKButton"]
+        if !(ok.exists && ok.isEnabled) {
+            let ready = NSPredicate(format: "exists == true AND enabled == true")
+            let exp = XCTNSPredicateExpectation(predicate: ready, object: ok)
+            XCTAssertEqual(XCTWaiter.wait(for: [exp], timeout: 20), .completed, panel.debugDescription)
+        }
+        app.typeKey(.return, modifierFlags: [])
+        if panel.exists && !panel.waitForNonExistence(timeout: 3) && ok.exists && ok.isEnabled {
+            ok.click()
+        }
+    }
 }
 
 extension XCUIElement {

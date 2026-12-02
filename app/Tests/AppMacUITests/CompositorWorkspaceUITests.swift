@@ -365,11 +365,7 @@ class CompositorNavigationUITestCase: XCTestCase {
         UITestFastIO.goTo(url.deletingLastPathComponent(), in: app)
         let name = sheet.textFields.firstMatch
         UITestFastIO.replaceText(in: name, with: url.lastPathComponent, app: app)
-        let save = sheet.buttons.matching(NSPredicate(
-            format: "(identifier == 'OKButton' OR label == %@) AND enabled == true", "保存"
-        )).firstMatch
-        XCTAssertTrue(save.fastExists(timeout: 15), sheet.debugDescription)
-        save.click()
+        UITestFastIO.confirmPanel(sheet, in: app)
         XCTAssertTrue(sheet.fastGone(timeout: 15))
     }
 
@@ -415,11 +411,7 @@ class CompositorNavigationUITestCase: XCTestCase {
         let sheet = app.sheets.firstMatch
         XCTAssertTrue(sheet.fastExists(timeout: 15))
         UITestFastIO.goTo(url, in: app)
-        let confirm = sheet.buttons.matching(NSPredicate(
-            format: "(identifier == 'OKButton' OR label == %@) AND enabled == true", "打开"
-        )).firstMatch
-        XCTAssertTrue(confirm.fastExists(timeout: 15), sheet.debugDescription)
-        confirm.click()
+        UITestFastIO.confirmPanel(sheet, in: app)
         XCTAssertTrue(sheet.fastGone(timeout: 15))
     }
 
