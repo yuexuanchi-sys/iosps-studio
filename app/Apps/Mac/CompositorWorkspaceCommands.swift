@@ -113,7 +113,7 @@ struct CompositorWorkspaceCommands: Commands {
         "Fit Canvas", "Search Commands", "Actual Pixels", "Zoom In", "Zoom Out", "Show Transform Controls", "Hide Compositor",
         "Cut", "Copy", "Paste", "Fill with Foreground", "Fill with Background", "Content-Aware Fill",
         "Select All", "Deselect", "Inverse Selection", "Select Subject",
-        "Invert Pixels / Mask", "Canvas Size", "Image Size", "Curves", "Levels", "Hue/Saturation",
+        "Invert Pixels / Mask", "Canvas Size", "Image Size", "Curves", "Levels", "Hue/Saturation", "Last Filter",
         "New Blank Layer", "Duplicate / Layer via Copy", "Toggle Clipping Mask", "Group Layers", "Ungroup Layers",
         "Move Layer Up", "Move Layer Down", "Merge Layers", "Transform Layer / Selection",
         "Show Grid", "Show Guides", "Show Rulers", "Snap", "Lock Guides",
@@ -447,6 +447,7 @@ struct CompositorWorkspaceCommands: Commands {
                     if !isEditingText { Task { await session?.invertPixels() } }
                 }
                 .configuredKeyboardShortcut("i")
+                .accessibilityIdentifier("compositor-image-invert")
                 .disabled(session?.canInvert != true)
                 Button("拆分 RGBA 通道为图层") { session?.splitChannels() }
                     .disabled(session?.canSplitChannels != true)
@@ -514,6 +515,7 @@ struct CompositorWorkspaceCommands: Commands {
             Button(kind.displayName + "…") {
                 guard let session else { return }
                 switch kind {
+                case .basicAdjustments: session.beginBasicAdjustmentLayer()
                 case .levels: session.beginLevels()
                 case .hsv: session.beginHueSaturation()
                 default:
@@ -522,7 +524,7 @@ struct CompositorWorkspaceCommands: Commands {
             }
             .keyboardShortcut(imageAdjustmentShortcut(kind))
             .accessibilityIdentifier("compositor-image-" + kind.controlID)
-            .disabled(session?.canAdjustColors != true)
+            .disabled(kind == .basicAdjustments ? session?.canBeginBasicAdjustmentLayer != true : session?.canAdjustColors != true)
         }
     }
 
@@ -542,6 +544,7 @@ struct CompositorWorkspaceCommands: Commands {
             ForEach(AdjustmentKind.imageAdjustments, id: \.self) { kind in
                 Button(kind.displayName + (kind.isEditable ? "…" : "")) { session?.addAdjustment(kind) }
                     .accessibilityIdentifier("compositor-new-adjustment-" + kind.controlID)
+                    .disabled(kind == .basicAdjustments && session?.canBeginBasicAdjustmentLayer != true)
             }
         }
         .accessibilityIdentifier("compositor-new-adjustment")

@@ -41,7 +41,7 @@ extension EditorSession {
                 edit.settings = original.resolvedHSV
                 hueSaturation = edit
             case .curves, .exposure, .gradientMap, .grain, .blackWhite, .colorBalance, .gaussianBlur, .motionBlur, .addNoise,
-                 .progressiveBlur, .bloomGlow, .rgbSplit, .vignette, .lensEffects, .tonalContrast, .sharpen, .reduceNoise:
+                 .progressiveBlur, .bloomGlow, .rgbSplit, .vignette, .lensEffects, .tonalContrast, .sharpen, .reduceNoise, .basicAdjustments:
                 var settings = original.filterLayer.applied(to: FilterSettings())
                 settings.curves = original.curves
                 settings.exposure = original.exposure
@@ -55,14 +55,15 @@ extension EditorSession {
                 settings.amount = original.resolvedNoiseAmount
                 settings.gaussian = original.resolvedNoiseGaussian
                 settings.monochromatic = original.resolvedNoiseMonochromatic
+                settings.basicAdjustments = original.basicAdjustments
                 filterEdit = try FilterEdit(kind: original.kind.filterKind ?? .curves, layer: layer, selection: nil, settings: settings)
             }
             adjustmentOriginal = original
-            beginEdit("Edit \(original.kind.rawValue) Adjustment")
+            beginEdit("编辑\(original.kind.displayName)")
         } catch {
             guard adjustmentEditingID == id else { return }
             adjustmentEditingID = nil
-            brushError = error.localizedDescription
+            brushError = "无法读取调整图层。请确认工程中的照片可正常显示后重试。"
         }
     }
 
@@ -78,7 +79,7 @@ extension EditorSession {
             guard let hueSaturation else { return nil }
             value.hsvSettings = hueSaturation.settings
         case .curves, .exposure, .gradientMap, .grain, .blackWhite, .colorBalance, .gaussianBlur, .motionBlur, .addNoise,
-             .progressiveBlur, .bloomGlow, .rgbSplit, .vignette, .lensEffects, .tonalContrast, .sharpen, .reduceNoise:
+             .progressiveBlur, .bloomGlow, .rgbSplit, .vignette, .lensEffects, .tonalContrast, .sharpen, .reduceNoise, .basicAdjustments:
             guard let filterEdit else { return nil }
             switch value.kind {
             case .exposure: value.exposure = filterEdit.settings.exposure
@@ -100,6 +101,7 @@ extension EditorSession {
             case .lensEffects: value.filterLayer.lens = filterEdit.settings.lens.normalized
             case .sharpen: value.filterLayer.sharpen = SharpenLayerSettings(filterEdit.settings)
             case .reduceNoise: value.filterLayer.reduceNoise = ReduceNoiseLayerSettings(filterEdit.settings)
+            case .basicAdjustments: value.basicAdjustments = filterEdit.settings.basicAdjustments
             default: value.curves = filterEdit.settings.curves
             }
         }
@@ -110,7 +112,9 @@ extension EditorSession {
     func previewAdjustmentEditing(preview: Bool) -> Bool {
         guard let id = adjustmentEditingID, let original = adjustmentOriginal,
               let value = editedAdjustment else { return false }
-        updateAdjustment(id, value: preview ? value : original)
+        var comparison = original
+        if comparison.kind == .basicAdjustments { comparison.basicAdjustments = .init() }
+        updateAdjustment(id, value: preview ? value : comparison)
         return true
     }
 
@@ -118,7 +122,14 @@ extension EditorSession {
     @discardableResult
     func finishAdjustmentEditing(commit: Bool) -> Bool {
         guard let id = adjustmentEditingID, let original = adjustmentOriginal else { return false }
-        updateAdjustment(id, value: commit ? (editedAdjustment ?? original) : original)
+        let value = editedAdjustment ?? original
+        if let insertion = basicAdjustmentInsertion, insertion.layerID == id, !commit || value.basicAdjustments.isIdentity {
+            document?.layers.removeAll { $0.id == id }
+            activeLayerID = insertion.previousLayerID
+        } else {
+            updateAdjustment(id, value: commit ? value : original)
+        }
+        basicAdjustmentInsertion = nil
         levels?.previewTask?.cancel()
         levels?.histogramTask?.cancel()
         filterEdit?.previewTask?.cancel()

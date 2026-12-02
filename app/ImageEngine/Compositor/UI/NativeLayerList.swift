@@ -125,6 +125,15 @@ struct NativeLayerList: NSViewRepresentable {
             }
             let menu = NSMenu()
 
+            if rows[row].adjustment?.kind.isEditable == true {
+                let editItem = NSMenuItem(title: "编辑调整…", action: #selector(editAdjustmentAction(_:)), keyEquivalent: "")
+                editItem.target = self
+                editItem.representedObject = rows[row].id
+                editItem.setCompositorAccessibilityIdentifier("layer-context-edit-adjustment")
+                menu.addItem(editItem)
+                menu.addItem(.separator())
+            }
+
             // 1. Duplicate Layer
             let duplicateItem = NSMenuItem(title: "Duplicate Layer", action: #selector(duplicateLayerAction), keyEquivalent: "")
             duplicateItem.target = self
@@ -260,6 +269,8 @@ struct NativeLayerList: NSViewRepresentable {
 
         func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
             switch menuItem.action {
+            case #selector(editAdjustmentAction(_:)):
+                return session.canEditLayers
             case #selector(duplicateLayerAction):
                 return session.canEditLayers && session.activeLayer != nil
             case #selector(renameLayerAction):
@@ -408,17 +419,25 @@ struct NativeLayerList: NSViewRepresentable {
             session.commitTransform()
             session.selectLayerTarget(rows[table.clickedRow].id, mask: false)
         }
+        @objc private func editAdjustmentAction(_ sender: NSMenuItem) {
+            guard session.canEditLayers, let id = sender.representedObject as? UUID else { return }
+            session.selectLayer(id)
+            session.adjustmentEditingID = id
+        }
+
         @objc func renameClickedLayer(_ table: NSTableView) {
             guard session.canEditLayers, rows.indices.contains(table.clickedRow) else { return }
             let id = rows[table.clickedRow].id
             session.activeLayerID = id
-            // On the thumbnail (or another of the row's controls) a double-click opens what the layer holds: its
-            // text, or an adjustment's settings. On the name it renames the layer, as it does for every other layer.
+            if rows[table.clickedRow].adjustment?.kind.isEditable == true {
+                session.adjustmentEditingID = id
+                return
+            }
+            // A text thumbnail opens the live text. A double-click on a regular layer name renames it.
             let point = NSApp.currentEvent?.locationInWindow ?? .zero
             let cell = table.view(atColumn: 0, row: table.clickedRow, makeIfNecessary: false) as? LayerCell
             if cell?.isOnControl(point) == true {
                 if rows[table.clickedRow].liveText != nil { session.editActiveText(); return }
-                if rows[table.clickedRow].adjustment?.kind.isEditable == true { session.adjustmentEditingID = id; return }
             }
             session.renamingLayerID = id
         }
@@ -1414,7 +1433,7 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
         thumbnailHeight.constant = layerSize.height
         let key = ThumbnailKey(image: layer.asset.map { ObjectIdentifier($0.thumbnail) }, transform: layer.transform, canvas: canvas, editableText: editableText)
         if layerID != layer.id || thumbnailKey != key {
-            thumbnail.image = layer.adjustment.map { Self.adjustmentIcon($0.kind.symbol, description: $0.kind.rawValue, quarterTurnClockwise: $0.kind == .curves) }
+            thumbnail.image = layer.adjustment.map { Self.adjustmentIcon($0.kind.symbol, description: $0.kind.displayName, quarterTurnClockwise: $0.kind == .curves) }
                 ?? (layer.isGroup ? Self.folderIcon
                     : editableText ? Self.adjustmentIcon("textformat", description: "Editable text")
                     : CanvasThumbnail.layer(layer.asset?.thumbnail, transform: layer.transform, canvas: canvas, box: 36))
@@ -1443,16 +1462,25 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
         linkButton.toolTip = layer.mask?.isLinked == false ? "Link layer and mask so they move together"
             : "Unlink layer and mask to move or transform them separately"
         linkButton.setAccessibilityLabel(layer.mask?.isLinked == false ? "Link mask: \(layer.name)" : "Unlink mask: \(layer.name)")
-        thumbnail.toolTip = editableText ? "Editable text layer" : "Select image pixels"
+        thumbnail.toolTip = layer.adjustment?.kind.isEditable == true ? "双击编辑调整" : editableText ? "Editable text layer" : "Select image pixels"
         maskThumbnail.toolTip = "Select layer mask; Option-click to view it alone; Shift-click to enable/disable; Cmd-click to select its black areas (Cmd-Shift adds, Cmd-Option subtracts)"
-        thumbnail.setAccessibilityLabel("Select \(editableText ? "text" : "image"): \(layer.name)")
+        if let adjustment = layer.adjustment {
+            thumbnail.setAccessibilityLabel("选择\(adjustment.kind.displayName)调整层")
+            thumbnail.setAccessibilityIdentifier("adjustment-layer-" + adjustment.kind.controlID)
+        } else {
+            thumbnail.setAccessibilityLabel("Select \(editableText ? "text" : "image"): \(layer.name)")
+            thumbnail.setAccessibilityIdentifier(nil)
+        }
         maskThumbnail.setAccessibilityLabel("Select mask: \(layer.name)")
         updateTarget()
         layerName = layer.name
         // A reused cell must not carry another row's half-finished rename.
         if renaming, layerID != layer.id { restoreLabel() }
-        if !renaming { nameLabel.stringValue = (layer.maskSourceID == nil ? "" : "↳ ") + layer.name }
-        dimensions.stringValue = layer.liveText != nil ? "Text · Double-click to edit" : layer.adjustment != nil ? "Adjustment · Double-click to edit" : layer.isGroup ? "Folder" : layer.sizeLabel
+        let displayName = layer.adjustment.flatMap { layer.name == $0.kind.rawValue ? $0.kind.displayName : nil } ?? layer.name
+        if !renaming { nameLabel.stringValue = (layer.maskSourceID == nil ? "" : "↳ ") + displayName }
+        dimensions.stringValue = layer.liveText != nil ? "Text · Double-click to edit" : layer.adjustment.map {
+            $0.kind.isEditable ? "调整层 · 双击编辑" : "调整层"
+        } ?? (layer.isGroup ? "Folder" : layer.sizeLabel)
         depthTag.text = layer.depthLabel ?? ""
         depthTag.toolTip = layer.gifAnimation != nil ? "Animated GIF: select it to show its frames under the canvas"
             : layer.asset?.isHDR == true ? "HDR layer: keeps light brighter than white, shown as white"
@@ -1615,7 +1643,7 @@ private final class LayerEffectRow: NSView, NSDraggingSource {
     private let label: NSTextField
     init(session: EditorSession, layerID: UUID, kind: LayerEffectKind, enabled: Bool, indent: CGFloat) {
         self.session = session; self.layerID = layerID; self.kind = kind
-        label = NSTextField(labelWithString: kind.rawValue)
+        label = NSTextField(labelWithString: kind.displayName)
         super.init(frame: .zero)
         wantsLayer = true
         translatesAutoresizingMaskIntoConstraints = false
@@ -1626,7 +1654,8 @@ private final class LayerEffectRow: NSView, NSDraggingSource {
         eye.contentTintColor = .secondaryLabelColor
         eye.target = self; eye.action = #selector(toggle)
         eye.isEnabled = session.canEditLayers
-        eye.setAccessibilityLabel((enabled ? "Hide " : "Show ") + kind.rawValue)
+        eye.setAccessibilityLabel((enabled ? "隐藏" : "显示") + kind.displayName)
+        eye.setAccessibilityIdentifier("effect-visibility-" + kind.controlID)
         label.font = .systemFont(ofSize: 11)
         label.textColor = enabled ? .labelColor : .secondaryLabelColor
         label.lineBreakMode = .byTruncatingTail
@@ -1639,10 +1668,11 @@ private final class LayerEffectRow: NSView, NSDraggingSource {
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8)
         ])
-        toolTip = "Click to select; double-click to edit; Option-drag to copy " + kind.rawValue.lowercased()
+        toolTip = "点击选择，双击编辑，按住 ⌥ 拖动可复制" + kind.displayName
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel(kind.rawValue + " effect")
+        setAccessibilityLabel(kind.displayName)
+        setAccessibilityIdentifier("effect-layer-" + kind.controlID)
         updateSelection()
     }
     required init?(coder: NSCoder) { nil }

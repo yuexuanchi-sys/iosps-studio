@@ -127,7 +127,18 @@ final class IOSPSAppDelegate: NSObject, NSApplicationDelegate {
     var flushBeforeTermination: (@MainActor () async -> Void)?
 
     func registerCompositorWorkspace(_ workspace: ProjectWorkspace) {
+        if compositorWorkspaces.allObjects.isEmpty {
+            for name in [NSMenu.didAddItemNotification, NSMenu.didBeginTrackingNotification] {
+                NotificationCenter.default.addObserver(self, selector: #selector(refreshCompositorMenuAccessibility),
+                                                       name: name, object: nil)
+            }
+            CompositorMenuAccessibility.refresh()
+        }
         compositorWorkspaces.add(workspace)
+    }
+
+    @objc private func refreshCompositorMenuAccessibility() {
+        CompositorMenuAccessibility.refresh()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

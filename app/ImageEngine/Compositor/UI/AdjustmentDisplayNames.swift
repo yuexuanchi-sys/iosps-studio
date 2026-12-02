@@ -1,4 +1,10 @@
-import Foundation
+import AppKit
+
+extension NSMenuItem {
+    @MainActor func setCompositorAccessibilityIdentifier(_ id: String) {
+        (self as? any NSAccessibilityProtocol)?.setAccessibilityIdentifier(id)
+    }
+}
 
 extension FilterKind {
     nonisolated static let workspaceFilters: [Self] =
@@ -103,6 +109,88 @@ extension LevelsAuto {
         case .contrast: "contrast"
         case .color: "color"
         case .neutral: "neutral"
+        }
+    }
+}
+
+extension ColorRange {
+    nonisolated var displayName: String {
+        switch self {
+        case .master: "全色域"
+        case .reds: "红色"
+        case .yellows: "黄色"
+        case .greens: "绿色"
+        case .cyans: "青色"
+        case .blues: "蓝色"
+        case .magentas: "品红"
+        }
+    }
+}
+
+extension HueSampleMode {
+    nonisolated var displayName: String {
+        switch self {
+        case .replace: "取样"
+        case .add: "扩大色域"
+        case .remove: "缩小色域"
+        }
+    }
+}
+
+extension DitherStyle {
+    nonisolated var displayName: String {
+        switch self {
+        case .atkinson: "阿特金森扩散"
+        case .floydSteinberg: "弗洛伊德—斯坦伯格扩散"
+        case .bayer2: "拜耳矩阵 2 × 2"
+        case .bayer4: "拜耳矩阵 4 × 4"
+        case .bayer8: "拜耳矩阵 8 × 8"
+        case .dots: "半色调圆点"
+        case .lines: "半色调条纹"
+        case .diamonds: "半色调菱形"
+        case .patterns: "复古图案"
+        case .ascii: "字符图案"
+        }
+    }
+}
+
+extension DitherPixelShape {
+    nonisolated var displayName: String { self == .square ? "方块" : "圆点" }
+}
+
+extension DitherColors {
+    nonisolated var displayName: String {
+        switch self {
+        case .blackWhite: "黑白"
+        case .twoColors: "自选双色"
+        case .original: "原图色彩"
+        }
+    }
+}
+
+extension BackgroundQuality {
+    nonisolated var displayName: String { self == .basic ? "快速" : "精细" }
+}
+
+extension LensEffect {
+    nonisolated var displayName: String {
+        switch self {
+        case .anamorphicFlare: "横向光晕"
+        case .starburst: "星芒"
+        case .mist: "柔雾"
+        case .prism: "棱镜"
+        case .bokeh: "散景"
+        }
+    }
+}
+
+extension BokehShape {
+    nonisolated var displayName: String {
+        switch self {
+        case .round: "圆形"
+        case .hexagon: "六边形"
+        case .oval: "椭圆形"
+        case .catsEye: "猫眼形"
         }
     }
 }

@@ -87,24 +87,27 @@ struct LayersFooter: View {
             LayerMaskMenu(session: session)
             // Two menus, as the menu bar has: the Image menu's adjustments, then the Filter menu's filters.
             FooterMenu(systemName: "circle.lefthalf.filled", items: AdjustmentKind.imageAdjustments.map { kind in
-                (kind.rawValue, { session.addAdjustment(kind) })
+                (kind.displayName, "footer-adjustment-" + kind.controlID,
+                 kind != .basicAdjustments || session.canBeginBasicAdjustmentLayer, { session.addAdjustment(kind) })
             })
-                .help("New adjustment layer").accessibilityLabel("New adjustment layer")
+                .help("新建调整层").accessibilityLabel("新建调整层")
+                .accessibilityIdentifier("addAdjustmentLayer")
                 .disabled(!session.layersLookEditable)
             FooterMenu(items: AdjustmentKind.filters.map { kind in
-                (kind.rawValue, { session.addAdjustment(kind) })
+                (kind.displayName, "footer-filter-" + kind.controlID, true, { session.addAdjustment(kind) })
             }) { CheckerCircleIcon() }
-                .help("New filter layer").accessibilityLabel("New filter layer")
+                .help("新建滤镜层").accessibilityLabel("新建滤镜层")
+                .accessibilityIdentifier("addFilterLayer")
                 .disabled(!session.layersLookEditable)
             FooterMenu(systemName: "sparkles", items: LayerEffectKind.allCases.map { kind in
-                (kind.rawValue + "…", { session.addEffect(kind) })
+                (kind.displayName + "…", "footer-effect-" + kind.controlID, true, { session.addEffect(kind) })
             })
-                .help("Add layer effect").accessibilityLabel("Layer effects")
+                .help("添加图层样式").accessibilityLabel("图层样式")
                 .accessibilityIdentifier("layerEffects").disabled(!session.layersLookEditable || session.activeLayer?.isGroup != false || session.activeLayer?.asset == nil)
             Spacer()
             Button { session.deleteLayerOrMask() } label: { FooterIcon(systemName: "trash") }
-                .help(session.selectedEffect != nil ? "Delete selected effect" : session.isMaskSelected ? "Delete layer mask" : session.selectedLayerIDs.count > 1 ? "Delete selected layers" : "Delete selected layer")
-                .accessibilityLabel(session.selectedEffect != nil ? "Delete selected effect" : session.isMaskSelected ? "Delete layer mask" : session.selectedLayerIDs.count > 1 ? "Delete selected layers" : "Delete selected layer")
+                .help(session.selectedEffect != nil ? "删除所选样式" : session.isMaskSelected ? "删除图层蒙版" : session.selectedLayerIDs.count > 1 ? "删除所选图层" : "删除当前图层")
+                .accessibilityLabel(session.selectedEffect != nil ? "删除所选样式" : session.isMaskSelected ? "删除图层蒙版" : session.selectedLayerIDs.count > 1 ? "删除所选图层" : "删除当前图层")
                 .accessibilityIdentifier("deleteLayer")
                 .disabled(!session.layersLookEditable || session.activeLayer == nil)
         }
@@ -116,7 +119,7 @@ struct LayersFooter: View {
 /// A footer button that opens a menu, with the plain buttons' whole hit area: a SwiftUI Menu's pop-up button is only as
 /// tall as its icon, however much room its label is given. Its arrow is the pop-up's.
 struct FooterMenu<Icon: View>: View {
-    let items: [(title: String, action: @MainActor () -> Void)]
+    let items: [(title: String, id: String, enabled: Bool, action: @MainActor () -> Void)]
     @ViewBuilder let icon: () -> Icon
     @State private var anchor = FooterMenuAnchor()
     @Environment(\.isEnabled) private var isEnabled
@@ -137,7 +140,7 @@ struct FooterMenu<Icon: View>: View {
 }
 
 extension FooterMenu where Icon == Image {
-    init(systemName: String, items: [(title: String, action: @MainActor () -> Void)]) {
+    init(systemName: String, items: [(title: String, id: String, enabled: Bool, action: @MainActor () -> Void)]) {
         self.init(items: items) { Image(systemName: systemName) }
     }
 }
@@ -168,10 +171,16 @@ struct CheckerCircleIcon: View {
 @MainActor final class FooterMenuAnchor {
     weak var view: NSView?
 
-    func show(_ items: [(title: String, action: @MainActor () -> Void)]) {
+    func show(_ items: [(title: String, id: String, enabled: Bool, action: @MainActor () -> Void)]) {
         guard let view else { return }
         let menu = NSMenu()
-        for item in items { menu.addItem(FooterMenuItem(title: item.title, action: item.action)) }
+        menu.autoenablesItems = false
+        for item in items {
+            let command = FooterMenuItem(title: item.title, action: item.action)
+            command.setCompositorAccessibilityIdentifier(item.id)
+            command.isEnabled = item.enabled
+            menu.addItem(command)
+        }
         // The menu's top-left corner goes at the point given, so its own height plus a gap above the icon's top.
         let top = menu.size.height + 6
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? -top : view.bounds.maxY + top), in: view)

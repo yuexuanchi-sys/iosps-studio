@@ -582,6 +582,9 @@ nonisolated enum GPUAdjustment {
                 .cropped(to: extent)
         }
         switch adjustment.kind {
+        case .basicAdjustments:
+            let canvas = document.map { CGRect(origin: .zero, size: $0).applying(mapping) } ?? image.extent
+            return adjustment.basicAdjustments.layerImage(image, scale: scale, canvas: canvas)
         case .levels:
             guard !adjustment.levels.isIdentity else { return image }
             // Enough entries that stepping between them stays well under one 8-bit level.

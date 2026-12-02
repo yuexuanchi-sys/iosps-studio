@@ -33,41 +33,48 @@ struct HueSaturationSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                Picker("Range", selection: settings.range) {
-                    ForEach(ColorRange.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Picker("色域", selection: settings.range) {
+                    ForEach(ColorRange.allCases, id: \.self) { range in
+                        Text(range.displayName).tag(range)
+                            .accessibilityIdentifier("hue-range-" + range.rawValue.lowercased())
+                    }
                 }
                 .pickerStyle(.menu).labelsHidden().frame(width: 160, alignment: .leading).disabled(current.colorize)
+                .accessibilityIdentifier("hue-range")
                 Spacer()
                 samplingControls
             }
-            slider("Hue", value: settings.hue, range: hueRange, unit: "°", track: hueTrack, reset: resetValues.hue)
-            slider("Saturation", value: settings.saturation, range: saturationRange, unit: "", track: saturationTrack,
+            slider("色相", id: "angle", value: settings.hue, range: hueRange, unit: "°", track: hueTrack, reset: resetValues.hue)
+            slider("饱和度", id: "saturation", value: settings.saturation, range: saturationRange, unit: "", track: saturationTrack,
                    reset: resetValues.saturation)
-            slider("Lightness", value: settings.lightness, range: -100...100, unit: "",
+            slider("明度", id: "lightness", value: settings.lightness, range: -100...100, unit: "",
                    track: .opposing(.black, .white), reset: resetValues.lightness)
             if showsSpectrum {
                 SpectrumEditor(settings: settings)
-                Toggle("Apply outside this range instead", isOn: settings.invertRange)
+                Toggle("改为调整色域外的颜色", isOn: settings.invertRange)
+                    .accessibilityIdentifier("hue-invert-range")
             }
             HStack(spacing: 18) {
-                Toggle("Colorize", isOn: Binding(get: { current.colorize }, set: { colorize in
+                Toggle("统一着色", isOn: Binding(get: { current.colorize }, set: { colorize in
                     // Photoshop starts colorizing at hue 0, saturation 25.
                     settings.wrappedValue = colorize ? .colorizeStart : HueSaturationSettings()
-                }))
-                // Not for an adjustment layer: its eye in the layers panel shows the picture without it.
-                if session.adjustmentOriginal == nil { Toggle("Preview", isOn: preview) }
-                Button("Reset") { settings.wrappedValue = current.colorize ? .colorizeStart : HueSaturationSettings() }
+                })).accessibilityIdentifier("hue-colorize")
+                Toggle("预览效果", isOn: preview).accessibilityIdentifier("hue-preview")
+                Button("重置") { settings.wrappedValue = current.colorize ? .colorizeStart : HueSaturationSettings() }
+                    .accessibilityIdentifier("hue-reset")
                 Spacer()
             }
             if session.adjustmentOriginal == nil && session.selection != nil {
-                Text("Limited to the selection").font(.callout).foregroundStyle(.secondary)
+                Text("仅应用于选区").font(.callout).foregroundStyle(.secondary)
             }
             Divider()
             HStack {
-                Button("Cancel") { session.cancelHueSaturation() }.configuredNativeShortcut(.escape)
+                Button("取消") { session.cancelHueSaturation() }.configuredNativeShortcut(.escape)
+                    .accessibilityIdentifier("hue-cancel")
                 Spacer()
-                Button("OK") { Task { await session.commitHueSaturation() } }
+                Button("应用") { Task { await session.commitHueSaturation() } }
                     .configuredNativeShortcut(.return).buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("hue-apply")
             }
         }
         .padding(24).frame(width: 460).fixedSize()
@@ -88,8 +95,9 @@ struct HueSaturationSheet: View {
                     .buttonStyle(.plain)
                     .background(session.hueSampleMode == mode ? Color.accentColor.opacity(0.25) : .clear,
                                 in: RoundedRectangle(cornerRadius: 4))
-                    .help(mode.help)
-                    .accessibilityLabel("\(mode.rawValue) color")
+                    .help("在画布上点击颜色以\(mode.displayName)。")
+                    .accessibilityLabel(mode.displayName)
+                    .accessibilityIdentifier("hue-sample-" + mode.rawValue.lowercased())
                 }
                 Divider().frame(height: 16)
             }
@@ -103,8 +111,9 @@ struct HueSaturationSheet: View {
                 .buttonStyle(.plain)
                 .background(session.hueTargeting ? Color.accentColor.opacity(0.25) : .clear,
                             in: RoundedRectangle(cornerRadius: 4))
-                .help("Targeted adjustment: drag on the image to change that color's saturation, or its hue with Command held")
-                .accessibilityLabel("Targeted adjustment")
+                .help("在画布上拖动可调整相应颜色的饱和度。按住 ⌘ 拖动可调整色相。")
+                .accessibilityLabel("在画布上调整颜色")
+                .accessibilityIdentifier("hue-target")
             }
         }
     }
@@ -123,16 +132,18 @@ struct HueSaturationSheet: View {
     }
 
     /// A colored slider plus an exact field. A double-click on the title or knob resets that one value.
-    private func slider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, unit: String,
+    private func slider(_ title: String, id: String, value: Binding<Double>, range: ClosedRange<Double>, unit: String,
                         track: CameraRawSliderTrack, reset: Double) -> some View {
         HStack(spacing: 10) {
             Text(title).frame(width: 76, alignment: .leading)
                 .onTapGesture(count: 2) { value.wrappedValue = reset }
                 .scrubbable(sensitivity: 1, value: value, range: range)
-            CameraRawSlider(value: value.wrappedValue, range: range, track: track, help: "\(title). Double-click to reset.",
+            CameraRawSlider(value: value.wrappedValue, range: range, track: track, help: "\(title)。双击重置。",
                             onChange: { value.wrappedValue = $0.rounded() }, onReset: { value.wrappedValue = reset })
+                .accessibilityIdentifier("hue-" + id + "-slider")
             TextField(title, value: value, format: .number.precision(.fractionLength(0)))
                 .frame(width: 48).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
+                .accessibilityIdentifier("hue-" + id)
                 // A field's own submit swallows Return, so it confirms the window itself, as OK does.
                 .onSubmit {
                     value.wrappedValue = min(range.upperBound, max(range.lowerBound, value.wrappedValue))
@@ -200,6 +211,8 @@ struct SpectrumEditor: View {
                 .onEnded { _ in dragging = nil })
         }
         .frame(height: 12)
+        .accessibilityLabel("色域范围手柄")
+        .accessibilityIdentifier("hue-range-handles")
     }
 
     private func nearestHandle(to degrees: Double) -> Int {

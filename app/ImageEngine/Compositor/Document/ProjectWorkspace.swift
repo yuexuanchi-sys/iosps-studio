@@ -209,6 +209,7 @@ final class ProjectWorkspace {
         session.cancelHueSaturation()
         session.cancelLevels()
         session.finishAdjustmentEditing(commit: false)
+        session.finishEffectsEditing(commit: false)
         session.cancelColorRange()
         session.selectionAmountOperation = nil
         if session.colorPicker != nil { session.closeColorPicker(commit: false) }

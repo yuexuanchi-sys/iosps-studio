@@ -245,9 +245,8 @@ extension EditorSession {
     }
 
     func addEffect(_ kind: LayerEffectKind) {
-        guard canEditEffects, let id = activeLayerID else { return }
-        if effectsEditing == LayerEffectSelection(layerID: id, kind: kind) { return }
-        finishEffectsEditing(commit: false)
+        guard canEditEffects, let id = activeLayerID,
+              let index = document?.layers.firstIndex(where: { $0.id == id }) else { return }
         let original = activeEffects
         var effects = original
         // A new stroke or overlay takes the background color: the foreground is usually what the layer is painted in.
@@ -270,45 +269,42 @@ extension EditorSession {
             effects.innerGlow = InnerGlowEffect()
         default: break
         }
-        setEffects(effects, on: id, name: "Add " + kind.rawValue)
-        selectEffect(kind, on: id, editing: true)
-        effectsEditingOriginal = original
+        beginEffectsEditing(LayerEffectSelection(layerID: id, kind: kind), original: original)
+        document?.layers[index].effects = effects
     }
 
     func selectEffect(_ kind: LayerEffectKind, on id: UUID, editing: Bool = false) {
         guard canEditLayers, document?.layers.first(where: { $0.id == id })?.effects?.contains(kind) == true else { return }
         let selection = LayerEffectSelection(layerID: id, kind: kind)
-        if editing, effectsEditing != selection { finishEffectsEditing(commit: false) }
         selectLayer(id)
         selectedLayerIDs = [id]
         isMaskSelected = false
         effectSelection = selection
-        if editing, effectsEditing != selection {
-            if let picker = colorPicker, case .effect = picker.target { closeColorPicker(commit: false) }
-            effectsEditingOriginal = document?.layers.first(where: { $0.id == id })?.effects ?? LayerEffects()
-            effectsEditing = selection
+        if editing {
+            beginEffectsEditing(selection, original: activeEffects)
         }
     }
 
-    /// Cancel restores only this panel's effect, preserving edits to other effects or layers.
-    /// For a newly added effect the original value is absent, so Cancel removes it again.
+    private func beginEffectsEditing(_ selection: LayerEffectSelection, original: LayerEffects) {
+        finishOpacityEdit()
+        beginEdit("编辑" + selection.kind.displayName)
+        isMaskSelected = false
+        effectSelection = selection
+        effectsEditingOriginal = original
+        effectsEditing = selection
+    }
+
+    /// The whole panel is one edit. Cancel restores the pre-panel state without discarding redo history.
     func finishEffectsEditing(commit: Bool) {
         guard let editing = effectsEditing else { return }
         if let picker = colorPicker, case .effect = picker.target { closeColorPicker(commit: commit) }
         if !commit, let original = effectsEditingOriginal,
-           var effects = document?.layers.first(where: { $0.id == editing.layerID })?.effects {
-            switch editing.kind {
-            case .stroke: effects.stroke = original.stroke
-            case .shadow: effects.shadow = original.shadow
-            case .colorOverlay: effects.colorOverlay = original.colorOverlay
-            case .innerShadow: effects.innerShadow = original.innerShadow
-            case .outerGlow: effects.outerGlow = original.outerGlow
-            case .innerGlow: effects.innerGlow = original.innerGlow
-            }
-            setEffects(effects, on: editing.layerID, name: "Cancel " + editing.kind.rawValue)
+           let index = document?.layers.firstIndex(where: { $0.id == editing.layerID }) {
+            document?.layers[index].effects = original.isEmpty ? nil : original
         }
-        effectsEditing = nil
+        endEdit()
         effectsEditingOriginal = nil
+        effectsEditing = nil
         if selectedEffect == nil { effectSelection = nil }
     }
 
@@ -323,14 +319,14 @@ extension EditorSession {
         endEdit()
     }
 
-    /// Panel edits stay bound to the layer that opened the panel, even if selection changes.
+    /// Preview values stay bound to the layer that opened the panel.
     func changeEffects(_ change: (inout LayerEffects) -> Void) {
         guard let editing = effectsEditing,
-              let layer = document?.layers.first(where: { $0.id == editing.layerID }),
-              layer.effects?.contains(editing.kind) == true else { return }
-        var effects = layer.effects ?? LayerEffects()
+              let index = document?.layers.firstIndex(where: { $0.id == editing.layerID }),
+              var effects = document?.layers[index].effects, effects.contains(editing.kind) else { return }
         change(&effects)
-        setEffects(effects, on: layer.id, name: "Edit " + editing.kind.rawValue)
+        guard effects.isValid else { return }
+        document?.layers[index].effects = effects
     }
 
     func canCopyEffect(_ kind: LayerEffectKind, from source: UUID, to target: UUID) -> Bool {
@@ -344,10 +340,6 @@ extension EditorSession {
     func copyEffect(_ kind: LayerEffectKind, from source: UUID, to target: UUID) {
         guard canCopyEffect(kind, from: source, to: target),
               let original = document?.layers.first(where: { $0.id == source })?.effects else { return }
-        // Close the destination's editor before replacing its effect so a later Cancel cannot undo the copy.
-        if effectsEditing == LayerEffectSelection(layerID: target, kind: kind) {
-            finishEffectsEditing(commit: true)
-        }
         var effects = document?.layers.first(where: { $0.id == target })?.effects ?? LayerEffects()
         switch kind {
         case .stroke: effects.stroke = original.stroke
@@ -357,7 +349,7 @@ extension EditorSession {
         case .outerGlow: effects.outerGlow = original.outerGlow
         case .innerGlow: effects.innerGlow = original.innerGlow
         }
-        setEffects(effects, on: target, name: "Copy " + kind.rawValue)
+        setEffects(effects, on: target, name: "复制" + kind.displayName)
         selectEffect(kind, on: target)
     }
 
@@ -365,19 +357,14 @@ extension EditorSession {
         guard var effects = document?.layers.first(where: { $0.id == id })?.effects else { return }
         let enabled = effects.isEnabled(kind)
         effects.setEnabled(!enabled, for: kind)
-        setEffects(effects, on: id, name: (enabled ? "Hide " : "Show ") + kind.rawValue)
+        setEffects(effects, on: id, name: (enabled ? "隐藏" : "显示") + kind.displayName)
     }
 
     func removeSelectedEffect() {
         guard let selectedEffect, canEditLayers,
               var effects = document?.layers.first(where: { $0.id == selectedEffect.layerID })?.effects else { return }
-        if effectsEditing == selectedEffect {
-            if let picker = colorPicker, case .effect = picker.target { closeColorPicker(commit: false) }
-            effectsEditing = nil
-            effectsEditingOriginal = nil
-        }
         effects.remove(selectedEffect.kind)
-        setEffects(effects, on: selectedEffect.layerID, name: "Remove " + selectedEffect.kind.rawValue)
+        setEffects(effects, on: selectedEffect.layerID, name: "删除" + selectedEffect.kind.displayName)
         effectSelection = nil
     }
 }

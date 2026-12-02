@@ -17,11 +17,13 @@ struct EffectsSheet: View {
             }
             Divider()
             HStack {
-                Button("Cancel") { session.finishEffectsEditing(commit: false) }
+                Button("取消") { session.finishEffectsEditing(commit: false) }
                     .configuredNativeShortcut(.escape)
+                    .accessibilityIdentifier("effect-cancel")
                 Spacer()
-                Button("OK") { session.finishEffectsEditing(commit: true) }
+                Button("应用") { session.finishEffectsEditing(commit: true) }
                     .configuredNativeShortcut(.return).buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("effect-apply")
             }
         }
         .padding(20).frame(width: 340).fixedSize()
@@ -32,25 +34,26 @@ struct EffectsSheet: View {
     @ViewBuilder private var stroke: some View {
         let effect = session.editingEffects.stroke
         HStack {
-            Text("Stroke").font(.headline)
+            Text("描边").font(.headline)
             Spacer()
             if effect != nil { swatch(.stroke) }
         }
         if let effect {
-            slider("Size", value: Binding(get: { effect.size }, set: { size in
+            slider("大小", id: "size", value: Binding(get: { effect.size }, set: { size in
                 session.changeEffects { $0.stroke?.size = size }
             }), range: 0...20, inputRange: 0...StrokeEffect.maxSize, unit: "px")
-            slider("Opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
+            slider("不透明度", id: "opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
                 session.changeEffects { $0.stroke?.opacity = Double(value) / 100 }
             }), range: 0...100, unit: "%")
             HStack(spacing: 10) {
-                Text("Position").frame(width: 64, alignment: .leading)
-                Picker("Position", selection: Binding(get: { effect.inside }, set: { inside in
+                Text("位置").frame(width: 64, alignment: .leading)
+                Picker("位置", selection: Binding(get: { effect.inside }, set: { inside in
                     session.changeEffects { $0.stroke?.inside = inside }
                 })) {
-                    Text("Outside").tag(false)
-                    Text("Inside").tag(true)
+                    Text("外侧").tag(false).accessibilityIdentifier("effect-position-outside")
+                    Text("内侧").tag(true).accessibilityIdentifier("effect-position-inside")
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .accessibilityIdentifier("effect-position")
                 Spacer()
             }
         }
@@ -59,21 +62,21 @@ struct EffectsSheet: View {
     @ViewBuilder private var shadow: some View {
         let effect = session.editingEffects.shadow
         HStack {
-            Text("Drop Shadow").font(.headline)
+            Text("投影").font(.headline)
             Spacer()
             if effect != nil { swatch(.shadow) }
         }
         if let effect {
-            slider("Opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
+            slider("不透明度", id: "opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
                 session.changeEffects { $0.shadow?.opacity = Double(value) / 100 }
             }), range: 0...100, unit: "%")
-            slider("Angle", value: Binding(get: { effect.angle }, set: { angle in
+            slider("角度", id: "angle", value: Binding(get: { effect.angle }, set: { angle in
                 session.changeEffects { $0.shadow?.angle = angle }
             }), range: -180...180, unit: "°")
-            slider("Distance", value: Binding(get: { effect.distance }, set: { distance in
+            slider("距离", id: "distance", value: Binding(get: { effect.distance }, set: { distance in
                 session.changeEffects { $0.shadow?.distance = distance }
             }), range: 0...100, inputRange: 0...5000, unit: "px")
-            slider("Blur", value: Binding(get: { effect.blur }, set: { blur in
+            slider("模糊", id: "blur", value: Binding(get: { effect.blur }, set: { blur in
                 session.changeEffects { $0.shadow?.blur = blur }
             }), range: 0...100, inputRange: 0...500, unit: "px")
         }
@@ -82,12 +85,12 @@ struct EffectsSheet: View {
     @ViewBuilder private var colorOverlay: some View {
         let effect = session.editingEffects.colorOverlay
         HStack {
-            Text("Color Overlay").font(.headline)
+            Text("颜色叠加").font(.headline)
             Spacer()
             if effect != nil { swatch(.colorOverlay) }
         }
         if let effect {
-            slider("Opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
+            slider("不透明度", id: "opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
                 session.changeEffects { $0.colorOverlay?.opacity = Double(value) / 100 }
             }), range: 0...100, unit: "%")
         }
@@ -96,21 +99,21 @@ struct EffectsSheet: View {
     @ViewBuilder private var innerShadow: some View {
         let effect = session.editingEffects.innerShadow
         HStack {
-            Text("Inner Shadow").font(.headline)
+            Text("内阴影").font(.headline)
             Spacer()
             if effect != nil { swatch(.innerShadow) }
         }
         if let effect {
-            slider("Opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
+            slider("不透明度", id: "opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
                 session.changeEffects { $0.innerShadow?.opacity = Double(value) / 100 }
             }), range: 0...100, unit: "%")
-            slider("Angle", value: Binding(get: { effect.angle }, set: { angle in
+            slider("角度", id: "angle", value: Binding(get: { effect.angle }, set: { angle in
                 session.changeEffects { $0.innerShadow?.angle = angle }
             }), range: -180...180, unit: "°")
-            slider("Distance", value: Binding(get: { effect.distance }, set: { distance in
+            slider("距离", id: "distance", value: Binding(get: { effect.distance }, set: { distance in
                 session.changeEffects { $0.innerShadow?.distance = distance }
             }), range: 0...50, inputRange: 0...5000, unit: "px")
-            slider("Blur", value: Binding(get: { effect.blur }, set: { blur in
+            slider("模糊", id: "blur", value: Binding(get: { effect.blur }, set: { blur in
                 session.changeEffects { $0.innerShadow?.blur = blur }
             }), range: 0...100, inputRange: 0...500, unit: "px")
         }
@@ -119,15 +122,15 @@ struct EffectsSheet: View {
     @ViewBuilder private var outerGlow: some View {
         let effect = session.editingEffects.outerGlow
         HStack {
-            Text("Outer Glow").font(.headline)
+            Text("外发光").font(.headline)
             Spacer()
             if effect != nil { swatch(.outerGlow) }
         }
         if let effect {
-            slider("Size", value: Binding(get: { effect.size }, set: { size in
+            slider("大小", id: "size", value: Binding(get: { effect.size }, set: { size in
                 session.changeEffects { $0.outerGlow?.size = size }
             }), range: 0...100, inputRange: 0...500, unit: "px")
-            slider("Opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
+            slider("不透明度", id: "opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
                 session.changeEffects { $0.outerGlow?.opacity = Double(value) / 100 }
             }), range: 0...100, unit: "%")
         }
@@ -136,15 +139,15 @@ struct EffectsSheet: View {
     @ViewBuilder private var innerGlow: some View {
         let effect = session.editingEffects.innerGlow
         HStack {
-            Text("Inner Glow").font(.headline)
+            Text("内发光").font(.headline)
             Spacer()
             if effect != nil { swatch(.innerGlow) }
         }
         if let effect {
-            slider("Size", value: Binding(get: { effect.size }, set: { size in
+            slider("大小", id: "size", value: Binding(get: { effect.size }, set: { size in
                 session.changeEffects { $0.innerGlow?.size = size }
             }), range: 0...100, inputRange: 0...500, unit: "px")
-            slider("Opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
+            slider("不透明度", id: "opacity", value: Binding(get: { CGFloat(effect.opacity * 100) }, set: { value in
                 session.changeEffects { $0.innerGlow?.opacity = Double(value) / 100 }
             }), range: 0...100, unit: "%")
         }
@@ -157,11 +160,12 @@ struct EffectsSheet: View {
             ColorSwatch(color: Color(red: Double(color?.red ?? 0), green: Double(color?.green ?? 0), blue: Double(color?.blue ?? 0)))
         }
         .buttonStyle(.plain)
-        .help(kind.rawValue + " color")
-        .accessibilityLabel(kind.rawValue + " color")
+        .help("选择" + kind.displayName + "颜色")
+        .accessibilityLabel(kind.displayName + "颜色")
+        .accessibilityIdentifier("effect-color")
     }
 
-    private func slider(_ title: String, value: Binding<CGFloat>, range: ClosedRange<CGFloat>,
+    private func slider(_ title: String, id: String, value: Binding<CGFloat>, range: ClosedRange<CGFloat>,
                         inputRange: ClosedRange<CGFloat>? = nil, unit: String) -> some View {
         let limits = inputRange ?? range
         let setAmount: @MainActor (Double) -> Void = { amount in
@@ -175,10 +179,13 @@ struct EffectsSheet: View {
             // to the end of the slider until the user drags it again.
             AppSlider(value: Binding(get: { min(range.upperBound, max(range.lowerBound, value.wrappedValue)) },
                                   set: { value.wrappedValue = $0 }), in: range)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier("effect-" + id + "-slider")
             TextField(title, value: Binding(get: { Double(value.wrappedValue) },
                                             set: setAmount),
                       format: .number.precision(.fractionLength(0)))
                 .frame(width: 48).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
+                .accessibilityIdentifier("effect-" + id)
                 .arrowSteps(value: { Double(value.wrappedValue) },
                             change: setAmount)
             // A column the same width for every unit, so all the sliders end together and the units meet OK's edge.

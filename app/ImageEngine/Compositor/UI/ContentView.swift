@@ -191,6 +191,7 @@ struct ContentView: View {
     var body: some View {
         editorChrome
         .onDisappear {
+            session.finishEffectsEditing(commit: false)
             for panel in [levelsPanel, adjustmentPanel, selectionAmountPanel, colorRangePanel, filterPanel, effectsPanel] {
                 panel.close()
             }
@@ -225,9 +226,7 @@ struct ContentView: View {
         .onChange(of: session.document?.layers) { _, layers in
             if let editing = session.effectsEditing,
                layers?.first(where: { $0.id == editing.layerID })?.effects?.contains(editing.kind) != true {
-                if let picker = session.colorPicker, case .effect = picker.target { session.closeColorPicker(commit: false) }
-                session.effectsEditing = nil
-                session.effectsEditingOriginal = nil
+                session.finishEffectsEditing(commit: false)
             }
         }
         .onChange(of: session.selectionAmountOperation, initial: true) { _, operation in
@@ -264,9 +263,10 @@ struct ContentView: View {
                 // No cancel role: an alert with only a cancel button gets a second OK of its own.
                 Button("OK") { session.importError = nil }
             } message: { Text(session.importError ?? "") }
-        .alert("Couldn’t paint", isPresented: Binding(get: { session.brushError != nil },
+        .alert("无法完成操作", isPresented: Binding(get: { session.brushError != nil },
             set: { if !$0 { session.brushError = nil } })) {
-                Button("OK") { session.brushError = nil }
+                Button("好") { session.brushError = nil }
+                    .accessibilityIdentifier("compositor-operation-error-dismiss")
             } message: { Text(session.brushError ?? "") }
         .alert("Couldn’t crop", isPresented: Binding(get: { session.cropError != nil },
             set: { if !$0 { session.cropError = nil } })) {

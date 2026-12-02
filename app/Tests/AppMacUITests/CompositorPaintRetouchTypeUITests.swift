@@ -42,18 +42,19 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         XCTAssertTrue(fill.isEnabled)
         fill.click()
         let panel = app.descendants(matching: .dialog).matching(identifier: "filterPanel").firstMatch
-        let cancel = panel.buttons["Cancel"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 10), app.debugDescription)
+        let cancel = panel.buttons["filter-cancel"]
+        XCTAssertTrue(cancel.fastExists(timeout: 10), app.debugDescription)
         cancel.click()
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 10))
         XCTAssertTrue(window.staticTexts["selectionDimensions"].exists)
 
         window.buttons["tool-hand"].click()
         runCommand("Content-Aware Fill", in: app)
-        let apply = panel.buttons.matching(NSPredicate(format: "label == %@ AND enabled == YES", "OK")).firstMatch
-        XCTAssertTrue(apply.waitForExistence(timeout: 15), app.debugDescription)
+        let apply = panel.buttons.matching(identifier: "filter-apply")
+            .matching(NSPredicate(format: "enabled == YES")).firstMatch
+        XCTAssertTrue(apply.fastExists(timeout: 15), app.debugDescription)
         apply.click()
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(panel.fastGone(timeout: 15))
         app.typeKey("d", modifierFlags: .command)
         XCTAssertTrue(window.staticTexts["selectionDimensions"].waitForNonExistence(timeout: 10))
 

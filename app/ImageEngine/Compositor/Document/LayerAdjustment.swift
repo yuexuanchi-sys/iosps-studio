@@ -10,9 +10,10 @@ nonisolated enum AdjustmentKind: String, Codable, CaseIterable, Sendable {
     case progressiveBlur = "Progressive Blur", bloomGlow = "Bloom / Glow", rgbSplit = "RGB Split"
     case vignette = "Vignette", lensEffects = "Lens Effects", tonalContrast = "Tonal Contrast"
     case sharpen = "Sharpen", reduceNoise = "Reduce Noise"
+    case basicAdjustments = "Basic Adjustments"
     /// The menus' two groups, each in the order of the menu it comes from: the Image menu's color adjustments, then
     /// the Filter menu's filters.
-    static let imageAdjustments: [Self] = [.curves, .levels, .hsv, .blackWhite, .colorBalance, .exposure, .gradientMap, .grain, .invert]
+    static let imageAdjustments: [Self] = [.basicAdjustments, .curves, .levels, .hsv, .blackWhite, .colorBalance, .exposure, .gradientMap, .grain, .invert]
     static let filters: [Self] = [.gaussianBlur, .motionBlur, .progressiveBlur, .sharpen, .reduceNoise, .addNoise, .vignette, .bloomGlow, .rgbSplit,
                                   .lensEffects, .tonalContrast]
     var symbol: String {
@@ -37,6 +38,7 @@ nonisolated enum AdjustmentKind: String, Codable, CaseIterable, Sendable {
         case .tonalContrast: return "circle.lefthalf.striped.horizontal"
         case .sharpen: return "triangle.lefthalf.filled"
         case .reduceNoise: return "circle.dotted.and.circle"
+        case .basicAdjustments: return "slider.horizontal.3"
         }
     }
     /// The filter panel that edits this kind; Levels and Hue/Saturation have panels of their own.
@@ -61,6 +63,7 @@ nonisolated enum AdjustmentKind: String, Codable, CaseIterable, Sendable {
         case .tonalContrast: return .tonalContrast
         case .sharpen: return .sharpen
         case .reduceNoise: return .reduceNoise
+        case .basicAdjustments: return .basicAdjustments
         // Hue/Saturation and Levels have panels of their own; Invert has nothing to set.
         case .hsv, .levels, .invert: return nil
         }
@@ -95,6 +98,11 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
     var noiseSeed: UInt32?
     // Optional so projects from before these filter layers (version 16) decode and save unchanged.
     var filterLayerSettings: FilterLayerSettings?
+    var basicAdjustmentSettings: PhotoBasicAdjustments?
+    var basicAdjustments: PhotoBasicAdjustments {
+        get { basicAdjustmentSettings ?? PhotoBasicAdjustments() }
+        set { basicAdjustmentSettings = newValue.isIdentity ? nil : newValue.normalized }
+    }
     /// Progressive Blur, Bloom / Glow and RGB Split's settings.
     var filterLayer: FilterLayerSettings {
         get { filterLayerSettings ?? FilterLayerSettings() }
@@ -151,6 +159,7 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
     /// Document-pixel halo needed so a partial canvas redraw can sample beyond its dirty rectangle.
     var samplingMargin: CGFloat {
         switch kind {
+        case .basicAdjustments: return basicAdjustments.sharpen > 0 ? 8 : 0
         case .gaussianBlur: return CGFloat(gaussianRadius * 3 + 2)
         case .motionBlur: return CGFloat(resolvedMotionDistance / 2 + 2)
         case .progressiveBlur, .bloomGlow, .rgbSplit:
@@ -178,6 +187,7 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
         && resolvedMotionDistance.isFinite && (1...2000).contains(resolvedMotionDistance)
         && resolvedNoiseAmount.isFinite && (0.1...400).contains(resolvedNoiseAmount)
         && filterLayer.isValid
+        && basicAdjustments == basicAdjustments.normalized
     }
     /// `region` is the part of the document `image` covers (the whole image at one unit per pixel when
     /// omitted), so Grain's pattern stays fixed in the document however the canvas splits its drawing.
@@ -194,6 +204,7 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
     /// Exposure exactly on HDR ones; through its color lookup when its channels mix; otherwise run several times and
     /// read between (`DeepLayer.run`).
     func applySixteenBit(_ image: CGImage, region: CGRect? = nil, scale: CGFloat = 1, document: CGSize? = nil) throws -> CGImage {
+        if kind == .basicAdjustments, basicAdjustments.isIdentity { return image }
         if [.gaussianBlur, .motionBlur, .progressiveBlur, .bloomGlow, .lensEffects, .sharpen].contains(kind) {
             return try apply(image, region: region, scale: scale, sixteenBit: true, document: document)
         }
@@ -207,6 +218,8 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
     func apply(_ image: CGImage, region: CGRect? = nil, scale: CGFloat = 1, sixteenBit: Bool = false,
                document: CGSize? = nil) throws -> CGImage {
         switch kind {
+        case .basicAdjustments:
+            return try basicAdjustments.applyLayer(to: image, region: region, scale: scale, document: document)
         case .hsv:
             return try HueSaturationFilter.run(HueSaturationJob(image: image,
                 settings: resolvedHSV,
@@ -261,8 +274,9 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
 
 extension EditorSession {
     func addAdjustment(_ kind: AdjustmentKind) {
+        if kind == .basicAdjustments { beginBasicAdjustmentLayer(); return }
         guard canEditLayers, let document, document.layers.count < 10_000 else { return }
-        var layer = ImageLayer(name: kind.rawValue, blankSize: document.size)
+        var layer = ImageLayer(name: kind.displayName, blankSize: document.size)
         var adjustment = LayerAdjustment(kind: kind)
         // A new Gradient Map runs from the foreground to the background color, as in Photoshop;
         // each Grain layer gets a pattern of its own.
@@ -284,7 +298,7 @@ extension EditorSession {
         layer.adjustment = adjustment
         layer.parentID = activeLayer?.isGroup == true ? activeLayerID : activeLayer?.parentID
         let index = document.layers.firstIndex { $0.id == activeLayerID }.map { $0 + 1 } ?? document.layers.count
-        beginEdit("New \(kind.rawValue) Adjustment")
+        beginEdit("新建\(kind.displayName)调整层")
         self.document?.layers.insert(layer, at: index)
         if let parent = layer.parentID { collapsedGroupIDs.remove(parent) }
         activeLayerID = layer.id

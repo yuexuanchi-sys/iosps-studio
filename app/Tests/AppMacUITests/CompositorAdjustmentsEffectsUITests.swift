@@ -34,11 +34,11 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         let selection = window.staticTexts["selectionDimensions"]
         XCTAssertTrue(selection.fastExists(timeout: 8))
 
-        let imageMenu = app.menuBars.menuBarItems["图像"]
+        let imageMenu = app.menuBars.menuBarItems["compositor-menu-image"]
         XCTAssertTrue(imageMenu.fastExists(timeout: 5))
         imageMenu.click()
         let levels = app.menuItems["compositor-image-levels"]
-        XCTAssertTrue(levels.fastExists(timeout: 5), "The active photo workspace must expose Levels from the Image menu.")
+        XCTAssertTrue(levels.fastExists(timeout: 5), app.menuBars.debugDescription)
         XCTAssertTrue(levels.isEnabled)
         levels.click()
         let panel = app.descendants(matching: .dialog).matching(identifier: "levelsPanel").firstMatch
@@ -50,5 +50,105 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         cancel.click()
         XCTAssertTrue(panel.fastGone(timeout: 10))
         XCTAssertTrue(selection.exists)
+
+        openCommand("compositor-image-curves", in: "compositor-menu-image", app: app)
+        let filter = dialog("filterPanel", in: app)
+        XCTAssertTrue(filter.buttons["curves-reset"].fastExists(timeout: 10), app.debugDescription)
+        filter.buttons["filter-cancel"].click()
+        XCTAssertTrue(filter.fastGone(timeout: 10))
+        openCommand("compositor-image-color-balance", in: "compositor-menu-image", app: app)
+        XCTAssertTrue(filter.textFields["filter-colorBalance-shadowCyanRed"].fastExists(timeout: 10), app.debugDescription)
+        XCTAssertTrue(filter.textFields["filter-colorBalance-highlightYellowBlue"].isHittable)
+        filter.buttons["filter-cancel"].click()
+        XCTAssertTrue(filter.fastGone(timeout: 10))
+        XCTAssertTrue(selection.exists)
+    }
+
+    @MainActor
+    func testNativeQuickAdjustmentsReeditAndExport() throws {
+        let directory = try UITestFastIO.makeShortDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("Tone Source.png")
+        let size = CGSize(width: 320, height: 220)
+        try writePhoto(source, size: size, color: CGColor(srgbRed: 0.36, green: 0.53, blue: 0.64, alpha: 1))
+        let project = directory.appendingPathComponent("Tone.comp")
+        let app = XCUIApplication()
+        launch(app, directory: directory, appearance: "light")
+        defer { if app.state != .notRunning { app.terminate() } }
+
+        let (window, _) = enterWorkspace(app)
+        importPhoto(source, app: app, importer: window.buttons["compositor-workspace-import"])
+        verifyCanvas(window, size: "320 × 220 px", layer: "Tone Source")
+        openCommand("compositor-image-basic-adjustments", in: "compositor-menu-image", app: app)
+        let filter = dialog("filterPanel", in: app)
+        let backlit = filter.buttons["basic-preset-backlit"]
+        XCTAssertTrue(backlit.fastExists(timeout: 10), app.debugDescription)
+        backlit.click()
+        XCTAssertEqual(filter.textFields["basic-shadows"].value as? String, "45")
+        XCTAssertEqual(filter.textFields["basic-highlights"].value as? String, "-22")
+        let compare = filter.buttons["basic-compare"]
+        compare.click()
+        XCTAssertEqual(filter.textFields["basic-shadows"].value as? String, "45")
+        compare.click()
+        filter.buttons["basic-reset"].click()
+        XCTAssertEqual(filter.textFields["basic-shadows"].value as? String, "0")
+        filter.buttons["basic-preset-warmFilm"].click()
+        XCTAssertEqual(filter.textFields["basic-temperature"].value as? String, "28")
+        attach(window, name: "compositor-basic-adjustments-light")
+        attach(filter, name: "compositor-basic-adjustments-panel-light")
+        filter.buttons["filter-apply"].click()
+        XCTAssertTrue(filter.fastGone(timeout: 10))
+
+        app.typeKey("s", modifierFlags: .command)
+        saveProject(project, in: app)
+        app.terminate()
+        launch(app, directory: directory, appearance: "dark")
+        let (reopenedWindow, _) = enterWorkspace(app)
+        let adjustment = reopenedWindow.tables["layersList"].buttons["adjustment-layer-basic-adjustments"]
+        if !adjustment.fastExists(timeout: 5) { openProject(project, in: app, window: reopenedWindow) }
+        XCTAssertTrue(adjustment.fastExists(timeout: 10), reopenedWindow.debugDescription)
+        adjustment.doubleClick()
+        XCTAssertTrue(filter.textFields["basic-temperature"].fastExists(timeout: 10), app.debugDescription)
+        XCTAssertEqual(filter.textFields["basic-temperature"].value as? String, "28")
+        attach(reopenedWindow, name: "compositor-basic-adjustments-dark")
+        attach(filter, name: "compositor-basic-adjustments-panel-dark")
+        filter.buttons["basic-preset-portrait"].click()
+        XCTAssertEqual(filter.textFields["basic-temperature"].value as? String, "6")
+        filter.buttons["filter-apply"].click()
+        XCTAssertTrue(filter.fastGone(timeout: 10))
+        saveInPlace(cleanTitle: "Tone", app: app, window: reopenedWindow)
+
+        let manifest = try projectFields(project)
+        let layers = try XCTUnwrap(manifest["layers"] as? [[String: Any]])
+        let adjustments = layers.compactMap { $0["adjustment"] as? [String: Any] }
+        XCTAssertEqual(adjustments.count, 1)
+        let value = try XCTUnwrap(adjustments.first)
+        XCTAssertEqual(value["kind"] as? String, "Basic Adjustments")
+        let settings = try XCTUnwrap(value["basicAdjustmentSettings"] as? [String: Any])
+        XCTAssertEqual(settings["temperature"] as? Double, 6)
+    }
+
+    @MainActor
+    private func launch(_ app: XCUIApplication, directory: URL, appearance: String) {
+        app.launchArguments = ["--compositor-workspace"]
+        app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
+        app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = appearance
+        app.launch()
+    }
+
+    @MainActor
+    private func dialog(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .dialog).matching(identifier: id).firstMatch
+    }
+
+    @MainActor
+    private func openCommand(_ id: String, in menu: String, app: XCUIApplication) {
+        let category = app.menuBars.menuBarItems[menu]
+        XCTAssertTrue(category.fastExists(timeout: 5), app.menuBars.debugDescription)
+        category.click()
+        let command = app.menuItems[id]
+        XCTAssertTrue(command.fastExists(timeout: 5), app.menuBars.debugDescription)
+        XCTAssertTrue(command.isEnabled)
+        command.click()
     }
 }
