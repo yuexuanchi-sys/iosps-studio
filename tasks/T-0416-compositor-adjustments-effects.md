@@ -9,7 +9,7 @@ features: F-08, F-31
 depends: T-0415, T-0403, T-0404
 verify: L0,L2,L3
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # T-0416 · 调色、滤镜与图层效果
@@ -105,6 +105,8 @@ updated: 2026-12-01
 - 2026-12-01：[定向诊断 46826462593](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46826462593)完成，73 SwiftPM、3 个既有宿主和 2 个既有原生 UI 通过，1 个新增用例在 `CompositorAdjustmentsEffectsUITests.swift:42` 复现「图像 → 色阶…」缺少。真实修图入口、导入和创建选区走通。日志第 4615 行为准确断言。失败附件清单为空，完整 UTF-8 日志及 run.json 在 `artifacts/compositor-adjustments-effects/46826462593/`。下一步将菜单命令连接现有 `EditorSession.beginLevels()`，保留同一原生断言并扩展其余矩阵项。
 
 - 2026-12-01：按用户审核对齐要求更新本卡：明确本片恢复的全部调色／滤镜／图层样式菜单与弹窗（色阶、曲线、色相／饱和度、全部滤镜及图层效果面板、图层页脚调整／滤镜／效果列表）当场 100% 简体中文交付、UI 测试统一采用 `accessibilityIdentifier`，并增加中文调色场景起手预设联动滑杆。
+
+- 2026-12-02：按用户指令完成 macOS CI 编译与 XCUITest 提速改造并实测通过（候选 `24df0e6`）：接入 `actions/cache@v6.1.0` 缓存 SwiftPM、XcodeGen 及 Xcode `DerivedData`（含 `Build/Products/Debug` 与 `xcodegen generate --use-cache`，红灯诊断亦保留编译缓存）、拆分 `Debug: singlefile` 与 `Release: wholemodule`、修复 `ProjectTabs.swift` 空闲态 10Hz 拖拽剪贴板轮询阻塞 XCUITest 空闲检测、新增 `UITestFastIO`（`fastExists`/`fastGone`、短临时目录、回车键快速确认系统面板、`⌘S` 原地保存替代重复 `⇧⌘S` 弹窗）及 `test_filter` 定向过滤与未触碰旧 `PhotoEditorView` 废弃 UI 套件自动跳过（73 SwiftPM + 77 宿主测试始终全跑）。实测 [run 46882117969](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46882117969)、[run 46886075826](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46886075826)、[run 46889110035](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46889110035) 全绿通过，热缓存定向预检由 `12m39s` 降至 `6m52s`，复杂 UI 用例 `testNativeMosaicAndRetouchCommands` 降至 `97.25s`，全量回归预计缩短约 22–25 分钟且测试断言零删减。下一步继续实施本卡全中文调色／滤镜／图层效果功能。
 
 ## 验证与交接
 

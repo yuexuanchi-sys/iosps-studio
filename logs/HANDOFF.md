@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-02 · macOS CI 与 XCUITest 提速落地及云端实测验收
+
+- **根因诊断**　剖析 [全量 run 46816835149](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149)（`57m14s`）与 [预检 run 46826462593](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46826462593)（`12m39s`）逐秒日志，定位四大瓶颈：① SwiftPM、XcodeGen 与 Xcode `DerivedData` 零缓存且 `Debug` 沿用高开销全模块重编；② 33 个 XCUITest 占 `46m01s`（系统 `NSOpenPanel`／`NSSavePanel` 每次跨 XPC 导航长路径与三次扫描无障碍树点 `OKButton` 耗时约 `18–19.5s`，单个用例重复弹 4 次 `⇧⌘S` 另存弹窗，420+ 次 `waitForExistence` 即使控件已存在仍固定先睡 `1.02s`）；③ `ProjectTabs.swift` 在 `.common` RunLoop 空闲态以 10Hz 轮询拖拽剪贴板干扰 XCUITest 空闲检测；④ 每次全量运行重复跑 12 个未触碰且计划在 `T-0430` 删除的旧 `PhotoEditorView` 废弃 XCUITest（占 `15m00s`，而全部 77 项宿主集成测试仅需 `39s`）。
+- **落地改动与实测证据**　在 `codex/t-0416-compositor-adjustments-effects`（`24df0e6`）完成 6 项无损提速：`actions/cache@v6.1.0`（Node 24 原生，`restore/save` 分离确保红灯诊断也保存缓存）缓存 `app/.build`、XcodeGen、`DerivedData`（含 `Build/Products/Debug` 与 `xcodegen generate --use-cache`，仅清理 `Release` 产物保证签名纯净）；`app/project.yml` 拆分 `Debug: singlefile`／`Release: wholemodule`；`ProjectTabs.swift` 改为未按键零轮询并为标签暴露 `modified`/`clean` 无障碍值；新增 `UITestFastHelpers.swift`（`fastExists`/`fastGone`、容器内短目录、回车键快速确认面板、`saveInPlace` `⌘S` 原地保存）；`ci.yml` 增加 `test_filter` 输入并在未改动旧修图文件时仅跳过 12 个废弃旧修图 UI 套件（73 SwiftPM + 77+ 宿主测试 + 全部活跃 UI 套件 100% 必跑）。经 [run 46882117969](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46882117969)（73 SwiftPM + 77 宿主 + 7 原生 UI 全绿）、[run 46886075826](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46886075826)（二级缓存填充全绿）、[run 46889110035](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46889110035)（双缓存 100% 命中全绿）实证：热缓存预检由 `12m39s` 降至 **`6m52s`**，`testNativeMosaicAndRetouchCommands` 降至 **`97.25s`**，全量回归预计缩短约 22–25 分钟。
+- **接续**　唯一 WIP 仍为 [T-0416](../tasks/T-0416-compositor-adjustments-effects.md)，后续切片开发可直接通过 `gh workflow run ci.yml --ref <branch> -f workspace_preflight=true -f test_filter="AppMacTests,AppMacUITests/<Suite>"` 在 6–10 分钟内快速闭环，收口时跑 `workspace_preflight=false` 全量验收。
+
+---
+
 ## 2026-12-02 · 全盘审查对齐：旧跑偏修图重构删除准则、NovaCut 完整剪辑工作区计划与礼物功能全景闭环
 
 - **修图旧跑偏代码取舍与删除（M4）**　审查 `T-0401`–`T-0408`、`T-0701`–`T-0704` 源码后，在 [Compositor 恢复计划](../docs/workflow/compositor-restoration-plan.md) 与 `T-0416`、`T-0422`–`T-0424`、`T-0430` 明确立规：只保留 12 套 LUT、12 枚贴纸、4 套平面模板 JSON、离线字体白名单、五官保护遮罩与拼图纯几何算法及回忆草稿桥；**大胆重写并废除 `Active*Draft` 死锚点包装、`"IOSPS.Background.*"`／`"IOSPS.PrintDecoration.*"` 代码式英文图层名及 `cover()` 破坏性裁图 Hack**（改为保留完整原图＋原生蒙版构图框），并在 `T-0430` **物理删除 `PhotoEditorView.swift`（1,878 行）、`PhotoEditingSession.swift`（1,702 行）、`PhotoCanvasView.swift`、`PhotoPaintTool.swift`**，绝不为迁就旧自造轮子束缚开源底座。
