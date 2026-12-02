@@ -362,17 +362,17 @@ enum ColorPickerTarget: Equatable {
     case dialog(title: String)
     var title: String {
         switch self {
-        case .text: return "Color Picker (Text Color)"
-        case .shapeFill: return "Color Picker (Fill Color)"
-        case .shapeStroke: return "Color Picker (Stroke Color)"
-        case .effect(let kind): return "Color Picker (\(kind.rawValue) Color)"
-        case .palette(let background): return background ? "Color Picker (Background Color)" : "Color Picker (Foreground Color)"
-        case .gradientMap(let highlights): return highlights ? "Color Picker (Gradient Map Highlights)" : "Color Picker (Gradient Map Shadows)"
-        case .vignette: return "Color Picker (Vignette Color)"
-        case .rimLight(let index): return "Color Picker (Light \(index + 1))"
-        case .volumetricLight: return "Color Picker (Light Color)"
-        case .dither(let light): return light ? "Color Picker (Light Color)" : "Color Picker (Dark Color)"
-        case .dialog(let title): return "Color Picker (\(title))"
+        case .text: return "文字颜色"
+        case .shapeFill: return "填充颜色"
+        case .shapeStroke: return "描边颜色"
+        case .effect(let kind): return kind.displayName + "颜色"
+        case .palette(let background): return background ? "背景色" : "前景色"
+        case .gradientMap(let highlights): return highlights ? "渐变高光颜色" : "渐变阴影颜色"
+        case .vignette: return "暗角颜色"
+        case .rimLight(let index): return "光源 \(index + 1) 颜色"
+        case .volumetricLight: return "光源颜色"
+        case .dither(let light): return light ? "亮部颜色" : "暗部颜色"
+        case .dialog(let title): return "选取颜色 · \(title)"
         }
     }
 }

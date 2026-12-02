@@ -275,6 +275,25 @@ jobs:
         env:
           RUN_LEGACY_PHOTO_UI: ${{ steps.scope.outputs.run_legacy_photo_ui }}
         run: |
+          adjustment_evidence="$RUNNER_TEMP/iosps-artifacts/compositor-adjustments-effects"
+          export_adjustments() {
+            local name="$1" test_id="$2"
+            shift 2
+            local directory="$adjustment_evidence/$name"
+            mkdir -p "$directory"
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
+              --output-path "$directory" --test-id "$test_id()"
+            for artifact in "$@"; do grep -F "$artifact" "$directory/manifest.json"; done
+          }
+          export_adjustments quick-host CompositorAdjustmentsEffectsTests/testQuickAdjustmentsKeepLegacySRGBPixelsAndParameters \
+            compositor-basic-adjustments-manifest compositor-basic-adjustments-before-save compositor-basic-adjustments-reopened
+          export_adjustments movie-host CompositorAdjustmentsEffectsTests/testEditedPhotoLookPersistsInMovieOutput \
+            compositor-adjusted-movie compositor-adjusted-movie-warm-input compositor-adjusted-movie-cool-input
+          export_adjustments quick-ui CompositorAdjustmentsEffectsUITests/testNativeQuickAdjustmentsReeditAndExport \
+            compositor-basic-adjustments-light compositor-basic-adjustments-dark compositor-basic-adjustments-panel-light \
+            compositor-basic-adjustments-panel-dark compositor-adjustments-exported-png
+          export_adjustments styles-ui CompositorAdjustmentsEffectsUITests/testNativeFilterMenusAndLayerEffects \
+            compositor-layer-effects-light compositor-layer-effects-panel-light
           output="$RUNNER_TEMP/iosps-artifacts/license-window"
           mkdir -p "$output"
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
@@ -601,6 +620,7 @@ jobs:
             ${{ runner.temp }}/iosps-artifacts/compositor-layers/
             ${{ runner.temp }}/iosps-artifacts/compositor-selections/
             ${{ runner.temp }}/iosps-artifacts/compositor-paint-retouch-type/
+            ${{ runner.temp }}/iosps-artifacts/compositor-adjustments-effects/
             ${{ runner.temp }}/iosps-artifacts/photo-export/
             ${{ runner.temp }}/iosps-artifacts/photo-memories/
             ${{ runner.temp }}/iosps-artifacts/photo-movie/

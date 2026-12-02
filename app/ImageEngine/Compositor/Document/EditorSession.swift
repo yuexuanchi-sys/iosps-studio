@@ -429,6 +429,7 @@ final class EditorSession {
     var filterSettings = FilterSettings()
     /// What Filter › Last Filter runs again.
     var lastFilter: FilterKind?
+    var lastFilterSettings: FilterSettings?
     @ObservationIgnored var hueSaturationTask: Task<Void, Never>?
     /// The newest preview request while one is already rendering.
     @ObservationIgnored var hueSaturationPending: HueSaturationJob?

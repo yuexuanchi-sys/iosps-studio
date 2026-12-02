@@ -114,6 +114,7 @@ nonisolated struct FilterSettings: Equatable, Sendable {
     /// Bloom / Glow: strength and blur radius in layer pixels.
     var bloomAmount: Double = 40
     var bloomRadius: Double = 24
+    var bloomThreshold: Double = 0
     /// Sharpen: how much of the detail to add back, 0–300%, and how fine it is, 0.1–20 layer pixels.
     var sharpenAmount: Double = 100
     var sharpenRadius: Double = 1
@@ -143,6 +144,9 @@ nonisolated struct FilterSettings: Equatable, Sendable {
     /// Lens Correction's Remove Distortion, −100–100: positive straightens barrel distortion
     /// (lines bowing outward), negative straightens pincushion (lines bowing inward).
     var distortion: Double = 0
+    var lensRedCorrection: Double = 0
+    var lensBlueCorrection: Double = 0
+    var lensCorrectionIsIdentity: Bool { distortion == 0 && lensRedCorrection == 0 && lensBlueCorrection == 0 }
     var lens = LensEffectSettings()
     var rimLight = RimLightSettings()
     var volumetric = VolumetricLightSettings()
@@ -190,12 +194,15 @@ nonisolated struct FilterSettings: Equatable, Sendable {
         result.reduceNoiseDetail = clamp(reduceNoiseDetail, 0...100, 50)
         result.reduceNoiseColor = clamp(reduceNoiseColor, 0...100, 50)
         result.bloomRadius = clamp(bloomRadius, 1...150, 24)
+        result.bloomThreshold = clamp(bloomThreshold, 0...100, 0)
         result.tonalAmount = clamp(tonalAmount, 0...100, 50)
         result.tonalRadius = clamp(tonalRadius, 1...100, 16)
         result.tonalShadows = clamp(tonalShadows, -100...100, 40)
         result.tonalMidtones = clamp(tonalMidtones, -100...100, 60)
         result.tonalHighlights = clamp(tonalHighlights, -100...100, 30)
         result.distortion = clamp(distortion, -100...100, 0)
+        result.lensRedCorrection = clamp(lensRedCorrection, -100...100, 0)
+        result.lensBlueCorrection = clamp(lensBlueCorrection, -100...100, 0)
         result.rgbSplitDistance = clamp(rgbSplitDistance, 0...200, 10)
         result.rgbSplitBlur = clamp(rgbSplitBlur, 0...400, 0)
         result.rgbSplitAngle = clamp(rgbSplitAngle, -180...180, 0)
@@ -298,6 +305,34 @@ nonisolated enum PixelFilter {
     static let motionRadiusPerPixel = 1 / 12.0.squareRoot()
     /// Remove Distortion at ±100 moves the image's corners by this share of their distance from the center.
     static let lensStrength = 0.35
+
+    static func bloom(_ image: CIImage, radius: Double, amount: Double, threshold: Double) -> CIImage {
+        let extent = image.extent
+        guard amount > 0 else { return image }
+        if threshold == 0 {
+            return image.applyingFilter("CIBloom", parameters: [
+                kCIInputRadiusKey: radius, kCIInputIntensityKey: amount / 50,
+            ]).cropped(to: extent)
+        }
+        let weights = CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0)
+        let bright = image.unpremultiplyingAlpha().settingAlphaOne(in: extent)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": weights, "inputGVector": weights, "inputBVector": weights,
+            ])
+            .applyingFilter("CIColorThreshold", parameters: [kCIInputThresholdKey: threshold / 100])
+        let highlights = image.applyingFilter("CIBlendWithMask", parameters: [
+            kCIInputBackgroundImageKey: CIImage.empty(), kCIInputMaskImageKey: bright,
+        ])
+        let strength = CGFloat(amount / 50)
+        let glow = highlights.applyingGaussianBlur(sigma: radius)
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: strength, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: strength, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: strength, w: 0),
+            ])
+        return glow.applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: image])
+            .cropped(to: extent)
+    }
 
     /// The image with its edge pixels carried on past `sides`, as Photoshop's blurs do at the canvas's edge: there
     /// is nothing clear beyond it to blur into, so a picture filling the canvas keeps solid edges. Past its other
@@ -454,11 +489,8 @@ nonisolated enum PixelFilter {
             guard let result = context.makeImage() else { throw ExportError.render }
             image = result
         case .bloomGlow:
-            let bloomed = edges.applyingFilter("CIBloom", parameters: [
-                kCIInputRadiusKey: settings.bloomRadius * job.scale,
-                kCIInputIntensityKey: settings.bloomAmount / 50,
-            ])
-            image = try render(bloomed.cropped(to: extent), job: job)
+            image = try render(bloom(edges, radius: settings.bloomRadius * job.scale,
+                                     amount: settings.bloomAmount, threshold: settings.bloomThreshold), job: job)
         case .tonalContrast:
             let blurred = edges.applyingGaussianBlur(sigma: settings.tonalRadius * job.scale)
             let base = try PixelAdjust.render(blurred.cropped(to: extent), width: width, height: height, isMask: false)
@@ -475,13 +507,15 @@ nonisolated enum PixelFilter {
             guard let result = context.makeImage() else { throw ExportError.render }
             image = result
         case .lensCorrection:
+            guard !settings.lensCorrectionIsIdentity else { return job.image }
             // The warp is relative to the image's own size, so a downscaled preview bends the same way.
             let source = try BrushRaster.context(width: width, height: height, mask: false)
             BrushRaster.draw(job.image, in: extent, mask: false, context: source)
             let destination = try BrushRaster.context(width: width, height: height, mask: false)
             guard let from = source.data, let into = destination.data else { throw ExportError.render }
-            lens_distort(from.assumingMemoryBound(to: UInt8.self), into.assumingMemoryBound(to: UInt8.self),
-                         width, height, source.bytesPerRow, settings.distortion / 100 * lensStrength)
+            lens_correct(from.assumingMemoryBound(to: UInt8.self), into.assumingMemoryBound(to: UInt8.self),
+                         width, height, source.bytesPerRow, settings.distortion / 100 * lensStrength,
+                         settings.lensRedCorrection / 2500, settings.lensBlueCorrection / 2500)
             guard let corrected = destination.makeImage() else { throw ExportError.render }
             image = corrected
         }
@@ -921,7 +955,7 @@ extension EditorSession {
             }
             // An automatic filter commits what its preview made, so it still needs one.
             if !waitsForDepth { updateFilter(edit.settings, preview: !repeating || kind.isAutomatic) }
-        } catch { brushError = error.localizedDescription }
+        } catch { brushError = "无法打开\(kind.displayName)。请确认图层可正常显示后重试。" }
     }
 
     /// Filter › Last Filter (⌘F): the last filter applied, again, with the same settings and no panel, as in Photoshop.
@@ -932,7 +966,7 @@ extension EditorSession {
     func repeatLastFilter() async {
         guard let kind = lastFilter, canRepeatLastFilter else { NSSound.beep(); return }
         if gradientEdit != nil { await commitGradient() }
-        beginFilter(kind, repeating: true)
+        beginFilter(kind, repeating: true, initialSettings: lastFilterSettings)
         guard let edit = filterEdit, edit.repeating else { return }
         await commitFilter()
         // Nothing to apply (a zero amount), or it couldn't be: don't leave it open with no panel to close it.
@@ -974,7 +1008,7 @@ extension EditorSession {
         // A bigger blur needs more room around the layer than it was given.
         if FilterEdit.blurMargin(edit.kind, edit.settings) > edit.grownMargin {
             do { try edit.growForBlur() }
-            catch { brushError = error.localizedDescription }
+            catch { brushError = "无法扩大滤镜范围。请减小模糊半径后重试。" }
         }
         if previewAdjustmentEditing(preview: preview) { return }
         if edit.kind.isAutomatic, edit.preparedPreview != nil, edit.preparedSettings == edit.settings { brushRevision += 1; return }
@@ -1078,7 +1112,7 @@ extension EditorSession {
         let rendered = edit.renderSettings()
         if edit.kind == .cameraRaw { filterSettings = rendered }
         // No distortion to remove: close as Cancel does, without an undo step.
-        if (edit.kind == .lensCorrection && edit.settings.distortion == 0)
+        if (edit.kind == .lensCorrection && edit.settings.lensCorrectionIsIdentity)
             || (edit.kind == .vignette && edit.settings.vignetteAmount == 0)
             || (edit.kind == .bloomGlow && edit.settings.bloomAmount == 0)
             || (edit.kind == .sharpen && edit.settings.sharpenAmount == 0)
@@ -1097,7 +1131,6 @@ extension EditorSession {
         edit.committing = true
         edit.previewTask?.cancel()
         if edit.kind != .cameraRaw { filterSettings = edit.settings }
-        if edit.kind.repeatsAsLastFilter { lastFilter = edit.kind }
         isProjectBusy = true
         // The preview stays up until the result is on the layer, so the canvas never flashes the original.
         defer {
@@ -1199,10 +1232,14 @@ extension EditorSession {
                 mask = owned.replacing(try LayerMask.asset(from: carried))
             }
             let edited = try layerByEditingPixels(current, asset: asset, transform: made.transform ?? current.transform, mask: mask)
-            beginEdit(edit.kind.rawValue)
+            beginEdit(edit.kind.displayName)
             document?.layers[index] = edited
             endEdit()
-        } catch { brushError = error.localizedDescription }
+            if edit.kind.repeatsAsLastFilter {
+                lastFilterSettings = edit.settings
+                lastFilter = edit.kind
+            }
+        } catch { brushError = "无法应用\(edit.kind.displayName)。请调整参数或换一张照片后重试。" }
     }
 
     /// Remove Background as a layer mask: the subject stays white, the background black. A mask already on the layer
@@ -1234,11 +1271,13 @@ extension EditorSession {
                   let layer = document?.layers[index], displayedAsset(for: layer)?.image === edit.original.image,
                   pixelEditTransformMatches(layer, transform: edit.transform) else { return }
             let asset = try LayerMask.asset(from: made)
-            beginEdit(edit.kind.rawValue)
+            beginEdit(edit.kind.displayName)
             document?.layers[index].mask = layer.mask.map { $0.replacing(asset) } ?? LayerMask(asset: asset)
             document?.layers[index].mask?.isEnabled = true
             isMaskSelected = true
             endEdit()
+            lastFilterSettings = edit.settings
+            lastFilter = edit.kind
         } catch { brushError = error.localizedDescription }
     }
 }

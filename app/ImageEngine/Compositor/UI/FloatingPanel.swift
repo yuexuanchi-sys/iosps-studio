@@ -54,6 +54,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         let wasVisible = panel.isVisible
         let topLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
         panel.title = title
+        panel.appearance = documentWindow()?.effectiveAppearance
         // A hosting *view* sized once, not a controller with `.preferredContentSize`:
         // that option makes AppKit measure the SwiftUI view during its constraint pass,
         // and SwiftUI's measurement invalidates layout re-entrantly, which AppKit treats

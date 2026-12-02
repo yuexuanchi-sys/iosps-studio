@@ -92,10 +92,35 @@ nonisolated enum RimLighting {
     /// hair and fine edges are lit rather than the blur around them.
     static func subject(_ image: CGImage) throws -> CGImage {
         try cache.mask(for: image) {
+            if let outline = try transparencyOutline(image) { return outline }
             let side = CGFloat(max(image.width, image.height))
             return try GuidedMatte.refine(mask: try SubjectRemoval.subjectMask(image), guide: image,
                                           radius: max(2, side * 0.008), limit: 2048)
         }
+    }
+
+    private static func transparencyOutline(_ image: CGImage) throws -> CGImage? {
+        switch image.alphaInfo {
+        case .premultipliedFirst, .premultipliedLast, .first, .last: break
+        default: return nil
+        }
+        let width = image.width, height = image.height
+        let rgba = try BrushRaster.context(width: width, height: height, mask: false)
+        BrushRaster.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height), mask: false, context: rgba)
+        let gray = try BrushRaster.context(width: width, height: height, mask: true)
+        guard let pixels = rgba.data?.assumingMemoryBound(to: UInt8.self),
+              let alpha = gray.data?.assumingMemoryBound(to: UInt8.self) else { throw ExportError.render }
+        layer_extract_alpha(pixels, rgba.bytesPerRow, alpha, gray.bytesPerRow, width, height)
+        // A uniform alpha (including opaque photos) has no subject outline of its own.
+        let first = alpha[0]
+        for y in 0..<height {
+            let row = alpha.advanced(by: y * gray.bytesPerRow)
+            if UnsafeBufferPointer(start: row, count: width).contains(where: { $0 != first }) {
+                guard let outline = gray.makeImage() else { throw ExportError.render }
+                return outline
+            }
+        }
+        return nil
     }
 
     /// `image` (the pixels of `source`) with its rim lights added.

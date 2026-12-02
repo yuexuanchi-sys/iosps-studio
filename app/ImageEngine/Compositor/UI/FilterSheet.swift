@@ -37,6 +37,7 @@ struct FilterSheet: View {
                 control("蓝色", id: "blackWhite-blues", \.blackWhite.blues, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(240))
                 control("品红", id: "blackWhite-magentas", \.blackWhite.magentas, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(300))
                 Toggle("着色", isOn: flag(\.blackWhite.tint))
+                    .accessibilityIdentifier("filter-black-white-tint")
                     .help("保留明暗层次，为黑白照片着色。")
                 if settings.blackWhite.tint {
                     control("色相", id: "blackWhite-tintHue", \.blackWhite.tintHue, range: 0...360, unit: "°", decimals: 0, logarithmic: false, track: .plain)
@@ -67,6 +68,7 @@ struct FilterSheet: View {
                 control("品红／绿色", id: "colorBalance-highlightMagentaGreen", \.colorBalance.highlightMagentaGreen, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.magentaGreenTrack)
                 control("黄色／蓝色", id: "colorBalance-highlightYellowBlue", \.colorBalance.highlightYellowBlue, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.yellowBlueTrack)
                 Toggle("保留亮度", isOn: flag(\.colorBalance.preserveLuminosity))
+                    .accessibilityIdentifier("filter-color-balance-preserve-luminosity")
                     .help("改变色彩时保留每个像素原有的亮度。")
             case .grain:
                 control("强度", id: "grain-amount", \.grain.amount, range: GrainSettings.amountRange, unit: "", decimals: 0, logarithmic: false)
@@ -81,6 +83,7 @@ struct FilterSheet: View {
                         .accessibilityIdentifier("filter-option-" + $0.rawValue) }
                 }
                 .pickerStyle(.segmented).labelsHidden()
+                .accessibilityIdentifier("filter-background-quality")
                 .help("快速模式直接提取主体。精细模式可保留毛发等边缘细节。")
                 if settings.backgroundQuality == .advanced {
                     control("细化边缘", id: "refineEdges", \.refineEdges, range: 0...40, unit: "px", decimals: 0, logarithmic: false)
@@ -96,6 +99,7 @@ struct FilterSheet: View {
             case .gaussianBlur:
                 control("半径", id: "radius", \.radius, range: 0.1...250, unit: "px", decimals: 1, logarithmic: true)
                 Toggle("保留透明度", isOn: flag(\.preserveTransparency))
+                    .accessibilityIdentifier("filter-preserve-transparency")
                     .help("只模糊颜色，保留图层的轮廓和透明度。")
             case .progressiveBlur:
                 Text("在画布上拖动两个端点，设置模糊范围。")
@@ -103,10 +107,11 @@ struct FilterSheet: View {
                 HStack(spacing: 10) {
                     Text("形状")
                     Picker("形状", selection: flag(\.progressiveRadial)) {
-                        Text("线性").tag(false)
-                        Text("径向").tag(true)
+                        Text("线性").tag(false).accessibilityIdentifier("filter-shape-linear")
+                        Text("径向").tag(true).accessibilityIdentifier("filter-shape-radial")
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .accessibilityIdentifier("filter-progressive-shape")
                     .help("线性沿直线渐变。径向从起点向四周渐变。")
                 }
                 control("起点模糊", id: "progressiveFrom", \.progressiveFrom, range: 0...250, unit: "px", decimals: 1, logarithmic: false)
@@ -114,15 +119,17 @@ struct FilterSheet: View {
                 control("终点模糊", id: "progressiveTo", \.progressiveTo, range: 0...250, unit: "px", decimals: 1, logarithmic: false)
                     .help("设置终点及更远处的模糊程度。")
                 Toggle("反转方向", isOn: flag(\.progressiveInverted))
+                    .accessibilityIdentifier("filter-progressive-invert")
                     .help("交换起点与终点的模糊程度。")
             case .rgbSplit:
                 HStack(spacing: 10) {
                     Text("形状")
                     Picker("形状", selection: flag(\.rgbSplitRadial)) {
-                        Text("线性").tag(false)
-                        Text("径向").tag(true)
+                        Text("线性").tag(false).accessibilityIdentifier("filter-shape-linear")
+                        Text("径向").tag(true).accessibilityIdentifier("filter-shape-radial")
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .accessibilityIdentifier("filter-rgb-shape")
                     .help("线性沿指定方向分离。径向从中心向外分离。")
                 }
                 if settings.rgbSplitRadial {
@@ -138,9 +145,11 @@ struct FilterSheet: View {
                         .help("设置色彩分离方向。")
                 }
             case .lensEffects:
-                lensEffectsControls
+                ScrollView { VStack(alignment: .leading, spacing: 12) { lensEffectsControls } }
+                    .frame(height: 280)
             case .rimLight:
-                rimLightControls
+                ScrollView { VStack(alignment: .leading, spacing: 10) { rimLightControls } }
+                    .frame(height: 350)
             case .volumetricLight:
                 volumetricLightControls
             case .motionBlur:
@@ -151,16 +160,20 @@ struct FilterSheet: View {
                 HStack(spacing: 10) {
                     Text("分布")
                     Picker("分布", selection: flag(\.gaussian)) {
-                        Text("均匀").tag(false)
-                        Text("高斯").tag(true)
+                        Text("均匀").tag(false).accessibilityIdentifier("filter-distribution-uniform")
+                        Text("高斯").tag(true).accessibilityIdentifier("filter-distribution-gaussian")
                     }
                     .pickerStyle(.segmented).labelsHidden()
+                    .accessibilityIdentifier("filter-noise-distribution")
                 }
                 Toggle("仅明暗", isOn: flag(\.monochromatic))
+                    .accessibilityIdentifier("filter-noise-monochrome")
             case .dither:
-                ditherControls
+                ScrollView { VStack(alignment: .leading, spacing: 12) { ditherControls } }
+                    .frame(height: 310)
             case .scanlines:
-                scanlinesControls
+                ScrollView { VStack(alignment: .leading, spacing: 10) { scanlinesControls } }
+                    .frame(height: 410)
             case .vignette:
                 HStack(spacing: 10) {
                     Text("颜色").frame(width: labelWidth, alignment: .leading)
@@ -171,6 +184,8 @@ struct FilterSheet: View {
                     }
                     .buttonStyle(.plain)
                     .help("选择暗角颜色。")
+                    .accessibilityLabel("暗角颜色")
+                    .accessibilityIdentifier("filter-vignette-color")
                 }
                 control("强度", id: "vignetteAmount", \.vignetteAmount, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
                     .help("将指定颜色叠加到边缘，保留原有中心。")
@@ -194,6 +209,8 @@ struct FilterSheet: View {
             case .bloomGlow:
                 control("强度", id: "bloomAmount", \.bloomAmount, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
                 control("半径", id: "bloomRadius", \.bloomRadius, range: 1...150, unit: "px", decimals: 0, logarithmic: true)
+                control("高光阈值", id: "bloom-threshold", \.bloomThreshold, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+                    .help("提高阈值，让较亮的区域产生泛光。")
             case .tonalContrast:
                 control("强度", id: "tonalAmount", \.tonalAmount, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
                 control("阴影", id: "tonalShadows", \.tonalShadows, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
@@ -204,6 +221,8 @@ struct FilterSheet: View {
                 control("校正畸变", id: "distortion", \.distortion, range: -100...100, unit: "", decimals: 0, logarithmic: false)
                 Text("正值校正向外鼓起的线条，负值校正向内凹陷的线条。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                control("红色偏移", id: "lens-red", \.lensRedCorrection, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
+                control("蓝色偏移", id: "lens-blue", \.lensBlueCorrection, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
             }
             if edit?.kind != .basicAdjustments {
                 Toggle("预览效果", isOn: Binding(get: { edit?.preview ?? true },
@@ -295,6 +314,7 @@ struct FilterSheet: View {
                         .accessibilityIdentifier("filter-option-" + $0.rawValue) }
             }
         }
+        .accessibilityIdentifier("filter-dither-style")
         if dither.style.usesPixelSize {
         control("像素大小", id: "dither-pixelSize", \.dither.pixelSize, range: DitherSettings.pixelSizeRange, unit: "px", decimals: 0, logarithmic: false)
             .help("放大色块可模拟复古屏幕。")
@@ -314,6 +334,7 @@ struct FilterSheet: View {
                 Text("字符")
                 TextField("字符", text: Binding(get: { dither.characters }, set: { new in update { $0.dither.characters = new } }))
                     .textFieldStyle(.roundedBorder).font(.body.monospaced())
+                    .accessibilityIdentifier("filter-dither-characters")
             }
             .help("输入绘制用的字符。每处采用与明暗最接近的字符。")
         }
@@ -335,12 +356,13 @@ struct FilterSheet: View {
                         .accessibilityIdentifier("filter-option-" + $0.rawValue) }
         }
         .fixedSize()
+        .accessibilityIdentifier("filter-dither-colors")
         if dither.colors == .twoColors {
             HStack(spacing: 8) {
                 Text("暗部")
-                swatch(dither.dark, help: "选择暗部颜色。") { session.openDitherColorPicker(light: false) }
+                swatch(dither.dark, id: "dither-dark", help: "选择暗部颜色。") { session.openDitherColorPicker(light: false) }
                 Text("亮部").padding(.leading, 10)
-                swatch(dither.light, help: "选择亮部颜色。") { session.openDitherColorPicker(light: true) }
+                swatch(dither.light, id: "dither-light", help: "选择亮部颜色。") { session.openDitherColorPicker(light: true) }
                 Spacer()
             }
         }
@@ -350,16 +372,24 @@ struct FilterSheet: View {
                         .accessibilityIdentifier("filter-option-" + $0.rawValue) }
             }
             .fixedSize()
+            .accessibilityIdentifier("filter-dither-pixel-shape")
             .help("将放大的像素绘成方块或圆点。")
         }
         if dither.style.drawsMarks {
             Toggle("深底亮纹", isOn: flag(\.dither.lightOnDark))
+                .accessibilityIdentifier("filter-dither-light-on-dark")
                 .help("在深色底上绘制亮纹，模拟发光屏幕。")
         }
     }
 
     @ViewBuilder private var scanlinesControls: some View {
         let lines = settings.scanlines
+        Picker("方向", selection: flag(\.scanlines.vertical)) {
+            Text("横向").tag(false).accessibilityIdentifier("scanline-horizontal")
+            Text("纵向").tag(true).accessibilityIdentifier("scanline-vertical")
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("scanline-direction")
         control("行距", id: "scanlines-lineSpacing", \.scanlines.lineSpacing, range: ScanlinesSettings.lineSpacingRange, unit: "px", decimals: 0, logarithmic: false)
             .help("设置相邻扫描线的间距。")
         control("线宽", id: "scanlines-thickness", \.scanlines.thickness, range: 5...100, unit: "%", decimals: 0, logarithmic: false)
@@ -388,23 +418,26 @@ struct FilterSheet: View {
                         .accessibilityIdentifier("filter-option-" + $0.rawValue) }
         }
         .fixedSize()
+        .accessibilityIdentifier("filter-scanlines-colors")
         if lines.colors == .twoColors {
             HStack(spacing: 8) {
                 Text("暗部")
-                swatch(lines.dark, help: "选择底色。") { session.openDitherColorPicker(light: false) }
+                swatch(lines.dark, id: "scanlines-dark", help: "选择底色。") { session.openDitherColorPicker(light: false) }
                 Text("亮部").padding(.leading, 10)
-                swatch(lines.light, help: "选择扫描线颜色。") { session.openDitherColorPicker(light: true) }
+                swatch(lines.light, id: "scanlines-light", help: "选择扫描线颜色。") { session.openDitherColorPicker(light: true) }
                 Spacer()
             }
         }
     }
 
-    private func swatch(_ color: AdjustmentColor, help: String, action: @escaping () -> Void) -> some View {
+    private func swatch(_ color: AdjustmentColor, id: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ColorSwatch(color: Color(.sRGB, red: color.red, green: color.green, blue: color.blue))
         }
         .buttonStyle(.plain)
         .help(help)
+        .accessibilityLabel(help)
+        .accessibilityIdentifier("filter-" + id)
     }
 
     /// Lens Effects: which effect, then its own settings.
@@ -461,6 +494,8 @@ struct FilterSheet: View {
                 }
                 .buttonStyle(.plain)
                 .help("选择这盏光的颜色。")
+                .accessibilityLabel("光源颜色")
+                .accessibilityIdentifier("filter-rim-light-\(index + 1)-color")
                 if rim.lights.count > 1 {
                     Button {
                         // A color still being picked belongs to the lights as they were numbered.
@@ -469,6 +504,8 @@ struct FilterSheet: View {
                     } label: { Image(systemName: "minus.circle") }
                     .buttonStyle(.borderless)
                     .help("删除这盏光。")
+                    .accessibilityLabel("删除光源")
+                    .accessibilityIdentifier("filter-rim-light-\(index + 1)-remove")
                 }
             }
             control("角度", id: "rim-light-\(index + 1)-angle", \.rimLight[light: light.id].angle, range: -180...180, unit: "°", decimals: 0, logarithmic: false)
@@ -485,6 +522,7 @@ struct FilterSheet: View {
                 update { $0.rimLight.lights.append($0.rimLight.nextLight) }
             }
             .help("从另一个方向为主体补光。")
+            .accessibilityIdentifier("filter-rim-light-add")
         }
     }
 
@@ -496,6 +534,7 @@ struct FilterSheet: View {
                         .accessibilityIdentifier("filter-option-" + $0.rawValue) }
             }
             .labelsHidden().fixedSize()
+            .accessibilityIdentifier("filter-lens-effect")
         }
         switch settings.lens.effect {
         case .anamorphicFlare:
@@ -516,9 +555,12 @@ struct FilterSheet: View {
             HStack(spacing: 10) {
                 Text("星芒角数")
                 Picker("星芒角数", selection: Binding(get: { settings.lens.starPoints }, set: { new in update { $0.lens.starPoints = new } })) {
-                    ForEach(LensEffectSettings.starPointChoices, id: \.self) { Text("\($0)").tag($0) }
+                    ForEach(LensEffectSettings.starPointChoices, id: \.self) { points in
+                        Text("\(points)").tag(points).accessibilityIdentifier("filter-lens-points-\(points)")
+                    }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .accessibilityIdentifier("filter-lens-points")
                 .help("设置每处光点的星芒角数。")
             }
         case .mist:
@@ -541,10 +583,11 @@ struct FilterSheet: View {
             HStack(spacing: 10) {
                 Text("方向")
                 Picker("方向", selection: Binding(get: { settings.lens.prismBothWays }, set: { new in update { $0.lens.prismBothWays = new } })) {
-                    Text("单向").tag(false)
-                    Text("双向").tag(true)
+                    Text("单向").tag(false).accessibilityIdentifier("filter-lens-prism-one-way")
+                    Text("双向").tag(true).accessibilityIdentifier("filter-lens-prism-both-ways")
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .accessibilityIdentifier("filter-lens-prism-direction")
                 .help("让重影移向单侧或两侧。")
             }
         case .bokeh:
@@ -561,6 +604,7 @@ struct FilterSheet: View {
                         .accessibilityIdentifier("filter-option-" + $0.rawValue) }
                 }
                 .labelsHidden().fixedSize()
+                .accessibilityIdentifier("filter-lens-bokeh-shape")
                 .help("选择圆形、六边形、椭圆或随画面边缘变化的猫眼形光斑。")
             }
         }

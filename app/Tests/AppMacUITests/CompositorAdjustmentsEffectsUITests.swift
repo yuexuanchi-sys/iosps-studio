@@ -65,7 +65,74 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
     }
 
     @MainActor
+    func testNativeFilterMenusAndLayerEffects() throws {
+        continueAfterFailure = false
+        let directory = try UITestFastIO.makeShortDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("Filter Source.png")
+        try writePhoto(source, size: CGSize(width: 320, height: 220),
+                       color: CGColor(srgbRed: 0.25, green: 0.55, blue: 0.6, alpha: 0.8))
+        let app = XCUIApplication()
+        launch(app, directory: directory, appearance: "light")
+        defer { if app.state != .notRunning { app.terminate() } }
+        let (window, _) = enterWorkspace(app)
+        importPhoto(source, app: app, importer: window.buttons["compositor-workspace-import"])
+        verifyCanvas(window, size: "320 × 220 px", layer: "Filter Source")
+        let filter = dialog("filterPanel", in: app)
+        let cases = [
+            ("gaussian-blur", "filter-radius"), ("motion-blur", "filter-distance"),
+            ("progressive-blur", "filter-progressiveFrom"), ("sharpen", "filter-sharpenAmount"),
+            ("reduce-noise", "filter-reduceNoiseLuminance"), ("add-noise", "filter-amount"),
+            ("vignette", "filter-vignetteAmount"), ("bloom-glow", "filter-bloom-threshold"),
+            ("dither", "filter-dither-style"), ("scanlines", "scanline-direction"),
+            ("rgb-split", "filter-rgbSplitDistance"), ("lens-effects", "filter-lens-effect"),
+            ("tonal-contrast", "filter-tonalAmount"), ("rim-light", "filter-rimLight-glow"),
+            ("lens-correction", "filter-lens-red"),
+        ]
+        for (command, control) in cases {
+            openCommand("compositor-filter-" + command, in: "compositor-menu-filter", app: app)
+            let parameter = filter.descendants(matching: .any).matching(identifier: control).firstMatch
+            XCTAssertTrue(parameter.fastExists(timeout: 10), filter.debugDescription)
+            filter.buttons["filter-cancel"].click()
+            XCTAssertTrue(filter.fastGone(timeout: 10))
+        }
+
+        openCommand("compositor-filter-gaussian-blur", in: "compositor-menu-filter", app: app)
+        XCTAssertTrue(filter.textFields["filter-radius"].fastExists(timeout: 10))
+        UITestFastIO.replaceText(in: filter.textFields["filter-radius"], with: "3", app: app)
+        app.typeKey(.tab, modifierFlags: [])
+        filter.buttons["filter-apply"].click()
+        XCTAssertTrue(filter.fastGone(timeout: 15))
+        openCommand("compositor-filter-repeat", in: "compositor-menu-filter", app: app)
+
+        let effectButton = window.buttons["layerEffects"]
+        XCTAssertTrue(effectButton.fastExists(timeout: 10), window.debugDescription)
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == YES"), object: effectButton)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 15), .completed, window.debugDescription)
+        effectButton.click()
+        let stroke = app.menuItems["footer-effect-stroke"]
+        XCTAssertTrue(stroke.fastExists(timeout: 5), app.debugDescription)
+        stroke.click()
+        let effect = dialog("effectsPanel", in: app)
+        XCTAssertTrue(effect.textFields["effect-size"].fastExists(timeout: 10), effect.debugDescription)
+        UITestFastIO.replaceText(in: effect.textFields["effect-size"], with: "9", app: app)
+        app.typeKey(.tab, modifierFlags: [])
+        effect.buttons["effect-apply"].click()
+        XCTAssertTrue(effect.fastGone(timeout: 10))
+        let row = window.tables["layersList"].descendants(matching: .any).matching(identifier: "effect-layer-stroke").firstMatch
+        XCTAssertTrue(row.fastExists(timeout: 10), window.debugDescription)
+        row.doubleClick()
+        XCTAssertTrue(effect.textFields["effect-size"].fastExists(timeout: 10))
+        XCTAssertEqual(effect.textFields["effect-size"].value as? String, "9")
+        attach(window, name: "compositor-layer-effects-light")
+        attach(effect, name: "compositor-layer-effects-panel-light")
+        effect.buttons["effect-cancel"].click()
+        XCTAssertTrue(effect.fastGone(timeout: 10))
+    }
+
+    @MainActor
     func testNativeQuickAdjustmentsReeditAndExport() throws {
+        continueAfterFailure = false
         let directory = try UITestFastIO.makeShortDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let source = directory.appendingPathComponent("Tone Source.png")
@@ -126,6 +193,13 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         XCTAssertEqual(value["kind"] as? String, "Basic Adjustments")
         let settings = try XCTUnwrap(value["basicAdjustmentSettings"] as? [String: Any])
         XCTAssertEqual(settings["temperature"] as? Double, 6)
+        let png = directory.appendingPathComponent("Tone.png")
+        app.typeKey("e", modifierFlags: [.command, .shift])
+        saveProject(png, in: app)
+        let export = XCTAttachment(data: try Data(contentsOf: png), uniformTypeIdentifier: "public.png")
+        export.name = "compositor-adjustments-exported-png"
+        export.lifetime = .keepAlways
+        add(export)
     }
 
     @MainActor

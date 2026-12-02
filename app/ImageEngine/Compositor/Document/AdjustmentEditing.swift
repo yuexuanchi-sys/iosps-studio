@@ -50,6 +50,7 @@ extension EditorSession {
                 settings.blackWhite = original.blackWhite
                 settings.colorBalance = original.colorBalance
                 settings.radius = original.gaussianRadius
+                settings.preserveTransparency = original.gaussianPreservesTransparency
                 settings.angle = original.resolvedMotionAngle
                 settings.distance = original.resolvedMotionDistance
                 settings.amount = original.resolvedNoiseAmount
@@ -87,7 +88,9 @@ extension EditorSession {
             case .grain: value.grain = filterEdit.settings.grain
             case .blackWhite: value.blackWhite = filterEdit.settings.blackWhite
             case .colorBalance: value.colorBalance = filterEdit.settings.colorBalance
-            case .gaussianBlur: value.gaussianRadius = filterEdit.settings.radius
+            case .gaussianBlur:
+                value.gaussianRadius = filterEdit.settings.radius
+                value.gaussianPreservesTransparency = filterEdit.settings.preserveTransparency
             case .motionBlur:
                 value.resolvedMotionAngle = filterEdit.settings.angle
                 value.resolvedMotionDistance = filterEdit.settings.distance

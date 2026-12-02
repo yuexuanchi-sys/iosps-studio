@@ -90,6 +90,11 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
     var colorBalanceSettings: ColorBalanceSettings?
     // Optional so projects created before blur adjustments continue to decode unchanged.
     var blurRadius: Double?
+    var blurPreservesTransparency: Bool?
+    var gaussianPreservesTransparency: Bool {
+        get { blurPreservesTransparency ?? false }
+        set { blurPreservesTransparency = newValue ? true : nil }
+    }
     var motionAngle: Double?
     var motionDistance: Double?
     var noiseAmount: Double?
@@ -236,6 +241,7 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
         case .gaussianBlur, .motionBlur, .addNoise:
             var settings = FilterSettings()
             settings.radius = gaussianRadius
+            settings.preserveTransparency = gaussianPreservesTransparency
             settings.angle = resolvedMotionAngle
             settings.distance = resolvedMotionDistance
             settings.amount = resolvedNoiseAmount
@@ -325,6 +331,7 @@ nonisolated struct FilterLayerSettings: Codable, Equatable, Sendable {
     var progressiveInverted = false
     var bloomAmount: Double = 40
     var bloomRadius: Double = 24
+    var bloomThreshold: Double?
     var rgbSplitDistance: Double = 10
     var rgbSplitBlur: Double = 0
     var rgbSplitAngle: Double = 0
@@ -348,6 +355,7 @@ nonisolated struct FilterLayerSettings: Codable, Equatable, Sendable {
         progressiveStart = settings.progressiveStart; progressiveEnd = settings.progressiveEnd
         progressiveRadial = settings.progressiveRadial; progressiveInverted = settings.progressiveInverted
         bloomAmount = settings.bloomAmount; bloomRadius = settings.bloomRadius
+        bloomThreshold = settings.bloomThreshold == 0 ? nil : settings.bloomThreshold
         rgbSplitDistance = settings.rgbSplitDistance; rgbSplitBlur = settings.rgbSplitBlur; rgbSplitAngle = settings.rgbSplitAngle
         rgbSplitRadial = settings.rgbSplitRadial; rgbSplitCenter = settings.rgbSplitCenter; rgbSplitReach = settings.rgbSplitReach
     }
@@ -359,6 +367,7 @@ nonisolated struct FilterLayerSettings: Codable, Equatable, Sendable {
         settings.progressiveStart = progressiveStart; settings.progressiveEnd = progressiveEnd
         settings.progressiveRadial = progressiveRadial; settings.progressiveInverted = progressiveInverted
         settings.bloomAmount = bloomAmount; settings.bloomRadius = bloomRadius
+        settings.bloomThreshold = bloomThreshold ?? 0
         settings.rgbSplitDistance = rgbSplitDistance; settings.rgbSplitBlur = rgbSplitBlur; settings.rgbSplitAngle = rgbSplitAngle
         settings.rgbSplitRadial = rgbSplitRadial; settings.rgbSplitCenter = rgbSplitCenter; settings.rgbSplitReach = rgbSplitReach
         if let vignette { settings = vignette.applied(to: settings) }

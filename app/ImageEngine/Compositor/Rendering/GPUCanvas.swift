@@ -607,7 +607,12 @@ nonisolated enum GPUAdjustment {
             return image.applyingFilter("CIColorCube", parameters: ["inputCubeDimension": dimension, "inputCubeData": cube])
         case .gaussianBlur:
             // Not clamped, as on the Core Graphics canvas: the blur spreads past the pixels' edges.
-            return image.applyingGaussianBlur(sigma: adjustment.gaussianRadius * scale)
+            let blurred = image.applyingGaussianBlur(sigma: adjustment.gaussianRadius * scale)
+            guard adjustment.gaussianPreservesTransparency else { return blurred }
+            return blurred.unpremultiplyingAlpha().settingAlphaOne(in: image.extent)
+                .applyingFilter("CIBlendWithAlphaMask", parameters: [
+                    kCIInputBackgroundImageKey: CIImage.empty(), kCIInputMaskImageKey: image,
+                ]).cropped(to: image.extent)
         case .motionBlur:
             // Core Image's angle turns counterclockwise with y up; the frame's y points down.
             return image.applyingFilter("CIMotionBlur", parameters: [
@@ -622,9 +627,8 @@ nonisolated enum GPUAdjustment {
             return GPUNoise.addGrain(to: image, grain: adjustment.grain, scale: scale, mapping: mapping)
         case .bloomGlow:
             let settings = adjustment.filterLayer
-            return image.applyingFilter("CIBloom", parameters: [
-                kCIInputRadiusKey: settings.bloomRadius * scale, kCIInputIntensityKey: settings.bloomAmount / 50,
-            ]).cropped(to: image.extent)
+            return PixelFilter.bloom(image, radius: settings.bloomRadius * scale, amount: settings.bloomAmount,
+                                     threshold: settings.bloomThreshold ?? 0)
         case .progressiveBlur:
             return progressivelyBlurred(image, adjustment.filterLayer, scale: scale, mapping: mapping)
         case .vignette:

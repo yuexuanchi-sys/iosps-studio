@@ -122,14 +122,16 @@ struct IOSPSApp: App {
 @MainActor
 final class IOSPSAppDelegate: NSObject, NSApplicationDelegate {
     private let compositorWorkspaces = NSHashTable<ProjectWorkspace>.weakObjects()
+    private var observesCompositorMenus = false
     var compositorRecovery: CompositorWorkspaceRecovery?
     var hasPendingDraftFlush: (@MainActor () -> Bool)?
     var flushBeforeTermination: (@MainActor () async -> Void)?
 
     func registerCompositorWorkspace(_ workspace: ProjectWorkspace) {
-        if compositorWorkspaces.allObjects.isEmpty {
+        if !observesCompositorMenus {
+            observesCompositorMenus = true
             for name in [NSMenu.didAddItemNotification, NSMenu.didBeginTrackingNotification] {
-                NotificationCenter.default.addObserver(self, selector: #selector(refreshCompositorMenuAccessibility),
+                NotificationCenter.default.addObserver(self, selector: #selector(refreshCompositorMenuAccessibility(_:)),
                                                        name: name, object: nil)
             }
             CompositorMenuAccessibility.refresh()
@@ -137,7 +139,7 @@ final class IOSPSAppDelegate: NSObject, NSApplicationDelegate {
         compositorWorkspaces.add(workspace)
     }
 
-    @objc private func refreshCompositorMenuAccessibility() {
+    @objc private func refreshCompositorMenuAccessibility(_ notification: Notification) {
         CompositorMenuAccessibility.refresh()
     }
 

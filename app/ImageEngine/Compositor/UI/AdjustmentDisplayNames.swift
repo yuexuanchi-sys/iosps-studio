@@ -2,7 +2,8 @@ import AppKit
 
 extension NSMenuItem {
     @MainActor func setCompositorAccessibilityIdentifier(_ id: String) {
-        (self as? any NSAccessibilityProtocol)?.setAccessibilityIdentifier(id)
+        identifier = NSUserInterfaceItemIdentifier(id)
+        setAccessibilityIdentifier(id)
     }
 }
 
@@ -43,7 +44,9 @@ extension FilterKind {
         }
     }
 
-    nonisolated var controlID: String { rawValue.lowercased().split(separator: " ").joined(separator: "-") }
+    nonisolated var controlID: String {
+        rawValue.lowercased().split(separator: " ").filter { $0 != "/" && $0 != "&" }.joined(separator: "-")
+    }
 }
 
 extension AdjustmentKind {

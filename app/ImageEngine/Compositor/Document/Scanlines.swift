@@ -1,5 +1,6 @@
 import AppKit
 import CoreImage
+import ImageIO
 
 /// Filter › Scanlines: the picture as a CRT draws it, in lines of light on a dark screen. The lines can bead into dots,
 /// waver, rise with the picture's brightness into its shapes, stop below a threshold, and split their red and blue.
@@ -10,6 +11,7 @@ nonisolated struct ScanlinesSettings: Equatable, Sendable {
     static let splitRange: ClosedRange<Double> = 0...16
     /// How far apart the lines are, in layer pixels.
     var lineSpacing: Double = 4
+    var vertical = false
     /// How much of the gap a full-bright line fills, 5–100%; dimmer parts draw it thinner.
     var thickness: Double = 70
     /// 0–100%: light blooming around the lines.
@@ -57,6 +59,15 @@ nonisolated struct ScanlinesSettings: Equatable, Sendable {
 
     func apply(_ image: CGImage) throws -> CGImage {
         let settings = normalized
+        if settings.vertical {
+            var horizontal = settings
+            horizontal.vertical = false
+            let rotated = try PixelAdjust.render(CIImage(cgImage: image).oriented(.right),
+                                                  width: image.height, height: image.width, isMask: false)
+            let result = try horizontal.apply(rotated)
+            return try PixelAdjust.render(CIImage(cgImage: result).oriented(.left),
+                                          width: image.width, height: image.height, isMask: false)
+        }
         func bytes(_ color: AdjustmentColor) -> (UInt8, UInt8, UInt8) {
             (UInt8((color.red * 255).rounded()), UInt8((color.green * 255).rounded()), UInt8((color.blue * 255).rounded()))
         }

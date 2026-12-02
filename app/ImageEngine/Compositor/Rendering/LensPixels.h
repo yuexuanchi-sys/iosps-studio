@@ -9,4 +9,7 @@
 // pushes them outward (straightens pincushion distortion, corners turn transparent). Pixels
 // outside the source are transparent. k = 0 copies the source exactly.
 void lens_distort(const uint8_t *source, uint8_t *destination, size_t width, size_t height, size_t stride, double k);
+// Correct red and blue magnification relative to green, leaving alpha on the geometrically corrected grid.
+void lens_correct(const uint8_t *source, uint8_t *destination, size_t width, size_t height, size_t stride,
+                  double distortion, double red, double blue);
 #endif
