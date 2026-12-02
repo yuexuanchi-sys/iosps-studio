@@ -6,7 +6,7 @@ struct BrushControls: View {
         HStack(spacing: 12) {
             Text(session.tool == .spotHealing ? "Spot Healing" : session.tool == .cloneStamp ? "Clone Stamp" : session.tool == .blur ? session.blurMode.rawValue : session.brushMode == .erase ? "Eraser" : "Brush").font(ToolHeaderStyle.titleFont)
             ScrollView(.horizontal) {
-                HStack(spacing: 12) {
+                HStack(spacing: 9) {
                     if session.tool == .brush {
                         Picker("Mode", selection: $session.brushMode) {
                             ForEach(BrushToolMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -88,24 +88,29 @@ struct BrushControls: View {
                     }
                     // A pencil is always hard, so Hardness has nothing to do with Anti-alias off.
                     Group {
-                        Text("Hardness").scrubbable(sensitivity: 0.01, value: $session.brushSettings.hardness, range: 0...1)
-                        AppSlider(value: $session.brushSettings.hardness, in: 0...1).frame(width: 100)
+                        Text("Hardness").fixedSize()
+                            .scrubbable(sensitivity: 0.01, value: $session.brushSettings.hardness, range: 0...1)
+                        AppSlider(value: $session.brushSettings.hardness, in: 0...1).frame(width: 60)
                         TextField("Hardness", value: Binding<Double>(get: { Double(session.brushSettings.hardness * 100) },
                                                                      set: { session.brushSettings.hardness = $0.isFinite ? CGFloat(min(1, max(0, $0 / 100))) : 1 }),
                                   format: .number.precision(.fractionLength(0)))
                         .frame(width: 42).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("brushHardnessField")
                         .arrowSteps(value: { Double(session.brushSettings.hardness * 100) },
                                     change: { session.brushSettings.hardness = CGFloat(min(1, max(0, $0 / 100))) })
                         .unitSuffix("%")
                     }
                     .disabled(session.tool == .brush && !session.brushSettings.antialiased)
-                    Text(session.tool == .blur ? "Strength" : "Opacity")
+                    Text(session.tool == .blur ? "Strength" : "Opacity").fixedSize()
                         .scrubbable(sensitivity: 0.01, value: $session.brushSettings.opacity, range: 0.01...1)
-                    AppSlider(value: $session.brushSettings.opacity, in: 0.01...1).frame(width: 100)
+                    if !session.isMosaicBrush {
+                        AppSlider(value: $session.brushSettings.opacity, in: 0.01...1).frame(width: 60)
+                    }
                     TextField("Opacity", value: Binding<Double>(get: { Double(session.brushSettings.opacity * 100) },
                                                                 set: { session.brushSettings.opacity = $0.isFinite ? CGFloat(min(100, max(1, $0)) / 100) : 1 }),
                               format: .number.precision(.fractionLength(0)))
                     .frame(width: 42).textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("brushOpacityField")
                     .arrowSteps(value: { Double(session.brushSettings.opacity * 100) },
                                 change: { session.brushSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
                     .help("Press 1–9 for 10–90%, 0 for 100%")
@@ -155,7 +160,7 @@ struct BrushControls: View {
             }
             .scrollIndicators(.never)
             if session.isMosaicBrush, let notice = session.mosaicTargetNotice {
-                Image(systemName: "arrow.turn.down.right")
+                Text("已选像素层").font(.caption).fixedSize()
                     .help(notice).accessibilityLabel(notice)
                     .accessibilityIdentifier("mosaicTargetNotice")
             }

@@ -61,9 +61,14 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         let sample = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.36, dy: 0.32))
         XCUIElement.perform(withKeyModifiers: .option) { sample.click() }
         drag(canvas, from: CGVector(dx: 0.48, dy: 0.46), to: CGVector(dx: 0.57, dy: 0.46))
+        requireVisible(window.textFields["brushHardnessField"], in: window)
+        requireVisible(window.textFields["brushOpacityField"], in: window)
         capture(window, named: "compositor-retouch-light")
 
         window.buttons["tool-type"].click()
+        let fontSize = window.textFields["Size"]
+        requireVisible(fontSize, in: window)
+        setField(fontSize, to: "24", in: app)
         let point = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.37))
         point.click()
         let done = window.buttons["Done"]
@@ -76,7 +81,8 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         runCommand("Mosaic Brush", in: app)
         let size = window.textFields["mosaicBlockSize"]
         XCTAssertTrue(size.waitForExistence(timeout: 10), window.debugDescription)
-        XCTAssertTrue(size.isHittable && window.frame.contains(size.frame))
+        requireVisible(size, in: window)
+        requireVisible(window.textFields["brushOpacityField"], in: window)
         let badge = window.descendants(matching: .any).matching(identifier: "editTargetBadge").firstMatch
         XCTAssertTrue(badge.waitForExistence(timeout: 5))
         XCTAssertTrue(badge.label.contains("Paint Source") || (badge.value as? String)?.contains("Paint Source") == true)
@@ -159,16 +165,24 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         let edit = reopened.buttons["editSavedGradient"]
         XCTAssertTrue(edit.waitForExistence(timeout: 8))
         edit.click()
-        XCTAssertTrue(reopened.buttons["gradientApply"].waitForExistence(timeout: 5))
+        requireVisible(reopened.buttons["gradientApply"], in: reopened)
+        requireVisible(reopened.buttons["gradientCancel"], in: reopened)
+        requireVisible(reopened.textFields["gradientOpacityField"], in: reopened)
         capture(reopened, named: "compositor-gradient-dark")
         drag(reopened.images["editorCanvas"], from: CGVector(dx: 0.24, dy: 0.77), to: CGVector(dx: 0.77, dy: 0.25))
         reopened.buttons["gradientApply"].click()
         XCTAssertTrue(edit.waitForExistence(timeout: 10))
         reopenedLayers.staticTexts["Rectangle 1"].click()
         reopened.buttons["tool-shape"].click()
-        let radius = reopened.textFields["Radius"]
-        XCTAssertTrue(radius.waitForExistence(timeout: 5))
-        XCTAssertTrue(radius.isHittable && reopened.frame.contains(radius.frame))
+        let radius = reopened.textFields["shapeRadiusField"]
+        requireVisible(radius, in: reopened)
+        requireVisible(reopened.textFields["shapeStrokeWidthField"], in: reopened)
+        let strokeLabel = reopened.staticTexts["Stroke"]
+        XCTAssertTrue(strokeLabel.exists && strokeLabel.frame.width >= 31)
+        XCTAssertLessThanOrEqual(strokeLabel.frame.height, 19)
+        let radiusLabel = reopened.staticTexts["Radius"]
+        XCTAssertTrue(radiusLabel.exists && radiusLabel.frame.width >= 32)
+        XCTAssertLessThanOrEqual(radiusLabel.frame.height, 19)
         setField(radius, to: "12", in: app)
         capture(reopened, named: "compositor-shape-dark")
 
@@ -246,6 +260,15 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         app.typeKey("a", modifierFlags: .command)
         app.typeText(value)
         app.typeKey(.return, modifierFlags: [])
+    }
+
+    @MainActor
+    private func requireVisible(_ control: XCUIElement, in window: XCUIElement,
+                                file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(control.waitForExistence(timeout: 5), window.debugDescription, file: file, line: line)
+        XCTAssertTrue(control.isHittable && window.frame.contains(control.frame), control.debugDescription,
+                      file: file, line: line)
+        XCTAssertGreaterThanOrEqual(control.frame.width, 34, file: file, line: line)
     }
 
     @MainActor

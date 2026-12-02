@@ -40,21 +40,22 @@ struct ShapeControls: View {
             }
             if showsStroke {
                 HStack(spacing: 6) {
-                    Text("Stroke")
+                    Text("Stroke").fixedSize()
                     Button { session.openShapeStrokePicker() } label: {
                         ColorSwatch(color: Color(nsColor: session.displayedShapeStroke.nsColor))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Stroke color")
-                    Text("Width").scrubbable(sensitivity: 1, value: strokeWidth, range: 0...5000,
+                    Text("Width").fixedSize().scrubbable(sensitivity: 1, value: strokeWidth, range: 0...5000,
                                              onStart: session.beginShapeStyleEdit, onEnd: session.finishShapeStyleEdit)
                     // The slider covers everyday widths; typing or scrubbing reaches up to 5000.
                     AppSlider(value: Binding(get: { min(50, strokeWidth.wrappedValue) },
                                           set: { strokeWidth.wrappedValue = $0.rounded() }), in: 0...50,
                               onEditingChanged: { if $0 { session.beginShapeStyleEdit() } else { session.finishShapeStyleEdit() } })
-                        .frame(width: 100)
+                        .frame(width: 68)
                     TextField("Width", value: strokeWidth, format: .number.precision(.fractionLength(0)))
                         .frame(width: 48).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("shapeStrokeWidthField")
                         .arrowSteps(value: { session.displayedStrokeWidth },
                                     change: { session.setDisplayedStrokeWidth($0) })
                 }
@@ -62,13 +63,13 @@ struct ShapeControls: View {
             }
             if showsLine {
                 HStack(spacing: 6) {
-                    Text("Width").scrubbable(sensitivity: 1, value: lineWidth, range: 1...5000,
+                    Text("Width").fixedSize().scrubbable(sensitivity: 1, value: lineWidth, range: 1...5000,
                                              onStart: session.beginShapeStyleEdit, onEnd: session.finishShapeStyleEdit)
                     // The slider covers everyday widths; typing or scrubbing reaches up to 5000.
                     AppSlider(value: Binding(get: { min(50, lineWidth.wrappedValue) },
                                           set: { lineWidth.wrappedValue = $0.rounded() }), in: 1...50,
                               onEditingChanged: { if $0 { session.beginShapeStyleEdit() } else { session.finishShapeStyleEdit() } })
-                        .frame(width: 100)
+                        .frame(width: 68)
                     TextField("Width", value: lineWidth, format: .number.precision(.fractionLength(0)))
                         .frame(width: 48).textFieldStyle(.roundedBorder)
                         .arrowSteps(value: { session.displayedLineWidth },
@@ -101,14 +102,15 @@ struct ShapeControls: View {
             }
             if showsRadius {
                 HStack(spacing: 6) {
-                    Text("Radius").scrubbable(sensitivity: 1, value: cornerRadius, range: 0...5000,
+                    Text("Radius").fixedSize().scrubbable(sensitivity: 1, value: cornerRadius, range: 0...5000,
                                               onStart: session.beginShapeStyleEdit, onEnd: session.finishShapeStyleEdit)
                     AppSlider(value: Binding(get: { min(200, cornerRadius.wrappedValue) },
                                           set: { cornerRadius.wrappedValue = $0.rounded() }), in: 0...200,
                               onEditingChanged: { if $0 { session.beginShapeStyleEdit() } else { session.finishShapeStyleEdit() } })
-                        .frame(width: 100)
+                        .frame(width: 68)
                     TextField("Radius", value: cornerRadius, format: .number.precision(.fractionLength(0)))
                         .frame(width: 48).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("shapeRadiusField")
                         .arrowSteps(value: { session.displayedCornerRadius },
                                     change: { session.setDisplayedCornerRadius($0) })
                 }

@@ -7,7 +7,7 @@ struct GradientControls: View {
         HStack(spacing: 12) {
             Text("Gradient").font(ToolHeaderStyle.titleFont)
             ScrollView(.horizontal) {
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     Picker("Shape", selection: $session.gradientSettings.shape) {
                         ForEach(GradientShape.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
@@ -15,16 +15,20 @@ struct GradientControls: View {
                     .help("Linear runs along the line; Radial spreads out from the start point")
                     swatch
                     Picker("Colors", selection: $session.gradientSettings.style) {
-                        ForEach(GradientStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        ForEach(GradientStyle.allCases, id: \.self) { style in
+                            Text(style == .foregroundToBackground ? "前景到背景" : "前景到透明").tag(style)
+                        }
                     }
                     .labelsHidden().fixedSize()
-                    Toggle("Reverse", isOn: $session.gradientSettings.reversed)
-                    Text("Opacity").scrubbable(sensitivity: 0.01, value: $session.gradientSettings.opacity, range: 0.01...1)
-                    AppSlider(value: $session.gradientSettings.opacity, in: 0.01...1).frame(width: 100)
+                    Toggle("Reverse", isOn: $session.gradientSettings.reversed).fixedSize()
+                    Text("Opacity").fixedSize()
+                        .scrubbable(sensitivity: 0.01, value: $session.gradientSettings.opacity, range: 0.01...1)
+                    AppSlider(value: $session.gradientSettings.opacity, in: 0.01...1).frame(width: 50)
                     TextField("Opacity", value: Binding<Double>(get: { Double(session.gradientSettings.opacity * 100) },
                                                                 set: { session.gradientSettings.opacity = $0.isFinite ? CGFloat(min(100, max(1, $0)) / 100) : 1 }),
                               format: .number.precision(.fractionLength(0)))
                     .frame(width: 42).textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("gradientOpacityField")
                     .arrowSteps(value: { Double(session.gradientSettings.opacity * 100) },
                                 change: { session.gradientSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
                     .help("Press 1–9 for 10–90%, 0 for 100%")
@@ -70,7 +74,7 @@ struct GradientControls: View {
         .overlay { LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing) }
         .clipShape(shape)
         .overlay { shape.strokeBorder(.black.opacity(0.5), lineWidth: 1) }
-        .frame(width: 56, height: 18)
+        .frame(width: 44, height: 18)
         .accessibilityHidden(true)
     }
 }
