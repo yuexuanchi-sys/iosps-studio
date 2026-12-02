@@ -1,106 +1,121 @@
 import SwiftUI
 
-/// A RAW file holds more range than a layer can, so the choice of what to keep is made here rather
-/// than assumed. The preview develops at screen size while the sliders move; the import then
-/// develops the full frame once.
+/// Develops a screen-sized preview while the sliders move and a full frame on import.
 struct RawDevelopSheet: View {
     let session: EditorSession
     let url: URL
+    let asShot: RawDevelopSettings
     @State private var settings: RawDevelopSettings
     @State private var preview: CGImage?
     @State private var working = true
-    @State private var revision = 0
+    @State private var failed = false
 
     init(session: EditorSession, url: URL, settings: RawDevelopSettings) {
         self.session = session
         self.url = url
+        self.asShot = settings
         _settings = State(initialValue: settings)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Develop “\(url.lastPathComponent)”").font(.title2.bold())
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("RAW 显影").font(.title2.bold())
+                Text(url.lastPathComponent).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Spacer()
+                Text("每通道 16 位").font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                Text("显影预设")
+                ForEach(RawScenePreset.allCases, id: \.self) { preset in
+                    Button(preset.displayName) { settings = preset.develop(from: asShot) }
+                        .accessibilityIdentifier("raw-develop-preset-\(preset.rawValue)")
+                }
+            }
             ZStack {
-                RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.35))
+                RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.20))
                 if let preview {
-                    Image(decorative: preview, scale: 1)
-                        .resizable().aspectRatio(contentMode: .fit)
+                    Image(decorative: preview, scale: 1).resizable().aspectRatio(contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
-                if session.rawImporting {
-                    // Import pressed: the full frame takes a second or more to develop.
+                if session.rawImporting || working {
                     VStack(spacing: 8) {
-                        ProgressView().controlSize(.regular)
-                        Text("Importing…").foregroundStyle(.secondary)
+                        ProgressView().controlSize(.small)
+                        Text(session.rawImporting ? "正在显影原尺寸照片…" : "正在生成预览…")
+                            .foregroundStyle(.secondary)
                     }
-                    .padding(16).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                } else if working { ProgressView().controlSize(.small) }
-            }
-            .frame(width: 560, height: 340)
-
-            Group {
-                slider("Exposure", value: $settings.exposure, range: -3...3, unit: " EV", precision: 2)
-                slider("Temperature", value: $settings.temperature, range: 2000...12000, unit: " K", precision: 0)
-                slider("Tint", value: $settings.tint, range: -150...150, unit: "", precision: 0)
-                slider("Boost", value: $settings.boost, range: 0...1, unit: "", precision: 2)
-                slider("Noise Reduction", value: $settings.noiseReduction, range: 0...1, unit: "", precision: 2)
-                    .disabled(!settings.supportsNoiseReduction)
-                    .help(settings.supportsNoiseReduction ? "Smooths grain, at the cost of fine detail"
-                                                          : "Not available for this camera")
-                HStack(spacing: 20) {
-                    Toggle("Lens Correction", isOn: $settings.lensCorrection)
-                        .disabled(!settings.supportsLensCorrection)
-                        .help(settings.supportsLensCorrection ? "Removes the lens's distortion and vignetting"
-                                                              : "This file has no lens profile")
-                    Toggle("Highlight Recovery", isOn: $settings.highlightRecovery)
-                        .disabled(!settings.supportsHighlightRecovery)
-                        .help(settings.supportsHighlightRecovery ? "Brings back detail in bright areas the camera partly clipped"
-                                                                 : "Not available for this camera")
+                    .padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                } else if failed {
+                    Text("无法显影这张照片。请检查文件是否完整、相机型号是否受系统支持。")
+                        .padding(16).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                        .accessibilityIdentifier("raw-develop-error")
                 }
-                .padding(.leading, 120)
-
+            }
+            .frame(height: 204)
+            Group {
+                slider("曝光", id: "exposure", value: $settings.exposure, range: -3...3, unit: " 档", precision: 2)
+                slider("色温", id: "temperature", value: $settings.temperature, range: 2000...12000, unit: " K", precision: 0)
+                slider("色调", id: "tint", value: $settings.tint, range: -150...150, unit: "", precision: 0)
+                slider("色调曲线强度", id: "boost", value: $settings.boost, range: 0...1, unit: "", precision: 2)
+                slider("明暗降噪", id: "noise", value: $settings.noiseReduction, range: 0...1, unit: "", precision: 2)
+                    .disabled(!settings.supportsNoiseReduction)
+                    .help(settings.supportsNoiseReduction ? "减弱亮度噪点，强度过高会抹去细节。" : "此相机的文件不支持明暗降噪。")
+                HStack(spacing: 20) {
+                    Toggle("校正镜头", isOn: $settings.lensCorrection)
+                        .accessibilityIdentifier("raw-develop-lens")
+                        .disabled(!settings.supportsLensCorrection)
+                        .help(settings.supportsLensCorrection ? "减少镜头造成的畸变和暗角。" : "此文件缺少可用的镜头配置。")
+                    Toggle("恢复高光", isOn: $settings.highlightRecovery)
+                        .accessibilityIdentifier("raw-develop-highlights")
+                        .disabled(!settings.supportsHighlightRecovery)
+                        .help(settings.supportsHighlightRecovery ? "恢复部分过亮区域的细节。" : "此相机的文件不支持恢复高光。")
+                }
                 HStack {
-                    Button("Reset") { settings.reset() }.disabled(settings.isAsShot)
+                    Button("恢复相机设置") { settings.reset() }.disabled(settings.isAsShot)
+                        .accessibilityIdentifier("raw-develop-reset")
                     Spacer()
-                    Button("Cancel") { session.finishRawDevelop(nil) }.keyboardShortcut(.cancelAction)
-                    // Imports, then opens the Camera Raw Filter on the new layer, as Photoshop opens a RAW in Camera Raw.
-                    Button("Camera Raw…") { session.finishRawDevelop(settings, openingCameraRaw: true) }
-                        .help("Import, then open the Camera Raw Filter")
-                    Button("Import") { session.finishRawDevelop(settings) }.keyboardShortcut(.defaultAction)
+                    Button("取消") { session.finishRawDevelop(nil) }.keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("raw-develop-cancel")
+                    Button("导入并继续调色") { session.finishRawDevelop(settings, openingCameraRaw: true) }
+                        .disabled(preview == nil || failed)
+                        .accessibilityIdentifier("raw-develop-grade")
+                    Button("导入") { session.finishRawDevelop(settings) }.keyboardShortcut(.defaultAction)
+                        .disabled(preview == nil || failed)
+                        .accessibilityIdentifier("raw-develop-import")
                 }
             }
             .disabled(session.rawImporting)
         }
-        .padding(24).fixedSize()
+        .padding(20)
+        .frame(width: 580)
+        .accessibilityIdentifier("raw-develop-sheet")
         .interactiveDismissDisabled(session.rawImporting)
-        .task(id: revision) { await refreshPreview() }
-        .onChange(of: settings) { _, _ in revision += 1 }
+        .task(id: settings) { await refreshPreview() }
     }
 
-    /// Develops a screen-sized copy. `task(id:)` cancels the previous one, so dragging a slider
-    /// doesn't queue up a frame per pixel moved.
     private func refreshPreview() async {
-        // Just enough to coalesce a burst of slider changes; the render itself is nearly free once
-        // the file's filter is warm (see RawImporter.Queue).
-        if revision > 0 { try? await Task.sleep(for: .milliseconds(60)) }
+        let current = settings
+        if preview != nil { try? await Task.sleep(for: .milliseconds(60)) }
         guard !Task.isCancelled else { return }
         working = true
-        defer { working = false }
-        let current = settings
-        let file = url
-        let image = await RawImporter.Queue.shared.develop(file, settings: current, limit: 800)
+        let image = await RawImporter.Queue.shared.develop(url, settings: current, limit: 800)
         guard !Task.isCancelled else { return }
-        if let image { preview = image }
+        preview = image
+        failed = image == nil
+        working = false
     }
 
-    private func slider(_ title: String, value: Binding<Float>, range: ClosedRange<Float>,
+    private func slider(_ title: String, id: String, value: Binding<Float>, range: ClosedRange<Float>,
                         unit: String, precision: Int) -> some View {
         HStack(spacing: 10) {
-            Text(title).frame(width: 110, alignment: .leading)
-            AppSlider(value: value, in: range).frame(width: 300)
+            Text(title).frame(width: 104, alignment: .leading)
+            AppSlider(value: value, in: range)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier("raw-develop-slider-\(id)")
             Text(String(format: "%.\(precision)f%@", value.wrappedValue, unit))
                 .monospacedDigit().foregroundStyle(.secondary)
-                .frame(width: 80, alignment: .trailing)
+                .frame(width: 72, alignment: .trailing)
+                .accessibilityIdentifier("raw-develop-value-\(id)")
         }
     }
 }

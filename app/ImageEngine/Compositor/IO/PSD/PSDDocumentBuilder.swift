@@ -27,7 +27,7 @@ nonisolated enum PSDDocumentBuilder {
         for record in document.layers {
             if record.croppedToCanvas {
                 conversions.append(PSDConversion(layerName: record.name,
-                                                 message: "Cropped to the canvas so the file fits in memory. Pixels outside the canvas weren't imported."))
+                                                 message: "图层超出可用内存范围，已按画布裁边。画布外的像素未导入。"))
             }
             let renderedText = record.text.flatMap { try? PSDText.render($0) }
             var notes: [String] = []
@@ -40,33 +40,33 @@ nonisolated enum PSDDocumentBuilder {
                 }
             }
             if record.kind == .smartObject {
-                notes.append("The smart object was rasterized. Linked contents can’t be edited.")
+                notes.append("智能对象已合并为像素，内部内容无法单独编辑。")
             }
             if record.kind == .effects {
-                notes.append("Layer effects were discarded, so the appearance may differ.")
+                notes.append("部分图层样式无法导入，外观可能与源文件有差异。")
             }
             if record.kind == .vector {
                 if record.shape != nil {
                     notes.append(contentsOf: record.shapeNotes)
                 } else {
-                    notes.append("Vector shape was rasterized to pixels.")
+                    notes.append("矢量形状已转换为像素。")
                 }
             }
             if record.kind == .other {
-                notes.append("This Photoshop layer type isn’t supported and was imported as pixels.")
+                notes.append("此类型的图层已作为像素图层导入。")
             }
             if record.isGroup {
                 if record.blendKey != "pass" && record.blendKey != "norm" {
-                    notes.append("Folder blend mode “\(record.blendKey)” isn’t supported. The folder will be pass-through.")
+                    notes.append("此编组的混合方式无法还原，组内图层会直接与组外图层混合。")
                 }
             } else if record.blendMode == nil, record.blendKey != "pass" {
-                notes.append("Blend mode “\(record.blendKey.trimmingCharacters(in: .whitespaces))” isn’t supported and will be applied as Normal.")
+                notes.append("此图层的混合方式无法还原，已按普通模式处理。")
             }
             if record.kind == .adjustment {
                 if record.adjustment == nil {
-                    notes.append("This adjustment type isn’t supported and was skipped.")
+                    notes.append("暂不支持这种调整图层，导入时会跳过。")
                 } else {
-                    notes.append("Adjustment parameters may not match Photoshop exactly.")
+                    notes.append("调整图层可以继续编辑，显示效果可能与源文件略有差异。")
                 }
             }
             for note in notes {
@@ -113,7 +113,7 @@ nonisolated enum PSDDocumentBuilder {
                let maskAsset = try? LayerMask.asset(from: maskImage) {
                 layer.mask = LayerMask(asset: maskAsset, isEnabled: record.maskEnabled, isLinked: record.maskLinked)
             } else if record.mask != nil {
-                conversions.append(PSDConversion(layerName: record.name, message: "The layer mask couldn’t be converted to 8-bit grayscale and was skipped."))
+                conversions.append(PSDConversion(layerName: record.name, message: "此图层蒙版无法转换为 8 位灰度，导入时会跳过。"))
             }
             layers.append(layer)
         }
@@ -127,7 +127,7 @@ nonisolated enum PSDDocumentBuilder {
                    !sourceLayer.isGroup, sourceLayer.adjustment == nil {
                     layers[index].maskSourceID = source
                 } else {
-                    conversions.append(PSDConversion(layerName: record.name, message: "This clipping mask’s base isn’t supported, so clipping was skipped."))
+                    conversions.append(PSDConversion(layerName: record.name, message: "此剪贴蒙版依赖的底层无法还原，导入时会跳过剪贴关系。"))
                 }
             } else if let layer = idToIndex[record.id].map({ layers[$0] }), !layer.isGroup, layer.adjustment == nil {
                 baseForParent[record.parentID] = record.id

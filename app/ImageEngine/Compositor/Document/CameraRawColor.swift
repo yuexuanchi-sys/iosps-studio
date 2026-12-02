@@ -73,13 +73,8 @@ nonisolated struct CameraRawCurveSettings: Equatable, Sendable {
         return tone
     }
 
-    /// Whether Photoshop's measured tables draw the parametric curve, leaving the curve pass the point curve alone:
-    /// while the dividers are where they were measured, 25, 50 and 75, and Refine Saturation (which the curve pass
-    /// works into the whole curve) is at zero.
-    var hasMeasuredDividers: Bool { shadowSplit == 25 && darkSplit == 50 && lightSplit == 75 && refineSaturation == 0 }
-
     func toneTable() -> [Float] {
-        (0...255).map { Float(point(hasMeasuredDividers ? Double($0) / 255 : parametric(Double($0) / 255), rgb)) }
+        (0...255).map { Float(point(parametric(Double($0) / 255), rgb)) }
     }
     func channelTable(_ points: [CurvePoint]) -> [Float] { (0...255).map { Float(point(Double($0) / 255, points)) } }
 
@@ -156,7 +151,7 @@ nonisolated struct CameraRawCurveSettings: Equatable, Sendable {
 
 /// Eight color families, each with hue, saturation, and luminance shifts of −100…100.
 nonisolated struct CameraRawMixerSettings: Equatable, Sendable {
-    static let names = ["Reds", "Oranges", "Yellows", "Greens", "Aquas", "Blues", "Purples", "Magentas"]
+    static let names = ["红色", "橙色", "黄色", "绿色", "青色", "蓝色", "紫色", "品红色"]
     static let centers = [0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 270.0, 300.0]
     var hue = Array(repeating: 0.0, count: 8)
     var saturation = Array(repeating: 0.0, count: 8)
@@ -269,23 +264,6 @@ nonisolated struct CameraRawGradeWheel: Equatable, Sendable {
 }
 
 nonisolated extension CameraRawSettings {
-    /// Curve, Color Mixer and Color Grading run over a composed table (or no change, when there's none yet), so they
-    /// cost a pixel nothing more than the lookup it makes already.
-    func foldingColor(into composed: [Float]?) -> [Float]? {
-        guard var table = composed ?? CameraRawTables.identity() else { return composed }
-        let curve = curve.normalized
-        if curve.adjusts {
-            let tone = curve.toneTable(), red = curve.channelTable(curve.red), green = curve.channelTable(curve.green)
-            let blue = curve.channelTable(curve.blue)
-            camera_raw_table_curves(&table, Int32(CameraRawTables.grid), tone, red, green, blue)
-        }
-        let stages = CameraRawTables.mixerStages(for: mixer.normalized) + CameraRawTables.gradingStages(for: grading.normalized)
-        stages.withUnsafeBufferPointer {
-            camera_raw_compose_onto(&table, Int32(CameraRawTables.grid), $0.baseAddress, Int32($0.count), Int32(CameraRawTables.size))
-        }
-        return table
-    }
-
     /// Runs Curve, then Color Mixer, then Color Grading. `visualize` dims pixels outside that point color.
     func applyCurveColor(_ pixels: UnsafeMutablePointer<UInt8>, width: Int, height: Int, stride: Int, visualize: Int) {
         let curve = curve.normalized
@@ -295,14 +273,9 @@ nonisolated extension CameraRawSettings {
         let red = curve.channelTable(curve.red)
         let green = curve.channelTable(curve.green)
         let blue = curve.channelTable(curve.blue)
-        // The eight colors' sliders come from Photoshop's measured tables; the formula's are left at zero, for the
-        // point colors alone.
-        let mixerFloats = [Float](repeating: 0, count: 24)
-        let mixerTable = CameraRawTables.compose(CameraRawTables.mixerStages(for: mixer))
+        let mixerFloats = (mixer.hue + mixer.saturation + mixer.luminance).map { Float($0 / 100) }
         let pointFloats = mixer.pointFloats
-        // Color Grading comes whole from Photoshop's measured tables; the formula's wheels are left at zero.
-        let gradeTable = CameraRawTables.compose(CameraRawTables.gradingStages(for: grading))
-        let grade = [Float](repeating: 0, count: 12)
+        let grade = grading.gradeFloats
         tone.withUnsafeBufferPointer { toneP in
             red.withUnsafeBufferPointer { redP in
                 green.withUnsafeBufferPointer { greenP in
@@ -315,7 +288,7 @@ nonisolated extension CameraRawSettings {
                                                                   curve.refineSaturation / 100, mixerP.baseAddress,
                                                                   Int32(mixer.points.count), pointP.baseAddress,
                                                                   gradeP.baseAddress, grading.blending / 100, grading.balance / 100, Int32(visualize),
-                                                                  mixerTable, gradeTable, Int32(CameraRawTables.grid))
+                                                                  nil, nil, Int32(CameraRawTables.grid))
                                 }
                             }
                         }

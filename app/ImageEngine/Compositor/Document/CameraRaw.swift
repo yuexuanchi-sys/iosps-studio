@@ -212,12 +212,8 @@ nonisolated struct CameraRawSettings: Equatable, Sendable {
         guard settings.isValid else { throw ProjectError.invalid }
         let mode = clipping?.rawValue ?? 0
         let pixelScale = scale > 0 ? Double(scale) : 1
-        // Curve, Color Mixer and Color Grading go into the one composed table with Light and Color, a single lookup a
-        // pixel, unless point colors or Refine Saturation (which the curve pass draws) are in play.
-        let foldsColor = clipping == nil && !sharpenMask && visualizePointColor < 0 && settings.mixer.points.isEmpty
-            && settings.curve.refineSaturation == 0
-        let colorAdjusts = settings.adjustsCurve || settings.adjustsMixer || settings.adjustsGrading
-        let paintColor = !foldsColor && clipping == nil && !sharpenMask && (colorAdjusts || visualizePointColor >= 0)
+        let paintColor = clipping == nil && !sharpenMask
+            && (settings.adjustsCurve || settings.adjustsMixer || settings.adjustsGrading || visualizePointColor >= 0)
         let paintEffects = clipping == nil && !sharpenMask && settings.adjustsEffects
         let paintDetailOptics = clipping == nil && (settings.adjustsDetail || settings.adjustsOptics || sharpenMask)
         var source = image
@@ -231,24 +227,13 @@ nonisolated struct CameraRawSettings: Equatable, Sendable {
             adjust_camera_raw(pixels, width, height, stride, table, Int32(CameraRawTables.grid), clipping)
         }
         return try ImageAdjustmentPixels.run(source) { pixels, width, height, stride in
-            let adaptive = settings.contrast != 0 || settings.highlights != 0
+            let adaptive = settings.contrast != 0 || settings.highlights != 0 || settings.shadows != 0
             let brightness = adaptive
                 ? known ?? CameraRawTables.brightness(pixels, width: width, height: height, stride: stride) : CameraRawTables.Brightness()
             if clipping == nil && !sharpenMask && settings.adjustsCalibration {
                 settings.applyCalibration(pixels: pixels, width: width, height: height, stride: stride)
             }
-            // Shadows adapts region by region, so it can't join the color table: the stages before it run, then it,
-            // then the rest.
-            let shadows = settings.shadows != 0 && CameraRawShadows.tables != nil
-            if shadows {
-                if let before = CameraRawTables.compose(CameraRawTables.stages(for: settings, brightness: brightness, part: .beforeShadows)) {
-                    applyTable(before, pixels: pixels, width: width, height: height, stride: stride, clipping: 0)
-                }
-                CameraRawShadows.apply(settings.shadows, pixels: pixels, width: width, height: height, stride: stride, scale: pixelScale)
-            }
-            var table = CameraRawTables.compose(CameraRawTables.stages(for: settings, brightness: brightness,
-                                                                       part: shadows ? .afterShadows : nil))
-            if foldsColor && colorAdjusts { table = settings.foldingColor(into: table) }
+            let table = CameraRawTables.compose(settings, brightness: brightness)
             if table != nil || clipping != nil {
                 applyTable(table, pixels: pixels, width: width, height: height, stride: stride, clipping: Int32(mode))
             }

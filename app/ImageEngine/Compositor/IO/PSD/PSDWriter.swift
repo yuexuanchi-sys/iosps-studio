@@ -33,12 +33,12 @@ nonisolated enum PSDWriter {
             let matching = notes.filter { $0.change == change }.map(\.layerName)
             guard !matching.isEmpty else { return nil }
             let shown = matching.prefix(3).map { "“\($0)”" }.joined(separator: ", ")
-            return matching.count > 3 ? "\(shown) and \(matching.count - 3) more" : shown
+            return matching.count > 3 ? "\(shown)等 \(matching.count) 项" : shown
         }
         let lines = [
-            names(.textAsPixels).map { "Text drawn as pixels: \($0)" },
-            names(.effectsAsPixels).map { "Effects drawn into the pixels: \($0)" },
-            names(.adjustmentLeftOut).map { "Adjustment layers left out: \($0)" },
+            names(.textAsPixels).map { "以下文字会转换为像素，无法继续改字 \($0)" },
+            names(.effectsAsPixels).map { "以下图层样式会合并到像素 \($0)" },
+            names(.adjustmentLeftOut).map { "以下调整只保留在合成预览中 \($0)" },
         ].compactMap { $0 }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }

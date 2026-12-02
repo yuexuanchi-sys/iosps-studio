@@ -1116,7 +1116,7 @@ final class EditorSession {
         while !pendingImports.isEmpty {
           let request = pendingImports.removeFirst()
           let psdOnly = request.files.allSatisfy { PSDReader.matches($0.0) }
-          beginEdit(psdOnly ? "Import Photoshop File" : "Import")
+          beginEdit(psdOnly ? "导入 Photoshop 文件" : "导入图片")
           // No document: the first successful image determines the canvas, regardless of drop point.
           let point = document == nil ? nil : request.point
           for (url, scoped) in request.files {
@@ -1172,13 +1172,20 @@ final class EditorSession {
                     }
                     for page in pages.reversed() { insert(page, centeredAt: point) }
                 } else if PSDReader.matches(url) {
-                    beginPSDReading(title: "Open “\(url.lastPathComponent)”?", confirmTitle: "Import")
+                    beginPSDReading(title: "导入「\(url.lastPathComponent)」", confirmTitle: "继续导入")
                     let imported: PSDImport
                     do {
                         let parsed = try await ImageImporter.shared.loadPhotoshop(url, remainingPixels: DocumentLimits.documentPixelBudget - usedPixels)
                         // Artboards each open as a document of their own, in tabs the workspace makes.
                         if let boards = parsed.artboards(), !boards.isEmpty, let opensArtboard {
-                            endPSDReading()
+                            let summary = PSDConversion(layerName: "画板",
+                                message: "将 \(boards.count) 个画板分别打开为独立标签。画板之外的图层不会导入。")
+                            var report = [summary]
+                            for board in boards {
+                                let assets = try await ImageImporter.shared.photoshopAssets(board.document)
+                                report += try PSDDocumentBuilder.makeImport(board.document, assets: assets).conversions
+                            }
+                            guard await finishPSDReading(report) else { continue }
                             for board in boards { await opensArtboard(board.document, board.name) }
                             continue
                         }
@@ -1359,15 +1366,13 @@ final class EditorSession {
     @ObservationIgnored var opensArtboard: ((PSDDocument, String) async -> Void)?
     /// The layer list's Export Layers as PNGs…; set by the project controller, which shows the panels.
     @ObservationIgnored var exportsLayers: (() async -> Void)?
-    /// While Volumetric Light's depth model is downloading or loading, the first time it's used (`DepthModel`).
-    var preparingDepth = false
     /// Set while Convert to 8-Bit ends its edit, so `keepLayerDepths` lets it make 16-bit layers 8-bit.
     @ObservationIgnored var convertsToEightBit = false
 
     /// One Photoshop artboard's layers as this tab's document, after the conversion report when there's anything in it.
     func importArtboard(_ parsed: PSDDocument, named name: String) async {
         do {
-            beginPSDReading(title: "Open “\(name)”?", confirmTitle: "Import")
+            beginPSDReading(title: "导入「\(name)」", confirmTitle: "继续导入")
             let imported: PSDImport
             do {
                 let assets = try await ImageImporter.shared.photoshopAssets(parsed)

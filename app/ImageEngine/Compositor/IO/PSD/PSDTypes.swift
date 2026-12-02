@@ -6,11 +6,11 @@ nonisolated enum PSDError: LocalizedError, Equatable {
     case truncated, unsupportedVersion, unsupportedColorMode, unsupportedDepth, unsupportedCompression
     var errorDescription: String? {
         switch self {
-        case .truncated: "The Photoshop file could not be read. It may be damaged or incomplete."
-        case .unsupportedVersion: "This Photoshop file uses a format version Compositor can’t read."
-        case .unsupportedColorMode: "Only 8-bit RGB and CMYK Photoshop files can be imported."
-        case .unsupportedDepth: "Only 8-bit RGB and CMYK Photoshop files can be imported."
-        case .unsupportedCompression: "This Photoshop file uses a layer compression method that isn’t supported."
+        case .truncated: "无法读取 Photoshop 文件。文件可能损坏或没有写完。"
+        case .unsupportedVersion: "无法识别此 Photoshop 文件的版本。"
+        case .unsupportedColorMode: "此 Photoshop 文件需要使用 RGB 或 CMYK，每通道 8 位。"
+        case .unsupportedDepth: "此 Photoshop 文件需要使用 RGB 或 CMYK，每通道 8 位。"
+        case .unsupportedCompression: "此 Photoshop 文件的图层采用暂不支持的压缩方式。"
         }
     }
 }

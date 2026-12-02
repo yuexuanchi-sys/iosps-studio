@@ -268,10 +268,6 @@ struct FilterSheet: View {
                     ProgressView().controlSize(.small)
                     Text(edit?.committing == true ? "正在应用…" : "正在处理…")
                         .font(.callout).foregroundStyle(.secondary)
-                } else if edit?.kind == .volumetricLight, session.preparingDepth {
-                    // The first time only: the depth model is downloading (about 2.6 MB).
-                    ProgressView().controlSize(.small)
-                    Text("正在读取深度…").font(.callout).foregroundStyle(.secondary)
                 } else if let edit, edit.preparing, edit.kind == .rimLight && !RimLighting.hasSubject(for: edit.hdrPreviewSource ?? edit.previewSource)
                             || edit.kind == .volumetricLight && !VolumetricLighting.hasLooked(for: edit.hdrPreviewSource ?? edit.previewSource) {
                     // Only the first preview, which finds the subject: relighting it afterwards is quick.
@@ -281,6 +277,7 @@ struct FilterSheet: View {
                 if edit?.kind == .volumetricLight {
                     Button("提取深度") { Task { await session.extractDepth() } }
                         .help("关闭滤镜并添加深度图层，白色表示近处，黑色表示远处。")
+                        .accessibilityIdentifier("volumetric-extract-depth")
                         .disabled(volumetricWaiting)
                 }
                 Button("应用") { Task { await session.commitFilter() } }
@@ -456,11 +453,20 @@ struct FilterSheet: View {
     /// wait for it (the spinner says what for), and Cancel stays.
     private var volumetricWaiting: Bool {
         guard let edit, edit.kind == .volumetricLight else { return false }
-        return session.preparingDepth || edit.preparing && !VolumetricLighting.hasLooked(for: edit.hdrPreviewSource ?? edit.previewSource)
+        return edit.committing || (edit.preparing && edit.preparedPreview == nil)
     }
 
     @ViewBuilder private var volumetricLightControls: some View {
         let color = settings.volumetric.color
+        Menu("氛围预设") {
+            ForEach(VolumetricLightPreset.allCases, id: \.self) { preset in
+                Button(preset.displayName) {
+                    update { $0.volumetric = preset.settings(center: $0.volumetric.center) }
+                }
+                .accessibilityIdentifier("volumetric-preset-\(preset.rawValue)")
+            }
+        }
+        .accessibilityIdentifier("volumetric-presets")
         HStack(spacing: 8) {
             Text("在画布上点击或拖动光源。")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -470,6 +476,8 @@ struct FilterSheet: View {
             }
             .buttonStyle(.plain)
             .help("选择光源颜色。")
+            .accessibilityLabel("光源颜色")
+            .accessibilityIdentifier("volumetric-color")
         }
         control("光雾", id: "volumetric-haze", \.volumetric.haze, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
             .help("控制空气中可见的光雾浓度。")

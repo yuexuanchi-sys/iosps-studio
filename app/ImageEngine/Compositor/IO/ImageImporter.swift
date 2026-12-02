@@ -64,8 +64,8 @@ nonisolated enum ImageImportError: LocalizedError {
     case unreadable, unsupported, tooLarge, tooManyFrames, locked
     var errorDescription: String? {
         switch self {
-        case .unreadable: "The image could not be read. It may be damaged or unavailable."
-        case .unsupported: "Choose a JPEG, PNG, GIF, HEIC, HEIF, TIFF, WebP, PDF, or Photoshop (PSD) file."
+        case .unreadable: "图片无法读取，文件可能损坏或暂时不可用。"
+        case .unsupported: "请选择支持的图片文件，例如 JPEG、PNG、GIF、HEIC、TIFF、WebP、PDF、SVG、RAW、PSD 或 PSB。"
         case .locked: "This PDF is password-protected. Save an unlocked copy, then import that."
         case .tooLarge: "This import exceeds the current \(DocumentLimits.documentBudgetMegapixels)-megapixel document budget or \(DocumentLimits.maxSide.formatted())-pixel side limit."
         case .tooManyFrames: "This animation has more than \(GIFTimelineLimits.maxFrames.formatted()) frames, which exceeds the current timeline limit."

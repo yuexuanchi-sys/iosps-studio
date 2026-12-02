@@ -194,17 +194,17 @@ nonisolated enum CameraRawProcessVersion: String, CaseIterable, Sendable {
     var summary: String {
         switch self {
         case .version1:
-            return "Earliest response. Hue, saturation, and shadow tint move about half as far as Version 6."
+            return "最柔和的校准，色相、饱和度和阴影色调约以第 6 版的一半强度调整。"
         case .version2:
-            return "A little stronger than Version 1. The sliders below still fall well short of the current look."
+            return "校准比第 1 版略强，整体仍比默认设置柔和。"
         case .version3:
-            return "Firmer color than Version 2. Primary shifts stay gentler than the current process."
+            return "色彩校准比第 2 版更明显，原色调整仍较柔和。"
         case .version4:
-            return "The 2012 response. Calibration reaches most of the strength used by Version 6."
+            return "校准强度已接近当前默认设置。"
         case .version5:
-            return "Close to the current process, with slightly softer primary and shadow shifts."
+            return "接近默认设置，原色和阴影调整稍柔和。"
         case .version6:
-            return "Current default. The calibration sliders below apply at full strength."
+            return "默认设置，按滑杆指定的完整强度校准。"
         }
     }
 }
@@ -245,10 +245,9 @@ nonisolated extension CameraRawSettings {
     func applyCalibration(pixels: UnsafeMutablePointer<UInt8>, width: Int, height: Int, stride: Int) {
         let calibration = calibration.normalized
         guard calibration.adjusts else { return }
-        // The primaries' hue and saturation come from Photoshop's measured tables, with Light and Color; this draws
-        // Shadows Tint alone.
-        guard calibration.shadowTint != 0 else { return }
-        adjust_camera_raw_calibration(pixels, width, height, stride, calibration.shadowTint, 0, 0, 0, 0, 0, 0,
+        adjust_camera_raw_calibration(pixels, width, height, stride, calibration.shadowTint,
+                                      calibration.redHue, calibration.redSaturation, calibration.greenHue,
+                                      calibration.greenSaturation, calibration.blueHue, calibration.blueSaturation,
                                       calibration.process.kernelValue)
     }
 }

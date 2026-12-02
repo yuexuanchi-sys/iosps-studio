@@ -196,7 +196,7 @@ nonisolated enum VolumetricLighting {
                    make: () -> (image: CIImage, distances: [Float])?) -> (image: CIImage, distances: [Float])? {
             guard keeps else { return make() }
             lock.lock(); forImage(source, extent); let hit = depth; lock.unlock()
-            if let hit, hit.contrast == contrast, hit.keepsSubjectClear == keepsSubjectClear, hit.value != nil || !DepthModel.isReady { return hit.value }
+            if let hit, hit.contrast == contrast, hit.keepsSubjectClear == keepsSubjectClear { return hit.value }
             let made = make()
             // Without the model yet, nothing's kept, so its depth is picked up once it's here.
             lock.lock(); if image === source, made != nil { depth = (contrast, keepsSubjectClear, made) }; lock.unlock()
@@ -590,23 +590,30 @@ nonisolated enum VolumetricLighting {
 
 extension EditorSession {
     /// Volumetric Light's Extract Depth: closes the filter and adds the depth its haze goes by as a layer of its own,
-    /// above the layer, white near and black far, to look at or use. Fetches the depth model first if it isn't here.
+    /// above the layer, white near and black far, to look at or use.
     func extractDepth() async {
         guard let edit = filterEdit, edit.kind == .volumetricLight, !edit.committing,
               let source = document?.layers.first(where: { $0.id == edit.layerID }), let image = source.asset?.image else { return }
         let settings = edit.settings.volumetric
+        edit.committing = true
+        edit.previewTask?.cancel()
+        isProjectBusy = true
+        let map = await Task.detached(priority: .userInitiated) {
+            VolumetricLighting.depthMap(for: image, settings: settings)
+        }.value
+        isProjectBusy = false
+        edit.committing = false
         cancelFilter()
-        preparingDepth = true
-        let ready = await DepthModel.prepare()
-        preparingDepth = false
-        let map = ready ? await Task.detached(priority: .userInitiated) { VolumetricLighting.depthMap(for: image, settings: settings) }.value : nil
         guard let map, let thumbnail = try? PixelAdjust.thumbnail(of: map), canEditLayers,
-              let index = document?.layers.firstIndex(where: { $0.id == source.id }) else { NSSound.beep(); return }
-        var layer = ImageLayer(asset: ImportedImage(image: map, thumbnail: thumbnail, name: "Depth"), origin: source.origin)
+              let index = document?.layers.firstIndex(where: { $0.id == source.id }) else {
+            brushError = "无法生成深度图。原图层保持不变。"
+            return
+        }
+        var layer = ImageLayer(asset: ImportedImage(image: map, thumbnail: thumbnail, name: "深度图"), origin: source.origin)
         layer.transform = source.transform
-        layer.name = "Depth"
+        layer.name = "深度图"
         layer.parentID = source.parentID
-        beginEdit("Extract Depth")
+        beginEdit("提取深度")
         document?.layers.insert(layer, at: index + 1)
         activeLayerID = layer.id
         endEdit()

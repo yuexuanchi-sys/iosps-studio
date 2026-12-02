@@ -24,13 +24,13 @@ struct PSDConversionSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(request.title).font(.title2.bold())
-            Text(request.isReading ? "Reading the file to see what needs converting."
-                 : "Compositor will convert these Photoshop features. Nothing is applied until you continue.")
+            Text(request.isReading ? "正在检查各图层是否可以继续编辑。"
+                 : "确认后按以下说明转换图层。取消可返回当前工程。")
                 .foregroundStyle(.secondary)
             if request.isReading {
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small)
-                    Text("Reading the Photoshop file…").foregroundStyle(.secondary)
+                    Text("正在读取 Photoshop 文件…").foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 180)
             } else {
@@ -40,17 +40,21 @@ struct PSDConversionSheet: View {
                         Text(item.message)
                     }.padding(.vertical, 4)
                 }
-                .frame(minHeight: 180)
+                .frame(height: 194)
+                .accessibilityIdentifier("psd-conversion-report")
             }
             HStack {
                 Spacer()
-                Button("Cancel") { finish(false) }.keyboardShortcut(.cancelAction)
+                Button("取消") { finish(false) }.keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("psd-conversion-cancel")
                 Button(request.confirmTitle) { finish(true) }.keyboardShortcut(.defaultAction)
                     .disabled(request.isReading)
+                    .accessibilityIdentifier("psd-conversion-confirm")
             }
         }
         .padding(24)
         .frame(minWidth: 520, minHeight: 360)
+        .accessibilityIdentifier("psd-conversion-sheet")
         .roundedControls()
     }
 }
