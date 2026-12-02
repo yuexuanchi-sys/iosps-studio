@@ -9,10 +9,12 @@ features: F-33
 depends: T-0417, T-0418, T-0425, T-0426, T-0427, T-0428
 verify: L0,L2,L3
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # T-0429 · 批处理与 Photoshop 核心剩余项
+
+> **执行批次归属：批次 B2 收口卡（`T-0425`–`T-0429` PS 核心补齐批次）** —— 完成 `T-0425`–`T-0429` 全部编码、宿主测试与合并 UI 套件 `CompositorBatchB2UITests`（控制在 2–3 个端到端方法内）后，**在本卡末尾集中触发 1 次 `ci_mode=batch_gate`（约 10–14 分钟）**，一次性验证并同步关闭 B2 五张卡。
 
 ## 目标
 
@@ -36,4 +38,4 @@ updated: 2026-12-01
 
 ## 验证与交接
 
-依[恢复计划](../compositor-restoration-plan.md)在隔离任务分支运行本地仓库检查和对应层级的 macOS CI。任务开始后按覆盖矩阵补上具体测试名、输入样本和预期，并将通过证据附到相应验收项。待依赖进入滚动执行窗口后迁到正式任务目录，原编号和验收目标一并沿用。
+依[恢复计划](../compositor-restoration-plan.md)作为**批次 B2 收口门禁**：运行 `python tools/check_repo.py`（0 error）后触发单次 `ci_mode=batch_gate`（`test_filter="AppMacUITests/CompositorBatchB2UITests"`），独立回读产物并亲眼目视检查本批 960×640 浅深色中文截图无误后，将 `T-0425`–`T-0429` 同步标为 `done`，随后一次性迁入**批次 B3（`T-0421`–`T-0424` + `T-0430`）**。

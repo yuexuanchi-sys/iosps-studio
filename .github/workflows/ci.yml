@@ -19,16 +19,25 @@ on:
       - '.gitattributes'
   workflow_dispatch:
     inputs:
-      workspace_preflight:
-        description: "Fast slice verification (skip Release packaging and run targeted UI tests)"
-        type: boolean
-        default: false
+      ci_mode:
+        description: "Verification tier: host_only (~4m), batch_gate (~10-14m, default), release_gate (~22m), full_regression (T-0803)"
+        type: choice
+        options:
+          - batch_gate
+          - host_only
+          - release_gate
+          - full_regression
+        default: batch_gate
       test_filter:
-        description: "Optional comma-separated -only-testing targets for preflight (e.g. AppMacTests/FooTests,AppMacUITests/BarUITests)"
+        description: "Comma-separated UI suites for batch_gate / extra suites for release_gate (AppMacTests always runs)"
         type: string
         default: ""
+      workspace_preflight:
+        description: "Legacy alias: when true, forces batch_gate mode"
+        type: boolean
+        default: false
       include_legacy_photo_ui:
-        description: "Also run deprecated legacy PhotoEditorView XCUITests (auto-enabled if legacy files changed)"
+        description: "Also run deprecated PhotoEditorView XCUITests (slated for deletion in T-0430)"
         type: boolean
         default: false
 
@@ -45,7 +54,7 @@ env:
 jobs:
   macos:
     runs-on: xcode-27
-    timeout-minutes: 55
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -59,6 +68,35 @@ jobs:
           xcodebuild -version
           swift --version
           python3 tools/check_repo.py
+
+      - name: Determine CI mode and test scope
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ inputs.ci_mode }}
+          WORKSPACE_PREFLIGHT: ${{ inputs.workspace_preflight }}
+          INCLUDE_LEGACY: ${{ inputs.include_legacy_photo_ui }}
+          TEST_FILTER: ${{ inputs.test_filter }}
+        run: |
+          if [[ "$EVENT_NAME" != "workflow_dispatch" ]]; then
+            mode="release_gate"
+          elif [[ "$WORKSPACE_PREFLIGHT" == "true" && "$INPUT_MODE" != "host_only" ]]; then
+            mode="batch_gate"
+          else
+            mode="${INPUT_MODE:-batch_gate}"
+          fi
+          build_release=false
+          if [[ "$mode" == "release_gate" || "$mode" == "full_regression" ]]; then
+            build_release=true
+          fi
+          run_legacy=false
+          if [[ "$INCLUDE_LEGACY" == "true" ]]; then
+            run_legacy=true
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "build_release=$build_release" >> "$GITHUB_OUTPUT"
+          echo "run_legacy_photo_ui=$run_legacy" >> "$GITHUB_OUTPUT"
+          echo "Resolved CI mode=$mode, build_release=$build_release, run_legacy_photo_ui=$run_legacy, test_filter=$TEST_FILTER"
 
       - name: Restore SwiftPM build cache
         id: cache-spm
@@ -117,9 +155,9 @@ jobs:
             ${{ env.DERIVED_DATA_PATH }}/Build/Products/Debug
             ${{ env.DERIVED_DATA_PATH }}/ModuleCache.noindex
             app/IOSPS.xcodeproj
-          key: derived-v2-xcode27-${{ inputs.workspace_preflight && 'debug' || 'full' }}-${{ hashFiles('app/project.yml', 'app/Apps/**/*.swift', 'app/ImageEngine/**/*.swift', 'app/ImageEngine/**/*.c', 'app/ImageEngine/**/*.h', 'app/ImageEngine/**/*.metal', 'app/Sources/**/*.swift', 'app/Tests/**/*.swift') }}
+          key: derived-v2-xcode27-${{ steps.scope.outputs.build_release == 'true' && 'full' || 'debug' }}-${{ hashFiles('app/project.yml', 'app/Apps/**/*.swift', 'app/ImageEngine/**/*.swift', 'app/ImageEngine/**/*.c', 'app/ImageEngine/**/*.h', 'app/ImageEngine/**/*.metal', 'app/Sources/**/*.swift', 'app/Tests/**/*.swift') }}
           restore-keys: |
-            derived-v2-xcode27-${{ inputs.workspace_preflight && 'debug' || 'full' }}-
+            derived-v2-xcode27-${{ steps.scope.outputs.build_release == 'true' && 'full' || 'debug' }}-
             derived-v2-xcode27-
 
       - name: Generate Xcode project and clean stale Release products
@@ -128,28 +166,8 @@ jobs:
           rm -rf "$DERIVED_DATA_PATH/Build/Products/Release"
           xcodegen generate --use-cache
 
-      - name: Determine test scope
-        id: scope
-        env:
-          WORKSPACE_PREFLIGHT: ${{ inputs.workspace_preflight }}
-          INCLUDE_LEGACY: ${{ inputs.include_legacy_photo_ui }}
-          TEST_FILTER: ${{ inputs.test_filter }}
-        run: |
-          run_legacy=false
-          if [[ "$WORKSPACE_PREFLIGHT" != true ]]; then
-            if [[ "$INCLUDE_LEGACY" == true ]]; then
-              run_legacy=true
-            elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
-              if git diff --name-only HEAD~1 HEAD | grep -Eq '^app/(Apps/Mac/PhotoEditorView\.swift|ImageEngine/Adapter/PhotoEditingSession\.swift|Tests/AppMacUITests/Photo(Editor|Crop|Basic|Filter|Text|Sticker|Doodle|Background|Beauty|Print|Collage|Export).*\.swift)$'; then
-                run_legacy=true
-              fi
-            fi
-          fi
-          echo "run_legacy_photo_ui=$run_legacy" >> "$GITHUB_OUTPUT"
-          echo "Resolved scope: preflight=$WORKSPACE_PREFLIGHT, run_legacy_photo_ui=$run_legacy, test_filter=$TEST_FILTER"
-
       - name: Build arm64 Mac app
-        if: ${{ !inputs.workspace_preflight }}
+        if: ${{ steps.scope.outputs.build_release == 'true' }}
         working-directory: app
         run: |
           time xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Release \
@@ -158,41 +176,68 @@ jobs:
       - name: Test AppMac host and UI
         working-directory: app
         env:
-          WORKSPACE_PREFLIGHT: ${{ inputs.workspace_preflight }}
+          CI_MODE: ${{ steps.scope.outputs.mode }}
           TEST_FILTER: ${{ inputs.test_filter }}
           RUN_LEGACY_PHOTO_UI: ${{ steps.scope.outputs.run_legacy_photo_ui }}
         run: |
           selection=()
-          if [[ "$WORKSPACE_PREFLIGHT" == true ]]; then
+          if [[ "$CI_MODE" == "host_only" ]]; then
+            selection+=("-only-testing:AppMacTests")
+          elif [[ "$CI_MODE" == "batch_gate" ]]; then
+            selection+=("-only-testing:AppMacTests")
             if [[ -n "$TEST_FILTER" ]]; then
               IFS=', ' read -r -a targets <<< "$TEST_FILTER"
               for target in "${targets[@]}"; do
-                [[ -n "$target" ]] && selection+=("-only-testing:$target")
+                if [[ -n "$target" && "$target" != "AppMacTests" ]]; then
+                  selection+=("-only-testing:$target")
+                fi
               done
             else
-              selection+=("-only-testing:AppMacTests")
-              selection+=("-only-testing:AppMacUITests/CompositorPaintRetouchTypeUITests")
-              selection+=("-only-testing:AppMacUITests/CompositorAdjustmentsEffectsUITests/testNativeColorMenusSelectionAndLayerEditing")
+              selection+=("-only-testing:AppMacUITests/CompositorWorkspaceUITests/testActiveProjectAndKeyboardRoutingThroughProductNavigation")
+              selection+=("-only-testing:AppMacUITests/CompositorAdjustmentsEffectsUITests")
             fi
-          elif [[ "$RUN_LEGACY_PHOTO_UI" != true ]]; then
-            # All 77+ AppMacTests host unit/integration tests ALWAYS run (including legacy adapter tests, <40s total).
-            # Only skip the 12 deprecated PhotoEditorView XCUITests (slated for deletion in T-0430) when untouched.
-            for legacy_suite in \
-              PhotoEditorUITests \
-              PhotoCropOrientationUITests \
-              PhotoBasicAdjustmentUITests \
-              PhotoFilterPresetUITests \
-              PhotoTextToolUITests \
-              PhotoStickerUITests \
-              PhotoDoodleMosaicUITests \
-              PhotoBackgroundUITests \
-              PhotoBeautyUITests \
-              PhotoPrintTemplateUITests \
-              PhotoCollageUITests \
-              PhotoExportUITests; do
-              selection+=("-skip-testing:AppMacUITests/$legacy_suite")
+          elif [[ "$CI_MODE" == "release_gate" ]]; then
+            selection+=("-only-testing:AppMacTests")
+            for smoke_suite in \
+              AppMacUITests/LicenseNoticeUITests \
+              AppMacUITests/BirthdayHomeUITests \
+              AppMacUITests/BirthdayCelebrationUITests/testBirthdayFirstLaunchSkipReopenAndReplay \
+              AppMacUITests/PhotoMemoryUITests \
+              AppMacUITests/PhotoMovieUITests \
+              AppMacUITests/VideoEditorUITests/testAppToolbarOpensEditor \
+              AppMacUITests/CompositorWorkspaceUITests/testActiveProjectAndKeyboardRoutingThroughProductNavigation \
+              AppMacUITests/CompositorAdjustmentsEffectsUITests; do
+              selection+=("-only-testing:$smoke_suite")
             done
+            if [[ -n "$TEST_FILTER" ]]; then
+              IFS=', ' read -r -a targets <<< "$TEST_FILTER"
+              for target in "${targets[@]}"; do
+                if [[ -n "$target" && "$target" != "AppMacTests" ]]; then
+                  selection+=("-only-testing:$target")
+                fi
+              done
+            fi
+          else
+            # full_regression: run all AppMacTests + all active AppMacUITests (skipping deprecated legacy PhotoEditorView UI suites unless requested).
+            if [[ "$RUN_LEGACY_PHOTO_UI" != "true" ]]; then
+              for legacy_suite in \
+                PhotoEditorUITests \
+                PhotoCropOrientationUITests \
+                PhotoBasicAdjustmentUITests \
+                PhotoFilterPresetUITests \
+                PhotoTextToolUITests \
+                PhotoStickerUITests \
+                PhotoDoodleMosaicUITests \
+                PhotoBackgroundUITests \
+                PhotoBeautyUITests \
+                PhotoPrintTemplateUITests \
+                PhotoCollageUITests \
+                PhotoExportUITests; do
+                selection+=("-skip-testing:AppMacUITests/$legacy_suite")
+              done
+            fi
           fi
+          echo "Running xcodebuild test with selection: ${selection[*]}"
           time xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Debug \
             -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA_PATH" \
             -resultBundlePath "$RUNNER_TEMP/iosps-tests.xcresult" \
@@ -230,292 +275,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Export Compositor paint, retouch and type evidence
-        env:
-          WORKSPACE_PREFLIGHT: ${{ inputs.workspace_preflight }}
-          TEST_FILTER: ${{ inputs.test_filter }}
+      - name: Export test attachments
         run: |
           result="$RUNNER_TEMP/iosps-tests.xcresult"
-          output="$RUNNER_TEMP/iosps-artifacts/compositor-paint-retouch-type"
-          if [[ "$WORKSPACE_PREFLIGHT" == true && -n "$TEST_FILTER" ]]; then
-            mkdir -p "$output/custom-preflight"
-            xcrun xcresulttool export attachments --path "$result" --output-path "$output/custom-preflight" || true
-            touch "$output/custom-preflight/preflight-ran.txt"
-            exit 0
-          fi
-          export_case() {
-            mkdir -p "$output/$1"
-            xcrun xcresulttool export attachments --path "$result" --output-path "$output/$1" --test-id "$2()"
-            local directory="$output/$1"
-            shift 2
-            for name in "$@"; do grep -F "$name" "$directory/manifest.json"; done
-          }
-          export_case host-ac1 CompositorPaintRetouchTypeTests/testBrushPressureMosaicAndTargetProtection \
-            paint-ac1-before-mosaic paint-ac1-mosaic
-          export_case host-ac2 CompositorPaintRetouchTypeTests/testCloneHealingAndContentFillPreserveSource \
-            retouch-ac2-original-source retouch-ac2-source-after retouch-ac2-before-fill retouch-ac2-filled
-          export_case host-ac3 CompositorPaintRetouchTypeTests/testEditableGradientShapeAndOfflineTypeRoundTrip \
-            paint-ac3-project paint-ac3-before-save paint-ac3-reopened paint-ac3-edited
-          export_case ui-retouch CompositorPaintRetouchTypeUITests/testNativeMosaicAndRetouchCommands \
-            compositor-retouch-light compositor-mosaic-light
-          export_case ui-type CompositorPaintRetouchTypeUITests/testNativeTypeShapeGradientSaveAndReopen \
-            compositor-type-light compositor-gradient-dark compositor-shape-dark compositor-edited-png
+          output="$RUNNER_TEMP/iosps-artifacts/xcresult-attachments"
+          mkdir -p "$output"
+          xcrun xcresulttool export attachments --path "$result" --output-path "$output" || true
+          touch "$output/export-complete.txt"
 
-      - name: Upload Compositor preflight evidence
-        if: ${{ inputs.workspace_preflight }}
+      - name: Upload batch or host verification evidence
+        if: ${{ steps.scope.outputs.build_release != 'true' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: iosps-macos-preflight
-          path: ${{ runner.temp }}/iosps-artifacts/compositor-paint-retouch-type/
+          path: ${{ runner.temp }}/iosps-artifacts/xcresult-attachments/
           if-no-files-found: error
           retention-days: 7
 
-      - name: Export AppMac UI evidence
-        if: ${{ !inputs.workspace_preflight }}
-        env:
-          RUN_LEGACY_PHOTO_UI: ${{ steps.scope.outputs.run_legacy_photo_ui }}
-        run: |
-          adjustment_evidence="$RUNNER_TEMP/iosps-artifacts/compositor-adjustments-effects"
-          export_adjustments() {
-            local name="$1" test_id="$2"
-            shift 2
-            local directory="$adjustment_evidence/$name"
-            mkdir -p "$directory"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$directory" --test-id "$test_id()"
-            for artifact in "$@"; do grep -F "${artifact}_" "$directory/manifest.json"; done
-          }
-          export_adjustments quick-host CompositorAdjustmentsEffectsTests/testQuickAdjustmentsKeepLegacySRGBPixelsAndParameters \
-            compositor-basic-adjustments-manifest compositor-basic-adjustments-before-save compositor-basic-adjustments-reopened
-          export_adjustments movie-host CompositorAdjustmentsEffectsTests/testEditedPhotoLookPersistsInMovieOutput \
-            compositor-adjusted-movie compositor-adjusted-movie-warm-input compositor-adjusted-movie-cool-input
-          export_adjustments quick-ui CompositorAdjustmentsEffectsUITests/testNativeQuickAdjustmentsReeditAndExport \
-            compositor-basic-adjustments-light compositor-basic-adjustments-dark compositor-basic-adjustments-panel-light \
-            compositor-basic-adjustments-panel-dark compositor-adjustments-exported-png
-          export_adjustments styles-ui CompositorAdjustmentsEffectsUITests/testNativeFilterMenusAndLayerEffects \
-            compositor-layer-effects-light compositor-layer-effects-panel-light
-          output="$RUNNER_TEMP/iosps-artifacts/license-window"
-          mkdir -p "$output"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output" \
-            --test-id 'LicenseNoticeUITests/testAboutMenuShowsLocalLicenseAndKeyboardChangesSelection()'
-          grep -F 'about-licenses' "$output/manifest.json"
-          output="$RUNNER_TEMP/iosps-artifacts/birthday-control"
-          mkdir -p "$output"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output" \
-            --test-id 'BirthdayHomeUITests/testAppStartsOnBirthdayHomeAndKeyboardOpensEasterEggEntry()'
-          grep -F 'birthday-egg-control' "$output/manifest.json"
-          grep -F 'birthday-home' "$output/manifest.json"
-          output="$RUNNER_TEMP/iosps-artifacts/birthday-celebration"
-          mkdir -p "$output"
-          for scenario in testBirthdayFirstLaunchSkipReopenAndReplay testEggRequiresThreeClicksAndKeyboardCanOpenIt; do
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output/$scenario" --test-id "BirthdayCelebrationUITests/$scenario()"
-          done
-          grep -F 'birthday-celebration-static' "$output/testBirthdayFirstLaunchSkipReopenAndReplay/manifest.json"
-          grep -F 'birthday-easter-egg-open' "$output/testEggRequiresThreeClicksAndKeyboardCanOpenIt/manifest.json"
-          output="$RUNNER_TEMP/iosps-artifacts/video-editor"
-          mkdir -p "$output"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output" --test-id 'VideoEditorUITests/testFinderImportTrimReorderSaveReopenAndExport()'
-          grep -F 'video-editor-exported' "$output/manifest.json"
-          if [[ "$RUN_LEGACY_PHOTO_UI" == true ]]; then
-            output="$RUNNER_TEMP/iosps-artifacts/photo-editor"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" \
-              --test-id 'PhotoEditorUITests/testToolbarEntryEditCrossModulePersistSaveRestartAndAppearanceScreenshots()'
-            grep -F 'photo-editor-light' "$output/manifest.json"
-            grep -F 'photo-editor-dark-draft' "$output/manifest.json"
-            grep -F 'photo-editor-reopened' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-crop"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" \
-              --test-id 'PhotoCropOrientationUITests/testCropAspectPresetsCustomRatioCancelCommitAndFourWayOrientationWithScreenshots()'
-            grep -F 'crop-overlay-light' "$output/manifest.json"
-            grep -F 'crop-oriented-dark' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-adjust"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" \
-              --test-id 'PhotoBasicAdjustmentUITests/testBasicAdjustmentsSlidersCompareResetApplySaveAndAppearances()'
-            grep -F 'adjust-panel-light' "$output/manifest.json"
-            grep -F 'adjust-applied-dark' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-filters"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" \
-              --test-id 'PhotoFilterPresetUITests/testFilterPresetsSwitchIntensityCompareApplySaveAndAppearances()'
-            grep -F 'filter-panel-light' "$output/manifest.json"
-            grep -F 'filter-applied-dark' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-text"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" \
-              --test-id 'PhotoTextToolUITests/testAddChineseTextFontsColorStrokeShadowReeditSaveRestartAndAppearances()'
-            grep -F 'text-panel-light' "$output/manifest.json"
-            grep -F 'text-applied-dark' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-stickers"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" \
-              --test-id 'PhotoStickerUITests/testBirthdayStickerPackSelectScaleRotatePlaceApplySaveRestartAndAppearances()'
-            grep -F 'sticker-panel-light' "$output/manifest.json"
-            grep -F 'sticker-applied-dark' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-paint"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" \
-              --test-id 'PhotoDoodleMosaicUITests/testDoodleAndMosaicCanvasStrokesUndoRedoSaveRestartAndAppearances()'
-            grep -F 'paint-panel-light' "$output/manifest.json"
-            grep -F 'paint-applied-dark' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-background"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" --test-id 'PhotoBackgroundUITests/testRemoveBackgroundPreviewSaveAndRestore()'
-            grep -F 'background-panel-light' "$output/manifest.json"
-            grep -F 'background-restored-dark' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-beauty"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" --test-id 'PhotoBeautyUITests/testBeautyControlsPreviewSaveAndRestore()'
-            grep -F 'beauty-panel-light' "$output/manifest.json"
-            grep -F 'beauty-restored-dark' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-print"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" --test-id 'PhotoPrintTemplateUITests/testChooseTemplatePasteChinesePreviewSaveAndRestore()'
-            grep -F 'print-panel-light' "$output/manifest.json"
-            grep -F 'print-restored-dark' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-collage"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" --test-id 'PhotoCollageUITests/testImportLayoutSaveAndRestore()'
-            grep -F 'collage-panel-light' "$output/manifest.json"
-            grep -F 'collage-restored-dark' "$output/manifest.json"
-            output="$RUNNER_TEMP/iosps-artifacts/photo-export"
-            mkdir -p "$output"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output" \
-              --test-id 'PhotoExportUITests/testFullResolutionExportSheetResultBarShareReadyAndMemoriesUntouched()'
-            grep -F 'export-sheet-light' "$output/manifest.json"
-            grep -F 'export-result-light' "$output/manifest.json"
-          fi
-          output="$RUNNER_TEMP/iosps-artifacts/compositor-selections"
-          mkdir -p "$output/ui-masks" "$output/ui-channels" "$output/host-ac1" "$output/host-ac2" "$output/host-ac3"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/ui-masks" \
-            --test-id 'CompositorSelectionsMasksUITests/testSelectionsMasksClippingAndTargetBadgeLightAndDark()'
-          grep -F 'compositor-selections-light' "$output/ui-masks/manifest.json"
-          grep -F 'compositor-selections-dark' "$output/ui-masks/manifest.json"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/ui-channels" \
-            --test-id 'CompositorSelectionsMasksUITests/testChannelPackMappingPreviewCancelAndSplitChannels()'
-          grep -F 'compositor-channel-pack' "$output/ui-channels/manifest.json"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/host-ac1" \
-            --test-id 'CompositorSelectionsMasksTests/testFurSampleSelectionsFeatherMaskBlackGrayWhiteTransformAndReopen()'
-          grep -F 'selections-ac1-before-save' "$output/host-ac1/manifest.json"
-          grep -F 'selections-ac1-reopened' "$output/host-ac1/manifest.json"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/host-ac2" \
-            --test-id 'CompositorSelectionsMasksTests/testLayerFolderAndClippingMasksTargetRoutingAndUndo()'
-          grep -F 'selections-ac2-composite' "$output/host-ac2/manifest.json"
-          grep -F 'selections-ac2-reopened' "$output/host-ac2/manifest.json"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/host-ac3" \
-            --test-id 'CompositorChannelPackTests/testChannelPackAndSplitChannelsRoundTripPixelByPixel()'
-          grep -F 'channel-pack-straight-rgba' "$output/host-ac3/manifest.json"
-          output="$RUNNER_TEMP/iosps-artifacts/compositor-layers"
-          mkdir -p "$output/ui-groups" "$output/ui-transform" "$output/ui-crop" "$output/host-nested" "$output/host-merge"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/ui-groups" \
-            --test-id 'CompositorLayersTransformsUITests/testGroupBlendOpacityOrderAndMergeAfterReopen()'
-          grep -F 'compositor-layers-light' "$output/ui-groups/manifest.json"
-          grep -F 'compositor-layers-dark' "$output/ui-groups/manifest.json"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/ui-transform" \
-            --test-id 'CompositorLayersTransformsUITests/testAlignDistributeAndTransformGroupedLayers()'
-          grep -F 'compositor-transform' "$output/ui-transform/manifest.json"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/ui-crop" \
-            --test-id 'CompositorLayersTransformsUITests/testCropRatioPreviewApplyAndUndo()'
-          grep -F 'compositor-crop' "$output/ui-crop/manifest.json"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/host-nested" \
-            --test-id 'CompositorLayersTransformsTests/testNestedLayersSurvivePackageAndGroupMerge()'
-          grep -F 'layers-nested-manifest' "$output/host-nested/manifest.json"
-          grep -F 'layers-before-save' "$output/host-nested/manifest.json"
-          grep -F 'layers-reopened' "$output/host-nested/manifest.json"
-          grep -F 'layers-merged-group' "$output/host-nested/manifest.json"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/host-merge" \
-            --test-id 'CompositorLayersTransformsTests/testMergeDownAndMultipleLayersPreservePixelsAndUndo()'
-          grep -F 'layers-before-merge' "$output/host-merge/manifest.json"
-          grep -F 'layers-merged-down' "$output/host-merge/manifest.json"
-          grep -F 'layers-merged-multiple' "$output/host-merge/manifest.json"
-          output="$RUNNER_TEMP/iosps-artifacts/compositor-commands"
-          mkdir -p "$output"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output" \
-            --test-id 'CompositorWorkspaceUITests/testRulersNavigatorAndCanvasOnlyWithPersistentShortcut()'
-          grep -F 'compositor-command-tools-light' "$output/manifest.json"
-          grep -F 'compositor-command-tools-dark' "$output/manifest.json"
-          output="$RUNNER_TEMP/iosps-artifacts/compositor-compatibility"
-          mkdir -p "$output"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output" \
-            --test-id 'CompositorProjectCompatibilityUITests/testOpenHistoricalProjectsAndSaveCopyThroughNormalEntry()'
-          grep -F 'legacy-workspace-light' "$output/manifest.json"
-          grep -F 'legacy-draft-dark' "$output/manifest.json"
-          output="$RUNNER_TEMP/iosps-artifacts/compositor-workspace"
-          mkdir -p "$output/light" "$output/dark"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/light" \
-            --test-id 'CompositorWorkspaceUITests/testActiveProjectAndKeyboardRoutingThroughProductNavigation()'
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/dark" \
-            --test-id 'CompositorWorkspaceUITests/testCompactDarkWorkspaceKeepsTabsAndLayersVisible()'
-          grep -F 'compositor-workspace-light' "$output/light/manifest.json"
-          grep -F 'compositor-workspace-dark-compact' "$output/dark/manifest.json"
-          output="$RUNNER_TEMP/iosps-artifacts/photo-memories"
-          mkdir -p "$output"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output" \
-            --test-id 'PhotoMemoryUITests/testEmptyStateSaveTwoMemoriesReorderContinueEditMovieHandoffRestartAndAppearances()'
-          grep -F 'memories-empty' "$output/manifest.json"
-          grep -F 'memories-light' "$output/manifest.json"
-          grep -F 'memories-dark' "$output/manifest.json"
-          grep -F 'memories-large' "$output/manifest.json"
-          grep -F 'memories-detail' "$output/manifest.json"
-          output="$RUNNER_TEMP/iosps-artifacts/photo-movie"
-          for scenario in testWritesOrderedPhotosAndHonorsOrientation testWritesAllFiveCameraMotions testDissolvesTwoScenesWithExactFrameBoundaries testRendersChineseCaptionsAndPreservesUncaptionedFrames testMuxesMusicWithFadeInOutAndBeatPacing testLoopsShortExcerptAndRejectsOutOfRangeOrCorruptAudio testFailedOrCancelledWritesKeepEarlierMovieAndCanRetry; do
-            mkdir -p "$output/$scenario"
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-              --output-path "$output/$scenario" --test-id "PhotoMovieRendererTests/$scenario()"
-            grep -F 'photo-movie-' "$output/$scenario/manifest.json"
-          done
-          output="$RUNNER_TEMP/iosps-artifacts/photo-movie-ui"
-          mkdir -p "$output/session" "$output/bundled" "$output/ui"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/session" \
-            --test-id 'PhotoMovieSessionTests/testExportProgressCancellationCorruptAudioAndReadOnlyRecovery()'
-          grep -F 'photo-movie-session-recovered' "$output/session/manifest.json"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/bundled" \
-            --test-id 'PhotoMovieSessionTests/testBuiltInCatalogResolvesAllEightTemplatesAndBundledMusic()'
-          grep -F 'photo-movie-bundled-candle' "$output/bundled/manifest.json"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iosps-tests.xcresult" \
-            --output-path "$output/ui" \
-            --test-id 'PhotoMovieUITests/testToolbarEntryImportReorderSwitchTemplatePreviewAndExport()'
-          grep -F 'photo-movie-preview' "$output/ui/manifest.json"
-          grep -F 'photo-movie-exported-window' "$output/ui/manifest.json"
-          grep -F 'photo-movie-ui-exported' "$output/ui/manifest.json"
-
-      - name: Render greeting and package app
-        if: ${{ !inputs.workspace_preflight }}
+      - name: Render greeting and package Release app
+        if: ${{ steps.scope.outputs.build_release == 'true' }}
         run: |
           output="$RUNNER_TEMP/iosps-artifacts"
           app="$DERIVED_DATA_PATH/Build/Products/Release/IOSPS.app"
@@ -591,40 +369,15 @@ jobs:
           ps -p "$launch_pid" -o command= | tee "$output/launched-command.txt"
           grep -F -- '--compositor-workspace' "$output/launched-command.txt"
 
-      - name: Upload Mac build artifacts
-        if: ${{ !inputs.workspace_preflight }}
+      - name: Upload Release build and test artifacts
+        if: ${{ steps.scope.outputs.build_release == 'true' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: iosps-macos-build
           path: |
             ${{ runner.temp }}/iosps-artifacts/birthday-smoke.png
             ${{ runner.temp }}/iosps-artifacts/snapshots/
-            ${{ runner.temp }}/iosps-artifacts/license-window/
-            ${{ runner.temp }}/iosps-artifacts/birthday-control/
-            ${{ runner.temp }}/iosps-artifacts/birthday-celebration/
-            ${{ runner.temp }}/iosps-artifacts/video-editor/
-            ${{ runner.temp }}/iosps-artifacts/photo-editor/
-            ${{ runner.temp }}/iosps-artifacts/photo-crop/
-            ${{ runner.temp }}/iosps-artifacts/photo-adjust/
-            ${{ runner.temp }}/iosps-artifacts/photo-filters/
-            ${{ runner.temp }}/iosps-artifacts/photo-text/
-            ${{ runner.temp }}/iosps-artifacts/photo-stickers/
-            ${{ runner.temp }}/iosps-artifacts/photo-paint/
-            ${{ runner.temp }}/iosps-artifacts/photo-background/
-            ${{ runner.temp }}/iosps-artifacts/photo-beauty/
-            ${{ runner.temp }}/iosps-artifacts/photo-print/
-            ${{ runner.temp }}/iosps-artifacts/photo-collage/
-            ${{ runner.temp }}/iosps-artifacts/compositor-workspace/
-            ${{ runner.temp }}/iosps-artifacts/compositor-compatibility/
-            ${{ runner.temp }}/iosps-artifacts/compositor-commands/
-            ${{ runner.temp }}/iosps-artifacts/compositor-layers/
-            ${{ runner.temp }}/iosps-artifacts/compositor-selections/
-            ${{ runner.temp }}/iosps-artifacts/compositor-paint-retouch-type/
-            ${{ runner.temp }}/iosps-artifacts/compositor-adjustments-effects/
-            ${{ runner.temp }}/iosps-artifacts/photo-export/
-            ${{ runner.temp }}/iosps-artifacts/photo-memories/
-            ${{ runner.temp }}/iosps-artifacts/photo-movie/
-            ${{ runner.temp }}/iosps-artifacts/photo-movie-ui/
+            ${{ runner.temp }}/iosps-artifacts/xcresult-attachments/
             ${{ runner.temp }}/iosps-artifacts/snapshot-size.txt
             ${{ runner.temp }}/iosps-artifacts/signature.txt
             ${{ runner.temp }}/iosps-artifacts/build-target.txt

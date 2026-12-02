@@ -14,6 +14,8 @@ updated: 2026-12-02
 
 # T-0609 · 剪辑内部易上手特化、一键导出分享及旧手搓视图清理
 
+> **执行批次归属：批次 B4 收官门禁卡（`T-0608` + `T-0603`–`T-0606` + `T-0609` M6 剪辑整线收官）** —— 在同一工作树完成全部剪辑功能、切换默认入口、**物理删除旧手填帧号表单 `VideoEditorView.swift`／`VideoEditingSession.swift`** 并编写精简合并套件 `NovaCutWorkspaceUITests`（2–3 个端到端用例）后，触发 **1 次 `ci_mode=release_gate`（约 20–25 分钟）** 统一验收收口六张剪辑卡。
+
 ## 目标
 
 作为视频剪辑模块（M6）的收官卡，对已具备完整功能的 NovaCut 剪辑工作区做面向零剪辑经验用户的降门槛顺手改造，打通从「回忆／修图」一键送入剪辑与导出后 Finder 定位／系统分享，**物理删除 T-0602 跑偏手搓的旧帧号表单视图**，完成剪辑全界面 100% 简体中文终审。
@@ -38,4 +40,4 @@ updated: 2026-12-02
 
 ## 验证与交接
 
-依 [NovaCut 恢复计划](../novacut-restoration-plan.md) 在隔离任务分支运行本地仓库检查和 macOS CI。收口后同步 `STATUS.md` 进入 `T-0707` 全 App 视觉与礼物细节终审。
+依 [NovaCut 恢复计划](../novacut-restoration-plan.md) 作为**批次 B4 与 M6 视频剪辑整线收官门禁**：触发单次 `ci_mode=release_gate`（`test_filter="AppMacUITests/NovaCutWorkspaceUITests"`），独立回读导出 MP4、零西语/英语残留与 960×640 浅深色中文截图后，将 `T-0608`、`T-0603`–`T-0606`、`T-0609` 同步标为 `done`，随后进入**批次 B5（`T-0705` + `T-0707`–`T-0709`）**。

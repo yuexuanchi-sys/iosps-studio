@@ -25,11 +25,14 @@
 
 在新 PowerShell 中先运行 `swift --version`。工程根目录运行 `swift build --package-path app` 与 `swift test --package-path app`。Windows 只构建跨平台部分。若安装要等用户处理，CI 使用同一 Swift 包跑 L1。安装依赖和最小冒烟命令见 [T-0007](../../tasks/T-0007-windows-swift-toolchain.md)。
 
-## 每次 CI 往返的成本意识
+## 分级 CI 与批次集中验证制度（2026-12-02 升级）
 
-- 一轮 CI 约 5–15 分钟；私有仓库还要花钱（ADR-0004）。
-- 推代码之前：L0 + L1 先在本地跑通；一次推送尽量完成一个完整的切片，不要推一行改一行。
-- CI 失败：先完整读日志、定位根因再改（遵守 systematic-debugging 的做法），不要盲目重试。
+- **杜绝单切片一小时慢测**：`.github/workflows/ci.yml` 提供四档 `ci_mode`，按[任务体系批次规则](task-system.md)分级调用，**禁止在普通子切片上触发全量打包或已废弃旧修图 UI 测试**：
+  1. **`ci_mode=host_only`（约 3–5 分钟，批次中途可选编译／算法核验）**：仅运行 `swift test`（73+ 项）与全量 `AppMacTests`（80+ 项宿主像素／清单／往返集成测试），不启动任何 XCUITest、不构建 Release 包。
+  2. **`ci_mode=batch_gate`（约 10–15 分钟，功能批次 B1／B2 默认收口门禁）**：运行全量 `swift test` + 全量 `AppMacTests` + `test_filter` 指定的本批次综合 UI 测试套件，单次导出 `xcresult` 全部截图与附件至 `iosps-macos-preflight` 供本地回读与目视检查。
+  3. **`ci_mode=release_gate`（约 20–25 分钟，仅限重大模块切口 B3 `T-0430`、B4 `T-0609`、B5 `T-0709` 执行）**：额外构建 `Release` arm64 签名 `IOSPS.app.zip`、校验无网络／空权限／随包资源与实启 Mach-O 哈希，并运行全量 `AppMacTests` + 各模块核心冒烟 UI 套件与当前收口模块 UI 套件。
+  4. **`ci_mode=full_regression`（仅限最终交付 B6 `T-0803` 执行 1 次）**：在已物理删除旧废弃视图与旧测试的前提下，对最终签名交付包运行全部活跃测试套件终审。
+- **CI 失败铁律**：先完整读日志与失败附件定位根因再改，严禁盲目重试；双层缓存已配置 `always()` 保存，即使红灯诊断也不会丢失编译缓存。
 
 ## 常规 macOS CI（T-0202）
 

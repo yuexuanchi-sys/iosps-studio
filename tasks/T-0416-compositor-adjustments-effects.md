@@ -57,8 +57,8 @@ updated: 2026-12-02
 | AC1 · CF-10–23、25–26、29 | 滤镜菜单及「上次滤镜」、图层页脚的滤镜层 → `CompositorWorkspaceCommands.swift`、`Filters.swift`、`LayerAdjustment.swift`、`FilterSheet.swift` | `CompositorAdjustmentsEffectsTests/testFilterOutputsSelectionPreviewRepeatAndUndo` 按下表核对各滤镜，比较关闭预览、取消前后状态、选区外全等、提交及撤销／重做，在同源另一层重用参数。`CompositorAdjustmentsEffectsUITests/testNativeFilterMenusAndLayerEffects` 从菜单打开和取消各面板，用模糊实测应用与重复。 |
 | AC1 · CF-30–36 | 图层菜单、列表上下文及效果页脚 → `AdjustmentEditing.swift`、`LayerEffects.swift`、`EffectsSheet.swift` → 画布及导出 | `CompositorAdjustmentsEffectsTests/testFilterLayersAndEffectsMaskOrderUndoAndReopen` 对各可调整的 CF-01–17 和 CF-20–23 回读参数、alpha、遮罩与堆叠顺序，按下表验证六种图层效果。`testNativeFilterMenusAndLayerEffects` 从图层面板触发描边、应用、重开后回改并截图。 |
 | AC2 · I-02 | 图像「基础调色」→ `FilterSheet.swift`、`PhotoBasicAdjustments.swift`、`LayerAdjustment.swift`、`AdjustmentEditing.swift` | `CompositorAdjustmentsEffectsTests/testQuickAdjustmentsKeepLegacySRGBPixelsAndParameters` 以 256 级 sRGB 灰阶、亮色块、半透明边缘和均色四角分别验证亮度、对比度、饱和度、曝光、色温、高光／阴影、锐化、暗角。逐项与 T-0403 对照。全零与复位后全像素一致，应用后重开参数一致。若有重采样或色彩舍入，记录实际容差和成因。旧 .comp 使用历史证据或固定旧版本输出的合成工程。 |
-| AC3 · 同一图层参数和短片 | 图像快捷调色 → 图层「编辑调整」→ 保存／回忆短片 `PhotoMovieSession`、`PhotoMovieRenderer.swift`，保留 `PhotoFilterPreset` 旧入口 | `CompositorAdjustmentsEffectsUITests/testNativeQuickAdjustmentsReeditAndExport` 验证调节、复位、原图对比、应用和从同一图层回改，捕获浅深色 960×640。`PhotoFilterPresetTests`、`PhotoFilterPresetUITests` 和既有短片用例全部回归。`CompositorAdjustmentsEffectsTests/testEditedPhotoLookPersistsInMovieOutput` 用调色合成素材和对照帧核对短片预览及 1080p 解码，记录视频编码容差。 |
-| 全量与独立回读 | `.github/workflows/ci.yml`、`artifacts/compositor-adjustments-effects/` | 精确候选 SHA 的 SwiftPM、宿主、原生 UI、arm64 签名及从解包路径实启。Windows 回读尺寸、透明区、颜色、旧工程、重开像素、短片抽帧、ZIP/Mach-O/签名/禁含物，逐张目视打开要求的原生 960×640 截图。 |
+| AC3 · 同一图层参数和短片 | 图像快捷调色 → 图层「编辑调整」→ 保存／回忆短片 `PhotoMovieSession`、`PhotoMovieRenderer.swift`，保留 `PhotoFilterPreset` 旧入口 | `CompositorAdjustmentsEffectsUITests/testNativeQuickAdjustmentsReeditAndExport` 验证调节、复位、原图对比、应用和从同一图层回改，捕获浅深色 960×640。`PhotoFilterPresetTests` 宿主单测和既有短片宿主用例回归（不再运行待删除的旧 `PhotoFilterPresetUITests`）。`CompositorAdjustmentsEffectsTests/testEditedPhotoLookPersistsInMovieOutput` 用调色合成素材和对照帧核对短片预览及 1080p 解码，记录视频编码容差。 |
+| 批次 B1 集中验证（`T-0416`–`T-0420`） | `.github/workflows/ci.yml`（`ci_mode=batch_gate`）、`artifacts/compositor-batch-b1/` | 本片代码与专属宿主／UI 用例已在 `47fc6cd` 通过定向验证 [run 46927919711](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46927919711)（`9m48s`）。**不再单独跑一小时全量打包**：直接在同一工作树连续实现同批 `T-0417`–`T-0420`，于 `T-0420` 完成后触发一次 `ci_mode=batch_gate` 集中回读像素、.comp 清单与全部 960×640 浅深色中文截图，将 `T-0416`–`T-0420` 五卡同步收口为 `done`（签名 Release 打包归口 `T-0430`）。 |
 
 ### AC1 样本与判定
 
@@ -115,6 +115,8 @@ updated: 2026-12-02
 
 - 2026-12-02：[定向预检 46918639732](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46918639732) 编译通过，78 个宿主用例全绿，色阶、曲线、色彩平衡原生菜单回归及上一片修复画笔回归通过。基础调色用例在重启后进入恢复草稿，标签仍为 `Tone Source / modified`。随后原地保存唤起首次保存弹窗，落盘温度仍为 28。完整日志和两份无障碍树附件位于 `artifacts/compositor-adjustments-effects/46918639732/`。用例已改为等待首存标签变干净，并以独立深色会话显式打开磁盘工程后原地保存，再核对温度 6。
 
+- 2026-12-02：候选 `47fc6cd1a2` 的[定向预检 46927919711](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46927919711)（`9m48s`）已全绿通过本卡宿主测试与全部原生中文调色／滤镜／图层样式 UI 用例；随后的 `run 46929469434` 因旧规则误传 `include_legacy_photo_ui=true` 跑了 36 个 UI 用例而在最后 1 个未改动用例处触碰旧 55 分钟上限取消。按用户最新指令，**自本卡起改为「批次连续开发 + 末尾集中联调测试」**：本卡代码已就绪，无需再单独重跑单卡全量 CI，直接在同一工作树接续实现同属**批次 B1** 的 [T-0417](T-0417-compositor-raw-offline.md)–[T-0420](T-0420-compositor-formats-share.md)，待 `T-0420` 编码完成后统一跑 1 次 `ci_mode=batch_gate`（约 10–15 分钟）集中回读收口五张卡。
+
 ## 验证与交接
 
-依[恢复计划](../docs/workflow/compositor-restoration-plan.md)在隔离任务分支 `codex/t-0416-compositor-adjustments-effects` 完成本地检查和全量 macOS CI。通过后登记各项入口、像素及原始截图证据。
+归属**功能批次 B1（`T-0416`–`T-0420` 修图底座收口批次）**首卡。在共享工作树 `artifacts/worktrees/t-0416-compositor-adjustments-effects`（分支 `codex/t-0416-compositor-adjustments-effects`）连续完成 `T-0416`–`T-0420` 全部编码后，运行一次 `ci_mode=batch_gate`（`test_filter="AppMacUITests/CompositorAdjustmentsEffectsUITests,AppMacUITests/CompositorBatchB1UITests"`）集中验证并同步关闭 B1 五张任务卡；Release 签名包校验统一归口批次 B3 收官卡 `T-0430`。

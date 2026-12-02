@@ -54,9 +54,12 @@
 
 ## M4 照片编辑
 
-D-12 方案 A 以完整 Compositor 派生编辑器为修图工作区，macOS 26.0／arm64 起。T-0401–T-0408 保留既有验收记录。2026-12-01 按用户审核要求重排对齐执行次序：**① 开源底座恢复（T-0409–T-0420，自 T-0416 起恢复界面当场简体中文交付）→ ② Photoshop 核心离线差距补齐（T-0425–T-0429，先把接近完整的 PS 功能全部做完）→ ③ 全界面中文化清偿、编辑器内部易上手特化改造、轻量引导与礼物功能融合（T-0421–T-0424）→ ④ 默认入口切换与零英文残留终审（T-0430）**。详案与验收矩阵见 [完整编辑器恢复计划](../docs/workflow/compositor-restoration-plan.md)。
+D-12 方案 A 以完整 Compositor 派生编辑器为修图工作区，macOS 26.0／arm64 起。2026-12-02 按用户要求全面升级为**「功能批次连续编码 + 批次末尾集中测试」**（彻底取消每张子切片单独跑 1 小时全量 CI 的冗余耗时）：
+- **批次 B1（修图底座收口批次：`T-0416`–`T-0420`，共 5 卡，已全部迁入 `tasks/`）**：在同一工作树连续写完 5 卡（`T-0416` 已在 `47fc6cd` 就绪），在 `T-0420` 末尾集中跑 **1 次 `ci_mode=batch_gate`（约 10–14 分钟）** 同步收口五张卡。
+- **批次 B2（PS 核心补齐批次：`T-0425`–`T-0429`，共 5 卡）**：共用 1 个工作树连续写完 5 卡，在 `T-0429` 末尾集中跑 **1 次 `ci_mode=batch_gate`（约 10–14 分钟）** 同步收口五张卡。
+- **批次 B3（全量汉化、内部易上手改造、礼物融合与默认入口切换清理批次：`T-0421`–`T-0424` + `T-0430`，共 5 卡）**：共用 1 个工作树连续写完并物理删除旧 `PhotoEditorView` 及 12 套旧 `Photo*UITests`，在 `T-0430` 末尾集中跑 **1 次 `ci_mode=release_gate`（约 20–25 分钟）** 终审收官整个 M4 修图模块。
 
-T-0409–T-0430 的 ID 均可点击打开对应卡片（遵守 ID 永不改号规则，表格按实际执行先后排序）。T-0417–T-0430 已写明目标、源码、步骤和验收，随依赖满足转入正式任务目录。
+详案与验收矩阵见 [完整编辑器恢复计划](../docs/workflow/compositor-restoration-plan.md)。
 
 | ID | 标题 | 状态 | 优先级 | 模块 | 依赖 | 功能 |
 |---|---|---|---|---|---|---|
@@ -75,11 +78,11 @@ T-0409–T-0430 的 ID 均可点击打开对应卡片（遵守 ID 永不改号�
 | [T-0413](T-0413-compositor-layers-transforms.md) | 图层管理、非破坏变换与裁剪 | done | P0 | ImageEngine, AppMac | T-0412, T-0402 | F-07, F-31 |
 | [T-0414](T-0414-compositor-selections-masks.md) | 选区、蒙版与上游通道工具 | done | P0 | ImageEngine, AppMac | T-0413 | F-31 |
 | [T-0415](T-0415-compositor-paint-retouch-type.md) | 绘画、修复、形状与画布内排字 | done | P0 | ImageEngine, AppMac | T-0414, T-0405, T-0407 | F-10, F-12, F-31 |
-| [T-0416](T-0416-compositor-adjustments-effects.md) | 调色、滤镜与图层效果 | in-progress | P0 | ImageEngine, AppMac | T-0415, T-0403, T-0404 | F-08, F-31 |
-| [T-0417](../docs/workflow/compositor-task-drafts/T-0417-compositor-raw-offline.md) | RAW 显影、相机调整及离线色表核对 | backlog | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
-| [T-0418](../docs/workflow/compositor-task-drafts/T-0418-compositor-volumetric-light-offline.md) | 体积光与离线深度模型 | backlog | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
-| [T-0419](../docs/workflow/compositor-task-drafts/T-0419-compositor-psd-upstream.md) | 上游 PSD／PSB 工作流及转换提示 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0411 | F-31, F-33 |
-| [T-0420](../docs/workflow/compositor-task-drafts/T-0420-compositor-formats-share.md) | 上游格式、全尺寸导出与分享 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0411, T-0408 | F-13, F-31 |
+| [T-0416](T-0416-compositor-adjustments-effects.md) | 调色、滤镜与图层效果（批次 B1 首卡，代码已就绪） | in-progress | P0 | ImageEngine, AppMac | T-0415, T-0403, T-0404 | F-08, F-31 |
+| [T-0417](T-0417-compositor-raw-offline.md) | RAW 显影、相机调整及离线色表核对（批次 B1） | ready | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
+| [T-0418](T-0418-compositor-volumetric-light-offline.md) | 体积光与离线深度模型（批次 B1） | ready | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
+| [T-0419](T-0419-compositor-psd-upstream.md) | 上游 PSD／PSB 工作流及转换提示（批次 B1） | ready | P0 | ImageEngine, AppMac, MediaIO | T-0411 | F-31, F-33 |
+| [T-0420](T-0420-compositor-formats-share.md) | 上游格式、全尺寸导出与分享（批次 B1 集中测试收口） | ready | P0 | ImageEngine, AppMac, MediaIO | T-0411, T-0408 | F-13, F-31 |
 | [T-0425](../docs/workflow/compositor-task-drafts/T-0425-photo-paths-refine-alpha.md) | 精细路径、选区与 Alpha 通道补齐 | backlog | P0 | ImageEngine, AppMac | T-0414, T-0420 | F-33 |
 | [T-0426](../docs/workflow/compositor-task-drafts/T-0426-photo-editable-source-filters.md) | 智能对象式非破坏工作流 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
 | [T-0427](../docs/workflow/compositor-task-drafts/T-0427-photo-psd-editable-roundtrip.md) | PSD 往返兼容补齐 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0419 | F-33 |
@@ -106,7 +109,7 @@ M5 一键回忆短片全部 6 张切片（T-0501–T-0506）均已验收通过�
 
 ## M6 视频剪辑
 
-D-13 确认优先直接采用开源视频剪辑底座改造。T-0607 与 T-0602 已验证固定上游 MIT NovaCut（`7221781`）底层合成与导出，但 T-0602 前端使用了无时间轴的手填帧号表单。2026-12-02 审查对齐：**直接接回 NovaCut `src/ui/` 完整原生可视化多轨时间轴工作区、将原西班牙语界面 100% 改为简体中文、做内部易上手特化并在 T-0609 物理删除旧手搓表单**。详案见 [NovaCut 完整剪辑恢复与易上手改造计划](../docs/workflow/novacut-restoration-plan.md)。
+D-13 确认优先直接采用开源视频剪辑底座改造。以下 6 张待办卡（`T-0608`、`T-0603`–`T-0606`、`T-0609`）合编为**批次 B4（视频剪辑整线批次）**：在批次 B3（`T-0430`）收官后一次性迁入 `tasks/`，共用 1 个工作树连续完成完整 NovaCut 可视化多轨时间轴恢复、100% 汉化、VFR 兼容、全部剪辑混音字幕能力及删除旧手填帧号表单，在 `T-0609` 末尾集中跑 **1 次 `ci_mode=release_gate`（约 20–25 分钟）** 统一收口。详案见 [NovaCut 完整剪辑恢复与易上手改造计划](../docs/workflow/novacut-restoration-plan.md)。
 
 | ID | 标题 | 状态 | 优先级 | 模块 | 依赖 | 功能 |
 |---|---|---|---|---|---|---|
@@ -122,7 +125,7 @@ D-13 确认优先直接采用开源视频剪辑底座改造。T-0607 与 T-0602 
 
 ## M7 增强功能
 
-视觉统一、导航整改、模块动效和礼物专属小功能在修图（`T-0430`）与视频剪辑（`T-0609`）完整工作区均收口后统一执行，确保全软件风格浑然一体。
+待办 4 张卡（`T-0705`、`T-0707`–`T-0709`）合编为**批次 B5（庆生氛围、全局导航统一与礼物小功能批次）**：在批次 B4（`T-0609`）收官后一次性迁入 `tasks/`，共用 1 个工作树连续写完并在 `T-0709` 末尾集中跑 **1 次 `ci_mode=release_gate`（约 20 分钟）** 统一收口。随后转入最终**批次 B6（`T-0104` → `T-0304` → `T-0803`–`T-0805`）**。
 
 | ID | 标题 | 状态 | 优先级 | 模块 | 依赖 | 功能 |
 |---|---|---|---|---|---|---|

@@ -5,6 +5,25 @@
 
 ---
 
+## 2026-12-02 · 重构为「六大功能批次连续开发 + 批次末尾集中测试」并升级四档极速 CI
+
+- **根因查实**　核查 `T-0416` 运行记录发现：候选 `47fc6cd` 本身在 [预检 46927919711](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46927919711) 仅用 **`9m48s`** 即全绿通过本卡宿主测试与原生中文 UI 用例；但随后 `run 46929469434` 因旧单切片规则要求每片跑全量打包，且旧卡文案显式要求跑 `PhotoFilterPresetUITests` 导致代理传入 `include_legacy_photo_ui=true`，把 12 套待删旧修图 UI 一并拉入串行跑了 36 个 GUI 用例，在最后 1 个未改动用例处触碰 55 分钟上限被取消。若沿用「25 张剩余切片每张单独跑 1 小时全量 CI」，累计纯等待将超过 35 小时。
+- **制度与工作流重构（测试耗时压缩 80%+ 且质量不降）**　
+  1. **任务切片按六大内聚功能批次连做、集中测试**：更新 [task-system.md](../docs/workflow/task-system.md)、[verification.md](../docs/workflow/verification.md)、[Compositor 恢复计划](../docs/workflow/compositor-restoration-plan.md)、[NovaCut 恢复计划](../docs/workflow/novacut-restoration-plan.md)、[BOARD.md](../tasks/BOARD.md)、[executor-prompt.md](../docs/workflow/executor-prompt.md) 及全部待办任务卡。保留原 `T-MMNN` 编号，将剩余任务编为 **批次 B1（`T-0416`–`T-0420` 修图底座收口，已全迁入 `tasks/`）→ 批次 B2（`T-0425`–`T-0429` PS 核心补齐）→ 批次 B3（`T-0421`–`T-0424`+`T-0430` 全量汉化易上手与删旧修图）→ 批次 B4（`T-0608`+`T-0603`–`T-0606`+`T-0609` NovaCut 完整时间轴与删旧表单）→ 批次 B5（`T-0705`+`T-0707`–`T-0709` 庆生导航与礼物互动）→ 批次 B6（`T-0104`+`T-0304`+`T-0803`–`T-0805` 最终交付）**。同一批次共用 1 个工作树一口气写完该批全部代码，像素／参数矩阵一律写入毫秒级 `AppMacTests`，每批次合并编写 1 套紧凑 UI 测试（2–3 个端到端方法），**严禁在子切片中途跑慢速 UI 或 Release 打包**。
+  2. **`.github/workflows/ci.yml` 升级四档 `ci_mode` 并放宽超时至 90 分钟**：`host_only`（仅跑 SwiftPM + 全量 `AppMacTests`，约 **3–5 分钟**，供批次中途编译与算法快检）；`batch_gate`（默认，跑 SwiftPM + 全量 `AppMacTests` + 本批 `test_filter` UI 套件并单次导出全部 `xcresult` 附件，约 **10–14 分钟**，供功能批次末尾集中验收）；`release_gate`（仅在 B3 `T-0430`、B4 `T-0609`、B5 `T-0709` 三大模块切口执行，含签名 Release ZIP 实启 + 全量 `AppMacTests` + 各模块核心冒烟 UI，约 **20–25 分钟**）；`full_regression`（仅在最终交付 `T-0803` 执行 1 次）。
+- **接续入口**　当前处于**批次 B1**，工作树 `artifacts/worktrees/t-0416-compositor-adjustments-effects`（分支 `codex/t-0416-compositor-adjustments-effects`）。`T-0416` 代码已在 `47fc6cd` 就绪并通过 `46927919711`，**下一会话直接从 `T-0417` 起在同一工作树连续写完 `T-0417`、`T-0418`、`T-0419`、`T-0420`**，待四卡代码与测试全部写齐后，集中跑 **1 次 `ci_mode=batch_gate`** 统一收口 `T-0416`–`T-0420` 五张卡。
+
+---
+
+## 2026-12-02 · T-0416 中文调色与图层样式候选进入云端验收
+
+- **任务**　[T-0416 调色、滤镜与图层效果](../tasks/T-0416-compositor-adjustments-effects.md) 保持在制。任务分支 `codex/t-0416-compositor-adjustments-effects`，隔离工作树 `artifacts/worktrees/t-0416-compositor-adjustments-effects`。
+- **实现**　接回 Compositor 调色、滤镜和图层样式入口。基础调色保存为可回改调整层，调色面板提供中文场景预设、预览和复位。图层样式合并为单步撤销事务。候选增加了色差校正、扫描线方向、泛光阈值及样式、工程和短片的取证。
+- **云端证据**　[46915923703](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46915923703) 复现 SwiftUI 菜单标识符问题。接入 AppKit 标识符后，[46918639732](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46918639732) 编译及 78 个宿主用例通过，色阶、曲线、色彩平衡菜单原生回归通过。深色回改用例命中恢复草稿，未能原地保存磁盘工程，完整 CI 日志及失败无障碍树见 `artifacts/compositor-adjustments-effects/46918639732/`。
+- **接续**　候选 `50bc126ac6be7a93f609a0125bb04a2c2e1b01f0` 等待首次保存完成并从独立深色会话显式打开磁盘工程。跟进[定向候选 46922965851](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46922965851)（最新核对时在排队），同时回收正在运行的[矩阵预检 46921148236](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46921148236) 日志。精确候选的定向验证通过后触发最终全量。Windows 回读脚本位于 `artifacts/compositor-adjustments-effects/verify_t0416.py`。全部 AC 收口后领取 T-0417。
+
+---
+
 ## 2026-12-02 · macOS CI 与 XCUITest 提速落地及云端实测验收
 
 - **根因诊断**　剖析 [全量 run 46816835149](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149)（`57m14s`）与 [预检 run 46826462593](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46826462593)（`12m39s`）逐秒日志，定位四大瓶颈：① SwiftPM、XcodeGen 与 Xcode `DerivedData` 零缓存且 `Debug` 沿用高开销全模块重编；② 33 个 XCUITest 占 `46m01s`（系统 `NSOpenPanel`／`NSSavePanel` 每次跨 XPC 导航长路径与三次扫描无障碍树点 `OKButton` 耗时约 `18–19.5s`，单个用例重复弹 4 次 `⇧⌘S` 另存弹窗，420+ 次 `waitForExistence` 即使控件已存在仍固定先睡 `1.02s`）；③ `ProjectTabs.swift` 在 `.common` RunLoop 空闲态以 10Hz 轮询拖拽剪贴板干扰 XCUITest 空闲检测；④ 每次全量运行重复跑 12 个未触碰且计划在 `T-0430` 删除的旧 `PhotoEditorView` 废弃 XCUITest（占 `15m00s`，而全部 77 项宿主集成测试仅需 `39s`）。

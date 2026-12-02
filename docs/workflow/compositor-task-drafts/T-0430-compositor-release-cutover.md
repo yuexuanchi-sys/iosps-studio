@@ -9,10 +9,12 @@ features: F-31, F-32, F-33
 depends: T-0417, T-0418, T-0421, T-0423, T-0424, T-0425, T-0426, T-0427, T-0428, T-0429
 verify: L0,L1,L2,L3
 owner: AI
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # T-0430 · 恢复版整体验收、全中文易用性终审及旧实现清理
+
+> **执行批次归属：批次 B3 收官门禁卡（`T-0421`–`T-0424` + `T-0430` M4 修图整线收官）** —— 在同一工作树完成 `T-0421`–`T-0424` 全部改造、切换默认入口并**物理删除 `PhotoEditorView.swift`、`PhotoEditingSession.swift`、`PhotoCanvasView.swift`、`PhotoPaintTool.swift` 及全部 12 套旧 `Photo*UITests`** 后，触发 **1 次 `ci_mode=release_gate`（约 20–25 分钟）** 一次性完成签名 Release 包、零英文残留与浅深色截图终审。
 
 ## 目标
 
@@ -36,4 +38,4 @@ updated: 2026-12-01
 
 ## 验证与交接
 
-依[恢复计划](../compositor-restoration-plan.md)在隔离任务分支运行本地仓库检查和对应层级的 macOS CI。任务开始后按覆盖矩阵补上具体测试名、输入样本和预期，并将通过证据附到相应验收项。待依赖进入滚动执行窗口后迁到正式任务目录，原编号和验收目标一并沿用。
+依[恢复计划](../compositor-restoration-plan.md)作为**批次 B3 与 M4 修图整线收官门禁**：触发单次 `ci_mode=release_gate`（含 Release arm64 签名 ZIP、Mach-O 实启、全量 `AppMacTests` 与精简修图终审 UI 套件 `CompositorReleaseUITests`），回读产物并目视核验全部 960×640 浅深色中文截图后，将 `T-0421`–`T-0424` 与 `T-0430` 同步标为 `done`，进入**批次 B4（NovaCut 视频剪辑整线批次）**。
