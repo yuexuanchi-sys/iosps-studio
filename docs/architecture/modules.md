@@ -46,7 +46,8 @@
 - **状态**：active（T-0401 在任务候选完成 MIT Compositor `4a17b264a93b6da5fa5ff81357e6194ef9ad61a2` 内核接入与 macOS 26.0／arm64 `xcode-27` 验收。完整编辑工作区恢复待 T-0409–T-0430 验收）
 - **职责**：封装获准的开源修图底座（`app/ImageEngine/Compositor/`），通过 `app/ImageEngine/Adapter/`（`PhotoProjectReference`、`PhotoProjectSavedEvent`、`PhotoContentFingerprint`、`PhotoDraftRecoveryStore`、`PhotoCropAspect`、`PhotoBasicAdjustments`、`PhotoFilterPreset`、`PhotoTextStyle`、`PhotoSticker`、`PhotoExportOptions`、`PhotoExportReceipt`、`PhotoEditingSession`、`PhotoCanvasView`）实现画布预览、≥ 100 步历史、9 种内置与自定义比例裁剪及四向无损旋转翻转（T-0402）、8 项全离线基础调色与原图对比（T-0403）、12 套原创 17³ `.cube` 3D LUT 滤镜预设与强度融合（T-0404）、非破坏离线中文字体与描边/阴影文字图层（T-0405）、12 枚原创透明 PNG 生日贴纸包与独立图层叠加（T-0406）、同目录暂存原子 `.comp` 工程保存与恢复、双槽自动草稿恢复、全像素 JPEG 品质／无损 PNG 导出与 Finder/原生系统分享（T-0408）及后续修图工具。上游 `.comp` 工程格式与编辑事务严守适配边界，仅在有实质编辑变化且成功保存时向 `AppMac` 发射回忆登记事件。
 - **依赖**：BirthdayCore、TemplateKit；Core Image、Metal、Vision、CoreText。
-- **笔刷**：T-0407 由 `PhotoPaintConfiguration` 映射 Compositor 涂鸦和橡皮擦模式。马赛克用离线 `CIPixellate` 复用局部笔刷采样与瓦片提交；目标为底图像素层，每笔为单一编辑事务，笔迹随 `.comp` 和全分辨率导出保留。
+- **笔刷**：T-0407 由 `PhotoPaintConfiguration` 映射 Compositor 涂鸦和橡皮擦模式。马赛克用离线 `CIPixellate` 复用局部笔刷采样与瓦片提交；目标为底图像素层，每笔为单一编辑事务，笔迹随 `.comp` 和全分辨率导出保留。 T-0415 将马赛克接入派生工作区的模糊工具采样，工具目标遵循活跃图层与蒙版。像素马赛克拒绝直接修改文字或蒙版，命令搜索的快捷马赛克从文字层定位到基底像素层。
+- **修复、形状与排字**：T-0415 的内容感知填充入口交给上游滤镜会话，沿用选区、取消和单步应用。空白像素层上的无选区渐变由 `LayerGradientStyle` 保存归一化端点并使用同一渲染路径生成预览资源，`ProjectStore` 保留 .comp 中的渐变参数。形状和文字仍走原生图层记录。`InstalledPhotoFonts` 为文字、字体列表和原适配器共用本机字体检查，缺字型回退时保存请求名称。见 [T-0415](../../tasks/T-0415-compositor-paint-retouch-type.md)。
 - **一键抠图**：T-0701 复用 `SubjectRemoval` 获取离线 Vision 前景遮罩，`PhotoBackground` 以独立底部图层保留预设色或本地照片，透明背景仅使用主体遮罩。预览在原画布，提交复用一项工程历史，`.comp` 和全分辨率导出沿既有路径渲染。
 - **人像美颜**：T-0703 的 `PhotoBeautySettings` 使用本地 Vision 面部特征点生成软遮罩，在 Compositor 滤镜会话中复用代理预览、原图对比、单步提交与全尺寸渲染。磨皮和提亮分别调节，眼眉、嘴唇及未覆盖区域保持。
 - **验证**：L2（CI 单测：用固定测试图渲染，比对像素或哈希）+ L3（截图）。

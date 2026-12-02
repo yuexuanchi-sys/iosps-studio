@@ -5,6 +5,38 @@
 
 ---
 
+## 2026-12-01 · T-0415 独立验收完成
+
+- **候选和 CI**　分支 `codex/t-0415-compositor-paint-retouch-type`，候选 `bb0a052f9b7ffc54d4628e0e8c5f83e8a24c5853`。[全量 run 46816835149](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149) 精确匹配，183/183（73 SwiftPM + 77 宿主 + 33 原生 UI），零失败、零跳过。已核对打包、签名和从解包路径实启。
+- **独立回读**　`artifacts/compositor-paint-retouch-type/46816835149/` 中的完整 UTF-8 日志、原始附件和 `windows-readback.txt` 已归档。签名代码页、50 项封存资源、ZIP 和实启可执行文件哈希一致性、禁含物检查通过。AC1 马赛克笔迹有效、AC2 选区外及原件不变、AC3 .comp 清单及 320×220 全尺寸 sRGB 重开像素一致（含 15,482 个全透明像素）。五张浅深色 960×640 实窗图已打开检查，控件、目标提示与画布预览完整。文件名和哈希见 [T-0415](../tasks/T-0415-compositor-paint-retouch-type.md)。
+- **接续**　T-0415、看板、状态与受影响的产品和架构文档均同步到根工作区。选区以外的既有操作和后续专项证据按能力矩阵记录。下一张为 [T-0416 调色、滤镜与图层效果](../docs/workflow/compositor-task-drafts/T-0416-compositor-adjustments-effects.md)，从本任务收口提交新建 `codex/t-0416-compositor-adjustments-effects` 隔离工作树。实体笔压手感待有手写板时核验。
+
+---
+
+## 2026-12-01 · T-0415 布局复验通过，全量验收运行中
+
+- **已核实**　[预检 46814086205](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46814086205) 通过，但截图仍显示仿制数值框收尾与 Fill 标签布局问题。已优化为紧凑采样菜单并固定形状标签宽度，补上与目标徽标间距和单行高度断言。新候选 `bb0a052f9b7ffc54d4628e0e8c5f83e8a24c5853` 的[预检 46815293161](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46815293161) 78/78（73 SwiftPM、3 宿主、2 原生 UI），Windows 回读与五张浅深色 960×640 截图预验通过。
+- **正在验证**　同 SHA 的[全量 run 46816835149](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149) 已启动，`workspace_preflight=false`。产物目录 `artifacts/compositor-paint-retouch-type/46816835149/`。T-0415 保持 `in-progress`。
+- **接续**　全量完成后下载 `run.json`、`ci.log`、`iosps-macos-build` 并运行 `python artifacts/compositor-paint-retouch-type/verify_t0415.py artifacts/compositor-paint-retouch-type/46816835149 bb0a052f9b7ffc54d4628e0e8c5f83e8a24c5853`，打开本轮五张原生截图。全量 CI、Windows 回读及截图验收均通过后关闭 [T-0415](../tasks/T-0415-compositor-paint-retouch-type.md)，同步根工作区并领取 T-0416。
+
+---
+
+## 2026-12-01 · T-0415 独立回读和布局修正
+
+- **已核实**　[预检 46741083311](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46741083311) 对 `a1695aeef7b61db00d2d405eeb4141fabab483e1` 通过 73 SwiftPM、3 宿主和 2 原生 UI。Windows 复核马赛克条纹对比、内容填充选区外像素和原件 SHA、.comp 渐变／矢量／多行文字清单和重开前后 320×220 RGBA（15,482 个全透明像素），原生 PNG 导出同为 sRGB 全尺寸。五张 960×640 原生截图已打开，确认上一候选存在笔刷和渐变工具栏局部裁切，以及描边参数压窄。
+- **当前候选**　`88456e68a1f5333c2c7e31cde55aec83b382a9e5` 修正工具栏并为关键控件加入可见性与尺寸断言，同文档复制／粘贴的渐变元数据随图像复制，新增副本保存和重开断言。[预检 46814086205](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46814086205) 已匹配该 SHA 并开始运行。
+- **接续**　验证本轮测试及五张截图，随后对同一候选派发全量 macOS CI。执行 `artifacts/compositor-paint-retouch-type/verify_t0415.py` 回读精确候选证据。全量、独立回读和最终截图通过后才关闭 [T-0415](../tasks/T-0415-compositor-paint-retouch-type.md)。
+
+---
+
+## 2026-12-01 · T-0415 定向预检与原生界面定位复验
+
+- **已核实**　[run 46735698655](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46735698655) 通过 73 个 SwiftPM、3 个新增宿主用例与原生文字／形状／渐变保存重开用例。原生修复用例的失败附件显示内容感知填充实际已打开，XCTest 应按 `Dialog` 定位。
+- **当前候选**　隔离分支 `codex/t-0415-compositor-paint-retouch-type` 的 `5f2cd93c920fbd9c765759c885bd19a2d7d2776c` 已推送。[run 46737928033](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46737928033) 在线查询已入队。日志、附件目录和 Windows 独立脚本在 `artifacts/compositor-paint-retouch-type/`。
+- **接续**　继续跟踪候选，先复验原生修复、PNG 导出和扩充的宿主场景。若预检通过，核对其附件后派发同一候选的 `workspace_preflight=false` 全量运行。证据齐备前 [T-0415](../tasks/T-0415-compositor-paint-retouch-type.md) 保持在制。
+
+---
+
 ## 2026-12-01 · 领取 T-0415 绘画、修复、形状与画布内排字
 
 - **基线**　在线确认 T-0414 的全量 [run 46714901164](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164) 与预检均为成功。隔离工作树 `artifacts/worktrees/t-0415-compositor-paint-retouch-type` 基于仅更新状态文档的收口提交 `7d1177f4e238e2d0617f08f7b3c790f84b6abb17`。

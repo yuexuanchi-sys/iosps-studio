@@ -67,17 +67,19 @@
 | S-12 | 剪贴蒙版的建立和解除、文字作为剪贴基底 | CompositorApp.swift, UI/NativeLayerList.swift, Document/LiveLayerMask.swift | 原型待测；产品待接 | T-0414 | 图层与文字分别成剪贴基底，重开核对父层、像素范围和撤销 |
 | S-13 | 前景／背景填充、Clear Selection Pixels、Invert Mask | CompositorApp.swift, Document/SelectionEdits.swift, Document/LayerMask.swift | 原型待测；产品待接 | T-0414 | 像素与蒙版分别填充、清除和反相，检查选区外像素原样 |
 | S-14 | RGB Split 的 Split to Layers | UI/FilterSheet.swift, Document/SplitChannels.swift | 原型待测；产品待接 | T-0414 | 已知 RGBA 的图分四层，各通道逐像素比较后再执行 E-13 |
-| P-01 | Brush／Eraser，直线、大小、硬度、透明度、平滑，像素及蒙版 | UI/BrushControls.swift, Document/EditorSession+Brush.swift, Document/BrushStroke.swift | 原型待测；产品绘画／橡皮擦已验收 | T-0415 | 像素／蒙版各做单笔与 Shift 直线，边界/撤销/全尺寸一致 |
-| P-02 | 画笔压感，大小和不透明度 | UI/PenInput.swift, Rendering/EditorCanvas.swift, Document/EditorSession+Brush.swift | 原型待测；产品待接 | T-0415 | 用记录的压力事件给同笔两个压力档、分别开关压感；实物手感单列 |
-| P-03 | Spot Healing Brush | Document/EditorSession+Brush.swift, Rendering/HealPixels.c | 原型待测；产品待接 | T-0415 | 合成污点去除，采样边界原样，撤销检查原输入 |
-| P-04 | Clone Stamp，Option 取源、Aligned、当前或所有层 | Document/CloneStamp.swift, UI/BrushControls.swift | 原型待测；产品待接 | T-0415 | 叠两层已知纹理，四种组合核对采样、连续和重复笔迹 |
-| P-05 | Blur、Smudge、Liquify | Document/SmudgeLiquify.swift, UI/BrushControls.swift, Document/EditorSession+Brush.swift | 原型待测；产品待接 | T-0415 | 锐边与格点图分别做模糊、涂抹、液化；可用像素与蒙版目标各测试 |
-| P-06 | Content-Aware Fill，选区清理或补到图外 | CompositorApp.swift, Document/ContentFill.swift, Document/Filters.swift | 原型待测；产品待接 | T-0415 | 小物体移除与画布外补边，取消原样，坏输入有反馈 |
-| P-07 | Gradient，线性／径向、端点、前景透明、反转、透明度 | UI/GradientControls.swift, Document/Gradient.swift, Document/BrushStroke.swift | 原型待测；产品待接 | T-0415 | 提交前可移动端点，检查像素或蒙版目标；源码预览提交走 BrushStroke，重开端点可编辑性需实测并核对 README |
-| P-08 | Shape，矩形／圆角／椭圆／线，样式、描边、变换 | UI/ShapeControls.swift, Document/ShapeTool.swift | 原型待测；产品待接 | T-0415 | 逐个绘制，非破坏调整尺寸和描边后检查 ProjectLayerRecord.shape |
-| P-09 | Type，画布内多行输入、Font List、颜色、字号、框大小、对齐／行距／字距 | UI/TypeControls.swift, UI/FontListPanel.swift, Document/TypeTool.swift, Rendering/InlineTextEditor.swift | 原型待测；产品离线中文文字已验收 | T-0415 | 输入中文、英文及表情，改变段落框、排列方式和字符样式，重开继续修改 |
-| P-10 | Eyedropper、Sample Ring、颜色选择及前后景互换／重置 | UI/ColorPaletteControls.swift, UI/ColorPickerSheet.swift, Rendering/SampleRingOverlay.swift | 原型待测；产品固定颜色入口已验收 | T-0415 | 已知颜色图取样，切换前／后景、拖拾色器并取消，核对笔刷用色 |
-| P-11 | IOSPS 马赛克和快捷目标切换 | Document/EditorSession+Brush.swift；产品 Adapter/PhotoEditingSession.swift | 原型待接；产品 CIPixellate 局部笔刷已验收 | T-0415 | 同一工作区像素、蒙版及非像素目标反馈；比对 T-0407 的单笔历史、输出与原件 |
+| P-01 | Brush／Eraser，直线、大小、硬度、透明度、平滑，像素及蒙版 | UI/BrushControls.swift, Document/EditorSession+Brush.swift, Document/BrushStroke.swift | 派生工作区通过像素笔刷大小、硬度、橡皮擦、蒙版绘制和单笔历史。Shift 直线与平滑单项待验证 | T-0415 | 像素／蒙版各做单笔与 Shift 直线，边界/撤销/全尺寸一致 |
+| P-02 | 画笔压感，大小和不透明度 | UI/PenInput.swift, Rendering/EditorCanvas.swift, Document/EditorSession+Brush.swift | 派生工作区通过 0.25/1.0 合成压力的笔宽和透明度对照。手写板事件接入与手感待实物 | T-0415 | 用记录的压力事件给同笔两个压力档、分别开关压感；实物手感单列 |
+| P-03 | Spot Healing Brush | Document/EditorSession+Brush.swift, Rendering/HealPixels.c | 派生工作区通过污点去除、局部边界和撤销／重做 | T-0415 | 合成污点去除，采样边界原样，撤销检查原输入 |
+| P-04 | Clone Stamp，Option 取源、Aligned、当前或所有层 | Document/CloneStamp.swift, UI/BrushControls.swift | 派生工作区通过四组采样组合与原生 Option 取源 | T-0415 | 叠两层已知纹理，四种组合核对采样、连续和重复笔迹 |
+| P-05 | Blur、Smudge、Liquify | Document/SmudgeLiquify.swift, UI/BrushControls.swift, Document/EditorSession+Brush.swift | 派生工作区通过像素模糊／涂抹／液化和蒙版模糊。蒙版上的涂抹／液化待验证 | T-0415 | 锐边与格点图分别做模糊、涂抹、液化；可用像素与蒙版目标各测试 |
+| P-06 | Content-Aware Fill，选区清理或补到图外 | CompositorApp.swift, Document/ContentFill.swift, Document/Filters.swift | 派生工作区通过原生菜单与取消重试、选区内清理与画布补边 | T-0415 | 小物体移除与画布外补边，取消原样，坏输入有反馈 |
+| P-07 | Gradient，线性／径向、端点、前景透明、反转、透明度 | UI/GradientControls.swift, Document/Gradient.swift, Document/BrushStroke.swift | 派生工作区通过可编辑线性渐变、端点保存重开／复制／撤销和切换径向后取消。径向提交、反转与像素／蒙版目标专项待验证 | T-0415 | 复核各工作目标的预览／应用结果，空白层渐变的端点与参数随 .comp 复开。 |
+| P-08 | Shape，矩形／圆角／椭圆／线，样式、描边、变换 | UI/ShapeControls.swift, Document/ShapeTool.swift | 派生工作区通过矩形、圆角、椭圆和线，圆角重开回改。独立描边与形状变换专项待验证 | T-0415 | 逐个绘制，非破坏调整尺寸和描边后检查 ProjectLayerRecord.shape |
+| P-09 | Type，画布内多行输入、Font List、颜色、字号、框大小、对齐／行距／字距 | UI/TypeControls.swift, UI/FontListPanel.swift, Document/TypeTool.swift, Rendering/InlineTextEditor.swift | 派生工作区通过中文多行、表情、字号、文本框、对齐／行距／字距和缺字体回退。字体列表选取及混合字符样式待验证 | T-0415 | 输入中文、英文及表情，改变段落框、排列方式和字符样式，重开继续修改 |
+| P-10 | Eyedropper、Sample Ring、颜色选择及前后景互换／重置 | UI/ColorPaletteControls.swift, UI/ColorPickerSheet.swift, Rendering/SampleRingOverlay.swift | 派生工作区通过合成取样色值。取色环及拾色器交互待验证 | T-0415 | 已知颜色图取样，切换前／后景、拖拾色器并取消，核对笔刷用色 |
+| P-11 | IOSPS 马赛克和快捷目标切换 | Document/EditorSession+Brush.swift；产品 Adapter/PhotoEditingSession.swift | 派生工作区通过像素马赛克、文字和蒙版保护、文字转像素目标、单笔撤销／重做与全尺寸像素。贴纸快捷目标待和礼物贴纸复验 | T-0415 | 同一工作区像素、蒙版及非像素目标反馈；比对 T-0407 的单笔历史、输出与原件 |
+
+[T-0415](../../tasks/T-0415-compositor-paint-retouch-type.md) 的绘画和排字证据来自同一派生工作区候选的[全量 run 46816835149](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149)。已回读工程、导出像素和五张原生实窗图。
 
 ## 文件格式与导出
 
