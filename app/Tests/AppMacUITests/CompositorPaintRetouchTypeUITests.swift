@@ -81,29 +81,32 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         done.click()
         XCTAssertTrue(window.tables["layersList"].staticTexts["春日"].waitForExistence(timeout: 10))
         let before = try saveCopy("BeforeMosaic", in: directory, app: app, window: window)
+        let beforePaintData = try fileData(for: "Paint Source", in: before)
+        let beforeTextData = try fileData(for: "春日", in: before)
 
         runCommand("Mosaic Brush", in: app)
         let size = window.textFields["mosaicBlockSize"]
-        XCTAssertTrue(size.waitForExistence(timeout: 10), window.debugDescription)
+        XCTAssertTrue(size.fastExists(timeout: 10), window.debugDescription)
         requireVisible(size, in: window)
         requireVisible(window.textFields["brushOpacityField"], in: window)
         let badge = window.descendants(matching: .any).matching(identifier: "editTargetBadge").firstMatch
-        XCTAssertTrue(badge.waitForExistence(timeout: 5))
+        XCTAssertTrue(badge.fastExists(timeout: 5))
         XCTAssertTrue(badge.label.contains("Paint Source") || (badge.value as? String)?.contains("Paint Source") == true)
         let notice = window.descendants(matching: .any).matching(identifier: "mosaicTargetNotice").firstMatch
-        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        XCTAssertTrue(notice.fastExists(timeout: 5))
         drag(canvas, from: CGVector(dx: 0.28, dy: 0.62), to: CGVector(dx: 0.72, dy: 0.62))
         capture(window, named: "compositor-mosaic-light")
-        let mosaicked = try saveCopy("Mosaicked", in: directory, app: app, window: window)
-        XCTAssertNotEqual(try fileData(for: "Paint Source", in: mosaicked), try fileData(for: "Paint Source", in: before))
-        XCTAssertEqual(try fileData(for: "春日", in: mosaicked), try fileData(for: "春日", in: before))
+        saveInPlace(cleanTitle: "BeforeMosaic", app: app, window: window)
+        let mosaickedPaintData = try fileData(for: "Paint Source", in: before)
+        XCTAssertNotEqual(mosaickedPaintData, beforePaintData)
+        XCTAssertEqual(try fileData(for: "春日", in: before), beforeTextData)
 
         app.typeKey("z", modifierFlags: .command)
-        let undone = try saveCopy("Undone", in: directory, app: app, window: window)
-        XCTAssertEqual(try fileData(for: "Paint Source", in: undone), try fileData(for: "Paint Source", in: before))
+        saveInPlace(cleanTitle: "BeforeMosaic", app: app, window: window)
+        XCTAssertEqual(try fileData(for: "Paint Source", in: before), beforePaintData)
         app.typeKey("z", modifierFlags: [.command, .shift])
-        let redone = try saveCopy("Redone", in: directory, app: app, window: window)
-        XCTAssertEqual(try fileData(for: "Paint Source", in: redone), try fileData(for: "Paint Source", in: mosaicked))
+        saveInPlace(cleanTitle: "BeforeMosaic", app: app, window: window)
+        XCTAssertEqual(try fileData(for: "Paint Source", in: before), mosaickedPaintData)
         XCTAssertEqual(try Data(contentsOf: source), original)
     }
 
@@ -225,9 +228,7 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
     }
 
     private func makeFolder() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory
+        try UITestFastIO.makeShortDirectory()
     }
 
     @MainActor
@@ -268,7 +269,7 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
     @MainActor
     private func requireVisible(_ control: XCUIElement, in window: XCUIElement,
                                 file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(control.waitForExistence(timeout: 5), window.debugDescription, file: file, line: line)
+        XCTAssertTrue(control.fastExists(timeout: 5), window.debugDescription, file: file, line: line)
         XCTAssertTrue(control.isHittable && window.frame.contains(control.frame), control.debugDescription,
                       file: file, line: line)
         XCTAssertGreaterThanOrEqual(control.frame.width, 34, file: file, line: line)

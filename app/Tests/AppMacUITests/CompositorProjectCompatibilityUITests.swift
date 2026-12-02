@@ -184,20 +184,9 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
 
     @MainActor
     private func saveFile(_ url: URL, through panel: XCUIElement, in app: XCUIApplication) {
-        goTo(url.deletingLastPathComponent(), in: app)
-        let filename = panel.textFields.firstMatch
-        XCTAssertTrue(filename.waitForExistence(timeout: 10))
-        filename.click()
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText(url.lastPathComponent)
+        UITestFastIO.goTo(url.deletingLastPathComponent(), in: app)
+        UITestFastIO.replaceText(in: panel.textFields.firstMatch, with: url.lastPathComponent, app: app)
         confirm(panel, title: "保存")
-    }
-
-    @MainActor
-    private func goTo(_ url: URL, in app: XCUIApplication) {
-        app.typeKey("g", modifierFlags: [.command, .shift])
-        app.typeText(url.path)
-        app.typeKey(.return, modifierFlags: [])
     }
 
     @MainActor

@@ -61,14 +61,16 @@ targets:
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
-        SWIFT_COMPILATION_MODE: singlefile
         SWIFT_APPROACHABLE_CONCURRENCY: "YES"
         SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: "YES"
         CLANG_ENABLE_MODULES: "YES"
         GCC_C_LANGUAGE_STANDARD: gnu17
         SWIFT_OBJC_BRIDGING_HEADER: ImageEngine/Compositor/Compositor-Bridging-Header.h
       configs:
+        Debug:
+          SWIFT_COMPILATION_MODE: singlefile
         Release:
+          SWIFT_COMPILATION_MODE: wholemodule
           CODE_SIGN_INJECT_BASE_ENTITLEMENTS: "NO"
   AppMacTests:
     type: bundle.unit-test

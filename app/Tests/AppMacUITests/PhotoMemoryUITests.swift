@@ -206,31 +206,20 @@ final class PhotoMemoryUITests: XCTestCase {
     }
 
     @MainActor
-    private func goTo(_ url: URL, in app: XCUIApplication) {
-        app.typeKey("g", modifierFlags: [.command, .shift])
-        app.typeText(url.path)
-        app.typeKey(.return, modifierFlags: [])
-    }
-
-    @MainActor
     private func chooseFile(_ url: URL, in app: XCUIApplication) {
         let panel = app.sheets.firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 15))
-        goTo(url, in: app)
+        XCTAssertTrue(panel.fastExists(timeout: 15))
+        UITestFastIO.goTo(url, in: app)
         confirm(panel, fallbackTitle: "打开")
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(panel.fastGone(timeout: 15))
     }
 
     @MainActor
     private func saveFile(_ url: URL, in app: XCUIApplication) {
         let panel = app.sheets.firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 15))
-        goTo(url.deletingLastPathComponent(), in: app)
-        let field = panel.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.click()
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText(url.lastPathComponent)
+        XCTAssertTrue(panel.fastExists(timeout: 15))
+        UITestFastIO.goTo(url.deletingLastPathComponent(), in: app)
+        UITestFastIO.replaceText(in: panel.textFields.firstMatch, with: url.lastPathComponent, app: app)
         confirm(panel, fallbackTitle: "保存")
         let written = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             FileManager.default.fileExists(atPath: url.path)

@@ -12,8 +12,8 @@
 | F-03 | 隐藏彩蛋：连点爱心与键盘等价入口 | P0 | GiftKit, DesignSystem | T-0303 | Mac | 至少 1 个 |
 | F-04 | 生日歌 / 语音祝福播放 | P0 | GiftKit | T-0304 | Mac | 用户自己录制，可离线播放 |
 | F-05 | 生日当天全屏祝福动画 | P0 | GiftKit, DesignSystem | T-0303 | Mac | App 打开时触发 |
-| F-25 | 从 App 内主动进入全屏生日模式 | P1 | App 壳 | T-0705 | Mac | |
-| F-27 | 心愿清单 / 时光胶囊 | P2 | GiftKit | — | Mac | |
+| F-25 | 从 App 内主动进入全屏生日模式 | P1 | AppMac, DesignSystem | T-0705 | Mac | 含温暖彩带／星光烛光氛围动效与减弱动态效果静态版式 |
+| F-27 | 心愿便签 / 纪念互动卡片 | P2 | GiftKit, DesignSystem | T-0709 | Mac | 首页吹蜡烛许愿轻互动与本机离线心愿便签 |
 
 ## B. 照片编辑（P图）
 
@@ -32,9 +32,9 @@
 | F-22 | 生日海报 / 贺卡模板 | P1 | TemplateKit, ImageEngine | T-0702 | Mac | 四套原创布局，中文标题、祝福与贴纸可编辑，支持工程恢复和原版式导出 |
 | F-23 | 美颜：磨皮 / 美白 | P1 | ImageEngine（Vision 人脸） | T-0703 | Mac | 离线人脸定位，磨皮与局部提亮独立控制，避开眼眉和嘴唇 |
 | F-24 | 拼图（九宫格 / 自由拼 / 长图） | P1 | TemplateKit, ImageEngine | T-0704, T-0424 | Mac | 原候选及完整工作区迁移分别验收 |
-| F-31 | 固定上游版本的完整 Compositor 编辑工作区 | P0 | ImageEngine, AppMac, MediaIO | T-0409–T-0420, T-0430 | Mac | 覆盖矩阵逐项记录正常入口、离线资源、文件和验证证据 |
-| F-32 | 同一编辑器内的中文快捷区、完整工具及礼物特化 | P0 | DesignSystem, ImageEngine, AppMac, TemplateKit | T-0421–T-0424, T-0430 | Mac | 原有素材与已验证特化按切片迁回，快捷与专业操作共享文档和历史 |
-| F-33 | Photoshop 核心离线工作流与可编辑 PSD 交换 | P0 | ImageEngine, AppMac, MediaIO | T-0409, T-0419, T-0425–T-0430 | Mac | 按工作流和文件样本验收，并公开兼容边界 |
+| F-31 | 固定上游版本的完整 Compositor 编辑工作区 | P0 | ImageEngine, AppMac, MediaIO | T-0409–T-0420, T-0430 | Mac | 覆盖矩阵逐项记录正常入口、离线资源、文件和验证证据；自 T-0416 起恢复面板直接简体中文交付 |
+| F-32 | 全界面简体中文化、编辑器内部易上手特化、轻量引导及礼物融合 | P0 | DesignSystem, ImageEngine, AppMac, TemplateKit | T-0421–T-0424, T-0430 | Mac | 在底座与 PS 核心功能齐备后清偿全部遗留英文界面，改造内部暗语图标／隐藏修饰键／错层容错／场景预设，配动态提示与入门样例，并迁回既有礼物特化 |
+| F-33 | Photoshop 核心离线工作流与可编辑 PSD 交换 | P0 | ImageEngine, AppMac, MediaIO | T-0409, T-0419, T-0425–T-0430 | Mac | 紧接开源底座先补齐路径／Alpha、智能对象、PSD 往返、16 位色彩与批处理，面板直接全中文交付，公开兼容边界 |
 | F-28 | AI 超分 / 老照片修复 | P2 | ImageEngine（Core ML） | — | Mac | 模型许可证要逐个核实 |
 
 ## C. 视频
@@ -42,11 +42,11 @@
 | ID | 功能 | 优先级 | 模块 | 任务 | 平台 | 说明 |
 |---|---|---|---|---|---|---|
 | F-15 | **一键回忆短片**：选照片 / 视频 → 选模板 → 自动成片（≥ 8 个模板） | P0 | TemplateKit, TimelineKit, VideoEngine | T-0501 ~ T-0506 | Mac | 核心卖点 |
-| F-16 | 多段导入、裁切／分割、排序、拼接、预览、保存恢复和导出 | P0 | TimelineKit, VideoEngine, AppMac | T-0601, T-0602, T-0607 | Mac | 首轮核心，优先验证开源底座 |
-| F-17 | 变速（0.25x–4x） | P1 | TimelineKit, VideoEngine | T-0603 | Mac | |
-| F-18 | 转场（叠化、推拉、擦除等） | P1 | VideoEngine | T-0604 | Mac | |
-| F-19 | 背景音乐、原声混合、淡入淡出、录音配音 | P1 | VideoEngine | T-0605 | Mac | 内置音乐必须是 CC0 或自录 |
-| F-20 | 字幕 / 文字 | P1 | VideoEngine | T-0606 | Mac | |
+| F-16 | 多段导入、可视化时间轴裁切／分割、拖拽换序拼接、预览、恢复与导出 | P0 | VideoEngine, AppMac, MediaIO | T-0601, T-0602, T-0607, T-0608, T-0603, T-0609 | Mac | 直接复用完整 NovaCut 原生多轨时间轴工作区并 100% 汉化，自动兼容手机可变帧率视频，淘汰旧手输帧号表单 |
+| F-17 | 变速（0.25x–4x）与定格帧 | P0 | VideoEngine, AppMac | T-0603, T-0609 | Mac | 常用倍速胶囊预设与滑杆，音画同步 |
+| F-18 | 转场（叠化、黑白场、推拉擦除等）与横竖屏比例适配／LUT 共享 | P1 | VideoEngine, ImageEngine, Assets | T-0604, T-0609 | Mac | 复用 12 套原创 `.cube` LUT 与 16:9／9:16 虚化填充 |
+| F-19 | 背景音乐、原声混合、人声自动闪避、淡入淡出、录音配音 | P1 | VideoEngine, Assets, AppMac | T-0605, T-0609 | Mac | 直接共享 4 首原创合成配乐并支持多音轨混音 |
+| F-20 | 可视化字幕轨、中文花字标题与 SRT 互导 | P1 | VideoEngine, DesignSystem, AppMac | T-0606, T-0609 | Mac | 内置清晰中文字幕／标题样式预设 |
 | F-30 | 画中画 | P2 | VideoEngine | — | Mac | |
 
 ## D. 基础设施类

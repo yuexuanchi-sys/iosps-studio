@@ -9,30 +9,30 @@ features: F-33
 depends: T-0416, T-0420
 verify: L0,L2,L3
 owner: AI
-updated: 2026-11-29
+updated: 2026-12-01
 ---
 
 # T-0428 · 专业色彩与输出
 
 ## 目标
 
-补齐上游和当前产品在高位深、配置文件、印刷和专业输出流程上的真实缺口。
+补齐编辑器在 16 位／HDR 高位深、ICC 色彩配置、灰度、CMYK 印刷软打样及超色域警告上的专业色彩闭环；**所有色彩菜单、配置选项与软打样提示 100% 简体中文交付，并附通俗场景说明（如「日常屏幕浏览 sRGB／苹果广色域 P3／印刷打样预览 CMYK」）**。
 
 ## 对应源码
 
-`app/ImageEngine/Compositor/Document/DeepLayers.swift`、原生色彩配置与软打样入口、`IO/ImageImporter.swift`、`IO/ImageExporter.swift`、`UI/ExportAsSheet.swift`。
+`app/ImageEngine/Compositor/Document/DeepLayers.swift`、`IO/CMYK.swift`、`IO/ImageImporter.swift`、`IO/ImageExporter.swift`、`UI/ExportAsSheet.swift`、`app/Apps/Mac/CompositorWorkspaceCommands.swift`、`app/Apps/Mac/Localizable.xcstrings`。
 
 ## 实施顺序
 
-1. 记录固定上游支持的色彩模式、ICC、8／16 位实际行为与限制。用无版权或来源明确的配置、灰阶和色卡确定允许的容差和预期色彩转换。
-2. 优先保证高位深工程和配置文件完整往返；按差距矩阵补灰度、CMYK、软打样或必要的转换提示，区分预览配置与写出配置。
-3. 验证打印尺寸和 DPI，支持的导出格式按真实写出路径检查。遇到不能保存的模式，导出前明确可选转换并保护原始工程。
+1. 核查并打通固定上游 8↔16 位图层转换、OpenEXR／HDR 导入导出及 ICC 配置文件读写限制；用许可明确的 sRGB、Display P3、灰阶和色卡样本确定基准容差与预期色彩转换。
+2. 保证高位深工程保存 `.comp` 重开与导出 PNG／TIFF／EXR 完整保真；接通「显示」菜单与状态栏中的全中文色彩配置查看、CMYK 软打样预览、超色域警告开关及必要的色彩空间转换提示（测试一律用 `accessibilityIdentifier`）。
+3. 核验打印物理尺寸与 PPI／DPI 在 `ImageSizeSheet` 与 PDF／TIFF 导出中的一致性；遇到目标格式不支持当前位深或色彩模式时，导出前用通俗中文提示可选转换方案并保护原工程。
 
 ## 验收标准
 
-- [ ] AC1　对 sRGB、Display P3 与按矩阵支持的灰度／CMYK 样本，核对导入、调整、保存重开和导出配置及色卡差。对比 PNG／TIFF 等对应位深的真实输出。
-- [ ] AC2　检查高位深渐变不会意外变成 8 位，影响精度的调整明确记边界。软打样在同一文档可切换，记录压缩／转换路径和可逆性。
-- [ ] AC3　一组有尺寸标记的样本同时核对像素、DPI 和纸面尺寸，不支持的组合有明确提示及原工程保留证据。
+- [ ] AC1　对 sRGB、Display P3、HDR／16 位及按矩阵支持的灰度／CMYK 样本，核对导入、调整、保存重开和导出后的嵌入 ICC 配置及色卡误差；对比高位深 PNG／TIFF／EXR 的真实通道精度。
+- [ ] AC2　验证 16 位平滑渐变经编辑、保存重开后不会退化为 8 位色带；在同一文档内通过中文菜单切换 CMYK 软打样与超色域警告，关闭后精确回到原色彩状态。
+- [ ] AC3　带物理尺寸标记的样本同时核对像素、PPI 与 PDF／TIFF 纸面尺寸一致；不支持组合给出清晰中文转换提示且保留原工程，浅深色截图确认色彩菜单与导出配置全中文无截断。
 
 ## 验证与交接
 

@@ -1,38 +1,38 @@
 ---
 id: T-0430
-title: 恢复版整体验收及旧实现清理
+title: 恢复版整体验收、全中文易用性终审及旧实现清理
 milestone: M4
 status: backlog
 priority: P0
 modules: ImageEngine, AppMac, MediaIO, infra
 features: F-31, F-32, F-33
-depends: T-0417, T-0418, T-0423, T-0424, T-0425, T-0426, T-0427, T-0428, T-0429
+depends: T-0417, T-0418, T-0421, T-0423, T-0424, T-0425, T-0426, T-0427, T-0428, T-0429
 verify: L0,L1,L2,L3
 owner: AI
-updated: 2026-11-29
+updated: 2026-12-01
 ---
 
-# T-0430 · 恢复版整体验收及旧实现清理
+# T-0430 · 恢复版整体验收、全中文易用性终审及旧实现清理
 
 ## 目标
 
-在所有编辑、兼容与迁移验收齐备后切换默认修图入口，并回收旧入口与重复实现。
+在开源底座、Photoshop 核心离线功能、全界面简体中文化、编辑器内部易上手改造与礼物功能融合全部验收齐备后，将完整派生编辑器切换为默认「修图」入口，清理临时参数与旧修图页，并通过**全界面零英文残留审计**与**零经验易上手＋专业合成全流程终审**。
 
 ## 对应源码
 
-`app/Apps/Mac/IOSPSApp.swift`、旧 `PhotoEditorView.swift` 的已替代部分、迁移启动参数、现有宿主与原生 UI 回归、`.github/workflows/ci.yml`、`docs/product/compositor-capability-matrix.md`。
+`app/Apps/Mac/IOSPSApp.swift`、`app/Apps/Mac/Localizable.xcstrings`、`app/ImageEngine/Compositor/UI/`、旧 `PhotoEditorView.swift` 的已替代部分、迁移启动参数、全部宿主与原生 UI 回归测试、`.github/workflows/ci.yml`、`docs/product/compositor-capability-matrix.md`。
 
 ## 实施顺序
 
-1. 按矩阵回读上游功能、已验证 IOSPS 场景和 Photoshop 核心工作流。每个缺口以证据或用户明确批准的范围处理为准，各依赖均已关闭。
-2. 把原有用户能力的回归断言迁到新入口。默认进入完整工作区，清理临时启动参数、被替代的旧页面和重复代码。保留仍服务旧工程读取、短片与 IOSPS 的代码和测试。
-3. 由任务分支签名 Release 进行终验。记录上一个全绿候选和可复现回归素材，在普通启动、断网、浅深色和窄窗条件核对所有主流程。
+1. 按能力矩阵逐行回读固定上游能力、Photoshop 核心离线工作流与 IOSPS 既有礼物场景（`T-0401`–`T-0408`、`T-0302`、`T-0701`–`T-0704`）的证据链，确认所有前置依赖均已关闭且无任何功能回退。
+2. **彻底切换默认入口并物理删除跑偏期自研冗余代码**：将默认启动的「修图」入口正式切到完整派生工作区，移除 `--compositor-workspace` 临时启动参数；**物理删除跑偏期手搓的 `app/Apps/Mac/PhotoEditorView.swift`、`app/ImageEngine/Adapter/PhotoEditingSession.swift`、`PhotoCanvasView.swift`、`PhotoPaintTool.swift`、旧 `PhotoExportSheet` 及所有已被替代的 `Active*Draft` 旁路包装和仅测旧简化页的过时测试**（仅保留 `.comp` 兼容解码、原创资产与纯算法、`CompositorProjectPersistence`／`CompositorWorkspaceRecovery` 回忆草稿桥），确认全部保留与迁移测试均基于新工作区 `accessibilityIdentifier` 稳定运行。
+3. **执行全界面中文覆盖率 100% 审计与易上手终验**：静态扫描 `app/Apps/Mac/` 与 `app/ImageEngine/Compositor/UI/` 用户可见字符串（除 `PNG / JPEG / PSD / RAW / GIF / RGB / sRGB / LUT / PPI / px` 等行业通用缩写外，零未汉化英文文案），并用最终签名 Release 包在普通默认启动、断网、浅深色和受限窗口尺寸下跑通「零基础 3 步出片＋免修饰键内部工具操作＋内置示例工程＋多层专业合成与 PSD 往返」全套回归。
 
 ## 验收标准
 
-- [ ] AC1　功能矩阵逐项确认正常入口、旧工程与 Photoshop 核心验收证据。已完成的 T-0401–T-0408、T-0302、T-0701–T-0704 逐项找到迁移或经批准舍弃的实现记录。
-- [ ] AC2　从签名 Release 默认启动完成快捷修图、图层蒙版、导入 PSD、礼物模板、旧作继续编辑，以及共享导出。断网、取消、损坏恢复和浅深截图有独立验视。
-- [ ] AC3　现有包、宿主和 UI 回归均通过，保留 SHA、日志、截图、产物和许可。收尾 `python tools/check_repo.py` 为 0 error，再更新 STATUS 接续 T-0705。
+- [ ] AC1　能力矩阵逐项确认正常默认入口、旧工程兼容与 Photoshop 核心离线工作流验收证据齐全；静态源码扫描与实窗检查确认**全软件用户可见界面 100% 简体中文（零英文按钮／标题／菜单／提示残留）**。
+- [ ] AC2　签名 Release 包不带任何实验参数默认启动：依次走通 ① 空态中文引导与内置示例打开、② 3 步快捷修图与一键抠图修边／美颜／花字贴纸、③ 免背修饰键的选区加减／仿制取样／斜切变换／蒙版涂绘、④ 生日海报模板与拼图、⑤ 旧作品从回忆重开继续编辑及 PSD 双向交换、⑥ 全尺寸导出与系统分享；断网、取消、坏文件恢复与浅深色截图全部独立验视通过。
+- [ ] AC3　全仓 SwiftPM、AppMac 宿主与原生 UI 测试零失败零跳过，归档最终候选 SHA、UTF-8 日志、截图、签名包哈希与许可证核对；收尾运行 `python tools/check_repo.py` 为 0 error，同步 `STATUS.md` 接续 `T-0705`。
 
 ## 验证与交接
 

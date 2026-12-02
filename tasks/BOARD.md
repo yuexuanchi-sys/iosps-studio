@@ -47,16 +47,16 @@
 | [T-0301](T-0301-birthday-home.md) | 生日主页祝福与彩蛋入口 | done | P0 | GiftKit, DesignSystem, AppMac | T-0203, T-0305 | F-01 |
 | [T-0302](T-0302-edited-photo-memories.md) | 回忆时间线：已保存照片作品与工程重开 | done | P0 | BirthdayCore, MediaIO, AppMac | T-0401 | F-02 |
 | [T-0303](T-0303-easter-egg-and-birthday-celebration.md) | 彩蛋 + 生日当天全屏祝福动画 | done | P0 | GiftKit, DesignSystem, AppMac | T-0301, T-0306 | F-03, F-05 |
-| T-0304 | 生日歌 / 语音祝福播放 | backlog | P0 | GiftKit, App | T-0301, T-0104, T-0306 | F-04 |
+| [T-0304](../docs/workflow/gift-task-drafts/T-0304-birthday-voice-and-song.md) | 生日歌与语音祝福离线播放 | backlog | P0 | GiftKit, AppMac, Assets | T-0301, T-0104, T-0306 | F-04 |
 
 | [T-0305](T-0305-gift-calendar.md) | GiftKit 公历生日、倒计时与相识自然日 | done | P0 | GiftKit | T-0201 | F-01, F-05 |
 | [T-0306](T-0306-gift-manifest.md) | GiftKit 回忆包清单校验与排序 | done | P0 | GiftKit | T-0201, T-0305 | F-02, F-03, F-04 |
 
 ## M4 照片编辑
 
-D-12 方案 A 以完整 Compositor 派生编辑器为修图工作区，macOS 26.0／arm64 起。T-0401–T-0408 保留既有验收记录。2026-11-29 按用户澄清新增 T-0409–T-0430，通过正常修图入口恢复原功能，在同一编辑器内迁移 IOSPS 特化，并补 Photoshop 核心离线工作流差距。执行次序与验收矩阵见 [完整编辑器恢复计划](../docs/workflow/compositor-restoration-plan.md)。
+D-12 方案 A 以完整 Compositor 派生编辑器为修图工作区，macOS 26.0／arm64 起。T-0401–T-0408 保留既有验收记录。2026-12-01 按用户审核要求重排对齐执行次序：**① 开源底座恢复（T-0409–T-0420，自 T-0416 起恢复界面当场简体中文交付）→ ② Photoshop 核心离线差距补齐（T-0425–T-0429，先把接近完整的 PS 功能全部做完）→ ③ 全界面中文化清偿、编辑器内部易上手特化改造、轻量引导与礼物功能融合（T-0421–T-0424）→ ④ 默认入口切换与零英文残留终审（T-0430）**。详案与验收矩阵见 [完整编辑器恢复计划](../docs/workflow/compositor-restoration-plan.md)。
 
-T-0409–T-0430 的 ID 均可点击打开对应卡片。T-0417–T-0430 已预写目标、源码、步骤和验收，随依赖满足转入正式任务目录。T-0704 已独立验收，恢复队列从 T-0409 开始。
+T-0409–T-0430 的 ID 均可点击打开对应卡片（遵守 ID 永不改号规则，表格按实际执行先后排序）。T-0417–T-0430 已写明目标、源码、步骤和验收，随依赖满足转入正式任务目录。
 
 | ID | 标题 | 状态 | 优先级 | 模块 | 依赖 | 功能 |
 |---|---|---|---|---|---|---|
@@ -80,16 +80,16 @@ T-0409–T-0430 的 ID 均可点击打开对应卡片。T-0417–T-0430 已预�
 | [T-0418](../docs/workflow/compositor-task-drafts/T-0418-compositor-volumetric-light-offline.md) | 体积光与离线深度模型 | backlog | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
 | [T-0419](../docs/workflow/compositor-task-drafts/T-0419-compositor-psd-upstream.md) | 上游 PSD／PSB 工作流及转换提示 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0411 | F-31, F-33 |
 | [T-0420](../docs/workflow/compositor-task-drafts/T-0420-compositor-formats-share.md) | 上游格式、全尺寸导出与分享 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0411, T-0408 | F-13, F-31 |
-| [T-0421](../docs/workflow/compositor-task-drafts/T-0421-compositor-chinese-quick-workspace.md) | 中文快捷区与专业工具入口 | backlog | P0 | AppMac, DesignSystem, ImageEngine | T-0416, T-0420 | F-32 |
+| [T-0425](../docs/workflow/compositor-task-drafts/T-0425-photo-paths-refine-alpha.md) | 精细路径、选区与 Alpha 通道补齐 | backlog | P0 | ImageEngine, AppMac | T-0414, T-0420 | F-33 |
+| [T-0426](../docs/workflow/compositor-task-drafts/T-0426-photo-editable-source-filters.md) | 智能对象式非破坏工作流 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
+| [T-0427](../docs/workflow/compositor-task-drafts/T-0427-photo-psd-editable-roundtrip.md) | PSD 往返兼容补齐 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0419 | F-33 |
+| [T-0428](../docs/workflow/compositor-task-drafts/T-0428-photo-color-proof-output.md) | 专业色彩与输出 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
+| [T-0429](../docs/workflow/compositor-task-drafts/T-0429-photo-batch-and-coverage.md) | 批处理与 Photoshop 核心剩余项 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0417, T-0418, T-0425, T-0426, T-0427, T-0428 | F-33 |
+| [T-0421](../docs/workflow/compositor-task-drafts/T-0421-compositor-chinese-quick-workspace.md) | 编辑器全量中文化、内部易上手改造与轻量引导 | backlog | P0 | AppMac, DesignSystem, ImageEngine | T-0417, T-0418, T-0420, T-0425, T-0426, T-0427, T-0428, T-0429 | F-32 |
 | [T-0422](../docs/workflow/compositor-task-drafts/T-0422-compositor-lut-type-stickers.md) | 迁移原创 LUT、中文文字与礼物贴纸 | backlog | P0 | ImageEngine, AppMac, Assets | T-0421, T-0404, T-0405, T-0406 | F-09, F-10, F-11, F-32 |
 | [T-0423](../docs/workflow/compositor-task-drafts/T-0423-compositor-background-beauty.md) | 迁移一键抠图换背景和美颜 | backlog | P1 | ImageEngine, AppMac | T-0421, T-0701, T-0703 | F-21, F-23, F-32 |
 | [T-0424](../docs/workflow/compositor-task-drafts/T-0424-compositor-templates-collage.md) | 迁移生日模板、贺卡和拼图 | backlog | P1 | TemplateKit, ImageEngine, AppMac, Assets | T-0422, T-0702 | F-22, F-24, F-32 |
-| [T-0425](../docs/workflow/compositor-task-drafts/T-0425-photo-paths-refine-alpha.md) | 精细路径、选区与 Alpha 通道补齐 | backlog | P0 | ImageEngine, AppMac | T-0414 | F-33 |
-| [T-0426](../docs/workflow/compositor-task-drafts/T-0426-photo-editable-source-filters.md) | 智能对象式非破坏工作流 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416 | F-33 |
-| [T-0427](../docs/workflow/compositor-task-drafts/T-0427-photo-psd-editable-roundtrip.md) | PSD 往返兼容补齐 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0419 | F-33 |
-| [T-0428](../docs/workflow/compositor-task-drafts/T-0428-photo-color-proof-output.md) | 专业色彩与输出 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
-| [T-0429](../docs/workflow/compositor-task-drafts/T-0429-photo-batch-and-coverage.md) | 批处理与 Photoshop 核心剩余项 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0412, T-0420 | F-33 |
-| [T-0430](../docs/workflow/compositor-task-drafts/T-0430-compositor-release-cutover.md) | 恢复版整体验收及旧实现清理 | backlog | P0 | ImageEngine, AppMac, MediaIO, infra | T-0417, T-0418, T-0423, T-0424, T-0425, T-0426, T-0427, T-0428, T-0429 | F-31, F-32, F-33 |
+| [T-0430](../docs/workflow/compositor-task-drafts/T-0430-compositor-release-cutover.md) | 恢复版整体验收、全中文易用性终审及旧实现清理 | backlog | P0 | ImageEngine, AppMac, MediaIO, infra | T-0417, T-0418, T-0421, T-0423, T-0424, T-0425, T-0426, T-0427, T-0428, T-0429 | F-31, F-32, F-33 |
 
 ## M5 一键回忆短片
 
@@ -106,19 +106,23 @@ M5 一键回忆短片全部 6 张切片（T-0501–T-0506）均已验收通过�
 
 ## M6 视频剪辑
 
+D-13 确认优先直接采用开源视频剪辑底座改造。T-0607 与 T-0602 已验证固定上游 MIT NovaCut（`7221781`）底层合成与导出，但 T-0602 前端使用了无时间轴的手填帧号表单。2026-12-02 审查对齐：**直接接回 NovaCut `src/ui/` 完整原生可视化多轨时间轴工作区、将原西班牙语界面 100% 改为简体中文、做内部易上手特化并在 T-0609 物理删除旧手搓表单**。详案见 [NovaCut 完整剪辑恢复与易上手改造计划](../docs/workflow/novacut-restoration-plan.md)。
+
 | ID | 标题 | 状态 | 优先级 | 模块 | 依赖 | 功能 |
 |---|---|---|---|---|---|---|
 | [T-0607](T-0607-open-source-video-editor-spike.md) | 开源多段视频剪辑底座评估与隔离验收 | done | P0 | VideoEngine, TimelineKit, MediaIO, AppMac | T-0003, T-0202, T-0501 | F-16 |
 | [T-0601](T-0601-video-timeline-edit-commands.md) | 剪辑时间轴模型与命令（分割 / 删除 / 排序） | done | P0 | TimelineKit | T-0501 | F-16 |
 | [T-0602](T-0602-appmac-multi-clip-editor.md) | 接入底座与多段导入、裁切、预览、恢复及导出 | done | P0 | VideoEngine, AppMac | T-0205, T-0601, T-0607 | F-16 |
-| T-0603 | 变速 | backlog | P1 | TimelineKit, VideoEngine | T-0602 | F-17 |
-| T-0604 | 转场 | backlog | P1 | VideoEngine | T-0602 | F-18 |
-| T-0605 | BGM / 原声混合 / 录音配音 | backlog | P1 | VideoEngine | T-0602 | F-19 |
-| T-0606 | 字幕 / 文字 | backlog | P1 | VideoEngine | T-0602 | F-20 |
+| [T-0608](../docs/workflow/novacut-task-drafts/T-0608-novacut-full-workspace-chinese.md) | 恢复完整 NovaCut 原生剪辑工作区、手机 VFR 兼容与全中文化 | backlog | P0 | VideoEngine, AppMac, MediaIO | T-0430, T-0602, T-0607 | F-16 |
+| [T-0603](../docs/workflow/novacut-task-drafts/T-0603-video-timeline-trim-splice-speed.md) | 可视化时间轴直观裁切、多段拼接与变速定格 | backlog | P0 | VideoEngine, AppMac | T-0608 | F-16, F-17 |
+| [T-0604](../docs/workflow/novacut-task-drafts/T-0604-video-transitions-reframe-luts.md) | 拼接转场、横竖屏比例适配与原创 LUT 滤镜共享 | backlog | P1 | VideoEngine, ImageEngine, Assets, AppMac | T-0603, T-0404 | F-18 |
+| [T-0605](../docs/workflow/novacut-task-drafts/T-0605-video-audio-bgm-voiceover.md) | 多轨背景音乐、原声混音闪避与麦克风配音 | backlog | P1 | VideoEngine, Assets, AppMac | T-0603, T-0506 | F-19 |
+| [T-0606](../docs/workflow/novacut-task-drafts/T-0606-video-subtitles-titles.md) | 可视化字幕轨、中文花字标题与 SRT 导入导出 | backlog | P1 | VideoEngine, DesignSystem, AppMac | T-0603, T-0405 | F-20 |
+| [T-0609](../docs/workflow/novacut-task-drafts/T-0609-video-usability-cutover.md) | 剪辑内部易上手特化、快捷导出分享及旧手搓视图清理 | backlog | P0 | VideoEngine, AppMac, DesignSystem, MediaIO | T-0604, T-0605, T-0606 | F-16, F-17, F-18, F-19, F-20 |
 
 ## M7 增强功能
 
-视觉统一、模块动效和礼物特化受 [PRD §6](../docs/product/prd.md) 的整体功能验收条件约束。表中依赖列出主要接入路径，开工前还需逐项检查本轮已纳入的功能。
+视觉统一、导航整改、模块动效和礼物专属小功能在修图（`T-0430`）与视频剪辑（`T-0609`）完整工作区均收口后统一执行，确保全软件风格浑然一体。
 
 | ID | 标题 | 状态 | 优先级 | 模块 | 依赖 | 功能 |
 |---|---|---|---|---|---|---|
@@ -126,11 +130,11 @@ M5 一键回忆短片全部 6 张切片（T-0501–T-0506）均已验收通过�
 | [T-0702](T-0702-birthday-print-templates.md) | 生日海报 / 贺卡模板 | done | P1 | TemplateKit, ImageEngine, AppMac, Assets | T-0405, T-0406 | F-22 |
 | [T-0703](T-0703-photo-beauty.md) | 美颜（磨皮 / 美白） | done | P1 | ImageEngine, AppMac | T-0403 | F-23 |
 | [T-0704](T-0704-photo-collage.md) | 拼图候选的独立验收与迁移交接 | done | P1 | TemplateKit, ImageEngine, AppMac | T-0401 | F-24 |
-| T-0705 | Mac 全屏生日模式 | backlog | P1 | App | T-0301, T-0430 | F-25 |
+| [T-0705](../docs/workflow/gift-task-drafts/T-0705-mac-fullscreen-birthday-mode.md) | Mac 全屏生日模式与温暖欢庆动效 | backlog | P1 | AppMac, DesignSystem, GiftKit | T-0301, T-0303, T-0430 | F-25, F-05 |
 | [T-0706](T-0706-about-and-license-notices.md) | 开源许可 / 素材致谢页 | done | P0 | AppMac, Assets | T-0201 | F-26 |
-| T-0707 | 整体功能验收后的视觉统一与界面细节 | backlog | P2 | DesignSystem, AppMac | T-0302, T-0408, T-0430, T-0506, T-0602 | — |
-| T-0708 | 模块切换过渡动画、状态与焦点连贯 | backlog | P2 | DesignSystem, AppMac | T-0707 | — |
-| T-0709 | 礼物个性化内容与专属交互 | backlog | P2 | GiftKit, DesignSystem, AppMac | T-0303, T-0707 | — |
+| [T-0707](../docs/workflow/gift-task-drafts/T-0707-visual-unification-and-navigation.md) | 整体功能验收后的全局导航优化、调试页清理与视觉统一 | backlog | P2 | DesignSystem, AppMac | T-0302, T-0430, T-0506, T-0609, T-0705 | F-01, F-02, F-15, F-16, F-32 |
+| [T-0708](../docs/workflow/gift-task-drafts/T-0708-module-transitions-and-handoff.md) | 模块切换过渡动画、跨模块联动与焦点连贯 | backlog | P2 | DesignSystem, AppMac | T-0707 | F-02, F-15, F-16, F-32 |
+| [T-0709](../docs/workflow/gift-task-drafts/T-0709-gift-personalization-and-branding.md) | 礼物专属小功能、纪念互动与正式命名图标终审 | backlog | P2 | GiftKit, DesignSystem, AppMac, Assets | T-0303, T-0708 | F-01, F-03, F-27 |
 
 ## M8 打包分发与交付
 
@@ -141,5 +145,5 @@ T-0803 实体真机已按用户 2026-11-27 决定默认通过，不再卡实体�
 | [T-0801](T-0801-mac-release-zip.md) | Mac 签名与打包（ZIP，可选公证） | done | P0 | infra | T-0003, T-0202 | — |
 | [T-0802](T-0802-mac-install-guide.md) | 图文安装说明 | done | P0 | docs | T-0801 | — |
 | [T-0803](T-0803-target-mac-acceptance.md) | 目标设备验收（L4 清单） | blocked | P0 | 全部 | T-0801, T-0802 | — |
-| T-0804 | 礼物交付与生日当天预案 | backlog | P0 | docs | T-0803 | — |
+| [T-0804](../docs/workflow/gift-task-drafts/T-0804-gift-delivery-runbook.md) | 礼物交付校验与生日当天惊喜预案 | backlog | P0 | docs, infra | T-0803 | F-01, F-03, F-04, F-05 |
 | [T-0805](T-0805-restore-private-repository.md) | 最终验收完成后将 GitHub 仓库恢复为私有 | ready | P0 | infra | T-0804 | — |

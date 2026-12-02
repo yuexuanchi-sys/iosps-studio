@@ -2,9 +2,9 @@
 
 当前交付目标是 macOS。照片编辑和多段视频剪辑优先，回忆显示 App 内成功保存的修图作品。生日首页保留祝福和彩蛋。范围与分期见 [PRD v1.2](docs/product/prd.md)。
 
-- **最后更新**：2026-12-01
-- **当前阶段**：M0–M3 既有核心已验收，私人素材和语音留到最后。M4 的 T-0401–T-0408 通过原切片验收。已按 D-12 澄清重排 M4，下一阶段恢复完整 Compositor 编辑工作区，再迁入已有修图和礼物增强。M5 回忆短片及 M6 多段剪辑核心已验收。
-- **当前任务**：[T-0416 调色、滤镜与图层效果](tasks/T-0416-compositor-adjustments-effects.md) 在制，基于 T-0415 收口提交。已登记 AC1–AC3 的入口、样本与验收判定，当前核对上游入口与调整层渲染。
+- **最后更新**：2026-12-02
+- **当前阶段**：M0–M3 既有核心已验收，私人素材和语音留到最后。M4、M6 已按 2026-12-02 全仓审查彻底对齐开源底座复用与去包袱原则：**修图线**先完成 Compositor 开源底座恢复（T-0409–T-0420）与 PS 核心功能补齐（T-0425–T-0429），再完成全量简体中文化清偿、内部易上手改造、轻量引导及旧跑偏代码重构／删除（T-0421–T-0424 → T-0430）；**视频剪辑线**随后直接恢复完整 NovaCut 原生可视化多轨时间轴工作区、100% 汉化原西班牙语界面、兼容手机 VFR 并删除旧手填帧号表单（T-0608 → T-0603–T-0606 → T-0609）；M5 一键回忆短片 8 套中文模板已完备验收。
+- **当前任务**：[T-0416 调色、滤镜与图层效果](tasks/T-0416-compositor-adjustments-effects.md) 在制，基于 T-0415 收口提交。已登记 AC1–AC3 的入口、样本与验收判定，并同步补入「本片全部调色／滤镜／图层样式菜单与弹窗当场 100% 简体中文交付 + 中文场景起手式联动滑杆 + 测试采用 `accessibilityIdentifier`」硬约束；候选 `1bf7c3b885c85a77752d9a09ab79870dde410ef1` 的[定向诊断 46826462593](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46826462593)复现「图像 → 色阶…」缺失。全量验收待实施。
 - **最近验收**：[T-0415 绘画、修复、形状与画布内排字](tasks/T-0415-compositor-paint-retouch-type.md) 已验收，候选 `bb0a052f9b7ffc54d4628e0e8c5f83e8a24c5853` 的 [全量 run 46816835149](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149) 183/183（73 SwiftPM + 77 宿主 + 33 原生 UI，零失败、零跳过）。Windows 回读了签名 Release ZIP、实启 Mach-O、.comp 清单、sRGB 全尺寸重开与导出像素，并逐张验视五张 960×640 浅深色截图。证据位于 `artifacts/compositor-paint-retouch-type/46816835149/`。[T-0414 选区、蒙版与上游通道工具](tasks/T-0414-compositor-selections-masks.md) 已验收，候选 `5d7c3ce6c2de8849c35fb8fb16ce109933a60135` 的 [全量 run 46714901164](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164) 178/178 通过（73 SwiftPM + 74 宿主 + 31 原生 UI），签名 Release ZIP、Mach-O 实启、AC1/AC2 重开一致性、AC3 64×48 直通 RGBA 全像素回读与 3 张 960×640 浅深色/通道打包原生截图独立验收位于 `artifacts/compositor-selections/46714901164/`（定向预检 [run 46711684284](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46711684284) 归档于 `46711684284/`）。[T-0413 图层管理、非破坏变换与裁剪](tasks/T-0413-compositor-layers-transforms.md) 已验收，候选 `d0e03788cd8b63b304cc34171f85cdebd788e865` 的 [全量 run 46666318661](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46666318661) 172/172 通过（73 SwiftPM + 70 宿主 + 29 原生 UI），签名 Release ZIP、Mach-O 实启与 4 张 960×640 浅深色/变换/裁剪原生截图独立回读位于 `artifacts/compositor-layers/46666318661/`（定向预检 [run 46663942392](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46663942392) 归档于 `46663942392/`）。[T-0412 菜单、命令、快捷键、标签与工作区](tasks/T-0412-compositor-commands-workspace.md) 已验收，候选 `aa06c27b2fe4ee06e911b9090d457c01f6533e48` 的 [全量 run 46640066978](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46640066978) 156/156 通过，签名 Release ZIP、Mach-O 实启与 960×640 浅深色截图独立回读位于 `artifacts/compositor-commands/46640066978/`。[T-0411 旧工程、草稿与回忆兼容](tasks/T-0411-compositor-project-compatibility.md) 已验收，[完整 run 46607793667](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667) 148 项及签名实启、浅深色截图，另有定向补证 [run 46616728619](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46616728619)。T-0410 迁移候选 `a604f309f43b80003b85e8b3b1bada7eec3031df` 的 [run 46457269255](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255) 已独立验收，139 项通过，证据位于 `artifacts/compositor-workspace/46457269255/`。T-0409 已完成[能力矩阵](docs/product/compositor-capability-matrix.md)与[两组工程基准](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46384347540)。恢复从 T-0704 已独立验收的 `61f36281e449691984189e52cfb186a225e8a771` 开始，[run 46301911382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46301911382)。
 - **执行方式**：按 [executor-prompt.md](docs/workflow/executor-prompt.md) 连续推进，WIP = 1
 
@@ -15,9 +15,9 @@
 ## 下一步
 
 1. **T-0704 基线交接已完成**。已通过 73 个 SwiftPM 用例、43 个宿主用例、20 个原生 UI 用例，并回读签名包和两张截图。完整工作区迁移由 T-0424 继续验收。
-2. **T-0416 → T-0430**。沿已验收的 T-0415 工作区，依次接通调色调滤、RAW/体积光/PSD/导出、迁入快捷中文界面及既有礼物功能、补齐 Photoshop 核心离线工作流并验收。22 张卡已写好，前七张（T-0409–T-0415）已收口，后续 15 张可从看板打开详案，依赖满足时迁为正式卡。
-3. **T-0705 → T-0603–T-0606**。全屏生日模式后推进剪辑变速、转场、混音配音和字幕。
-4. **T-0707–T-0709**。整体功能验收后统一全 App 视觉、完善模块动效和礼物特化，并完成正式命名与图标终审（承接 D-09／T-0103）。
+2. **T-0416 → T-0420 → T-0425–T-0429 → T-0421–T-0424 → T-0430**。沿已验收的 T-0415 工作区，分四阶段推进：① 接通调色滤镜图层样式、RAW、体积光、PSD 与多格式导出（`T-0416`–`T-0420`，当片界面全中文交付）；② 补齐钢笔路径／修边／Alpha 通道、智能对象式替换源与滤镜栈、PSD 可编辑往返、16 位色彩软打样与批处理（`T-0425`–`T-0429`，先几乎完成实现 PS 核心功能）；③ 清偿早期全部遗留英文界面，完成编辑器内部控件易上手改造（免修饰键按钮、去暗语图标、混合模式通俗分组、错层一键容错、场景预设）、轻量动态提示与入门示例及既有礼物功能融合（`T-0421`–`T-0424`）；④ 切换默认修图入口并执行零英文残留与易上手全路径终审（`T-0430`）。22 张卡已写好，前七张（T-0409–T-0415）已收口，后续 15 张可从看板打开详案，依赖满足时迁为正式卡。
+3. **T-0705 → T-0608 → T-0603–T-0606 → T-0609**。升级带温暖彩带／烛光氛围的全屏生日模式（`T-0705`），随后按 [NovaCut 完整恢复计划](docs/workflow/novacut-restoration-plan.md) 直接接回开源 NovaCut 可视化多轨时间轴剪辑工作区、100% 汉化原西班牙语界面、兼容手机可变帧率视频，打通直观拖拉裁切拼接／变速、转场／原创 LUT 共享、多轨配乐混音闪避／配音、可视化字幕轨，并在 `T-0609` 做好新手顺手特化与旧手输帧号表单删除。
+4. **T-0707–T-0709**。修图与剪辑双编辑器均验收后，在首页增加中文四大功能直达入口并清理多余独立素材调试页，统一全 App「拾光簿」温暖相册视觉（`T-0707`）、完善跨模块一键流转与切换动效（`T-0708`）、加入吹蜡烛许愿／心愿便签等礼物小功能并定稿正式中文名称与图标（`T-0709`）。
 5. **T-0104 → T-0304**。全功能开发收尾后私下准备个人生日祝福、彩蛋及可选语音素材。
 6. **T-0803 → T-0804 → T-0805**。由云端 macOS CI 实际启动最终签名 Release 包跑全功能验收，接续交付预案与恢复私有仓库。当前[图文安装说明](docs/workflow/mac-install-guide.md)的离线单文件在 `artifacts/release/45428067451/mac-install-guide.html`。
 
@@ -36,8 +36,8 @@
 | D-09 | 视觉方向、App 名称和图标 | DesignSystem 与交付外观 | T-0103 / T-0707 | ✅ 功能阶段锁定默认参考方案 A（暖色纸相册／暂名「拾光簿」），正式视觉与命名移交整体功能验收后的 T-0707／T-0709 终审 |
 | D-10 | 2 月 29 日生日在平年何时祝福 | 倒计时、年龄、全屏祝福 | T-0305 | ⚠️ 已按默认推进：2 月 28 日 |
 | D-11 | 短片首版帧率与时长 | 时间轴与导出 | T-0501 | ⚠️ 已按默认推进：30 fps 整数帧，最长 10 分钟 |
-| D-12 | Compositor 完整编辑器与首版部署目标 | 修图功能、工作区和目标 Mac 兼容性 | T-0008 / T-0409–T-0430 / ADR-0007 | ✅ 2026-11-27 选定方案 A，macOS 26.0（arm64）起。2026-11-29 用户明确保留固定上游完整编辑功能，在同一工作区内优化上手体验和 UI，并加入自有特化。 |
-| D-13 | 编辑器复用与实现顺序 | 修图、剪辑及阶段验收 | ADR-0007 / T-0607 | ✅ 2026-11-21 确认优先复用开源底座；NovaCut 已在 T-0602 正式接入并验收通过 |
+| D-12 | Compositor 完整编辑器与首版部署目标 | 修图功能、工作区和目标 Mac 兼容性 | T-0008 / T-0409–T-0430 / ADR-0007 | ✅ 2026-11-27 选定方案 A，macOS 26.0（arm64）起。2026-11-29 用户明确保留固定上游完整编辑功能；2026-12-01 审核确认严格按「先复用开源底座并补齐 PS 核心功能 → 再对内部做易上手特化改造、轻量引导与礼物融合 → 全界面 100% 简体中文（零英文残留）」顺序执行。 |
+| D-13 | 编辑器复用与实现顺序 | 修图、剪辑及阶段验收 | ADR-0007 / T-0607–T-0609 | ✅ 2026-11-21 确认优先复用开源底座；2026-12-02 审查明确视频剪辑同样直接接回完整 NovaCut 原生可视化多轨时间轴工作区、100% 汉化并淘汰 T-0602 手输帧号表单 |
 
 ## 阻塞
 

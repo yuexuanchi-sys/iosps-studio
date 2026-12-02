@@ -136,7 +136,7 @@ struct ProjectTabStrip: View {
     /// An external pasteboard drag (a file, or a layer from the panel) is in the air over the app.
     @State private var dragging = false
     @State private var dragChangeCount = NSPasteboard(name: .drag).changeCount
-    private let dragTimer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
+    private let dragTimer = Timer.publish(every: 0.25, on: .main, in: .default).autoconnect()
     /// The "New" drop slot's own natural width, measured once it appears.
     @State private var dropSlotWidth: CGFloat = 0
     /// A drag over the bar is headed for a new project: over the "New" slot or anywhere on the bar that isn't a tab.
@@ -203,16 +203,22 @@ struct ProjectTabStrip: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("工程标签")
         .onReceive(dragTimer) { _ in
-            // External drags don't deliver mouse-down to our window. Track the
-            // drag pasteboard's new session, and clear on release/cancel.
-            let pasteboard = NSPasteboard(name: .drag)
+            // External drags don't deliver mouse-down to our window. Only inspect the drag
+            // pasteboard while a mouse button is pressed so idle windows never poll pboard or dirty @State.
             if NSEvent.pressedMouseButtons == 0 {
-                // A tab drag whose gesture was cancelled rather than ended (its tab closed under it) is over too.
                 if reorder != nil { reorder = nil }
-                dragging = false
-                dragChangeCount = pasteboard.changeCount
-            } else if pasteboard.changeCount != dragChangeCount {
-                dragging = pasteboard.availableType(from: [.fileURL, .png, .tiff, NSPasteboard.PasteboardType(ProjectWorkspace.layerType)]) != nil
+                if dragging {
+                    dragging = false
+                    dragChangeCount = NSPasteboard(name: .drag).changeCount
+                }
+            } else {
+                let pasteboard = NSPasteboard(name: .drag)
+                let current = pasteboard.changeCount
+                if current != dragChangeCount {
+                    dragChangeCount = current
+                    let canDrop = pasteboard.availableType(from: [.fileURL, .png, .tiff, NSPasteboard.PasteboardType(ProjectWorkspace.layerType)]) != nil
+                    if dragging != canDrop { dragging = canDrop }
+                }
             }
         }
     }
@@ -421,6 +427,7 @@ private struct ProjectTabButton: View {
             }
             .buttonStyle(.plain).disabled(!workspace.canSwitch && !active)
             .accessibilityLabel(tab.title)
+            .accessibilityValue(tab.session.isModified ? "modified" : "clean")
             .accessibilityIdentifier("compositor-project-tab")
             .accessibilityAddTraits(active ? .isSelected : [])
             // A press that moves more than a few points reorders the tab instead of selecting it; either way

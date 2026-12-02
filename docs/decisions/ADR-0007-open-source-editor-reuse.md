@@ -11,7 +11,7 @@
 | 方向 | 已有证据 | 下一道门槛 |
 |---|---|---|
 | 照片编辑 | MIT Compositor（固定提交 `4a17b264a93b6da5fa5ff81357e6194ef9ad61a2`）隔离原型已完成构建、中文入口、画布、编辑历史、工程保存／重开、图片与短片导出验收。见 [T-0008](../../tasks/T-0008-compositor-integrated-prototype.md)、[T-0009](../../tasks/T-0009-compositor-prototype-gift-interface.md)、[T-0010](../../tasks/T-0010-compositor-prototype-offline-movie.md) | [T-0401](../../tasks/T-0401-photo-editor-foundation.md) 的任务分支已验证内核接入。按 2026-11-29 的 D-12 澄清恢复完整工作区，并用 T-0409–T-0430 迁移 IOSPS 特化、验收上游能力及相应专业流程 |
-| 视频剪辑 | [T-0501](../../tasks/T-0501-memory-templates-and-timeline.md) 已验证帧网格模型。[T-0607](../../tasks/T-0607-open-source-video-editor-spike.md) 已验证 NovaCut 原生子集。[T-0602](../../tasks/T-0602-appmac-multi-clip-editor.md) 已固定采用 `722178133bc8d82592ddc093382511e3e8e591b2` 的 MIT 原生合成与导出子集并完成界面、恢复与成片验收（`done`） | T-0603–T-0606 依赖已齐；在 T-0401 基座整合时随主线一并纳入 macOS 26.0／arm64，继续遵守 ADR-0002 |
+| 视频剪辑 | [T-0501](../../tasks/T-0501-memory-templates-and-timeline.md) 已验证帧网格模型。[T-0607](../../tasks/T-0607-open-source-video-editor-spike.md) 已验证 NovaCut 原生子集。[T-0602](../../tasks/T-0602-appmac-multi-clip-editor.md) 已验证 `722178133bc8d82592ddc093382511e3e8e591b2` 底层合成与导出，但前端仅做了无时间轴手填帧号表单 | 按 2026-12-02 审查对齐，通过 [NovaCut 完整恢复计划](../workflow/novacut-restoration-plan.md)（`T-0608 → T-0603–T-0606 → T-0609`）直接接回 NovaCut `src/ui/` 完整可视化多轨时间轴工作区、100% 汉化原西班牙语界面、兼容手机 VFR 并删除旧手搓表单 |
 
 ## 候选和接入规则
 
@@ -21,6 +21,7 @@
 4. 视频候选同时遵守 ADR-0002 的现有编解码与依赖边界。候选触及这些约束时记录冲突，经新的明确决策后才能变更。
 5. 该决定确认复用方向。上游项目、版本和正式接入路径分别以对应任务证据为准。候选均达不到门槛时，将具体差距和备选路线写入任务卡提请决定。
 
-## 2026-11-29 · D-12 澄清
+## 2026-11-29 · D-12 / D-13 澄清（2026-12-02 修图与剪辑双开源底座彻底对齐）
 
-完整采用固定提交的 Compositor 编辑器与功能，恢复其工作区、工具、文件能力、菜单和图层管理。在派生编辑器内部优化中文操作、默认工具布局、专业入口和交互，再复用 IOSPS 已验收资产与功能。每个打开的文档共享一个编辑会话与历史。上游数据兼容、再分发权及离线等效列入[恢复计划](../workflow/compositor-restoration-plan.md)的保留矩阵。需要替换上游组件时，记录范围和同等结果证据。视频路线继续按 D-13 推进。
+1. **修图底座（Compositor）**：完整采用固定提交的 Compositor 编辑器与功能，先恢复其工作区、工具、文件能力、菜单和图层管理（`T-0409`–`T-0420`）并补齐 Photoshop 核心离线工作流差距（`T-0425`–`T-0429`）；随后对派生编辑器**内部控件与交互**做全量简体中文化清偿、降门槛易上手改造（免背修饰键按钮、去暗语图标、混合模式与蒙版通俗化、场景预设联动、错层一键容错）、轻量引导及礼物资产重构融合（`T-0421`–`T-0424`）；**大胆修改或物理删除跑偏期（`T-0401`–`T-0408`、`T-0701`–`T-0704`）自造的平行旧视图、状态机、`IOSPS.*` 代码层名与破坏性裁图包装**，在 `T-0430` 切换默认入口并完成零英文残留终审。见 [Compositor 恢复计划](../workflow/compositor-restoration-plan.md)。
+2. **视频剪辑底座（NovaCut）**：同样直接采用固定提交的 NovaCut `src/ui/` 完整原生 macOS 剪辑工作区（可视化多轨时间轴 `VistaMontaje`、素材箱、监视器、检查器、混音器、字幕工作台与手机 VFR 自动兼容），将上游原西班牙语界面 100% 汉化为自然简体中文，打通变速、转场、12 套原创 LUT 共享、内置配乐混音闪避、配音与可视化字幕，做新手顺手特化并在 `T-0609` **物理删除 `T-0602` 手搓的无时间轴帧号表单 `VideoEditorView.swift`**。见 [NovaCut 恢复计划](../workflow/novacut-restoration-plan.md)。

@@ -107,8 +107,8 @@ final class CompositorLayersTransformsUITests: CompositorNavigationUITestCase {
             captureWorkspace(window, name: "compositor-transform")
             apply.click()
 
-            let transformed = try saveCopy("Turned", in: directory, app: app, window: window)
-            let transformedChildren = try layers(in: transformed).filter { $0["parentID"] is String }
+            saveInPlace(cleanTitle: "Aligned", app: app, window: window)
+            let transformedChildren = try layers(in: aligned).filter { $0["parentID"] is String }
             XCTAssertEqual(transformedChildren.count, 3)
             for child in transformedChildren {
                 let transform = try XCTUnwrap(child["transform"] as? [String: Any])
@@ -169,7 +169,7 @@ final class CompositorLayersTransformsUITests: CompositorNavigationUITestCase {
     @MainActor
     private func withArtwork(_ run: (XCUIApplication, XCUIElement, URL) throws -> Void) throws {
         continueAfterFailure = false
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let directory = try UITestFastIO.makeShortDirectory()
         let package = directory.appendingPathComponent("Landscape.comp", isDirectory: true)
         try writeArtwork(to: package)
         defer { try? FileManager.default.removeItem(at: directory) }

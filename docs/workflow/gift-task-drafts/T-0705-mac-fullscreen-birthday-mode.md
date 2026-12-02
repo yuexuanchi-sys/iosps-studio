@@ -1,0 +1,39 @@
+---
+id: T-0705
+title: Mac 全屏生日模式与温暖欢庆动效
+milestone: M7
+status: backlog
+priority: P1
+modules: AppMac, DesignSystem, GiftKit
+features: F-25, F-05
+depends: T-0301, T-0303, T-0430
+verify: L0,L2,L3
+owner: AI
+updated: 2026-12-02
+---
+
+# T-0705 · Mac 全屏生日模式与温暖欢庆动效
+
+## 目标
+
+升级此前仅做简单透明度渐变的 `BirthdayCelebrationPanel`，提供随时可从首页按钮或「生日」菜单主动开启的沉浸式 Mac 全屏生日模式，加入柔和彩带／暖金星点庆生氛围动效与烛光互动，同时严格兼容系统「减弱动态效果」。
+
+## 对应源码
+
+`app/Apps/Mac/BirthdayCelebrationPanel.swift`、`app/Apps/Mac/IOSPSApp.swift`、`app/Sources/DesignSystem/BirthdayGreetingView.swift`、`app/Apps/Mac/Localizable.xcstrings`。
+
+## 实施顺序
+
+1. 在生日首页与顶部「生日」菜单开放不受日期限制的主动入口「进入全屏生日模式」（保留生日当天首次自动弹出的既有逻辑），支持 `Esc` 或「返回主页」按钮随时退出并将键盘焦点归还触发入口。
+2. 在 `DesignSystem` 中实现纯离线 SwiftUI `Canvas`／粒子绘制的温暖庆生氛围层（柔和飘落彩带、暖金星光与蜡烛微光摇曳，取代此前单调的静态卡片淡入），展示祝福正文、年龄／相识天数纪念标签及可选许愿轻互动。
+3. 当系统开启「减弱动态效果」时自动切换为精致静态庆生插画版式，无闪烁与位移眩晕；全部文案 100% 简体中文并配备稳定 `accessibilityIdentifier`。
+
+## 验收标准
+
+- [ ] AC1　非生日日期亦可从首页按钮及「生日」菜单主动开启全屏生日模式，`Esc` 与按钮退出后窗口及焦点准确恢复；生日当天首次启动自动触发与同日重播逻辑保持回归通过。
+- [ ] AC2　正常模式下呈现温暖彩带与星光烛光氛围，开启「减弱动态效果」时呈现静态无动效版式，浅深色全屏截图清晰美观无裁切。
+- [ ] AC3　全仓 SwiftPM、宿主与原生 UI 测试全绿，签名 Release 实启验证通过。
+
+## 验证与交接
+
+在隔离任务分支运行本地仓库检查和 macOS CI。待依赖满足后迁入 `tasks/` 执行。

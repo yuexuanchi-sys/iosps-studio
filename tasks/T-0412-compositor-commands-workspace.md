@@ -75,3 +75,8 @@ updated: 2026-12-01
 - 深色 `artifacts/compositor-commands/46640066978/compositor-commands/A4ED9637-51E8-4ED4-A303-12F58F3C82B9.png`（SHA-256 `96bb9f4aa186fc364edea0e34d499f6a0e2ace7fb8747c4b9f241e35ce87e5d5`）：重启深色外观下显示「已恢复草稿」标记、100% 缩放 `360 × 240 px` 变换框、持久化重绑按键切出的标尺、网格及同一青色参考线，对比度与焦点反馈正常。
 
 已下载并独立核对 `artifacts/compositor-commands/46640066978/IOSPS.app.zip`（10,554,745 字节，SHA-256 `22594a51576a6288d4f45ee6944f6fe24fedd5ee7a09e8616a4754b73920720c` 与随包 `.sha256` 一致）：arm64、部署下限 macOS 26.0（`Info.plist` 与 `vtool` 一致）、ad-hoc 签名（1735 页、50 个资源封印）、空 entitlements、无测试夹具/Sparkle/未核权二进制；解包 Mach-O SHA-256 `1f548d4db20ff6a91fcf976b63d84d12dc3430f78d5d4b049901a9f23dda0b48` 与 `--compositor-workspace` 实启记录一致。独立回读清单保存于 `artifacts/compositor-commands/46640066978/windows-readback.txt`。本地 `git diff --check` 与 `python tools/check_repo.py` 均为 0 error、0 warning。
+
+### 2026-12-01 · 界面中文化与易上手审计对齐记录
+
+- 本切片已完成工作区标签、命令搜索、快捷键重绑、标尺／网格／吸附、导航缩略图与外部变更保护的底层及菜单恢复（维持 `done` 历史证据）。
+- 审核确认遗留项：快捷键设置面板（`KeyboardShortcuts.swift`）、命令搜索面板占位文案（`CommandPaletteView.swift`）、网格设置弹窗（`GridSettingsSheet.swift`）、标签右键菜单及底部状态栏仍保留上游硬编码英文。上述英文界面清偿、自动化测试向 `accessibilityIdentifier` 迁移及动态中文操作提示条已统一划归 [T-0421](../docs/workflow/compositor-task-drafts/T-0421-compositor-chinese-quick-workspace.md) 执行，并由 [T-0430](../docs/workflow/compositor-task-drafts/T-0430-compositor-release-cutover.md) 进行全界面零英文残留终审。

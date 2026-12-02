@@ -87,3 +87,8 @@ updated: 2026-12-01
 | 深色形状 | `ui-type/D5017179-B347-4328-B6F3-C4F1F90E3385.png` | Fill、Stroke、Width 和 Radius 单行可读，圆角预览与图层选中一致 |
 
 完成前核对候选源码与工作流、`git diff --check`，根工作区与隔离工作树均通过 `python tools/check_repo.py`，0 error。下一张为 [T-0416 调色、滤镜与图层效果](T-0416-compositor-adjustments-effects.md)。
+
+### 2026-12-01 · 界面中文化与易上手审计对齐记录
+
+- 本切片已完成画笔（含压感）、橡皮擦、仿制图章、污点修复、模糊／涂抹／液化、马赛克、内容感知填充、可编辑渐变、矢量形状与画布内多行中文排字的底层恢复（维持 `done` 历史证据）。
+- 审核确认遗留项：① `BrushControls`、`GradientControls`、`ShapeControls`、`TypeControls`、`FontListPanel`、`ColorPickerSheet`、内容感知填充对话框（`Cancel / OK`）及大部分工具底部提示仍为上游硬编码英文；② `ToolRail.swift` 文字工具使用系统 SF Symbol `textformat`，在中文环境下被渲染为错义的「格式」二字；③ 仿制图章必须背 `Option+点击` 才能取样，非像素层使用绘画／擦除／仿制工具缺少内联一键新建涂鸦层或切层按钮。上述全中文汉化、文字工具图标修正为标准 `T` 字形图标、仿制图章「点击取样／重设取样」可视化按钮与错层一键容错改造均已划归 [T-0421](../docs/workflow/compositor-task-drafts/T-0421-compositor-chinese-quick-workspace.md) 执行，并由 [T-0430](../docs/workflow/compositor-task-drafts/T-0430-compositor-release-cutover.md) 终审。

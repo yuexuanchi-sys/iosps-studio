@@ -16,7 +16,7 @@ final class VideoEditorUITests: XCTestCase {
     @MainActor
     func testFinderImportTrimReorderSaveReopenAndExport() throws {
         continueAfterFailure = false
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = try UITestFastIO.makeShortDirectory()
         let inputs = root.appendingPathComponent("Inputs")
         let outputs = root.appendingPathComponent("Outputs")
         try FileManager.default.createDirectory(at: inputs, withIntermediateDirectories: true)
@@ -147,34 +147,24 @@ final class VideoEditorUITests: XCTestCase {
     }
 
     @MainActor
-    private func goTo(_ url: URL, in app: XCUIApplication) {
-        app.typeKey("g", modifierFlags: [.command, .shift])
-        app.typeText(url.path)
-        app.typeKey(.return, modifierFlags: [])
-    }
-
-    @MainActor
     private func choose(_ url: URL, in app: XCUIApplication) {
         let panel = app.sheets["open-panel"]
-        XCTAssertTrue(panel.waitForExistence(timeout: 15))
-        goTo(url, in: app)
+        XCTAssertTrue(panel.fastExists(timeout: 15))
+        UITestFastIO.goTo(url, in: app)
         confirm(panel)
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(panel.fastGone(timeout: 15))
     }
 
     @MainActor
     private func replaceText(in element: XCUIElement, with text: String, app: XCUIApplication) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10))
-        element.click()
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText(text)
+        UITestFastIO.replaceText(in: element, with: text, app: app)
     }
 
     @MainActor
     private func save(_ url: URL, in app: XCUIApplication) {
         let panel = app.sheets.firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 15))
-        goTo(url.deletingLastPathComponent(), in: app)
+        XCTAssertTrue(panel.fastExists(timeout: 15))
+        UITestFastIO.goTo(url.deletingLastPathComponent(), in: app)
         replaceText(in: panel.textFields.firstMatch, with: url.lastPathComponent, app: app)
         confirm(panel)
         let written = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in

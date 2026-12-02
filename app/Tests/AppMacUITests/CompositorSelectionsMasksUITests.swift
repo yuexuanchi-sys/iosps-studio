@@ -8,7 +8,7 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
     @MainActor
     func testSelectionsMasksClippingAndTargetBadgeLightAndDark() throws {
         continueAfterFailure = false
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let directory = try UITestFastIO.makeShortDirectory()
         let package = directory.appendingPathComponent("StudioMasks.comp", isDirectory: true)
         try writeStudioArtwork(to: package)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -26,41 +26,41 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
 
         let list = window.tables["layersList"]
         let canvas = window.images["editorCanvas"]
-        XCTAssertTrue(canvas.waitForExistence(timeout: 10), window.debugDescription)
+        XCTAssertTrue(canvas.fastExists(timeout: 10), window.debugDescription)
 
         // Select Marquee tool from ToolRail, draw selection on canvas, and feather it from LassoControls.
         let marqueeTool = window.buttons["tool-marquee"]
-        XCTAssertTrue(marqueeTool.waitForExistence(timeout: 10), window.debugDescription)
+        XCTAssertTrue(marqueeTool.fastExists(timeout: 10), window.debugDescription)
         marqueeTool.click()
         let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.25))
         let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.75))
         start.click(forDuration: 0.15, thenDragTo: end)
 
         let selectionStatus = window.staticTexts["selectionDimensions"]
-        XCTAssertTrue(selectionStatus.waitForExistence(timeout: 10), window.debugDescription)
+        XCTAssertTrue(selectionStatus.fastExists(timeout: 10), window.debugDescription)
         let featherButton = window.buttons["selectionModifyFeather"]
-        XCTAssertTrue(featherButton.waitForExistence(timeout: 5), window.debugDescription)
+        XCTAssertTrue(featherButton.fastExists(timeout: 5), window.debugDescription)
         featherButton.click()
         let featheredStatus = window.staticTexts.matching(identifier: "selectionDimensions")
             .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Feather 5 px", "Feather 5 px")).firstMatch
-        XCTAssertTrue(featheredStatus.waitForExistence(timeout: 5), window.debugDescription)
+        XCTAssertTrue(featheredStatus.fastExists(timeout: 5), window.debugDescription)
 
         // Create layer mask from feathered selection -> mask thumbnail & toolbar target badge update immediately.
         let addMaskButton = window.buttons["addLayerMask"]
-        XCTAssertTrue(addMaskButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(addMaskButton.fastExists(timeout: 5))
         addMaskButton.click()
         let accentMask = list.buttons["Select mask: Accent"]
-        XCTAssertTrue(accentMask.waitForExistence(timeout: 10), list.debugDescription)
+        XCTAssertTrue(accentMask.fastExists(timeout: 10), list.debugDescription)
         waitForTarget("蒙版 · Accent", in: window)
 
         // Switch to Brush tool and verify Black / Gray 50% / White mask tone picker & pinned target badge.
         let brushTool = window.buttons["tool-brush"]
         brushTool.click()
         let tonePicker = window.popUpButtons["maskPaintTonePicker"]
-        XCTAssertTrue(tonePicker.waitForExistence(timeout: 5), window.debugDescription)
+        XCTAssertTrue(tonePicker.fastExists(timeout: 5), window.debugDescription)
         tonePicker.click()
         let grayOption = app.menuItems["Gray · 50%"]
-        XCTAssertTrue(grayOption.waitForExistence(timeout: 5))
+        XCTAssertTrue(grayOption.fastExists(timeout: 5))
         grayOption.click()
         waitForTarget("蒙版 · Accent", in: window)
 
@@ -134,7 +134,7 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
     @MainActor
     func testChannelPackMappingPreviewCancelAndSplitChannels() throws {
         continueAfterFailure = false
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let directory = try UITestFastIO.makeShortDirectory()
         let channelsPackage = directory.appendingPathComponent("ChannelSources.comp", isDirectory: true)
         try writeFourGrayscaleChannelsProject(to: channelsPackage)
         let splitSource = directory.appendingPathComponent("RGBAQuad.png")

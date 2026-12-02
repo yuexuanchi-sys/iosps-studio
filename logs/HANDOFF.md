@@ -5,6 +5,41 @@
 
 ---
 
+## 2026-12-02 · 全盘审查对齐：旧跑偏修图重构删除准则、NovaCut 完整剪辑工作区计划与礼物功能全景闭环
+
+- **修图旧跑偏代码取舍与删除（M4）**　审查 `T-0401`–`T-0408`、`T-0701`–`T-0704` 源码后，在 [Compositor 恢复计划](../docs/workflow/compositor-restoration-plan.md) 与 `T-0416`、`T-0422`–`T-0424`、`T-0430` 明确立规：只保留 12 套 LUT、12 枚贴纸、4 套平面模板 JSON、离线字体白名单、五官保护遮罩与拼图纯几何算法及回忆草稿桥；**大胆重写并废除 `Active*Draft` 死锚点包装、`"IOSPS.Background.*"`／`"IOSPS.PrintDecoration.*"` 代码式英文图层名及 `cover()` 破坏性裁图 Hack**（改为保留完整原图＋原生蒙版构图框），并在 `T-0430` **物理删除 `PhotoEditorView.swift`（1,878 行）、`PhotoEditingSession.swift`（1,702 行）、`PhotoCanvasView.swift`、`PhotoPaintTool.swift`**，绝不为迁就旧自造轮子束缚开源底座。
+- **视频剪辑跑偏纠正（M6）**　审查发现 `T-0602` 仅摘取 NovaCut 7 个后端文件而前端手搓了无时间轴、手填 30fps 帧数且拒绝手机 VFR 视频的 `VideoEditorView.swift`。已新建 [NovaCut 完整恢复与易上手改造计划](../docs/workflow/novacut-restoration-plan.md) 及 `T-0608`、`T-0603`–`T-0606`、`T-0609` 共 6 张详案卡：直接接回固定上游 NovaCut `src/ui/` 完整可视化多轨时间轴工作区、自动兼容手机 VFR、将原西班牙语界面 100% 汉化为简体中文、共享 12 套 LUT 与 4 首原创配乐，并在 `T-0609` 物理删除旧帧号表单。
+- **生日礼物与全局导航补齐（M3／M7／M8）**　补齐 `T-0304`、`T-0705`、`T-0707`–`T-0709`、`T-0804` 共 6 张详案卡（至此全看板所有待办任务均有可点击完整详案），明确在 `T-0705` 补温暖彩带烛光全屏庆生动效，在 `T-0707` 增加首页四大中文功能直达入口并清理多余独立调试页 `MediaImportView`，在 `T-0709` 补吹蜡烛许愿／心愿便签互动与正式中文命名图标。
+- **接续**　全部修订已同步根工作区与 `artifacts/worktrees/t-0416-compositor-adjustments-effects`。唯一 WIP 仍为 [T-0416](../tasks/T-0416-compositor-adjustments-effects.md)，按全中文弹窗＋中文调色起手预设＋`accessibilityIdentifier` 继续实施。
+
+---
+
+## 2026-12-01 · 审核重排 T-0412–T-0430：对齐 PS 先行、内部易上手特化与全界面 100% 简体中文
+
+- **审核修正**　按用户审核要求全面重排并修订 [恢复计划](../docs/workflow/compositor-restoration-plan.md)、[看板](../tasks/BOARD.md)、[易用性原则](../docs/product/ux-principles.md)、[PRD](../docs/product/prd.md)、[功能清单](../docs/product/features.md)、[ADR-0007](../docs/decisions/ADR-0007-open-source-editor-reuse.md)、[能力矩阵](../docs/product/compositor-capability-matrix.md)及 `T-0412`–`T-0430` 共 19 张切片卡：
+  1. **阶段顺序纠正**：先完成开源底座恢复（`T-0416`–`T-0420`）与 Photoshop 核心离线差距补齐（`T-0425`–`T-0429`），确保几乎完成全部 PS 功能后，再进入 `T-0421`–`T-0424` 开展全量汉化收口、编辑器内部易上手特化改造、轻量引导与礼物功能融合，最后由 `T-0430` 切换默认入口终审。
+  2. **全界面 100% 简体中文硬门槛**：自当前在制 [T-0416](../tasks/T-0416-compositor-adjustments-effects.md) 起，每张切片恢复或新增的菜单、弹窗、工具栏与提示必须当场简体中文交付（`.comp` 存储字段保持英文兼容，自动化测试统一用 `accessibilityIdentifier` 定位）；`T-0410`–`T-0415` 遗留的内部英文视图与文字工具 `textformat` 图标错显「格式」统一登记并在 `T-0421` 清偿，`T-0430` 执行零英文残留终审。
+  3. **内部易上手特化为主、轻量引导为辅**：明确重心是改造编辑器内部控件降低操作门槛（去暗语图标、24 种混合模式按效果中文分组、选区／仿制取样／自由扭曲／蒙版黑白灰提供免修饰键显式中文按钮、非像素层一键新建涂鸦层／切层、调色／RAW／导出内置中文场景起手预设联动滑杆），辅以底部动态中文下一步提示条与可选空态／帮助示例工程，不做打扰日常使用的繁琐强制教程。
+- **接续**　唯一 WIP 仍为 [T-0416](../tasks/T-0416-compositor-adjustments-effects.md)（文档已同步至隔离工作树 `artifacts/worktrees/t-0416-compositor-adjustments-effects`）。接续实施 T-0416 时，须直接将调色／滤镜／图层效果菜单、页脚列表与全部弹窗（色阶、曲线、色相／饱和度、滤镜与效果面板）按简体中文＋`accessibilityIdentifier`＋基础调色中文起手预设实现并跑通 CI 验收。
+
+---
+
+## 2026-12-01 · T-0416 已复现原生调色菜单缺口
+
+- **候选和状态**　`codex/t-0416-compositor-adjustments-effects` 的 `1bf7c3b885c85a77752d9a09ab79870dde410ef1` 已推送，[定向诊断 46826462593](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46826462593)已结束。73 SwiftPM、3 既有宿主和 2 既有原生 UI 通过。新增用例在 `CompositorAdjustmentsEffectsUITests.swift:42` 按预期复现「图像 → 色阶…」不存在。
+- **证据**　`artifacts/compositor-adjustments-effects/46826462593/` 保存了 UTF-8 `ci.log`（第 4615 行）和 `run.json`。失败附件清单为空。固定上游菜单参考 `artifacts/compositor-adjustments-effects/upstream-CompositorApp-4a17b264.swift` 已归档，第 312 行起有图像、滤镜和图层命令。旧工程、LUT、短片回读见同目录 `baseline-readback.json`。
+- **接续**　[T-0416](../tasks/T-0416-compositor-adjustments-effects.md) 保持 `in-progress`。现有隔离工作树承接，不重新领卡或重复派发诊断 SHA。先复用 `EditorSession.beginLevels()` 处理原生缺口，补全 CF 入口和端到端断言。随后推进共享基础调色、重开和短片回归，再对最终候选跑全量验收。当前未改生产 Swift 源码。任务卡、状态和交接进度已同步根工作区。
+
+---
+
+## 2026-12-01 · T-0416 原生菜单诊断运行中
+
+- **候选**　`1bf7c3b885c85a77752d9a09ab79870dde410ef1`（`codex/t-0416-compositor-adjustments-effects`）的[定向诊断 46826462593](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46826462593)已核对精确 SHA。用真实修图入口操作选区并查找「图像 → 色阶」，等结果后下载原始日志与失败附件，证实缺口再接入上游命令。
+- **基准**　`artifacts/compositor-adjustments-effects/verify_baselines.py` 与 `baseline-readback.json` 已回读两套旧工程、T-0403 两张 960×640 原始截图、T-0404 12 个 LUT 字节与旧短片 1080p/30fps 解码。
+- **接续**　先跟踪 run 46826462593，核对失败位置。新功能、定向通过和全量验收均待验证。保持 [T-0416](../tasks/T-0416-compositor-adjustments-effects.md) 在制。
+
+---
+
 ## 2026-12-01 · 领取 T-0416 调色、滤镜与图层效果
 
 - **基线**　`codex/t-0416-compositor-adjustments-effects` 在 `artifacts/worktrees/t-0416-compositor-adjustments-effects`，基于 `0db96e005e9668b006701a0049d5f22408fdb22a`。T-0415 候选和全量验收见下条。

@@ -51,7 +51,7 @@
 - **一键抠图**：T-0701 复用 `SubjectRemoval` 获取离线 Vision 前景遮罩，`PhotoBackground` 以独立底部图层保留预设色或本地照片，透明背景仅使用主体遮罩。预览在原画布，提交复用一项工程历史，`.comp` 和全分辨率导出沿既有路径渲染。
 - **人像美颜**：T-0703 的 `PhotoBeautySettings` 使用本地 Vision 面部特征点生成软遮罩，在 Compositor 滤镜会话中复用代理预览、原图对比、单步提交与全尺寸渲染。磨皮和提亮分别调节，眼眉、嘴唇及未覆盖区域保持。
 - **验证**：L2（CI 单测：用固定测试图渲染，比对像素或哈希）+ L3（截图）。
-- **恢复设计**：Compositor 的工作区、文档会话和 `ProjectStore` 持有修图状态；现有 `PhotoProjectReference`、`PhotoProjectSavedEvent`、原子保存和草稿恢复适配 IOSPS 数据及礼物动作。快捷区与完整工具共享文档、渲染和历史。按[恢复计划](../workflow/compositor-restoration-plan.md)逐项恢复入口、迁移扩展和验收旧工程。
+- **恢复与去包袱设计**：Compositor 的工作区、文档会话和 `ProjectStore` 持有唯一修图状态；跑偏期（`T-0401`–`T-0408`、`T-0701`–`T-0704`）只保留原创资产（12 套 LUT、12 枚贴纸、4 套平面模板）、离线字体校验、五官遮罩与拼图纯几何算法，其余平行旧视图（`PhotoEditorView`）、平行状态机（`PhotoEditingSession`）、`IOSPS.*` 英文硬编码图层名与破坏性裁图包装均按 [Compositor 恢复计划](../workflow/compositor-restoration-plan.md) 重构并在 T-0430 物理删除。快捷区与完整工具共享同一文档、渲染和历史。
 - **工程与草稿**：T-0411 通过同一 `ProjectController` 保存事务持有工程身份和成功写入版本。实质保存向回忆发送事件，另存后编辑会话与撤销栈采用新 ID。派生工作区的 `CompositorWorkspaceRecovery` 复用双槽为每个标签写入草稿和备用顺序索引。恢复会核对链接工程的完整内容，冲突时保留草稿和磁盘工程并要求另存。已验收历史工程、基准像素及真实回忆重开，见 [T-0411](../../tasks/T-0411-compositor-project-compatibility.md)。
 - **命令、工作区与文件观察**：T-0412 通过 `CompositorWorkspaceCommands` 将上游双语命令搜索、可重绑快捷键（仅暴露已接线菜单项并持久化）、剪贴板与全选按窗口/文本焦点分流、标尺/参考线/网格/吸附/导航缩略图与 `CanvasOnlyPresentation` 全屏恢复接入活跃场景；`ProjectWatcher` 与全资产强摘要区分自身保存、清洁外部复载与未保存冲突，冲突重载前将恢复副本先落盘至双槽草稿。见 [T-0412](../../tasks/T-0412-compositor-commands-workspace.md)。
 - **任务**：T-0401–T-0430、T-0701–T-0704
@@ -61,8 +61,8 @@
 - **职责**：模板短片渲染及多段剪辑适配。将素材引用与帧网格交给经验证的剪辑底座，保留预览、工程恢复、导出进度与取消路径。正式接入遵循 ADR-0007。
 - **依赖**：BirthdayCore、TimelineKit、TemplateKit、ImageEngine（共用滤镜）；AVFoundation、Core Image。
 - **验证**：L2（CI 上导出短视频，检查时长、分辨率、帧数，抽帧截图）。
-- **任务**：T-0502 ~ T-0505、T-0602 ~ T-0607
-- **剪辑**：`VideoMontage` 用同一原生合成生成预览与 MP4。`TimelineKit` 保留 30 fps 整数帧和历史，`VideoEngine` 读取素材库本机副本。变量帧率输入会收到提示。导出编码到同目录临时文件，完成后原子发布。
+- **任务**：T-0502 ~ T-0505、T-0602 ~ T-0609
+- **剪辑**：T-0602 先行验证了 `VideoMontage` 底层合成与 MP4 原子导出；后续 `T-0608 → T-0603–T-0606 → T-0609` 按 [NovaCut 恢复计划](../workflow/novacut-restoration-plan.md) 直接迁入固定上游 `src/ui/` 完整可视化多轨时间轴工作区（`VistaMontaje`、`Mezclador`、`Subtitulos`、`ConformadoVFR` 自动兼容手机可变帧率视频与 `Proxies` 缓存），100% 汉化原西班牙语界面并在 T-0609 删除旧手输帧号视图 `VideoEditorView`。`TimelineKit` 继续稳定服务回忆短片（M5）。
 - **模板照片渲染**：T-0502–T-0504 的 `PhotoMovieRenderer` 用 `TemplateKit` 镜头和 `TimelineKit` 帧网格（含 `MusicBeatAllocator`／`MusicAudioPlan`），输出按正确方向呈现、支持 12 帧交叉溶解转场、CoreText 苹方中文文字叠加、44.1 kHz 立体声 AAC 截取／循环／线性淡入淡出及实时进度回调的 1080p 照片短片。单轨视频 `AVAssetWriter` 与淡入淡出 WAV 经 `AVMutableComposition`/`AVAssetExportSession` 封装后原子发布，镜头运动、溶解边界、文字进出与音轨包络均按实际解码流审读。
 - **隔离原型**：T-0010 以 TemplateKit 解析静帧模板，通过 TimelineKit 的 30 fps 帧网格渲染一段引用 MediaIO `MediaID` 的无声 H.264。AppMac 负责将现有照片工程导出为原像素 PNG 并登记，本例只在原型分支验收。
 

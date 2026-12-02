@@ -1,0 +1,39 @@
+---
+id: T-0304
+title: 生日歌与语音祝福离线播放
+milestone: M3
+status: backlog
+priority: P0
+modules: GiftKit, AppMac, Assets
+features: F-04
+depends: T-0301, T-0104, T-0306
+verify: L0,L2,L3
+owner: AI
+updated: 2026-12-02
+---
+
+# T-0304 · 生日歌与语音祝福离线播放
+
+## 目标
+
+在生日主页与庆生面板提供温暖简洁的中文音频祝福播放器：内置原创免版权八音盒生日旋律作为默认兜底，当 `content/private/` 放入朋友专属录音或歌曲时自动优先加载，支持播放、暂停、停止、进度显示与切页自动停止。
+
+## 对应源码
+
+`app/Sources/GiftKit/GiftManifest.swift`、`app/Apps/Mac/BirthdayHomeSession.swift`、`app/Sources/DesignSystem/BirthdayGreetingView.swift`、`app/Resources/Music/`、`app/Apps/Mac/Localizable.xcstrings`。
+
+## 实施顺序
+
+1. 复用或生成已登记许可的原创八音盒生日旋律音频，并在 `BirthdayHomeSession` 接入 `content/private/` 本地语音祝福解析校验（缺私人语音或文件损坏时不报错崩溃，优雅回退至内置旋律或纯文字祝福）。
+2. 在首页卡片提供直观中文「播放祝福／暂停／重头播放」按钮与时长进度，离开生日主页或进入修图／剪辑／短片模块时自动平滑停止播放，绝不与视频剪辑声音冲突。
+3. 用合成测试音频在 CI 验证播放状态机、切页自动停止、损坏音频容错与隐私隔离（私人目录绝不入库）。
+
+## 验收标准
+
+- [ ] AC1　模拟本地语音素材与内置默认旋律两种场景均能正常播放、暂停、重播，离开主页立即自动停止。
+- [ ] AC2　音频缺失或损坏时保留完整文字祝福并给出温和提示，不阻塞任何其他功能。
+- [ ] AC3　全仓测试通过，核验 Release 包与 Git 树零私人语音文件泄露。
+
+## 验证与交接
+
+按用户安排留至全功能开发收尾阶段与 `T-0104` 衔接执行。

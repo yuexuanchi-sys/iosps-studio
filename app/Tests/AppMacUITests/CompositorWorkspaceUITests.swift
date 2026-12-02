@@ -9,8 +9,7 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
     @MainActor
     func testActiveProjectAndKeyboardRoutingThroughProductNavigation() throws {
         continueAfterFailure = false
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let directory = try UITestFastIO.makeShortDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let wide = directory.appendingPathComponent("Wide.png")
         let tall = directory.appendingPathComponent("Tall.png")
@@ -64,8 +63,7 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
     @MainActor
     func testCompactDarkWorkspaceKeepsTabsAndLayersVisible() throws {
         continueAfterFailure = false
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let directory = try UITestFastIO.makeShortDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let wide = directory.appendingPathComponent("Wide.png")
         let tall = directory.appendingPathComponent("Tall.png")
@@ -100,8 +98,7 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
     @MainActor
     func testCommandSearchEditsTheActiveProjectAndReturnsKeyboardFocus() throws {
         continueAfterFailure = false
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let directory = try UITestFastIO.makeShortDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let firstImage = directory.appendingPathComponent("First.png")
         let secondImage = directory.appendingPathComponent("Second.png")
@@ -162,8 +159,7 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
     @MainActor
     func testRulersNavigatorAndCanvasOnlyWithPersistentShortcut() throws {
         continueAfterFailure = false
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let directory = try UITestFastIO.makeShortDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let source = directory.appendingPathComponent("Guide.png")
         try writePhoto(source, size: CGSize(width: 360, height: 240), color: CGColor(srgbRed: 0.25, green: 0.56, blue: 0.71, alpha: 1))
@@ -289,8 +285,7 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
     @MainActor
     func testExternalPackageChangeReloadsAndPreservesAnEditableCopy() throws {
         continueAfterFailure = false
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let directory = try UITestFastIO.makeShortDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let sample = try XCTUnwrap(Bundle(for: Self.self).resourceURL)
             .appendingPathComponent("CompositorMigrationFixtures/prototype/baseline.comp", isDirectory: true)
@@ -359,53 +354,57 @@ class CompositorNavigationUITestCase: XCTestCase {
     @MainActor
     func openProject(_ url: URL, in app: XCUIApplication, window: XCUIElement) {
         let button = window.buttons["打开工程…"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        XCTAssertTrue(button.fastExists(timeout: 10))
         importPhoto(url, app: app, importer: button)
     }
 
     @MainActor
     func saveProject(_ url: URL, in app: XCUIApplication) {
         let sheet = app.sheets.firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 15))
-        goTo(url.deletingLastPathComponent(), in: app)
+        XCTAssertTrue(sheet.fastExists(timeout: 15))
+        UITestFastIO.goTo(url.deletingLastPathComponent(), in: app)
         let name = sheet.textFields.firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
-        name.click()
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText(url.lastPathComponent)
+        UITestFastIO.replaceText(in: name, with: url.lastPathComponent, app: app)
         let save = sheet.buttons.matching(NSPredicate(
             format: "(identifier == 'OKButton' OR label == %@) AND enabled == true", "保存"
         )).firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 15), sheet.debugDescription)
+        XCTAssertTrue(save.fastExists(timeout: 15), sheet.debugDescription)
         save.click()
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(sheet.fastGone(timeout: 15))
+    }
+
+    @MainActor
+    func saveInPlace(cleanTitle: String, app: XCUIApplication, window: XCUIElement) {
+        let dirtyTab = window.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label == %@ AND value == 'modified'", cleanTitle)).firstMatch
+        XCTAssertTrue(dirtyTab.fastExists(timeout: 10), window.debugDescription)
+        app.typeKey("s", modifierFlags: .command)
+        let cleanTab = window.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label == %@ AND value == 'clean'", cleanTitle)).firstMatch
+        XCTAssertTrue(cleanTab.fastExists(timeout: 15), window.debugDescription)
     }
 
     @MainActor
     func runCommand(_ query: String, in app: XCUIApplication) {
         app.typeKey("f", modifierFlags: .command)
         let search = app.textFields["compositor-command-query"]
-        XCTAssertTrue(search.waitForExistence(timeout: 10), "Command Search must open from the active photo workspace.")
-        if query.utf8.allSatisfy({ $0 < 128 }) {
-            app.typeText(query)
-        } else {
-            NSPasteboard.general.clearContents()
-            XCTAssertTrue(NSPasteboard.general.setString(query, forType: .string))
-            app.typeKey("v", modifierFlags: .command)
-        }
+        XCTAssertTrue(search.fastExists(timeout: 10), "Command Search must open from the active photo workspace.")
+        NSPasteboard.general.clearContents()
+        XCTAssertTrue(NSPasteboard.general.setString(query, forType: .string))
+        app.typeKey("v", modifierFlags: .command)
         app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(search.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(search.fastGone(timeout: 10))
     }
 
     @MainActor
     func enterWorkspace(_ app: XCUIApplication) -> (XCUIElement, XCUIElement) {
         let window = app.windows["IOSPS"]
-        if !window.waitForExistence(timeout: 5) {
+        if !window.fastExists(timeout: 5) {
             app.typeKey("n", modifierFlags: .command)
         }
-        XCTAssertTrue(window.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(window.fastExists(timeout: 15), app.debugDescription)
         let entry = window.toolbars.buttons.matching(identifier: "photo-editor-entry").firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 10), window.debugDescription)
+        XCTAssertTrue(entry.fastExists(timeout: 10), window.debugDescription)
         entry.click()
         return (window, entry)
     }
@@ -414,30 +413,23 @@ class CompositorNavigationUITestCase: XCTestCase {
     func importPhoto(_ url: URL, app: XCUIApplication, importer: XCUIElement) {
         importer.click()
         let sheet = app.sheets.firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 15))
-        goTo(url, in: app)
+        XCTAssertTrue(sheet.fastExists(timeout: 15))
+        UITestFastIO.goTo(url, in: app)
         let confirm = sheet.buttons.matching(NSPredicate(
             format: "(identifier == 'OKButton' OR label == %@) AND enabled == true", "打开"
         )).firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 15), sheet.debugDescription)
+        XCTAssertTrue(confirm.fastExists(timeout: 15), sheet.debugDescription)
         confirm.click()
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 15))
-    }
-
-    @MainActor
-    private func goTo(_ url: URL, in app: XCUIApplication) {
-        app.typeKey("g", modifierFlags: [.command, .shift])
-        app.typeText(url.path)
-        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(sheet.fastGone(timeout: 15))
     }
 
     @MainActor
     func verifyCanvas(_ window: XCUIElement, size: String, layer: String) {
         let dimensions = window.staticTexts.matching(identifier: "canvasDimensions")
             .matching(NSPredicate(format: "label == %@ OR value == %@", size, size)).firstMatch
-        XCTAssertTrue(dimensions.waitForExistence(timeout: 15), window.debugDescription)
+        XCTAssertTrue(dimensions.fastExists(timeout: 15), window.debugDescription)
         let layers = window.tables["layersList"]
-        XCTAssertTrue(layers.waitForExistence(timeout: 10))
+        XCTAssertTrue(layers.fastExists(timeout: 10))
         XCTAssertTrue(layers.staticTexts[layer].exists || layers.buttons["Select image: \(layer)"].exists, layers.debugDescription)
     }
 

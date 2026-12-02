@@ -16,34 +16,35 @@ updated: 2026-12-01
 
 ## 目标
 
-恢复所有已登记的上游调整、滤镜和图层效果，并归并新手快速调色与专业调色逻辑。
+恢复所有已登记的上游调整、滤镜和图层效果，归并新手快速调色与专业调色逻辑；**本切片涉及的所有菜单、调色／滤镜／图层样式弹窗与图层显示名当场 100% 简体中文交付**，并提供直观的中文调色场景起手式以降低上手门槛。
 
 ## 背景与依据
 
-- [恢复计划](../docs/workflow/compositor-restoration-plan.md)、[能力矩阵 CF-01–CF-36／I-02](../docs/product/compositor-capability-matrix.md)、[PRD F-08／F-31](../docs/product/prd.md)、[修图交互](../docs/product/ux-flows.md)及[模块卡](../docs/architecture/modules.md)。
+- [恢复计划](../docs/workflow/compositor-restoration-plan.md)、[能力矩阵 CF-01–CF-36／I-02](../docs/product/compositor-capability-matrix.md)、[PRD F-08／F-31](../docs/product/prd.md)、[易用性原则](../docs/product/ux-principles.md)、[修图交互](../docs/product/ux-flows.md)及[模块卡](../docs/architecture/modules.md)。
 - 继承 [T-0415](T-0415-compositor-paint-retouch-type.md) 收口 `0db96e005e9668b006701a0049d5f22408fdb22a`。旧合成基准取自 [T-0403](T-0403-photo-basic-adjustments.md) 和 [T-0404](T-0404-photo-lut-filters.md)，短片基准见 [T-0502](T-0502-photo-movie-renderer.md) 及 [T-0506](T-0506-memory-movie-templates-and-flow.md)。
 
 ## 对应源码
 
-`app/ImageEngine/Compositor/UI/FilterSheet.swift`、`Document/Filters.swift`、`Document/AdjustmentEditing.swift`、`Document/Curves.swift`、`app/ImageEngine/Adapter/PhotoBasicAdjustments.swift`、`PhotoFilterPreset.swift`、短片 LUT 调用点。
+`app/ImageEngine/Compositor/UI/FilterSheet.swift`、`UI/LevelsSheet.swift`、`UI/CurvesControls.swift`、`UI/HueSaturationSheet.swift`、`UI/EffectsSheet.swift`、`UI/LayersPanel.swift`、`Document/Filters.swift`、`Document/AdjustmentEditing.swift`、`Document/LayerAdjustment.swift`、`Document/LayerEffects.swift`、`Document/Curves.swift`、`app/Apps/Mac/CompositorWorkspaceCommands.swift`、`app/Apps/Mac/Localizable.xcstrings`、`app/ImageEngine/Adapter/PhotoBasicAdjustments.swift`、`PhotoFilterPreset.swift`、短片 LUT 调用点。
 
 ## 实施顺序
 
-1. 按矩阵恢复原调整图层、滤镜层和图层效果入口，保留选择范围、预览、取消、重做及重复上次滤镜。RAW 与体积光验收由 T-0417、T-0418 承接。
-2. 逐个映射 T-0403 的八项快捷控制，先使用上游调整。没有等价操作的参数只补单一算子，依据旧样本保留 sRGB 高光阴影预期。
-3. 核对保存过的旧参数、原图对比和滤镜结果。保证 T-0404 现有公共接口和短片产物可回归，重复实现通过迁移验证后才清理。
+1. 按矩阵恢复原调整图层、滤镜层和图层效果入口，保留选择范围、预览、取消、重做及重复上次滤镜；**同步将「图像／滤镜／图层」新增菜单项、图层页脚调整／滤镜／效果下拉菜单、`LevelsSheet`、`CurvesControls`、`HueSaturationSheet`、`FilterSheet`、`EffectsSheet` 全部标题、参数标签、模式选项与确认取消按钮改为自然简体中文**（`.comp` 存储键值保持英文不变以兼容旧工程，自动化测试一律用 `accessibilityIdentifier` 定位）。RAW 与体积光验收由 T-0417、T-0418 承接。
+2. 逐个映射 T-0403 的八项快捷调色维度，**优先直接采用 Compositor 原生非破坏调整层与色彩算子（允许直接重构或替换旧跑偏期临时 `PhotoBasicAdjustments` 的 Core Image 位图管线，无需为迁就旧临时管线的舍入细节而束手束脚，仅保留历史 `.comp` 旧记录兼容解码）**。在「基础调色」与核心调色面板顶部提供直观的中文场景起手式（如「原图默认／自动通透／逆光提亮／柔和人像／暖调胶片」）、显式「按住／切换对比原图」与「一键重置」按钮——点选预设后滑杆同步跳到对应参数位置，让零经验用户一点即出效果、拉滑杆即可微调。
+3. 核对历史已存 `.comp` 的兼容解码、原图对比和滤镜结果。保证 T-0404 的 12 套 `.cube` LUT 资产与短片渲染继续正常回归，被替代的旧重复调色路径在 T-0430 统一删除。
 
 ## 验收标准
 
-- [ ] AC1　上游矩阵中本片所有调色、效果和滤镜有入口与测试证据。用色阶、曲线、色彩平衡、模糊及图层描边样例验证遮罩、选区限制、重新调整和撤销。
-- [ ] AC2　T-0403 八项分别预览、重置和应用；对比标准 sRGB 灰阶与高光样本、旧工程的合成图和参数。记录必要的像素容差及原因。
-- [ ] AC3　从快速调色切到调整图层后可继续修改同一参数。短片滤镜的预览与已验收输出继续通过，保存并打开原生浅深色验收图。
+- [ ] AC1　上游矩阵中本片所有调色、效果和滤镜有中文菜单／面板入口与测试证据；弹窗标题、滑杆标签、下拉项与按钮均为简体中文（无上游英文硬编码残留）。用色阶、曲线、色彩平衡、模糊及图层描边样例验证遮罩、选区限制、重新调整和撤销。
+- [ ] AC2　八项直观快速调色及中文场景起手式分别预览、驱动滑杆联动、对比原图、全零无损恒等、重置和应用；验证 sRGB 灰阶与高光阴影自然过渡，且历史旧 `.comp` 工程仍可正常解码显示。
+- [ ] AC3　快捷调色直接提交为标准可回改调整图层，从图层面板双击可继续修改同一参数（图层列表显示中文调整／效果名称，`.comp` 序列化保持兼容）。短片预览与已验收输出继续通过，保存并打开原生浅深色验收图核验全中文布局无截断。
 
 ## 实施要点
 
-- 假设：快捷「基础调色」和图层「编辑调整」使用同一组 T-0403 参数。已有兼容算子和 sRGB 高光阴影曲线优先复用。先核对上游算子的中性值、色彩域和边缘行为再决定复用层级。快捷入口提交可回改调整，旧工程仍按原参数渲染。
+- 融合与去包袱原则：快捷「基础调色」直接落入 Compositor 原生可回改调整层体系，内置确定性中文调色起手预设映射同一参数结构；允许修改或淘汰旧 `PhotoBasicAdjustments` 独立破坏性管线，只需保证旧已保存 `.comp` 可兼容读取。
+- 中文化解耦：`AdjustmentKind` 与 `LayerEffectKind` 保留 `rawValue` 供 `.comp` 读写兼容，新增面向界面的简体中文 `displayName` 供菜单、图层行、`LayersFooter` 与各弹窗标题统一调用；所有新增／修改 UI 控件配备稳定 `accessibilityIdentifier`，禁止 UI 测试依赖英文按钮文案。
 - 假设：用经 T-0404 调色的合成照片在已有回忆短片中预览和导出，保留 T-0404 API 与 12 个随包 .cube。当前 `PhotoMovieRenderer` 以输入图像渲染，没有直接调用 `PhotoFilterPreset`。内置 LUT 面板迁入完整工作区归 T-0422，剪辑 LUT 按剪辑任务验证。
-- CF-24、CF-27、CF-28 分别由 T-0418、T-0417、T-0423 验收。当前图层页脚的调整层、滤镜层及效果入口继续复用。
+- CF-24、CF-27、CF-28 分别由 T-0418、T-0417、T-0423 验收。当前图层页脚的调整层、滤镜层及效果入口继续复用并改为中文菜单项。
 - `CompositorWorkspaceCommands.swift`／图层列表 → `EditorSession` → `Levels`、`HueSaturation`、`FilterEdit`、`AdjustmentEditing` 或 `LayerEffects` → `EditorCanvas` 和 `ImageExporter` → `ProjectStore`。快捷区调用同一会话与图层参数。修改前核对对应面板关闭、渲染、保存及撤销路径。
 
 ## 验收映射
@@ -98,6 +99,12 @@ updated: 2026-12-01
 ## 进度日志
 
 - 2026-12-01：T-0415 全量 183/183、Windows 回读和五张实窗图通过，从收口提交领取本卡。已对照派生「图像」菜单的画布、反相与通道拆层，以及现有图层页脚的调整／滤镜／效果入口。新的菜单与快捷基础调色入口待接并逐项验收。
+
+- 2026-12-01：候选 `1bf7c3b885c85a77752d9a09ab79870dde410ef1` 的[定向诊断 46826462593](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46826462593)已按精确 SHA 核对，运行中。Windows 已在 artifacts/compositor-adjustments-effects/baseline-readback.json 核实两套历史工程及合成哈希、T-0403 两张原生截图、T-0404 的 12 份 LUT 及 T-0506 旧短片 1080p/30fps 解码与抽帧，供本卡后续比较。
+
+- 2026-12-01：[定向诊断 46826462593](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46826462593)完成，73 SwiftPM、3 个既有宿主和 2 个既有原生 UI 通过，1 个新增用例在 `CompositorAdjustmentsEffectsUITests.swift:42` 复现「图像 → 色阶…」缺少。真实修图入口、导入和创建选区走通。日志第 4615 行为准确断言。失败附件清单为空，完整 UTF-8 日志及 run.json 在 `artifacts/compositor-adjustments-effects/46826462593/`。下一步将菜单命令连接现有 `EditorSession.beginLevels()`，保留同一原生断言并扩展其余矩阵项。
+
+- 2026-12-01：按用户审核对齐要求更新本卡：明确本片恢复的全部调色／滤镜／图层样式菜单与弹窗（色阶、曲线、色相／饱和度、全部滤镜及图层效果面板、图层页脚调整／滤镜／效果列表）当场 100% 简体中文交付、UI 测试统一采用 `accessibilityIdentifier`，并增加中文调色场景起手预设联动滑杆。
 
 ## 验证与交接
 

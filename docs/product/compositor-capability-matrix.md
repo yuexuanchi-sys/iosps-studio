@@ -152,7 +152,7 @@
 | I-02 | 八项调色及原图对比 | Document/LayerAdjustment.swift, Document/Filters.swift；产品 Adapter/PhotoBasicAdjustments.swift | 原型有部分上游调整；产品 T-0403 已验收 | T-0416 | 八项控制逐项与旧 sRGB 输出对照 |
 | I-03 | 12 个原创 LUT、缩略图、强度与短片调用方 | Document/Filters.swift；产品 Adapter/PhotoFilterPreset.swift | 原型待接；产品 T-0404 已验收 | T-0422 | 入包逐字节、画布应用及短片接口，与旧版本全尺寸对照 |
 | I-04 | 离线中文文字效果与 12 枚贴纸 | Document/TypeTool.swift, Document/LayerEffects.swift；产品 Adapter/PhotoTextStyle.swift, Adapter/PhotoSticker.swift | 原型待接；产品 T-0405／T-0406 已验收 | T-0422 | 旧作品重开逐层定位和再编辑，验证原字体、描边、阴影、贴纸资源与哈希 |
-| I-05 | 中文快捷区、专业区、前后对比、焦点及同一撤销 | ContentView.swift, UI/ToolRail.swift, UI/LayersPanel.swift；产品 Apps/Mac/PhotoEditorView.swift | 原型有中文礼物入口；产品待接完整工作区 | T-0421 | 在同文档由快捷裁剪／调色再进专业蒙版，使用统一撤销和 Save 并比对两种外观 |
+| I-05 | 全界面中文化清偿、内部易上手特化（免修饰键／去暗语／预设／错层容错）、动态提示与入门样例、常用快捷栏及同一撤销 | ContentView.swift, UI/*.swift, Apps/Mac/CompositorWorkspaceCommands.swift, Apps/Mac/Localizable.xcstrings | 原型有部分中文入口；`T-0410`–`T-0415` 内部视图仍留上游英文及 `textformat` 图标错显，统一由 `T-0421` 清偿改造 | T-0421 | 在 `T-0416`–`T-0420` 与 `T-0425`–`T-0429` 完成后，核验 58 个内部视图零英文遗漏、免修饰键完成选区／仿制／变换、错层一键新建涂鸦层、内置示例工程打开及快捷与专业同源撤销 |
 | I-06 | 换背景预设／本地照片、可编辑主体遮罩和美颜 | Document/SubjectRemoval.swift；产品 Adapter/PhotoBackground.swift, Adapter/PhotoBeauty.swift | 原型待接；产品 T-0701／T-0703 已验收 | T-0423 | 复验无脸／无主体及取消，手工修蒙版，验证独立磨皮／提亮和眼唇保护 |
 | I-07 | 四套海报贺卡、九宫格／自由／长图 | 产品 Adapter/PhotoPrintTemplate.swift, Adapter/PhotoCollage.swift, Sources/TemplateKit/PhotoCollageLayout.swift | 原型待接；产品 T-0702／T-0704 已验收 | T-0424 | 用正常入口另开独立工程，检查层序、文字／贴纸再编辑、取消、像素及图层重开 |
 

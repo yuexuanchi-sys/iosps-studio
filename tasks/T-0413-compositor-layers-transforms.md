@@ -69,3 +69,8 @@ updated: 2026-12-01
 - 裁剪预设与自定义比例 `artifacts/compositor-layers/46666318661/compositor-layers/ui-crop/AFCDF8E3-56C6-422D-85CE-6AB7E209439E.png`（SHA-256 `085952e5daa6f64393657c258e6de83d2f766647e0ef19b7661fb18abce07d4a`）：顶部裁剪栏完整呈现 `Ratio: 4:5`、`160 × 200 px`、`Reset`、`Cancel`、`Apply Crop`，画布内三分线裁剪框严格居中且外侧遮罩与手柄清晰。
 
 已下载并独立核对 `artifacts/compositor-layers/46666318661/IOSPS.app.zip`（10,580,383 字节，SHA-256 `15588382ffb52152f0136382edd78faab73d38676392d7172510e4f3fc3848cc` 与随包 `.sha256` 一致）：arm64、部署下限 macOS 26.0（`Info.plist` 与 `vtool` 一致）、ad-hoc 签名（1743 页、50 个资源封印）、空 entitlements `{}`、无测试夹具/Sparkle/未核权二进制；解包 Mach-O SHA-256 `5b1a1ac11cb60a0d2d4673ec3b8d760c8d5375fe0e66ee6ad1499546181b149e` 与 `--compositor-workspace` 实启记录一致。独立回读脚本与清单保存于 `artifacts/compositor-layers/verify_t0413.py` 及 `artifacts/compositor-layers/46666318661/windows-readback.txt`。本地 `git diff --check` 与 `python tools/check_repo.py` 均为 0 error、0 warning。
+
+### 2026-12-01 · 界面中文化与易上手审计对齐记录
+
+- 本切片已完成图层编组／24 种混合模式／合并、非破坏自由变换／扭曲／对齐分布与裁剪几何引擎及系统菜单恢复（维持 `done` 历史证据）。
+- 审核确认遗留项：`CropControls`（`Crop / Ratio / Free / Canvas / Reset / Cancel / Apply Crop`）、`TransformInspector`（`Sampling / Align / Apply`）、`LayersPanel` 与 `BlendModePicker`（`Layers / Blend / Normal / Opacity`、24 种英文混合模式名、默认新建名 `Layer 1 / Folder 1`）、`CanvasSizeSheet`／`ImageSizeSheet`／`TrimSheet` 弹窗及底部提示仍为上游硬编码英文；且图层底部为无文字暗语图标、自由扭曲需背 `⌘+拖角`。上述全中文汉化、24 种混合模式中文用途分组、免修饰键「斜切扭曲」显式按钮、图层页脚直观中文提示及测试选择器迁移已统一划归 [T-0421](../docs/workflow/compositor-task-drafts/T-0421-compositor-chinese-quick-workspace.md) 执行，并由 [T-0430](../docs/workflow/compositor-task-drafts/T-0430-compositor-release-cutover.md) 终审。
