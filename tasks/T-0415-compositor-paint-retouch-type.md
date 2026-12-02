@@ -86,4 +86,4 @@ updated: 2026-12-01
 | 深色渐变 | `ui-type/A522724A-98EE-457E-88F9-7E5490356EBB.png` | 端点线、透明度数值、选中层徽标及 Cancel/Apply 均完整 |
 | 深色形状 | `ui-type/D5017179-B347-4328-B6F3-C4F1F90E3385.png` | Fill、Stroke、Width 和 Radius 单行可读，圆角预览与图层选中一致 |
 
-完成前核对候选源码与工作流、`git diff --check`，根工作区与隔离工作树均通过 `python tools/check_repo.py`，0 error。下一张为 [T-0416 调色、滤镜与图层效果](../docs/workflow/compositor-task-drafts/T-0416-compositor-adjustments-effects.md)。
+完成前核对候选源码与工作流、`git diff --check`，根工作区与隔离工作树均通过 `python tools/check_repo.py`，0 error。下一张为 [T-0416 调色、滤镜与图层效果](T-0416-compositor-adjustments-effects.md)。

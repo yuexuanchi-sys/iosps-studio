@@ -56,7 +56,7 @@
 
 D-12 方案 A 以完整 Compositor 派生编辑器为修图工作区，macOS 26.0／arm64 起。T-0401–T-0408 保留既有验收记录。2026-11-29 按用户澄清新增 T-0409–T-0430，通过正常修图入口恢复原功能，在同一编辑器内迁移 IOSPS 特化，并补 Photoshop 核心离线工作流差距。执行次序与验收矩阵见 [完整编辑器恢复计划](../docs/workflow/compositor-restoration-plan.md)。
 
-T-0409–T-0430 的 ID 均可点击打开对应卡片。T-0416–T-0430 已预写目标、源码、步骤和验收，随依赖满足转入正式任务目录。T-0704 已独立验收，恢复队列从 T-0409 开始。
+T-0409–T-0430 的 ID 均可点击打开对应卡片。T-0417–T-0430 已预写目标、源码、步骤和验收，随依赖满足转入正式任务目录。T-0704 已独立验收，恢复队列从 T-0409 开始。
 
 | ID | 标题 | 状态 | 优先级 | 模块 | 依赖 | 功能 |
 |---|---|---|---|---|---|---|
@@ -75,7 +75,7 @@ T-0409–T-0430 的 ID 均可点击打开对应卡片。T-0416–T-0430 已预�
 | [T-0413](T-0413-compositor-layers-transforms.md) | 图层管理、非破坏变换与裁剪 | done | P0 | ImageEngine, AppMac | T-0412, T-0402 | F-07, F-31 |
 | [T-0414](T-0414-compositor-selections-masks.md) | 选区、蒙版与上游通道工具 | done | P0 | ImageEngine, AppMac | T-0413 | F-31 |
 | [T-0415](T-0415-compositor-paint-retouch-type.md) | 绘画、修复、形状与画布内排字 | done | P0 | ImageEngine, AppMac | T-0414, T-0405, T-0407 | F-10, F-12, F-31 |
-| [T-0416](../docs/workflow/compositor-task-drafts/T-0416-compositor-adjustments-effects.md) | 调色、滤镜与图层效果 | backlog | P0 | ImageEngine, AppMac | T-0415, T-0403, T-0404 | F-08, F-31 |
+| [T-0416](T-0416-compositor-adjustments-effects.md) | 调色、滤镜与图层效果 | in-progress | P0 | ImageEngine, AppMac | T-0415, T-0403, T-0404 | F-08, F-31 |
 | [T-0417](../docs/workflow/compositor-task-drafts/T-0417-compositor-raw-offline.md) | RAW 显影、相机调整及离线色表核对 | backlog | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
 | [T-0418](../docs/workflow/compositor-task-drafts/T-0418-compositor-volumetric-light-offline.md) | 体积光与离线深度模型 | backlog | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
 | [T-0419](../docs/workflow/compositor-task-drafts/T-0419-compositor-psd-upstream.md) | 上游 PSD／PSB 工作流及转换提示 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0411 | F-31, F-33 |

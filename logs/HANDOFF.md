@@ -5,11 +5,19 @@
 
 ---
 
+## 2026-12-01 · 领取 T-0416 调色、滤镜与图层效果
+
+- **基线**　`codex/t-0416-compositor-adjustments-effects` 在 `artifacts/worktrees/t-0416-compositor-adjustments-effects`，基于 `0db96e005e9668b006701a0049d5f22408fdb22a`。T-0415 候选和全量验收见下条。
+- **本卡**　[T-0416](../tasks/T-0416-compositor-adjustments-effects.md) 已领取，WIP = 1。AC1–AC3 各有入口、输入、断言与计划用例，CF-24/27/28 后置。已核对调整／滤镜／效果页脚入口，当前隔离分支仍为 T-0415 已验收基线。
+- **接续**　先用原生入口测试确认派生菜单缺口，再接入上游控制和末次滤镜。复用 T-0403 sRGB 管线对照快捷与专业调整层预览、保存、撤销和重开，同时回归 T-0404 及短片入口。
+
+---
+
 ## 2026-12-01 · T-0415 独立验收完成
 
 - **候选和 CI**　分支 `codex/t-0415-compositor-paint-retouch-type`，候选 `bb0a052f9b7ffc54d4628e0e8c5f83e8a24c5853`。[全量 run 46816835149](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149) 精确匹配，183/183（73 SwiftPM + 77 宿主 + 33 原生 UI），零失败、零跳过。已核对打包、签名和从解包路径实启。
 - **独立回读**　`artifacts/compositor-paint-retouch-type/46816835149/` 中的完整 UTF-8 日志、原始附件和 `windows-readback.txt` 已归档。签名代码页、50 项封存资源、ZIP 和实启可执行文件哈希一致性、禁含物检查通过。AC1 马赛克笔迹有效、AC2 选区外及原件不变、AC3 .comp 清单及 320×220 全尺寸 sRGB 重开像素一致（含 15,482 个全透明像素）。五张浅深色 960×640 实窗图已打开检查，控件、目标提示与画布预览完整。文件名和哈希见 [T-0415](../tasks/T-0415-compositor-paint-retouch-type.md)。
-- **接续**　T-0415、看板、状态与受影响的产品和架构文档均同步到根工作区。选区以外的既有操作和后续专项证据按能力矩阵记录。下一张为 [T-0416 调色、滤镜与图层效果](../docs/workflow/compositor-task-drafts/T-0416-compositor-adjustments-effects.md)，从本任务收口提交新建 `codex/t-0416-compositor-adjustments-effects` 隔离工作树。实体笔压手感待有手写板时核验。
+- **接续**　T-0415、看板、状态与受影响的产品和架构文档均同步到根工作区。选区以外的既有操作和后续专项证据按能力矩阵记录。下一张为 [T-0416 调色、滤镜与图层效果](../tasks/T-0416-compositor-adjustments-effects.md)，从本任务收口提交新建 `codex/t-0416-compositor-adjustments-effects` 隔离工作树。实体笔压手感待有手写板时核验。
 
 ---
 
