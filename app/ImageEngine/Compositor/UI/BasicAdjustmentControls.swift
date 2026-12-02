@@ -49,8 +49,8 @@ struct BasicAdjustmentControls: View {
                          step: Double = 1, decimals: Int = 0, unit: String = "") -> some View {
         HStack(spacing: 10) {
             Text(title).frame(width: 52, alignment: .leading)
-            Slider(value: value, in: range, step: step) { Text(title) }
-                .labelsHidden()
+            AppSlider(value: value, in: range, step: step)
+                .accessibilityLabel(title)
                 .accessibilityIdentifier("basic-" + id + "-slider")
             TextField(title, value: value, format: .number.precision(.fractionLength(0...decimals)))
                 .textFieldStyle(.roundedBorder)

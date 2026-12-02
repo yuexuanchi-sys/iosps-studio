@@ -10,7 +10,8 @@ struct ColorSwatch: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         shape.fill(color)
-            .overlay { shape.strokeBorder(.white.opacity(0.26), lineWidth: 1) }
+            .overlay { shape.strokeBorder(.black.opacity(0.28), lineWidth: 1) }
+            .overlay { shape.inset(by: 1).strokeBorder(.white.opacity(0.32), lineWidth: 1) }
             .frame(width: size, height: size)
             .contentShape(shape)
     }
