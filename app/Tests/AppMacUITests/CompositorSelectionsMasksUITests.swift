@@ -168,12 +168,13 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
             let more = sheet.descendants(matching: .any).matching(identifier: "exportMoreFormats").firstMatch
             XCTAssertTrue(more.waitForExistence(timeout: 10), sheet.debugDescription)
             more.click()
-            let channelPackItem = app.menuItems["Channel Pack"]
+            let identified = app.menuItems["export-format-channel-pack"]
+            let channelPackItem = identified.exists ? identified : app.menuItems["通道打包"]
             XCTAssertTrue(channelPackItem.waitForExistence(timeout: 5), app.debugDescription)
             channelPackItem.click()
         }
         XCTAssertTrue(summary.waitForExistence(timeout: 10), sheet.debugDescription)
-        let expectedSummary = "R: Red · G: Green · B: Blue · A: Alpha"
+        let expectedSummary = "红：Red · 绿：Green · 蓝：Blue · 透明：Alpha"
         let summaryPredicate = NSPredicate(format: "label == %@ OR value == %@", expectedSummary, expectedSummary)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: summaryPredicate, object: summary)], timeout: 10),
                        .completed, sheet.debugDescription)

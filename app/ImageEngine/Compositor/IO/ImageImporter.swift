@@ -66,9 +66,9 @@ nonisolated enum ImageImportError: LocalizedError {
         switch self {
         case .unreadable: "图片无法读取，文件可能损坏或暂时不可用。"
         case .unsupported: "请选择支持的图片文件，例如 JPEG、PNG、GIF、HEIC、TIFF、WebP、PDF、SVG、RAW、PSD 或 PSB。"
-        case .locked: "This PDF is password-protected. Save an unlocked copy, then import that."
-        case .tooLarge: "This import exceeds the current \(DocumentLimits.documentBudgetMegapixels)-megapixel document budget or \(DocumentLimits.maxSide.formatted())-pixel side limit."
-        case .tooManyFrames: "This animation has more than \(GIFTimelineLimits.maxFrames.formatted()) frames, which exceeds the current timeline limit."
+        case .locked: "此 PDF 受密码保护。请先保存一份解除保护的副本，再导入。"
+        case .tooLarge: "图片超出导入上限。工程最多容纳 \(DocumentLimits.documentBudgetMegapixels) 百万像素，图片单边不得超过 \(DocumentLimits.maxSide.formatted()) 像素。"
+        case .tooManyFrames: "动图超过 \(GIFTimelineLimits.maxFrames.formatted()) 帧，请选用较短的动图。"
         }
     }
 }

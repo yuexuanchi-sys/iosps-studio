@@ -618,7 +618,8 @@ final class FilterEdit {
     var previewError: String?
     var preparing = false
     /// Add Noise's grain, fixed while the panel is open so changing Amount doesn't reshuffle it.
-    let seed = UInt32.random(in: .min ... .max)
+    var seed = UInt32.random(in: .min ... .max)
+    var replacesRenderedImage: CGImage?
     /// Camera Raw panel eyes. Off drops that group's amounts from the preview and from OK, without clearing the sliders.
     var showsCameraRawLight = true
     var showsCameraRawColor = true
@@ -876,6 +877,35 @@ extension EditorSession {
                 layer.asset = ImportedImage(image: clear, thumbnail: try PixelAdjust.thumbnail(of: clear), name: layer.name)
             }
             var settings = initialSettings ?? filterSettings
+            var replacesRenderedImage: CGImage?
+            var savedSeed: UInt32?
+            if initialSettings == nil, !repeating, selection == nil,
+               let saved = layer.editableFilter, saved.settings.parameters.kind == kind {
+                replacesRenderedImage = layer.asset?.image
+                savedSeed = saved.settings.seed
+                layer.asset = saved.source
+                switch saved.settings.parameters {
+                case .cameraRaw(let grade):
+                    settings.cameraRaw = grade
+                case .volumetricLight(var light):
+                    let mapping = BrushRaster.pixelToDocument(layer.transform, width: saved.source.image.width,
+                                                               height: saved.source.image.height)
+                    light.center = light.center.map { $0.applying(mapping) }
+                    settings.volumetric = light
+                }
+            }
+            if !repeating, !startedEmpty, selection == nil, replacesRenderedImage == nil,
+               (kind == .cameraRaw || kind == .volumetricLight), let asset = layer.asset, layer.gifAnimation == nil {
+                let used = document.layers.reduce(0) { total, layer in
+                    total + (layer.asset.map { $0.image.width * $0.image.height } ?? 0)
+                        + (layer.id == activeLayerID ? 0 : (layer.editableFilter.map { $0.source.image.width * $0.source.image.height } ?? 0))
+                        + (layer.gifAnimation?.framePixels.values.reduce(0) { $0 + $1.image.width * $1.image.height } ?? 0)
+                }
+                guard asset.image.width * asset.image.height <= DocumentLimits.documentPixelBudget - used else {
+                    brushError = "工程空间不足，无法保留可回改的滤镜原图。请减小图像尺寸或清理不用的图层。"
+                    return
+                }
+            }
             // Progressive Blur starts sharp at the top of the layer's visible part, blurring to its foot; Last Filter
             // keeps the line it had.
             if kind == .progressiveBlur, !repeating {
@@ -894,7 +924,7 @@ extension EditorSession {
                 settings.rgbSplitReach = max(1, hypot(area.width, area.height) / 2)
             }
             // Volumetric Light starts on the layer's brightest spot: a window, the sky, a lamp.
-            if kind == .volumetricLight, !repeating, let image = layer.asset?.image {
+            if kind == .volumetricLight, !repeating, replacesRenderedImage == nil, let image = layer.asset?.image {
                 settings.volumetric.center = VolumetricLighting.brightestPoint(in: image)
                     .applying(BrushRaster.pixelToDocument(layer.transform, width: image.width, height: image.height))
             }
@@ -919,6 +949,8 @@ extension EditorSession {
                                       growingTo: area, canvas: document.size)
             if fillsCanvas { edit.canvas = canvas }
             edit.startedEmpty = startedEmpty
+            edit.replacesRenderedImage = replacesRenderedImage
+            if let savedSeed { edit.seed = savedSeed }
             edit.repeating = repeating
             filterEdit = edit
             if kind == .cameraRaw, edit.previewSource.width * edit.previewSource.height >= MetalCameraRawLookup.minimumPixels {
@@ -971,8 +1003,6 @@ extension EditorSession {
 
     func updateFilter(_ settings: FilterSettings, preview: Bool) {
         guard let edit = filterEdit, !edit.committing else { return }
-        // The panel's sliders write their values back as it opens; while the first preview waits for the depth model,
-        // that isn't a change to draw (only one that changes something is).
         edit.settings = settings.normalized
         edit.preview = preview
         // A bigger blur needs more room around the layer than it was given.
@@ -1089,7 +1119,7 @@ extension EditorSession {
             || (edit.kind == .reduceNoise && edit.settings.reduceNoiseLuminance == 0 && edit.settings.reduceNoiseColor == 0)
             || (edit.kind == .lensEffects && edit.settings.lens.isIdentity)
             || (edit.kind == .rimLight && edit.settings.rimLight.isIdentity)
-            || (edit.kind == .volumetricLight && edit.settings.volumetric.isIdentity)
+            || (edit.kind == .volumetricLight && edit.settings.volumetric.isIdentity && edit.replacesRenderedImage == nil)
             || (edit.kind == .tonalContrast && (edit.settings.tonalAmount == 0 ||
                 (edit.settings.tonalShadows == 0 && edit.settings.tonalMidtones == 0 && edit.settings.tonalHighlights == 0)))
             || (edit.kind == .exposure && edit.settings.exposure == ExposureSettings())
@@ -1097,7 +1127,7 @@ extension EditorSession {
             || (edit.kind == .basicAdjustments && edit.settings.basicAdjustments.isIdentity)
             || (edit.kind == .lutFilter && edit.settings.lutFilter.isIdentity)
             || (edit.kind == .portraitBeauty && edit.settings.portraitBeauty.isIdentity)
-            || (edit.kind == .cameraRaw && rendered.cameraRaw.isIdentity) { cancelFilter(); return }
+            || (edit.kind == .cameraRaw && rendered.cameraRaw.isIdentity && edit.replacesRenderedImage == nil) { cancelFilter(); return }
         edit.committing = true
         edit.previewTask?.cancel()
         if edit.kind != .cameraRaw { filterSettings = edit.settings }
@@ -1189,7 +1219,8 @@ extension EditorSession {
             let asset = made.asset
             guard let index = document?.layers.firstIndex(where: { $0.id == edit.layerID }),
                   let current = document?.layers[index],
-                  displayedAsset(for: current)?.image === edit.original.image || (edit.startedEmpty && current.asset == nil),
+                  displayedAsset(for: current)?.image === (edit.replacesRenderedImage ?? edit.original.image)
+                    || (edit.startedEmpty && current.asset == nil),
                   pixelEditTransformMatches(current, transform: edit.transform) else { return }
             // A grown layer's mask (covering the old grid) is carried onto the new one, its edge tone past the old edge.
             var mask = current.mask
@@ -1201,7 +1232,10 @@ extension EditorSession {
                                                       width: asset.image.width, height: asset.image.height) else { throw ExportError.render }
                 mask = owned.replacing(try LayerMask.asset(from: carried))
             }
-            let edited = try layerByEditingPixels(current, asset: asset, transform: made.transform ?? current.transform, mask: mask)
+            var edited = try layerByEditingPixels(current, asset: asset, transform: made.transform ?? current.transform, mask: mask)
+            let neutral = (edit.kind == .cameraRaw && rendered.cameraRaw.isIdentity)
+                || (edit.kind == .volumetricLight && rendered.volumetric.isIdentity)
+            if !neutral, !edit.repeating { edited.editableFilter = edit.editableRasterFilter(for: current) }
             beginEdit(edit.kind.displayName)
             document?.layers[index] = edited
             endEdit()

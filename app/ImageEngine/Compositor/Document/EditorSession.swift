@@ -5,7 +5,7 @@ struct ImageLayer: Identifiable, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.id == rhs.id && lhs.name == rhs.name && lhs.isVisible == rhs.isVisible && lhs.transform == rhs.transform
             && lhs.asset?.image === rhs.asset?.image && lhs.parentID == rhs.parentID && lhs.isGroup == rhs.isGroup && lhs.opacity == rhs.opacity && lhs.blendMode == rhs.blendMode && lhs.mask == rhs.mask && lhs.maskSourceID == rhs.maskSourceID && lhs.adjustment == rhs.adjustment && lhs.shape == rhs.shape && lhs.text == rhs.text && lhs.effects == rhs.effects
-            && lhs.gradient == rhs.gradient && lhs.gifAnimation == rhs.gifAnimation
+            && lhs.gradient == rhs.gradient && lhs.gifAnimation == rhs.gifAnimation && lhs.editableFilter == rhs.editableFilter
     }
     let id: UUID
     var asset: ImportedImage?
@@ -28,6 +28,7 @@ struct ImageLayer: Identifiable, Equatable {
     var effects: LayerEffects?
     var text: LayerText?
     var gradient: LayerGradient?
+    var editableFilter: EditableRasterFilter? = nil
     nonisolated var size: CGSize { transform.size }
 
     init(asset: ImportedImage, origin: CGPoint) {
@@ -805,7 +806,12 @@ final class EditorSession {
 
     /// Puts the develop sheet up and waits for the choice; nil means the import was cancelled.
     func developRaw(_ url: URL) async -> RawDevelopSettings? {
-        let asShot = RawImporter.asShot(url) ?? RawDevelopSettings()
+        guard let asShot = await Task.detached(priority: .userInitiated, operation: {
+            RawImporter.asShot(url)
+        }).value else {
+            importError = "无法读取「\(url.lastPathComponent)」的相机设置。请检查文件是否损坏及相机型号是否受支持。"
+            return nil
+        }
         if let confirmRawDevelop { return await confirmRawDevelop(url, asShot) }
         return await withCheckedContinuation { continuation in
             rawContinuation = continuation
@@ -1135,6 +1141,7 @@ final class EditorSession {
                 guard url.isFileURL else { throw ImageImportError.unsupported }
                 let usedPixels = document?.layers.reduce(0) { total, layer in
                     total + (layer.asset.map { $0.image.width * $0.image.height } ?? 0)
+                        + (layer.editableFilter.map { $0.source.image.width * $0.source.image.height } ?? 0)
                         + (layer.gifAnimation?.framePixels.values.reduce(0) { $0 + $1.image.width * $1.image.height } ?? 0)
                 } ?? 0
                 if RawImporter.matches(url) {
@@ -1180,12 +1187,7 @@ final class EditorSession {
                         if let boards = parsed.artboards(), !boards.isEmpty, let opensArtboard {
                             let summary = PSDConversion(layerName: "画板",
                                 message: "将 \(boards.count) 个画板分别打开为独立标签。画板之外的图层不会导入。")
-                            var report = [summary]
-                            for board in boards {
-                                let assets = try await ImageImporter.shared.photoshopAssets(board.document)
-                                report += try PSDDocumentBuilder.makeImport(board.document, assets: assets).conversions
-                            }
-                            guard await finishPSDReading(report) else { continue }
+                            guard await finishPSDReading([summary]) else { continue }
                             for board in boards { await opensArtboard(board.document, board.name) }
                             continue
                         }

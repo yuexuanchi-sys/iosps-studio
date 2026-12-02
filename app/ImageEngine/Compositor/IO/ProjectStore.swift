@@ -61,6 +61,7 @@ nonisolated struct ProjectLayerRecord: Codable, Sendable {
     var text: LayerTextStyle? = nil
     /// Editable IOSPS gradients also carry the rendered PNG for older readers.
     var gradient: LayerGradientStyle? = nil
+    var editableFilter: EditableRasterFilterSettings? = nil
     /// The embedded animation and masks scoped to individual frames. Missing before version 27.
     var gif: ProjectGIFRecord? = nil
 }
@@ -140,6 +141,7 @@ nonisolated struct ProjectSnapshot: @unchecked Sendable {
     let images: [UUID: ImportedImage]
     var masks: [UUID: ImportedImage] = [:]
     var animations: [UUID: GIFAnimation] = [:]
+    var filterSources: [UUID: ImportedImage] = [:]
 }
 
 nonisolated enum ProjectError: LocalizedError {
@@ -172,13 +174,19 @@ actor ProjectStore {
         try validate(snapshot.manifest)
         let animatedIDs = Set(snapshot.manifest.layers.filter { $0.gif != nil }.map(\.id))
         guard Set(snapshot.animations.keys) == animatedIDs else { throw ProjectError.invalid }
+        let editableIDs = Set(snapshot.manifest.layers.filter { $0.editableFilter != nil }.map(\.id))
+        guard Set(snapshot.filterSources.keys) == editableIDs else { throw ProjectError.invalid }
         var images: [String: FileWrapper] = [:]
         var pixels = 0, maskPixels = 0
         var gifBytes = 0, thumbnailPixels = 0
         for layer in snapshot.manifest.layers {
-          for isMask in [false, true] {
-            guard let filename = isMask ? layer.maskFile : layer.imageFile else { continue }
-            guard let asset = (isMask ? snapshot.masks : snapshot.images)[layer.id] else { throw ProjectError.missingImage }
+          for (filename, asset, isMask) in [
+              (layer.imageFile, snapshot.images[layer.id], false),
+              (layer.maskFile, snapshot.masks[layer.id], true),
+              (layer.editableFilter?.sourceFile, snapshot.filterSources[layer.id], false),
+          ] {
+            guard let filename else { continue }
+            guard let asset else { throw ProjectError.missingImage }
             if isMask {
                 guard LayerMask.isValid(asset.image) else { throw ProjectError.invalid }
                 try checkSize(width: asset.image.width, height: asset.image.height, used: &maskPixels)
@@ -305,11 +313,16 @@ actor ProjectStore {
         var images: [UUID: ImportedImage] = [:]
         var masks: [UUID: ImportedImage] = [:]
         var animations: [UUID: GIFAnimation] = [:]
+        var filterSources: [UUID: ImportedImage] = [:]
         var pixels = 0, maskPixels = 0
         var gifBytes = 0, thumbnailPixels = 0
         for layer in manifest.layers {
-          for isMask in [false, true] {
-            guard let filename = isMask ? layer.maskFile : layer.imageFile else { continue }
+          for (filename, isMask, isFilterSource) in [
+              (layer.imageFile, false, false),
+              (layer.maskFile, true, false),
+              (layer.editableFilter?.sourceFile, false, true),
+          ] {
+            guard let filename else { continue }
             let file = url.appendingPathComponent("images").appendingPathComponent(filename)
             try checkFile(file, inside: url, maximumBytes: 512 * 1024 * 1024)
             let asset = try autoreleasepool {
@@ -349,7 +362,12 @@ actor ProjectStore {
                 return ImportedImage(image: standard, thumbnail: thumbnail, name: layer.name)
             }
             if layer.gif != nil, !isMask, asset.deep != nil { throw ProjectError.invalid }
-            if isMask { masks[layer.id] = asset } else { images[layer.id] = asset }
+            if isMask { masks[layer.id] = asset }
+            else if isFilterSource {
+                guard asset.image.width == images[layer.id]?.image.width,
+                      asset.image.height == images[layer.id]?.image.height else { throw ProjectError.invalid }
+                filterSources[layer.id] = asset
+            } else { images[layer.id] = asset }
           }
             guard let gif = layer.gif else { continue }
             let file = url.appendingPathComponent("images").appendingPathComponent(gif.sourceFile)
@@ -374,7 +392,7 @@ actor ProjectStore {
             try checkGIFBudget(source, bytes: &gifBytes, thumbnails: &thumbnailPixels)
             animations[layer.id] = animation
         }
-        return ProjectSnapshot(manifest: manifest, images: images, masks: masks, animations: animations)
+        return ProjectSnapshot(manifest: manifest, images: images, masks: masks, animations: animations, filterSources: filterSources)
     }
 
     private func validate(_ manifest: ProjectManifest) throws {
@@ -451,6 +469,10 @@ actor ProjectStore {
                       text.colorRuns == nil || manifest.version >= 10,
                       text.fontRuns == nil || manifest.version >= 11,
                       layer.imageFile != nil, layer.isGroup != true, layer.adjustment == nil else { throw ProjectError.invalid }
+            }
+            if let filter = layer.editableFilter {
+                guard layer.imageFile != nil, layer.isGroup != true, layer.gif == nil, layer.adjustment == nil,
+                      filter.isValid(layerID: layer.id) else { throw ProjectError.invalid }
             }
             if let adjustment = layer.adjustment {
                 guard manifest.version >= 7, layer.isGroup != true, layer.imageFile == nil, adjustment.isValid else { throw ProjectError.invalid }

@@ -10,7 +10,7 @@ extension EditorSession {
         // A timing edit can stop playback, but must let a pending manual frame selection finish.
         if gifTimelineIsPlaying { pauseGIFForEditing(for: layerID) }
         finishOpacityEdit()
-        beginEdit("Change GIF Delays")
+        beginEdit("调整 GIF 帧时长")
         document?.layers[layerIndex].gifAnimation?.timing = timing
         endEdit()
     }
@@ -46,12 +46,27 @@ extension EditorSession {
             return
         }
         finishOpacityEdit()
-        beginEdit("Duplicate GIF Frame")
+        beginEdit("复制 GIF 帧")
         document?.layers[layerIndex] = current
         selectDuplicatedGIFFrame(newIndex, for: current)
         endEdit()
         brushRevision += 1
         refreshCanvasPreview?()
+    }
+
+    func moveGIFFrame(at frameIndex: Int, by step: Int, for layerID: UUID) {
+        guard gifTimelineCanEditFrames, activeLayerID == layerID,
+              let layerIndex = document?.layers.firstIndex(where: { $0.id == layerID }),
+              let animation = document?.layers[layerIndex].gifAnimation else { return }
+        var order = animation.frameReferences
+        guard let source = order.firstIndex(where: { $0.index == frameIndex }),
+              let target = [source - 1, source + 1].first(where: { $0 - source == step && order.indices.contains($0) }) else { return }
+        if gifTimelineIsPlaying { pauseGIFForEditing(for: layerID) }
+        order.swapAt(source, target)
+        finishOpacityEdit()
+        beginEdit("调整 GIF 帧顺序")
+        document?.layers[layerIndex].gifAnimation?.frameOrder = order
+        endEdit()
     }
 
     /// Validate the whole batch and its replacement preview before committing one deletion.
@@ -85,7 +100,7 @@ extension EditorSession {
         current.gifAnimation = edited
         current.asset = asset
         finishOpacityEdit()
-        beginEdit(frameIndices.count == 1 ? "Delete GIF Frame" : "Delete GIF Frames")
+        beginEdit(frameIndices.count == 1 ? "删除 GIF 帧" : "删除多个 GIF 帧")
         document?.layers[layerIndex] = current
         endEdit()
         brushRevision += 1

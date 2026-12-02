@@ -80,6 +80,7 @@ struct CompositorWorkspaceCommands: Commands {
             "选择 › 修改 › 羽化…": "Modify Feather Selection",
             "显示 › 图层距离": "Show Distances",
             "编辑 › 全选": "Select All",
+            "编辑 › 复制合并画面": "Copy Merged",
             "编辑 › 填充前景色": "Fill with Foreground",
             "编辑 › 填充背景色": "Fill with Background",
             "编辑 › 清除选区像素": "Clear Selection Pixels",
@@ -111,7 +112,7 @@ struct CompositorWorkspaceCommands: Commands {
     private static let boundMenuShortcuts: Set<String> = [
         "Undo", "Redo", "New Canvas", "Open Project", "Save", "Save As", "Export PNG", "Export As", "Close Project",
         "Fit Canvas", "Search Commands", "Actual Pixels", "Zoom In", "Zoom Out", "Show Transform Controls", "Hide Compositor",
-        "Cut", "Copy", "Paste", "Fill with Foreground", "Fill with Background", "Content-Aware Fill",
+        "Cut", "Copy", "Copy Merged", "Paste", "Fill with Foreground", "Fill with Background", "Content-Aware Fill",
         "Select All", "Deselect", "Inverse Selection", "Select Subject",
         "Invert Pixels / Mask", "Canvas Size", "Image Size", "Curves", "Levels", "Hue/Saturation", "Last Filter",
         "New Blank Layer", "Duplicate / Layer via Copy", "Toggle Clipping Mask", "Group Layers", "Ungroup Layers",
@@ -228,6 +229,10 @@ struct CompositorWorkspaceCommands: Commands {
                 .keyboardShortcut(workspace == nil ? KeyboardShortcut("a") : ShortcutSettings.shared.menu("a", modifiers: .command).keyboardShortcut)
         }
         CommandGroup(after: .pasteboard) {
+            Button("复制合并画面") { session?.copyMergedSelection() }
+                .configuredKeyboardShortcut("c", modifiers: [.command, .shift])
+                .accessibilityIdentifier("compositor-copy-merged")
+                .disabled(usesNativeTextCommands || session?.canCopyMerged != true)
             Button("填充前景色", action: fillForeground)
                 .keyboardShortcut(workspace == nil ? nil : ShortcutSettings.shared.menu(.delete, modifiers: .option).keyboardShortcut)
                 .disabled(workspace == nil || (!usesNativeTextCommands && session?.canEditPixels != true))

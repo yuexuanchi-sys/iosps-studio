@@ -79,6 +79,6 @@ extension ProjectSnapshot {
             layers: original.layers,
             guides: original.guides
         )
-        return ProjectSnapshot(manifest: copy, images: images, masks: masks, animations: animations)
+        return ProjectSnapshot(manifest: copy, images: images, masks: masks, animations: animations, filterSources: filterSources)
     }
 }

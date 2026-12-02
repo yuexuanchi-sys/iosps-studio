@@ -125,6 +125,15 @@ struct NativeLayerList: NSViewRepresentable {
             }
             let menu = NSMenu()
 
+            if let filter = rows[row].editableFilter {
+                let editFilter = NSMenuItem(title: "编辑\(filter.settings.parameters.kind.displayName)…",
+                                            action: #selector(editRasterFilterAction(_:)), keyEquivalent: "")
+                editFilter.target = self
+                editFilter.representedObject = rows[row].id
+                editFilter.setCompositorAccessibilityIdentifier("layer-context-edit-raster-filter")
+                menu.addItem(editFilter)
+            }
+
             if rows[row].adjustment?.kind.isEditable == true {
                 let editItem = NSMenuItem(title: "编辑调整…", action: #selector(editAdjustmentAction(_:)), keyEquivalent: "")
                 editItem.target = self
@@ -258,7 +267,7 @@ struct NativeLayerList: NSViewRepresentable {
             menu.addItem(NSMenuItem.separator())
 
             // 13. Export Layer as PNG… / Export Layers as PNGs…
-            let exportTitle = session.selectedLayerIDs.count > 1 ? "Export Layers as PNGs…" : "Export Layer as PNG…"
+            let exportTitle = session.selectedLayerIDs.count > 1 ? "导出所选图层为 PNG…" : "导出图层为 PNG…"
             let exportItem = NSMenuItem(title: exportTitle, action: #selector(exportLayersAction), keyEquivalent: "")
             exportItem.target = self
             exportItem.isEnabled = validateMenuItem(exportItem)
@@ -269,7 +278,7 @@ struct NativeLayerList: NSViewRepresentable {
 
         func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
             switch menuItem.action {
-            case #selector(editAdjustmentAction(_:)):
+            case #selector(editAdjustmentAction(_:)), #selector(editRasterFilterAction(_:)):
                 return session.canEditLayers
             case #selector(duplicateLayerAction):
                 return session.canEditLayers && session.activeLayer != nil
@@ -419,6 +428,13 @@ struct NativeLayerList: NSViewRepresentable {
             session.commitTransform()
             session.selectLayerTarget(rows[table.clickedRow].id, mask: false)
         }
+        @objc private func editRasterFilterAction(_ sender: NSMenuItem) {
+            guard session.canEditLayers, let id = sender.representedObject as? UUID,
+                  let filter = rows.first(where: { $0.id == id })?.editableFilter else { return }
+            session.selectLayer(id)
+            session.beginFilter(filter.settings.parameters.kind)
+        }
+
         @objc private func editAdjustmentAction(_ sender: NSMenuItem) {
             guard session.canEditLayers, let id = sender.representedObject as? UUID else { return }
             session.selectLayer(id)

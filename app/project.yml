@@ -90,6 +90,9 @@ targets:
       - path: Tests/CompositorMigrationFixtures
         type: folder
         buildPhase: resources
+      - path: Tests/CompositorBatchB1Fixtures
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: AppMac
     settings:
@@ -114,6 +117,9 @@ targets:
         type: folder
         buildPhase: resources
       - path: Tests/CompositorMigrationFixtures
+        type: folder
+        buildPhase: resources
+      - path: Tests/CompositorBatchB1Fixtures
         type: folder
         buildPhase: resources
     dependencies:

@@ -1,0 +1,112 @@
+import Foundation
+import XCTest
+
+final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
+    @MainActor
+    func testFileWorkflowInLightAppearance() throws {
+        try verifyBatch(appearance: "light")
+    }
+
+    @MainActor
+    func testFileWorkflowInDarkAppearance() throws {
+        try verifyBatch(appearance: "dark")
+    }
+
+    @MainActor
+    private func verifyBatch(appearance: String) throws {
+        continueAfterFailure = false
+        let directory = try UITestFastIO.makeShortDirectory()
+        let inputs = directory.appendingPathComponent("in", isDirectory: true)
+        try FileManager.default.createDirectory(at: inputs, withIntermediateDirectories: true)
+        for (origin, ext, output) in [("synthetic", "dng", "1.dng"), ("layers", "psd", "2.psd"), ("motion", "gif", "3.gif")] {
+            let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: origin, withExtension: ext,
+                                                                 subdirectory: "CompositorBatchB1Fixtures"))
+            try FileManager.default.copyItem(at: source, to: inputs.appendingPathComponent(output))
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["--compositor-workspace"]
+        app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
+        app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = appearance
+        app.launch()
+        defer {
+            if app.state != .notRunning { app.terminate() }
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let (window, _) = enterWorkspace(app)
+        let importer = window.buttons["compositor-workspace-import"]
+        XCTAssertTrue(importer.fastExists(timeout: 10), window.debugDescription)
+        importer.click()
+        let open = app.sheets.containing(.button, identifier: "OKButton").firstMatch
+        XCTAssertTrue(open.fastExists(timeout: 10))
+        UITestFastIO.goTo(inputs, in: app)
+        app.typeKey("a", modifierFlags: .command)
+        UITestFastIO.confirmPanel(open, in: app)
+
+        let develop = app.buttons["raw-develop-import"]
+        XCTAssertTrue(develop.fastExists(timeout: 20), app.debugDescription)
+        let preset = app.buttons["raw-develop-preset-lowLight"]
+        XCTAssertTrue(preset.exists)
+        preset.click()
+        XCTAssertTrue(app.staticTexts["raw-develop-value-exposure"].label.contains("0.70"))
+        capture(window, name: "raw-develop", appearance: appearance)
+        app.buttons["raw-develop-grade"].click()
+
+        let convert = app.buttons["psd-conversion-confirm"]
+        XCTAssertTrue(convert.fastExists(timeout: 20), app.debugDescription)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "普通模式")).firstMatch.exists)
+        capture(window, name: "psd-conversion", appearance: appearance)
+        convert.click()
+
+        let grade = app.buttons["camera-raw-preset-portrait"]
+        XCTAssertTrue(grade.fastExists(timeout: 20), app.debugDescription)
+        grade.click()
+        XCTAssertTrue(app.textFields["camera-raw-value-exposure"].exists)
+        capture(window, name: "camera-raw", appearance: appearance)
+        app.buttons["filter-cancel"].click()
+
+        openFilter("volumetric-light", in: app)
+        let backlit = app.buttons["volumetric-preset-backlit"]
+        XCTAssertTrue(backlit.fastExists(timeout: 10), app.debugDescription)
+        backlit.click()
+        capture(window, name: "volumetric-light", appearance: appearance)
+        app.buttons["filter-cancel"].click()
+
+        let gifLayer = window.tables["layersList"].staticTexts["3"]
+        XCTAssertTrue(gifLayer.fastExists(timeout: 10), window.debugDescription)
+        gifLayer.click()
+        let frame = window.descendants(matching: .any).matching(identifier: "gif-frame-1").firstMatch
+        XCTAssertTrue(frame.fastExists(timeout: 10), window.debugDescription)
+        frame.click()
+        XCTAssertTrue(window.descendants(matching: .any).matching(identifier: "gif-timing").firstMatch.exists)
+        capture(window, name: "gif-timeline", appearance: appearance)
+
+        app.menuBars.menuBarItems["文件"].click()
+        let export = app.menuItems["导出为…"]
+        XCTAssertTrue(export.fastExists(timeout: 5))
+        export.click()
+        let sheet = window.sheets.firstMatch
+        let exportPreset = sheet.buttons["export-preset-chat"]
+        XCTAssertTrue(exportPreset.fastExists(timeout: 15), window.debugDescription)
+        exportPreset.click()
+        XCTAssertTrue(sheet.descendants(matching: .any).matching(identifier: "export-jpeg-quality").firstMatch.exists)
+        capture(window, name: "export-as", appearance: appearance)
+        sheet.buttons["exportAsCancel"].click()
+        XCTAssertTrue(sheet.fastGone(timeout: 10))
+    }
+
+    @MainActor
+    private func openFilter(_ id: String, in app: XCUIApplication) {
+        app.menuBars.menuBarItems["compositor-menu-filter"].click()
+        let option = app.menuItems["compositor-filter-" + id]
+        XCTAssertTrue(option.fastExists(timeout: 5), app.menuBars.debugDescription)
+        XCTAssertTrue(option.isEnabled)
+        option.click()
+    }
+
+    @MainActor
+    private func capture(_ window: XCUIElement, name: String, appearance: String) {
+        XCTAssertEqual(window.frame.width, 960, accuracy: 1)
+        XCTAssertEqual(window.frame.height, 640, accuracy: 1)
+        attach(window, name: "batch-b1-\(name)-\(appearance)")
+    }
+}

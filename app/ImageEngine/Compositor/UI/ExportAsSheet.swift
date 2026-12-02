@@ -95,17 +95,17 @@ struct ExportAsSheet: View {
     @State private var zoom: Double?
     @Environment(\.displayScale) private var displayScale
     private var previewFrame: CGSize {
-        CGSize(width: JPEGPreview.frame.width, height: format == .channelPack ? 200 : JPEGPreview.frame.height)
+        CGSize(width: JPEGPreview.frame.width, height: 188)
     }
     private var shownZoom: Double {
         zoom ?? JPEGPreview.fitZoom(width: width, height: height, in: previewFrame, displayScale: displayScale)
     }
 
-    var body: some View { sheet.roundedControls() }
+    var body: some View { sheet.roundedControls().accessibilityIdentifier("export-as-sheet") }
     @ViewBuilder private var sheet: some View {
-        VStack(alignment: .leading, spacing: format == .channelPack ? 10 : 16) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("Export As").font(.title2.bold())
+                Text("导出为").font(.title2.bold())
                 Spacer()
                 if format == .gif, let result, result.durations.count > 1 {
                     Button {
@@ -116,19 +116,33 @@ struct ExportAsSheet: View {
                         isGIFPreviewPlaying.toggle()
                     } label: { Image(systemName: isGIFPreviewPlaying ? "pause.fill" : "play.fill").foregroundStyle(.white) }
                         .disabled(!isReady)
-                        .help(isGIFPreviewPlaying ? "Pause the animation preview." : "Play the animation preview.")
-                        .accessibilityLabel(isGIFPreviewPlaying ? "Pause animation preview" : "Play animation preview")
+                        .help(isGIFPreviewPlaying ? "暂停动图预览。" : "播放动图预览。")
+                        .accessibilityLabel(isGIFPreviewPlaying ? "暂停动图预览" : "播放动图预览")
                 }
-                Button("Fit") { zoom = nil }.disabled(zoom == nil)
-                    .help("Show the whole image (⌘0)")
+                Button("适合窗口") { zoom = nil }.disabled(zoom == nil)
+                    .help("显示完整画面（⌘0）")
                 Button { zoomBy(1) } label: { Image(systemName: "plus.magnifyingglass") }
                     .disabled(JPEGPreview.step(from: shownZoom, in: 1) == nil)
-                    .help("Zoom in (⌘+), now \(percent). At 100% each pixel of the export is one pixel of the screen")
+                    .help("放大（⌘+），当前 \(percent)。100% 时按实际像素预览。")
                 Button { zoomBy(-1) } label: { Image(systemName: "minus.magnifyingglass") }
                     .disabled(JPEGPreview.step(from: shownZoom, in: -1) == nil)
-                    .help("Zoom out (⌘−), now \(percent)")
+                    .help("缩小（⌘−），当前 \(percent)。")
             }
             .padding(.bottom, format == .channelPack ? -4 : -8)
+            HStack(spacing: 8) {
+                Text("导出用途")
+                Button("高清原图保存") { applyPreset(.png, quality: 1, maxSide: nil, keepsDepth: true) }
+                    .accessibilityIdentifier("export-preset-full-size")
+                Button("适合聊天发送") { applyPreset(.jpeg, quality: 0.72, maxSide: 1600) }
+                    .accessibilityIdentifier("export-preset-chat")
+                Button("透明底贴纸图") { applyPreset(.png, quality: 1, maxSide: nil) }
+                    .accessibilityIdentifier("export-preset-sticker")
+                if snapshot != nil {
+                    Button("动图表情") { applyPreset(.gif, quality: 1, maxSide: 640) }
+                        .accessibilityIdentifier("export-preset-gif")
+                }
+            }
+            .accessibilityIdentifier("export-presets")
             ZStack {
                 Color(white: 0.12)
                 if let result {
@@ -139,15 +153,15 @@ struct ExportAsSheet: View {
                     ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                 }
             }.frame(width: previewFrame.width, height: previewFrame.height).clipped()
-                .help("Enabled masks apply here, as on the canvas. Drag or scroll to move around; double-click switches between Fit and 100%.")
+                .help("预览会应用已启用的蒙版。拖动或滚动可平移，双击切换适合窗口和实际像素。")
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: format == .channelPack ? 8 : 12) {
                 GridRow {
-                    Text("Format")
+                    Text("格式")
                     // The everyday formats side by side, JPEG first; the rest (PDF, and EXR with an HDR layer) in a menu beside them,
                     // which takes the chosen one's name.
                     HStack(spacing: 12) {
-                        Picker("Format", selection: $format) {
-                            ForEach([ExportFormat.jpeg, .png], id: \.self) { Text($0.rawValue).tag($0) }
+                        Picker("格式", selection: $format) {
+                            ForEach([ExportFormat.jpeg, .png], id: \.self) { Text($0.displayName).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                         moreFormats
@@ -156,78 +170,80 @@ struct ExportAsSheet: View {
                 // A Photoshop file keeps every layer as it is, at the document's size.
                 if format != .psd {
                 GridRow {
-                    Text("Size")
+                    Text("像素尺寸")
                     HStack(spacing: 6) {
-                        sizeField(width, set: setWidth).help("Width in pixels; the height follows, keeping the proportions")
+                        sizeField(width, set: setWidth).accessibilityIdentifier("export-width").help("按比例调整导出宽度。")
                         Text("×").foregroundStyle(.secondary)
-                        sizeField(height, set: setHeight).help("Height in pixels; the width follows, keeping the proportions")
+                        sizeField(height, set: setHeight).accessibilityIdentifier("export-height").help("按比例调整导出高度。")
                         Text("px").foregroundStyle(.secondary)
                         Menu("\(scalePercent)%") {
                             ForEach([25, 50, 75, 100, 200], id: \.self) { percent in
                                 Button("\(percent)%") { setScale(Double(percent) / 100) }
                             }
                         }
-                        .fixedSize().help("Scale the export: the document stays as it is")
+                        .fixedSize().help("调整导出尺寸，工程尺寸保持不变。")
                     }
                 }
                 }
                 if format == .psd, let notes = snapshot.flatMap({ PSDWriter.summary(PSDWriter.notes(for: $0)) }) {
                     GridRow {
-                        Text("Changes")
+                        Text("转换说明")
                         Text(notes).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: 420, alignment: .leading)
                     }
                 }
                 if format == .jpeg {
                     GridRow {
-                        Text("Quality")
+                        Text("画质")
                         HStack {
-                            AppSlider(value: $options.quality, in: 0...1, step: 0.01).frame(width: 300)
+                            AppSlider(value: $options.quality, in: 0...1, step: 0.01).frame(width: 295)
+                                .accessibilityLabel("画质")
+                                .accessibilityIdentifier("export-jpeg-quality")
                             Text("\(Int((options.quality * 100).rounded()))%").monospacedDigit().frame(width: 45, alignment: .trailing)
                         }
                     }
                 }
                 if format == .png, deepRaster != nil {
                     GridRow {
-                        Text("Depth")
-                        Toggle("16 bits per channel", isOn: $sixteenBit)
-                            .help("Keep the 16-bit layers' full precision, in a file about twice the size")
+                        Text("位深")
+                        Toggle("每通道 16 位", isOn: $sixteenBit)
+                            .help("保留 16 位图层的精度，文件约为 8 位版本的两倍大小。")
                     }
                 }
                 if takesCMYK {
                     GridRow {
-                        Text("Color")
+                        Text("色彩")
                         HStack(spacing: 10) {
                             colorMenu
                             // CMYK goes through View › CMYK › Profile's profile, named under the settings; a printer's own
                             // can be loaded here too.
                             if cmyk {
-                                Button("Load Profile…") { loadProfile() }
-                                    .help("Use a CMYK ICC profile, such as the one your printer gave you")
+                                Button("选取色彩配置…") { loadProfile() }
+                                    .help("选用印刷方提供的 CMYK ICC 配置。")
                             }
                         }
                     }
                 }
                 if format == .channelPack {
                     GridRow {
-                        Text("Channels")
+                        Text("源通道")
                         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 8) {
                             GridRow {
-                                Text("Red").fixedSize().accessibilityIdentifier("channelPackLabelRed")
+                                Text("红色").fixedSize().accessibilityIdentifier("channelPackLabelRed")
                                 channelPicker(0, channel: .red)
-                                Text("Green").fixedSize().padding(.leading, 8).accessibilityIdentifier("channelPackLabelGreen")
+                                Text("绿色").fixedSize().padding(.leading, 8).accessibilityIdentifier("channelPackLabelGreen")
                                 channelPicker(1, channel: .green)
                             }
                             GridRow {
-                                Text("Blue").fixedSize().accessibilityIdentifier("channelPackLabelBlue")
+                                Text("蓝色").fixedSize().accessibilityIdentifier("channelPackLabelBlue")
                                 channelPicker(2, channel: .blue)
-                                Text("Alpha").fixedSize().padding(.leading, 8).accessibilityIdentifier("channelPackLabelAlpha")
+                                Text("透明").fixedSize().padding(.leading, 8).accessibilityIdentifier("channelPackLabelAlpha")
                                 channelPicker(3, channel: .alpha)
                             }
                         }
                     }
                     GridRow {
-                        Text("Mapping")
+                        Text("通道映射")
                         VStack(alignment: .leading, spacing: 4) {
                             Text(channelPackSummary)
                                 .font(.callout.monospacedDigit())
@@ -248,44 +264,44 @@ struct ExportAsSheet: View {
                 }
                 if format == .pdf {
                     GridRow {
-                        Text("Page")
+                        Text("印刷尺寸")
                         Text(pageSize).foregroundStyle(.secondary)
                     }
                 }
                 if format == .gif {
                     GridRow {
-                        Text("Loop")
-                        Picker("Loop", selection: $gifOptions.loopsForever) {
-                            Text("Forever").tag(true)
-                            Text("Once").tag(false)
+                        Text("循环")
+                        Picker("循环", selection: $gifOptions.loopsForever) {
+                            Text("持续循环").tag(true)
+                            Text("播放一次").tag(false)
                         }.pickerStyle(.segmented).labelsHidden().fixedSize()
                             .disabled(!gifHasAnimation)
                     }
                     GridRow {
-                        Text("Transparency")
-                        Toggle("Keep transparent areas", isOn: $gifOptions.keepsTransparency)
-                            .help("GIF keeps fully transparent or opaque pixels; soft edges use a 50% threshold.")
+                        Text("透明度")
+                        Toggle("保留透明区域", isOn: $gifOptions.keepsTransparency)
+                            .help("GIF 像素只能完全透明或不透明，柔和边缘以 50% 为界。")
                     }
                     GridRow {
-                        Text("Frames")
+                        Text("帧信息")
                         Text(gifSummary).foregroundStyle(.secondary)
                     }
                 }
                 // JPEG has no transparency, and a PDF's page shows through it, so both fill it with a color.
                 if format == .jpeg || format == .pdf || (format == .tiff && cmyk) || (format == .gif && !gifOptions.keepsTransparency) {
                     GridRow {
-                        Text("Background")
-                        DialogColorSwatch(title: "Export Background", color: format == .gif ? gifMatte : matte, session: session)
-                            .help("Color that fills transparent areas")
+                        Text("背景")
+                        DialogColorSwatch(title: "导出背景", color: format == .gif ? gifMatte : matte, session: session)
+                            .help("用此颜色填充透明区域。")
                     }
                 }
             }
             HStack(spacing: 10) {
-                Text(format == .psd ? "Layers, folders and masks kept · sRGB"
-                     : format == .channelPack ? "Each channel from a layer as grayscale · PNG"
-                     : format == .gif ? "Up to 256 colors · sRGB" : format == .exr ? "Brighter than white kept · Transparency kept"
-                     : takesCMYK && cmyk ? "CMYK – \(profile?.name ?? "No profile")"
-                     : format == .png || format == .tiff ? "Transparency kept · sRGB" : "sRGB")
+                Text(format == .psd ? "保留可兼容的图层、编组和蒙版 · sRGB"
+                     : format == .channelPack ? "图层亮度打包为通道 · PNG"
+                     : format == .gif ? "最多 256 色 · sRGB" : format == .exr ? "保留超出标准白的亮度与透明度"
+                     : takesCMYK && cmyk ? "CMYK – \(profile?.name ?? "无色彩配置")"
+                     : format == .png || format == .tiff ? "保留透明度 · sRGB" : "sRGB")
                     .font(format == .channelPack ? .callout : .body)
                     .lineLimit(1)
                     .foregroundStyle(.secondary)
@@ -293,13 +309,13 @@ struct ExportAsSheet: View {
                 if isReady, let result {
                     Text(ByteCountFormatter.string(fromByteCount: Int64(result.data.count), countStyle: .file)).monospacedDigit()
                 } else if error == nil {
-                    Text(format == .gif ? gifProgress.map { "Encoding frame \(min($0.completed + 1, $0.total)) of \($0.total)…" } ?? "Updating…" : "Updating…")
+                    Text(format == .gif ? gifProgress.map { "正在处理第 \(min($0.completed + 1, $0.total)) 帧，共 \($0.total) 帧…" } ?? "正在生成预览…" : "正在生成预览…")
                         .foregroundStyle(.secondary).monospacedDigit()
                 }
-                Button("Cancel") { DialogColorSwatch.closePicker(session); finish(nil) }
+                Button("取消") { DialogColorSwatch.closePicker(session); finish(nil) }
                     .accessibilityIdentifier("exportAsCancel")
                     .configuredNativeShortcut(.escape)
-                Button("Export…") {
+                Button("导出…") {
                     DialogColorSwatch.closePicker(session)
                     if format == .jpeg { UserDefaults.standard.set(options.quality, forKey: Self.qualityKey) }
                     if format == .channelPack, let snapshot { Self.channelChoices[snapshot.manifest.documentID] = channels }
@@ -422,11 +438,11 @@ struct ExportAsSheet: View {
         return snapshot.gifExportLayers.contains { (snapshot.animations[$0.id]?.frames.count ?? 0) > 1 }
     }
     private var gifSummary: String {
-        guard !(snapshot?.gifExportLayers ?? []).isEmpty else { return "1 frame · Still canvas" }
+        guard !(snapshot?.gifExportLayers ?? []).isEmpty else { return "1 帧 · 当前画布" }
         guard let schedule = gifSchedule else { return "—" }
-        let count = "\(schedule.frames.count) \(schedule.frames.count == 1 ? "frame" : "frames")"
+        let count = "\(schedule.frames.count) 帧"
         let durations = schedule.durations
-        return "\(count) · \(durations.reduce(0, +).formatted(.number.precision(.fractionLength(0...2)))) s"
+        return "\(count) · \(durations.reduce(0, +).formatted(.number.precision(.fractionLength(0...2)))) 秒"
     }
 
     /// RGB or CMYK: one small menu, as few need CMYK. The profile CMYK goes through is View › CMYK › Profile's, named in
@@ -437,13 +453,13 @@ struct ExportAsSheet: View {
             Toggle("CMYK", isOn: Binding(get: { cmyk }, set: { if $0 { cmyk = true } }))
         }
         .menuStyle(.button).buttonStyle(.bordered).fixedSize()
-        .help("CMYK writes a printer's inks through the profile in View › CMYK › Profile")
+        .help("使用所选 CMYK 色彩配置生成印刷文件。")
     }
 
     private func loadProfile() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "icc") ?? .data, UTType(filenameExtension: "icm") ?? .data]
-        panel.message = "Choose a CMYK ICC profile, such as the one your printer gave you"
+        panel.message = "选择 CMYK ICC 色彩配置。"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { session.proofProfile = try CMYK.load(url) }
         catch { self.error = error.localizedDescription }
@@ -454,15 +470,17 @@ struct ExportAsSheet: View {
     @ViewBuilder private var moreFormats: some View {
         let others = formats.filter { $0 != .png && $0 != .jpeg }
         let chosen = others.contains(format)
-        let menu = Menu(chosen ? format.rawValue : "More") {
-            Picker("More formats", selection: $format) {
-                ForEach(others, id: \.self) { Text($0.rawValue).tag($0) }
+        let menu = Menu(chosen ? format.displayName : "更多格式") {
+            Picker("更多格式", selection: $format) {
+                ForEach(others, id: \.self) { kind in
+                    Text(kind.displayName).tag(kind).accessibilityIdentifier("export-format-\(kind.controlID)")
+                }
             }
             .pickerStyle(.inline).labelsHidden()
         }
         .menuStyle(.button).fixedSize()
         .accessibilityIdentifier("exportMoreFormats")
-        .help("Other formats: TIFF, PDF and GIF\(others.contains(.exr) ? ", EXR to keep light brighter than white" : ""), Channel Pack for game textures, and PSD to keep the layers for Photoshop")
+        .help("更多格式包括 TIFF、PDF、GIF、通道打包和 PSD。含高动态范围图层时也可用 EXR。")
         if chosen { menu.buttonStyle(.borderedProminent) } else { menu.buttonStyle(.bordered) }
     }
 
@@ -472,14 +490,14 @@ struct ExportAsSheet: View {
 
     private var channelPackSummary: String {
         let layers = snapshot?.manifest.layers ?? []
-        let labels = ["R", "G", "B", "A"]
+        let labels = ["红", "绿", "蓝", "透明"]
         return zip(labels, channels).map { label, source in
             switch source {
-            case .black: return "\(label): Black"
-            case .white: return "\(label): White"
+            case .black: return "\(label)：纯黑"
+            case .white: return "\(label)：纯白"
             case .layer(let id):
-                let name = layers.first(where: { $0.id == id })?.name ?? "Missing"
-                return "\(label): \(name)"
+                let name = layers.first(where: { $0.id == id })?.name ?? "图层缺失"
+                return "\(label)：\(name)"
             }
         }.joined(separator: " · ")
     }
@@ -488,7 +506,7 @@ struct ExportAsSheet: View {
         if channelPackLayerOptions.isEmpty {
             return "当前工程没有可用的像素或编组源图层，各通道将使用默认黑／白值导出。"
         }
-        let labels = ["R", "G", "B", "A"]
+        let labels = ["红", "绿", "蓝", "透明"]
         let constants = zip(labels, channels).compactMap { label, source -> String? in
             if case .layer = source { return nil }
             return label
@@ -500,8 +518,8 @@ struct ExportAsSheet: View {
     /// A channel's source: one of the document's layers or groups, top first, or solid black or white.
     private func channelPicker(_ index: Int, channel: ChannelPack.Channel) -> some View {
         return Picker(channel.rawValue, selection: $channels[index]) {
-            Text("Black").tag(ChannelPack.Source.black)
-            Text("White").tag(ChannelPack.Source.white)
+            Text("纯黑").tag(ChannelPack.Source.black)
+            Text("纯白").tag(ChannelPack.Source.white)
             Divider()
             ForEach(channelPackLayerOptions, id: \.id) { layer in
                 Text(layer.name).tag(ChannelPack.Source.layer(layer.id))
@@ -510,7 +528,7 @@ struct ExportAsSheet: View {
         .labelsHidden()
         .frame(width: 140, alignment: .leading)
         .accessibilityIdentifier("channelPack\(channel.rawValue)")
-        .help("What fills the \(channel.rawValue.lowercased()) channel: a layer or group read as grayscale, or solid black or white")
+        .help("从图层或编组的亮度取值，也可以填充纯黑或纯白。")
     }
 
     private func sizeField(_ value: Int, set: @escaping (Int) -> Void) -> some View {
@@ -533,8 +551,20 @@ struct ExportAsSheet: View {
     private var pageSize: String {
         let dpi = raster.resolution > 0 ? raster.resolution : 72
         let inches = { (pixels: Int) in (Double(pixels) / dpi).formatted(.number.precision(.fractionLength(0...2))) }
-        return "\(inches(width)) × \(inches(height)) in at \(Int(dpi.rounded())) DPI"
+        return "\(inches(width)) × \(inches(height)) 英寸 · \(Int(dpi.rounded())) DPI"
     }
+    private func applyPreset(_ chosen: ExportFormat, quality: Double, maxSide: Int?, keepsDepth: Bool = false) {
+        format = chosen
+        options = JPEGOptions()
+        options.quality = quality
+        gifOptions = GIFExportOptions()
+        cmyk = false
+        sixteenBit = keepsDepth && deepRaster != nil
+        let side = max(raster.image.width, raster.image.height)
+        setScale(maxSide.map { min(1, Double($0) / Double(side)) } ?? 1)
+        zoom = nil
+    }
+
     private var percent: String { "\(Int((shownZoom * 100).rounded()))%" }
     private func zoomBy(_ direction: Int) {
         if let next = JPEGPreview.step(from: shownZoom, in: direction) { zoom = next }

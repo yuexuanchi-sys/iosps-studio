@@ -16,6 +16,7 @@ struct GIFTimeline: View {
     let onChangeTiming: (GIFFrameTiming) -> Void
     let onDuplicateFrame: (Int) async -> Void
     let onDeleteFrame: (Int) async -> Void
+    let onMoveFrame: (Int, Int) -> Void
 
     /// The delay every frame shows for, in milliseconds: the one set here, or the GIF's own usual one.
     private var delay: Double {
@@ -34,15 +35,19 @@ struct GIFTimeline: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!canPlay)
-                .help(isPlaying ? "Pause" : "Play")
+                .help(isPlaying ? "暂停动图" : "播放动图")
+                .accessibilityLabel(isPlaying ? "暂停动图" : "播放动图")
+                .accessibilityIdentifier("gif-playback")
                 // The delay as a menu of common ones, as the Layers panel's adjustment button offers its kinds.
                 Menu { delayMenu } label: {
-                    Text(timing.mode == .uniform ? "\(Int(delay.rounded()))ms" : originalDelays(spaced: false))
+                    Text(timing.mode == .uniform ? "\(Int(delay.rounded())) 毫秒" : originalDelays(spaced: false))
                         .font(.system(size: 13)).foregroundStyle(.secondary)
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                 .disabled(!canEditTiming)
-                .help("How long each frame shows")
+                .help("设置各帧停留时间。")
+                .accessibilityLabel("帧时长")
+                .accessibilityIdentifier("gif-timing")
             }
             // The same room either side of the button.
             .padding(.horizontal, 18)
@@ -65,6 +70,7 @@ struct GIFTimeline: View {
         .task(id: Playback(isPlaying: isPlaying, frames: frames.map(\.index), timing: timing)) { await play() }
         .onChange(of: canPlay) { if !canPlay, isPlaying { onStopPlayback() } }
         .onDisappear { onStopPlayback() }
+        .accessibilityIdentifier("gif-timeline")
     }
 
     private struct Playback: Equatable {
@@ -102,16 +108,39 @@ struct GIFTimeline: View {
             Task { await onSelectFrame(frame.index) }
         }
         .contextMenu {
-            Button("Duplicate Frame") { Task { await onDuplicateFrame(frame.index) } }.disabled(!canEditFrames)
-            Button("Delete Frame") { Task { await onDeleteFrame(frame.index) } }.disabled(!canEditFrames || frames.count < 2)
+            Button("向前移一帧") { onMoveFrame(frame.index, -1) }
+                .disabled(!canEditFrames || number <= 1)
+                .accessibilityIdentifier("gif-move-earlier")
+            Button("向后移一帧") { onMoveFrame(frame.index, 1) }
+                .disabled(!canEditFrames || number >= frames.count)
+                .accessibilityIdentifier("gif-move-later")
+            Menu("设置本帧时长") {
+                ForEach([40, 80, 100, 150, 200, 500, 1000], id: \.self) { milliseconds in
+                    Button("\(milliseconds) 毫秒") {
+                        var changed = timing
+                        if timing.mode == .uniform {
+                            changed.frameDelays = Dictionary(uniqueKeysWithValues: frames.map { ($0.index, timing.uniformDelay) })
+                        }
+                        changed.mode = .perFrame
+                        changed.frameDelays[frame.index] = Double(milliseconds) / 1000
+                        onChangeTiming(changed)
+                    }
+                    .accessibilityIdentifier("gif-frame-delay-\(milliseconds)")
+                }
+            }
+            .disabled(!canEditTiming)
+            .accessibilityIdentifier("gif-frame-delay")
+            Button("复制帧") { Task { await onDuplicateFrame(frame.index) } }.disabled(!canEditFrames)
+            Button("删除帧") { Task { await onDeleteFrame(frame.index) } }.disabled(!canEditFrames || frames.count < 2)
         }
         .id(frame.index)
-        .accessibilityLabel("Frame \(number)")
+        .accessibilityLabel("第 \(number) 帧")
+        .accessibilityIdentifier("gif-frame-\(frame.index)")
     }
 
     /// Every frame for the same time, from a fast 20 ms up to a second, or each for the GIF's own.
     @ViewBuilder private var delayMenu: some View {
-        Toggle("\(originalDelays()) · Original", isOn: Binding(get: { timing.mode != .uniform }, set: { on in
+        Toggle("\(originalDelays()) · 分别设置", isOn: Binding(get: { timing.mode != .uniform }, set: { on in
             guard on else { return }
             var original = timing
             original.mode = .perFrame
@@ -119,7 +148,7 @@ struct GIFTimeline: View {
         }))
         Divider()
         ForEach([20, 33, 40, 50, 67, 80, 100, 125, 150, 200, 250, 500, 1000], id: \.self) { milliseconds in
-            Toggle("\(milliseconds) ms · \(fps(milliseconds)) fps", isOn: Binding(
+            Toggle("\(milliseconds) 毫秒 · 每秒 \(fps(milliseconds)) 帧", isOn: Binding(
                 get: { timing.mode == .uniform && Int(delay.rounded()) == milliseconds },
                 set: { if $0 { setDelay(Double(milliseconds)) } }))
         }
@@ -130,7 +159,7 @@ struct GIFTimeline: View {
     private func originalDelays(spaced: Bool = true) -> String {
         let delays = frames.map { Int(((timing.frameDelays[$0.index] ?? $0.duration) * 1000).rounded()) }
         guard let shortest = delays.min(), let longest = delays.max() else { return "" }
-        return (shortest == longest ? "\(shortest)" : "\(shortest)–\(longest)") + (spaced ? " ms" : "ms")
+        return (shortest == longest ? "\(shortest)" : "\(shortest)–\(longest)") + (spaced ? " 毫秒" : "毫秒")
     }
 
     private func fps(_ milliseconds: Int) -> String {

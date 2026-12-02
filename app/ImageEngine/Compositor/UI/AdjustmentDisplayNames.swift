@@ -9,7 +9,7 @@ extension NSMenuItem {
 
 extension FilterKind {
     nonisolated static let workspaceFilters: [Self] =
-        AdjustmentKind.filters.compactMap(\.filterKind) + [.dither, .scanlines, .rimLight, .lensCorrection]
+        AdjustmentKind.filters.compactMap(\.filterKind) + [.cameraRaw, .volumetricLight, .dither, .scanlines, .rimLight, .lensCorrection]
 
     nonisolated var displayName: String {
         switch self {

@@ -7,9 +7,9 @@ nonisolated enum ExportError: LocalizedError {
     case tooLarge, render, encode
     var errorDescription: String? {
         switch self {
-        case .tooLarge: "Image export supports canvases up to \(DocumentLimits.maxSurfaceMegapixels) megapixels and \(DocumentLimits.maxSide.formatted()) pixels per side."
-        case .render: "The canvas could not be rendered. Try a smaller canvas."
-        case .encode: "The image could not be encoded."
+        case .tooLarge: "画布超出导出上限。最多支持 \(DocumentLimits.maxSurfaceMegapixels) 百万像素，单边不超过 \(DocumentLimits.maxSide.formatted()) 像素。"
+        case .render: "无法渲染画布。请尝试减小输出尺寸。"
+        case .encode: "无法生成此格式的文件。请检查导出设置后重试。"
         }
     }
 }
@@ -307,6 +307,17 @@ actor ImageExporter {
     func exportPDF(_ snapshot: ProjectSnapshot, to url: URL) throws {
         let data = try pdfData(snapshot)
         try write(data, to: url)
+    }
+
+    /// Publish only a complete image and fail if any file already has the chosen name.
+    func writeNew(_ data: Data, to url: URL) throws {
+        try Task.checkCancellation()
+        let files = FileManager.default
+        let staged = url.deletingLastPathComponent().appendingPathComponent(".iosps-export-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: staged) }
+        try data.write(to: staged, options: .withoutOverwriting)
+        try Task.checkCancellation()
+        try files.linkItem(at: staged, to: url)
     }
 
     func write(_ data: Data, to url: URL) throws {

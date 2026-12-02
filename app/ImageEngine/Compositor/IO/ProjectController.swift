@@ -85,15 +85,18 @@ final class ProjectController {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
+            let data: Data
             if format == .png {
-                try await ImageExporter.shared.exportPNG(snapshot, to: url)
+                data = try await ImageExporter.shared.pngData(snapshot)
             } else {
                 let raster = try await ImageExporter.shared.render(snapshot)
                 let encoded = try await ImageExporter.shared.jpeg(raster, options: JPEGOptions())
-                try await ImageExporter.shared.write(encoded.data, to: url)
+                data = encoded.data
             }
+            try await ImageExporter.shared.writeNew(data, to: url)
+            await showExportReceipt([url])
         } catch {
-            await showError(String(localized: "无法导出照片"), error: error)
+            await showExportFailure(error)
         }
     }
 
@@ -106,11 +109,13 @@ final class ProjectController {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
-            try await ImageExporter.shared.exportPNG(snapshot, to: url)
+            let data = try await ImageExporter.shared.pngData(snapshot)
+            try await ImageExporter.shared.writeNew(data, to: url)
             // Export As then starts on PNG too.
             exportedFormat = .png
             Self.lastExportFormat = .png
-        } catch { await showError("Couldn’t export PNG", error: error) }
+            await showExportReceipt([url])
+        } catch { await showExportFailure(error) }
     }
 
     /// The layer list's Export Layers as PNGs…: each selected layer on its own, trimmed to its pixels and named after it.
@@ -137,7 +142,7 @@ final class ProjectController {
             panel.allowedContentTypes = [.png]
             panel.canCreateDirectories = true
             panel.isExtensionHidden = false
-            panel.title = "Export Layer as PNG"
+            panel.title = "将所选图层导出为 PNG"
             panel.nameFieldStringValue = names[0]
             guard await run(panel), let url = panel.url else { return }
             urls = [url]
@@ -147,47 +152,45 @@ final class ProjectController {
             panel.canChooseDirectories = true
             panel.canChooseFiles = false
             panel.canCreateDirectories = true
-            panel.title = "Export \(layers.count) Layers as PNGs"
-            panel.message = "Choose a folder for the layers’ PNGs."
-            panel.prompt = "Export"
+            panel.title = "将 \(layers.count) 个图层导出为 PNG"
+            panel.message = "选择保存图层 PNG 的文件夹。"
+            panel.prompt = "导出"
             guard await run(panel), let url = panel.url else { return }
             urls = names.map { url.appendingPathComponent($0) }
             folder = url
-            let existing = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
-            if !existing.isEmpty {
-                let alert = NSAlert()
-                alert.messageText = existing.count == 1 ? "“\(existing[0].lastPathComponent)” already exists. Replace it?"
-                    : "\(existing.count) of these files already exist in “\(url.lastPathComponent)”. Replace them?"
-                alert.addButton(withTitle: "Replace")
-                alert.addButton(withTitle: "Cancel")
-                guard await show(alert) == .alertFirstButtonReturn else { return }
+            if urls.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) {
+                await showExportFailure(CocoaError(.fileWriteFileExists))
+                return
             }
         }
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
         var empty: [String] = []
+        var published: [URL] = []
         do {
             for (layer, url) in zip(layers, urls) {
                 guard let data = try await ImageExporter.shared.layerPNGData(snapshot, layer: layer.id) else {
                     empty.append(layer.name); continue
                 }
-                try await ImageExporter.shared.write(data, to: url)
+                try await ImageExporter.shared.writeNew(data, to: url)
+                published.append(url)
             }
-        } catch { await showError("Couldn’t export layers", error: error); return }
+        } catch { await showExportFailure(error) }
         if !empty.isEmpty {
             let alert = NSAlert()
-            alert.messageText = empty.count == 1 ? "“\(empty[0])” has nothing to export" : "\(empty.count) layers have nothing to export"
-            alert.informativeText = "A layer with no visible pixels, such as an adjustment layer, isn’t saved as a PNG."
-            alert.addButton(withTitle: "OK")
+            alert.messageText = empty.count == 1 ? "「\(empty[0])」没有可导出的像素" : "\(empty.count) 个图层没有可导出的像素"
+            alert.informativeText = "没有可见像素的图层（例如调整图层）无法保存为单独的 PNG。"
+            alert.addButton(withTitle: "好")
             _ = await show(alert)
         }
+        if !published.isEmpty { await showExportReceipt(published) }
     }
 
     /// A layer's name as a file's: without the characters Finder can't take, and never empty.
     static func fileName(_ name: String) -> String {
         let cleaned = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty || cleaned.hasPrefix(".") ? "Layer" + cleaned : cleaned
+        return cleaned.isEmpty || cleaned.hasPrefix(".") ? "图层" + cleaned : cleaned
     }
 
     private func run(_ panel: NSSavePanel) async -> Bool {
@@ -211,7 +214,7 @@ final class ProjectController {
             let chosen: (data: Data, format: ExportFormat)? = await withCheckedContinuation { continuation in
                 let sheet = NSWindow()
                 sheet.styleMask = [.titled, .fullSizeContentView]
-                sheet.title = "Export As"
+                sheet.title = "导出为"
                 sheet.contentViewController = NSHostingController(rootView: ExportAsSheet(
                     raster: raster, deepRaster: deepRaster, hdrRaster: hdrRaster, snapshot: snapshot, session: session,
                     format: exportedFormat ?? Self.startingFormat(source: session.sourceImageURL, projectURL: session.projectURL)) { chosen in
@@ -224,13 +227,48 @@ final class ProjectController {
                 window.beginSheet(sheet)
             }
             guard let chosen else { return }
-            exportedFormat = chosen.format
-            Self.lastExportFormat = chosen.format
             guard let url = await savePanel(for: chosen.format) else { return }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            try await ImageExporter.shared.write(chosen.data, to: url)
-        } catch { await showError("Couldn’t export", error: error) }
+            try await ImageExporter.shared.writeNew(chosen.data, to: url)
+            exportedFormat = chosen.format
+            Self.lastExportFormat = chosen.format
+            await showExportReceipt([url])
+        } catch { await showExportFailure(error) }
+    }
+
+    private func showExportFailure(_ error: Error) async {
+        let alert = NSAlert()
+        alert.messageText = "无法导出文件"
+        if (error as NSError).domain == NSCocoaErrorDomain && (error as NSError).code == CocoaError.fileWriteFileExists.rawValue {
+            alert.informativeText = "目标位置已有同名文件。请选择其他名称或文件夹。"
+        } else if let failure = error as? ExportError {
+            alert.informativeText = failure.localizedDescription
+        } else {
+            alert.informativeText = "请检查目标文件夹的写入权限和可用空间，再重试。"
+        }
+        alert.addButton(withTitle: "好")
+        _ = await show(alert)
+    }
+
+    private func showExportReceipt(_ files: [URL]) async {
+        let alert = NSAlert()
+        alert.messageText = files.count == 1 ? "已导出「\(files[0].lastPathComponent)」" : "已导出 \(files.count) 个文件"
+        let done = alert.addButton(withTitle: "完成")
+        done.setAccessibilityIdentifier("export-receipt-done")
+        let reveal = alert.addButton(withTitle: "在访达中显示")
+        reveal.setAccessibilityIdentifier("export-receipt-reveal")
+        let target = ExportShareTarget(files: files)
+        let share = NSButton(title: "分享…", target: target, action: #selector(ExportShareTarget.showPicker(_:)))
+        share.setAccessibilityIdentifier("export-receipt-share")
+        share.bezelStyle = .rounded
+        share.sizeToFit()
+        alert.accessoryView = share
+        let choice = await show(alert)
+        withExtendedLifetime(target) {}
+        if choice == .alertSecondButtonReturn {
+            NSWorkspace.shared.activateFileViewerSelecting(files)
+        }
     }
 
     /// The format this document was last exported in, offered first next time.
@@ -250,7 +288,7 @@ final class ProjectController {
 
     /// The name an export starts with: the project's, or the image the document began as, or Untitled.
     static func exportName(projectURL: URL?, source: URL?, format: ExportFormat) -> String {
-        ((projectURL ?? source)?.deletingPathExtension().lastPathComponent ?? "Untitled")
+        ((projectURL ?? source)?.deletingPathExtension().lastPathComponent ?? "未命名")
             + "." + (format.type.preferredFilenameExtension ?? format.rawValue.lowercased())
     }
 
@@ -261,7 +299,7 @@ final class ProjectController {
         panel.allowedContentTypes = [format.type]
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
-        panel.title = String(localized: "导出 \(format.rawValue)")
+        panel.title = String(localized: "导出 \(format.displayName)")
         let name = Self.exportName(projectURL: session.projectURL, source: session.sourceImageURL, format: format)
         let file = URL(fileURLWithPath: name)
         panel.nameFieldStringValue = editedCopy
@@ -671,6 +709,9 @@ final class ProjectController {
 
 /// What File › Export As… writes.
 enum ExportFormat: String, CaseIterable {
+    var displayName: String { self == .channelPack ? "通道打包" : rawValue }
+    var controlID: String { self == .channelPack ? "channel-pack" : rawValue.lowercased() }
+
     // In the order Export As lists them: GIF after PDF, as fewer need it.
     case png = "PNG", jpeg = "JPEG", tiff = "TIFF", pdf = "PDF", gif = "GIF", exr = "EXR"
     /// Layers packed into a PNG's red, green, blue and alpha, for game textures (see `ChannelPack`).
@@ -687,5 +728,19 @@ enum ExportFormat: String, CaseIterable {
         case .exr: .openEXR
         case .psd: .photoshopImage
         }
+    }
+}
+
+@MainActor
+private final class ExportShareTarget: NSObject {
+    private let files: [URL]
+
+    init(files: [URL]) { self.files = files }
+
+    @objc func showPicker(_ sender: NSButton) {
+        let published = files.filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !published.isEmpty else { return }
+        let picker = NSSharingServicePicker(items: published)
+        picker.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
     }
 }

@@ -8,7 +8,7 @@ import Vision
 /// is where the light is, in document coordinates, set by clicking the canvas; the filter opens with it on the layer's
 /// brightest spot. The rest are 0–100: how bright the beams are, how far from the light they reach, how thick the
 /// haze is, how big the light is, and how much the beams break up into shafts.
-nonisolated struct VolumetricLightSettings: Equatable, Sendable {
+nonisolated struct VolumetricLightSettings: Equatable, Sendable, Codable {
     var center: CGPoint?
     var color = AdjustmentColor(red: 1, green: 0.86, blue: 0.68)
     var intensity: Double = 30

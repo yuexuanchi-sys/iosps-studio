@@ -13,13 +13,14 @@ struct CameraRawControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Menu("显影预设") {
-                ForEach(RawScenePreset.allCases, id: \.self) { preset in
-                    Button(preset.displayName) {
-                        for group in CameraRawGroup.allCases { session.filterEdit?.setShows(group, true) }
-                        update { $0.cameraRaw = preset.grade }
-                    }
-                    .accessibilityIdentifier("camera-raw-preset-\(preset.rawValue)")
+            Grid(alignment: .leading, horizontalSpacing: 6, verticalSpacing: 6) {
+                GridRow {
+                    presetButton(.camera)
+                    presetButton(.portrait)
+                }
+                GridRow {
+                    presetButton(.landscape)
+                    presetButton(.lowLight)
                 }
             }
             .accessibilityIdentifier("camera-raw-presets")
@@ -39,6 +40,15 @@ struct CameraRawControls: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .onAppear { installOptionMonitor() }
         .onDisappear { removeOptionMonitor() }
+    }
+
+    private func presetButton(_ preset: RawScenePreset) -> some View {
+        Button(preset.displayName) {
+            for group in CameraRawGroup.allCases { session.filterEdit?.setShows(group, true) }
+            update { $0.cameraRaw = preset.grade }
+        }
+        .controlSize(.small)
+        .accessibilityIdentifier("camera-raw-preset-\(preset.rawValue)")
     }
 
     private var histogram: some View {

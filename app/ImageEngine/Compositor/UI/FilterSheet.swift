@@ -458,7 +458,8 @@ struct FilterSheet: View {
 
     @ViewBuilder private var volumetricLightControls: some View {
         let color = settings.volumetric.color
-        Menu("氛围预设") {
+        HStack {
+            Text("氛围预设")
             ForEach(VolumetricLightPreset.allCases, id: \.self) { preset in
                 Button(preset.displayName) {
                     update { $0.volumetric = preset.settings(center: $0.volumetric.center) }
