@@ -33,6 +33,13 @@ nonisolated struct EditableRasterFilter: Equatable, Sendable {
     let settings: EditableRasterFilterSettings
     let source: ImportedImage
 
+    func copied(to layerID: UUID) -> Self {
+        let extensionName = source.isHDR ? "exr" : "png"
+        let file = "\(layerID.uuidString).filter-source.\(extensionName)"
+        return Self(settings: EditableRasterFilterSettings(sourceFile: file, seed: settings.seed, parameters: settings.parameters),
+                    source: source)
+    }
+
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.settings == rhs.settings && lhs.source.image === rhs.source.image
     }

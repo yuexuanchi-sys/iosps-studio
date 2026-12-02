@@ -49,7 +49,7 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
         preset.click()
         XCTAssertTrue(app.staticTexts["raw-develop-value-exposure"].label.contains("0.70"))
         capture(window, name: "raw-develop", appearance: appearance)
-        app.buttons["raw-develop-grade"].click()
+        develop.click()
 
         let convert = app.buttons["psd-conversion-confirm"]
         XCTAssertTrue(convert.fastExists(timeout: 20), app.debugDescription)
@@ -57,11 +57,17 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
         capture(window, name: "psd-conversion", appearance: appearance)
         convert.click()
 
+        let rawTab = window.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "1")).firstMatch
+        XCTAssertTrue(rawTab.fastExists(timeout: 15), window.debugDescription)
+        rawTab.click()
+        openFilter("camera-raw-filter", in: app)
         let grade = app.buttons["camera-raw-preset-portrait"]
         XCTAssertTrue(grade.fastExists(timeout: 20), app.debugDescription)
         grade.click()
         XCTAssertTrue(app.textFields["camera-raw-value-exposure"].exists)
         capture(window, name: "camera-raw", appearance: appearance)
+        attach(app.descendants(matching: .dialog)["filterPanel"], name: "batch-b1-camera-raw-panel-\(appearance)")
         app.buttons["filter-cancel"].click()
 
         openFilter("volumetric-light", in: app)
@@ -69,19 +75,21 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
         XCTAssertTrue(backlit.fastExists(timeout: 10), app.debugDescription)
         backlit.click()
         capture(window, name: "volumetric-light", appearance: appearance)
+        attach(app.descendants(matching: .dialog)["filterPanel"], name: "batch-b1-volumetric-light-panel-\(appearance)")
         app.buttons["filter-cancel"].click()
 
-        let gifLayer = window.tables["layersList"].staticTexts["3"]
-        XCTAssertTrue(gifLayer.fastExists(timeout: 10), window.debugDescription)
-        gifLayer.click()
+        let gifTab = window.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "3")).firstMatch
+        XCTAssertTrue(gifTab.fastExists(timeout: 10), window.debugDescription)
+        gifTab.click()
         let frame = window.descendants(matching: .any).matching(identifier: "gif-frame-1").firstMatch
         XCTAssertTrue(frame.fastExists(timeout: 10), window.debugDescription)
         frame.click()
         XCTAssertTrue(window.descendants(matching: .any).matching(identifier: "gif-timing").firstMatch.exists)
         capture(window, name: "gif-timeline", appearance: appearance)
 
-        app.menuBars.menuBarItems["文件"].click()
-        let export = app.menuItems["导出为…"]
+        app.menuBars.menuBarItems["compositor-menu-file"].click()
+        let export = app.menuItems["compositor-export-as"]
         XCTAssertTrue(export.fastExists(timeout: 5))
         export.click()
         let sheet = window.sheets.firstMatch
@@ -90,8 +98,30 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
         exportPreset.click()
         XCTAssertTrue(sheet.descendants(matching: .any).matching(identifier: "export-jpeg-quality").firstMatch.exists)
         capture(window, name: "export-as", appearance: appearance)
-        sheet.buttons["exportAsCancel"].click()
-        XCTAssertTrue(sheet.fastGone(timeout: 10))
+        if appearance == "dark" {
+            sheet.buttons["exportAsCancel"].click()
+            XCTAssertTrue(sheet.fastGone(timeout: 10))
+            return
+        }
+        let confirm = sheet.buttons["exportAsConfirm"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: confirm)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, sheet.debugDescription)
+        confirm.click()
+        let save = app.sheets.containing(.button, identifier: "OKButton").firstMatch
+        XCTAssertTrue(save.fastExists(timeout: 10), app.debugDescription)
+        UITestFastIO.goTo(directory, in: app)
+        UITestFastIO.replaceText(in: save.textFields.firstMatch, with: "share.jpg", app: app)
+        UITestFastIO.confirmPanel(save, in: app)
+        let done = app.buttons["export-receipt-done"]
+        XCTAssertTrue(done.fastExists(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.buttons["export-receipt-reveal"].exists)
+        XCTAssertTrue(app.buttons["export-receipt-share"].exists)
+        let file = directory.appendingPathComponent("share.jpg")
+        let attachment = XCTAttachment(data: try Data(contentsOf: file), uniformTypeIdentifier: "public.jpeg")
+        attachment.name = "batch-b1-exported-jpeg"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        done.click()
     }
 
     @MainActor

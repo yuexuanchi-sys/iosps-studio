@@ -11,19 +11,19 @@ nonisolated enum PSDWriter {
     struct Note: Equatable {
         let layerName: String
         let change: Change
-        enum Change: Equatable { case textAsPixels, effectsAsPixels, adjustmentLeftOut }
+        enum Change: Equatable { case textAsPixels, shapeAsPixels, effectsAsPixels, adjustmentLeftOut }
     }
 
     /// What `write` will change, in layer order, top first.
     static func notes(for snapshot: ProjectSnapshot) -> [Note] {
-        snapshot.manifest.layers.reversed().compactMap { layer -> Note? in
-            if layer.adjustment != nil { return Note(layerName: layer.name, change: .adjustmentLeftOut) }
-            guard layer.isGroup != true else { return nil }
-            if let effects = layer.effects?.visible, !effects.isEmpty, effects.isValid {
-                return Note(layerName: layer.name, change: .effectsAsPixels)
-            }
-            if layer.text != nil { return Note(layerName: layer.name, change: .textAsPixels) }
-            return nil
+        snapshot.manifest.layers.reversed().flatMap { layer -> [Note] in
+            if layer.adjustment != nil { return [Note(layerName: layer.name, change: .adjustmentLeftOut)] }
+            guard layer.isGroup != true else { return [] }
+            var changes: [Note.Change] = []
+            if layer.text != nil { changes.append(.textAsPixels) }
+            if layer.shape != nil { changes.append(.shapeAsPixels) }
+            if let effects = layer.effects?.visible, !effects.isEmpty, effects.isValid { changes.append(.effectsAsPixels) }
+            return changes.map { Note(layerName: layer.name, change: $0) }
         }
     }
 
@@ -38,7 +38,8 @@ nonisolated enum PSDWriter {
         let lines = [
             names(.textAsPixels).map { "以下文字会转换为像素，无法继续改字 \($0)" },
             names(.effectsAsPixels).map { "以下图层样式会合并到像素 \($0)" },
-            names(.adjustmentLeftOut).map { "以下调整只保留在合成预览中 \($0)" },
+            names(.shapeAsPixels).map { "以下形状会转换为像素 \($0)" },
+            names(.adjustmentLeftOut).map { "以下调整不会作为可编辑图层写出 \($0)" },
         ].compactMap { $0 }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }

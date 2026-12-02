@@ -242,7 +242,7 @@ struct FilterSheet: View {
             if edit?.previewError != nil {
                 Text("无法生成滤镜预览。请调整参数或换一张照片后重试。").foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
-            if session.adjustmentOriginal == nil && session.selection != nil {
+            if session.adjustmentOriginal == nil && edit?.selection != nil {
                 Text("仅应用于选区").font(.callout).foregroundStyle(.secondary)
             }
             Divider()

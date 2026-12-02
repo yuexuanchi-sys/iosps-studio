@@ -29,13 +29,14 @@ actor CanvasResizer {
                     moved.origin.x += offset.x
                     moved.origin.y += offset.y
                     return moved
-                }, maskLinked: layer.maskLinked, shape: layer.shape, effects: layer.effects, text: layer.text, gradient: layer.gradient, gif: gif))
+                }, maskLinked: layer.maskLinked, shape: layer.shape, effects: layer.effects, text: layer.text, gradient: layer.gradient, editableFilter: layer.editableFilter, gif: gif))
         }
         var images = snapshot.images
         // A colored extension is separate bottom-layer content. The old canvas
         // intersection remains transparent, including holes in the existing artwork.
         if let color = options.fill, options.width > old.width || options.height > old.height {
             let used = images.values.reduce(0) { $0 + $1.image.width * $1.image.height }
+                + snapshot.filterSources.values.reduce(0) { $0 + $1.image.width * $1.image.height }
             guard options.width * options.height <= DocumentLimits.documentPixelBudget - used,
                   manifest.layers.count < 10_000 else { throw ProjectError.tooLarge }
             guard [color.red, color.green, color.blue].allSatisfy({ $0.isFinite && (0...1).contains($0) }) else {
@@ -70,6 +71,6 @@ actor CanvasResizer {
                 imageFile: "\(id.uuidString).png"), at: 0)
         }
         return ProjectSnapshot(manifest: manifest, images: images, masks: snapshot.masks,
-                               animations: snapshot.animations)
+                               animations: snapshot.animations, filterSources: snapshot.filterSources)
     }
 }

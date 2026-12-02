@@ -97,7 +97,7 @@ final class ProjectWorkspace {
         tab.controller.onSubstantiveProjectSaved = { [weak self] event in
             self?.onSubstantiveProjectSaved?(event)
         }
-        tab.session.opensArtboard = { [weak self, weak tab] document, name in
+        tab.session.opensArtboard = { [weak self, weak tab] document, name, profile in
             guard let self, let tab else { return }
             let target: ProjectTab
             if tab.session.document == nil, tabs.contains(where: { $0 === tab }) {
@@ -110,7 +110,7 @@ final class ProjectWorkspace {
                 tabs.append(target)
             }
             selectedID = target.id
-            await target.session.importArtboard(document, named: name)
+            target.session.importArtboard(document, named: name, profile: profile)
         }
     }
 
@@ -408,6 +408,7 @@ final class ProjectWorkspace {
                 if copied[i].adjustment != nil { copied[i].maskSourceID = nil; continue }
                 let layerID = copied[i].id
                 copied[i].asset = try await Task.detached(priority: .userInitiated) { try LiveMaskBaker.bake(snapshot, target: layerID) }.value
+                copied[i].editableFilter = nil
                 if copied[i].gifAnimation != nil {
                     // An omitted live-mask source is baked into the displayed frame; keep that raster result
                     // and its current mask, rather than replacing it with an unclipped frame during playback.
@@ -441,10 +442,13 @@ final class ProjectWorkspace {
                 transform.origin.x += center.x-anchor.x; transform.origin.y += center.y-anchor.y
                 var mask = layer.mask
                 mask?.placement?.origin.x += center.x-anchor.x; mask?.placement?.origin.y += center.y-anchor.y
-                return ImageLayer(id: mapping[layer.id]!, asset: layer.asset, name: layer.name, isVisible: layer.isVisible,
+                let newID = mapping[layer.id]!
+                var copiedLayer = ImageLayer(id: newID, asset: layer.asset, name: layer.name, isVisible: layer.isVisible,
                     transform: transform, parentID: layer.parentID.flatMap { mapping[$0] }, isGroup: layer.isGroup,
                     opacity: layer.opacity, blendMode: layer.blendMode, mask: mask, maskSourceID: layer.maskSourceID.flatMap { mapping[$0] }, adjustment: layer.adjustment, shape: layer.shape, effects: layer.effects, text: layer.text, gradient: layer.gradient,
                     gifAnimation: layer.gifAnimation)
+                copiedLayer.editableFilter = layer.editableFilter?.copied(to: newID)
+                return copiedLayer
             }
             target.session.isProjectBusy = false
             target.session.beginEdit("Copy Layers from Project")

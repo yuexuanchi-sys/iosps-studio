@@ -20,3 +20,10 @@
 | IOSPS 12 套原创 3D `.cube` LUT（`app/Resources/LUTs/*.cube`：`warm-paper`、`birthday-candle`、`sunny-afternoon`、`sakura-pastel`、`kodak-gold`、`fuji-fresh`、`sunset-glow`、`vintage-fade`、`nordic-cool`、`forest-mood`、`classic-bw`、`warm-sepia`） | F-09 修图内置 12 套滤镜预设 | 2026-11-29 由项目确定性脚本 `tools/generate_luts.py` 以纯数学 sRGB 映射原创生成，无任何第三方色表；CC0-1.0 / MIT，完整 12 份 SHA-256 清单见 [许可说明](Notices/iosps-original-luts.txt) | 是 |
 | IOSPS 12 枚原创透明 PNG 生日贴纸包（`app/Resources/Stickers/*.png`：`birthday-cake`、`candle-glow`、`party-balloons`、`gift-box`、`golden-crown`、`warm-heart`、`star-sparkle`、`party-hat`、`cupcake`、`confetti-burst`、`flower-blossom`、`birthday-badge`） | F-11 修图内置生日贴纸包 | 2026-11-29 由项目确定性脚本 `tools/generate_stickers.py` 以纯数学 SDF 抗锯齿算法原创合成，无任何第三方素材；CC0-1.0 / MIT，完整 12 枚 SHA-256 清单见 [许可说明](Notices/iosps-original-stickers.txt) | 是 |
 | IOSPS 两套生日海报和两套生日贺卡布局（`app/Resources/PrintTemplates/birthday-print-templates.json`） | F-22 平面模板 | 2026-11-29 IOSPS 项目原创布局、颜色与文字样例，复用已登记贴纸与系统字体。CC0-1.0 / MIT，见 [许可与哈希](Notices/iosps-original-print-templates.txt) | 是 |
+
+
+## 修图离线算法
+
+- RAW 显影使用 macOS Core Image 自带 RAW 解码器。相机滤镜的色阶、白平衡与饱和度查找表由 IOSPS 在本机按公式生成。曲线、混色、分级、细节和光学处理复用固定 MIT Compositor 源码。上游的 `CameraRawTables.bin` 与 `CameraRawShadows.bin` 来自对商业软件输出的拟合，未采用该二进制资源。
+- 体积光沿用 MIT Compositor 光束和雾气渲染。相对深度由内置 Vision 前景轮廓、距离场、亮度与位置先验本地估计。找不到主体时仍可使用亮度和位置生成预览。应用不包含或下载 DepthMini 权重。
+- 验收图为 `tools/make_compositor_batch_b1_fixtures.py` 生成的原创色块、分层与动图样本，资源仅进入测试包。用户照片、相机配置副本与外部权重均不在项目内。

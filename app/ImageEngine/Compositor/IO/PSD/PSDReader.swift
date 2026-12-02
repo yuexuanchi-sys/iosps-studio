@@ -47,7 +47,9 @@ nonisolated enum PSDReader {
         guard mode == 3 || mode == 4 else { throw PSDError.unsupportedColorMode }
         try cursor.skip(Int(try cursor.u32()))
         let resourcesLength = Int(try cursor.u32())
+        try cursor.need(resourcesLength)
         let resourcesEnd = cursor.offset + resourcesLength
+        cursor.limit = resourcesEnd
         var resolution = 72.0
         var iccData: Data?
         while cursor.offset + 12 <= resourcesEnd {
@@ -58,6 +60,7 @@ nonisolated enum PSDReader {
             try cursor.skip(nameLength)
             if (nameLength + 1) % 2 == 1 { try cursor.skip(1) }
             let length = Int(try cursor.u32())
+            try cursor.need(length + length % 2)
             let dataStart = cursor.offset
             if id == 1005, length >= 4 {
                 resolution = Double(try cursor.u32()) / 65536
@@ -69,18 +72,25 @@ nonisolated enum PSDReader {
             if length % 2 == 1 { try cursor.skip(1) }
         }
         cursor.offset = resourcesEnd
+        cursor.limit = nil
         var cmykProfile: CMYKProfile?
         if mode == 4 {
             guard let profile = iccData.flatMap(CMYK.embedded) ?? CMYK.generic else { throw PSDError.unsupportedColorMode }
             cmykProfile = profile
         }
         let layerSection = try checkedLength(isPSB ? cursor.u64() : UInt64(cursor.u32()))
+        try cursor.need(layerSection)
         let layerSectionEnd = cursor.offset + layerSection
+        cursor.limit = layerSectionEnd
         guard layerSection >= 4 else {
             return PSDDocument(width: canvasWidth, height: canvasHeight, resolution: resolution, cmykProfile: cmykProfile, layers: [])
         }
         let layerInfoLength = try checkedLength(isPSB ? cursor.u64() : UInt64(cursor.u32()))
-        _ = layerInfoLength
+        try cursor.need(layerInfoLength)
+        if layerInfoLength == 0 {
+            return PSDDocument(width: canvasWidth, height: canvasHeight, resolution: resolution, cmykProfile: cmykProfile, layers: [])
+        }
+        cursor.limit = cursor.offset + layerInfoLength
         let rawCount = try cursor.i16()
         let count = abs(Int(rawCount))
         guard count <= 10_000 else { throw ImageImportError.tooLarge }
@@ -165,8 +175,13 @@ nonisolated enum PSDReader {
         layer.hidden = (flags & 2) != 0
         try cursor.skip(1)
         let extraLength = Int(try cursor.u32())
+        try cursor.need(extraLength)
+        let previousLimit = cursor.limit
         let extraEnd = cursor.offset + extraLength
+        cursor.limit = extraEnd
+        defer { cursor.limit = previousLimit }
         let maskLength = Int(try cursor.u32())
+        try cursor.need(maskLength)
         let maskEnd = cursor.offset + maskLength
         if maskLength >= 20 {
             layer.hasMask = true
@@ -306,7 +321,8 @@ nonisolated enum PSDReader {
         let sourceMaskHeight = max(0, layer.sourceMaskBottom - layer.sourceMaskTop)
         for channel in layer.channels {
             let start = cursor.offset
-            defer { cursor.offset = start + max(0, channel.length) }
+            try cursor.need(channel.length)
+            defer { cursor.offset = start + channel.length }
             guard (cmyk == nil ? unpackedChannelIDs : unpackedCMYKChannelIDs).contains(channel.id), channel.length >= 2 else { continue }
             let compression = Int(try cursor.u16())
             let payload = try cursor.bytes(channel.length - 2)
@@ -429,9 +445,11 @@ nonisolated enum PSDReader {
 nonisolated private struct PSDCursor: Sendable {
     let data: Data
     var offset = 0
+    var limit: Int?
 
-    mutating func need(_ count: Int) throws {
-        guard offset >= 0, offset + count <= data.count else { throw PSDError.truncated }
+    func need(_ count: Int) throws {
+        let end = limit ?? data.count
+        guard count >= 0, offset >= 0, offset <= end, count <= end - offset else { throw PSDError.truncated }
     }
 
     mutating func skip(_ count: Int) throws {

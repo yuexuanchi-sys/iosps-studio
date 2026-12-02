@@ -857,7 +857,8 @@ extension EditorSession {
         canAdjustColors && !isMaskSelected && selection?.isEmpty == false && filterEdit == nil && hueSaturation == nil
     }
     /// `repeating` is Last Filter: the settings go on as they are, without a preview or the panel.
-    func beginFilter(_ kind: FilterKind, repeating: Bool = false, initialSettings: FilterSettings? = nil) {
+    func beginFilter(_ kind: FilterKind, repeating: Bool = false, initialSettings: FilterSettings? = nil,
+                     reeditingRasterFilter: Bool = false) {
         if kind == .contentAwareFill && !canContentAwareFill { return }
         guard filterEdit == nil, hueSaturation == nil, kind == .vignette ? canVignette : canAdjustColors else { NSSound.beep(); return }
         if gradientEdit != nil {
@@ -879,7 +880,7 @@ extension EditorSession {
             var settings = initialSettings ?? filterSettings
             var replacesRenderedImage: CGImage?
             var savedSeed: UInt32?
-            if initialSettings == nil, !repeating, selection == nil,
+            if initialSettings == nil, !repeating, (selection == nil || reeditingRasterFilter),
                let saved = layer.editableFilter, saved.settings.parameters.kind == kind {
                 replacesRenderedImage = layer.asset?.image
                 savedSeed = saved.settings.seed
@@ -945,7 +946,8 @@ extension EditorSession {
             let area = kind == .contentAwareFill
                 ? selection.map { $0.path.boundingBoxOfPath.intersection(canvas) }.flatMap { $0.isNull || $0.isEmpty ? nil : $0 }
                 : fillsCanvas ? canvas : nil
-            let edit = try FilterEdit(kind: kind, layer: layer, selection: selection?.clip(canvas: document.size), settings: settings,
+            let clip = try (replacesRenderedImage == nil ? selection?.clip(canvas: document.size) : nil)
+            let edit = try FilterEdit(kind: kind, layer: layer, selection: clip, settings: settings,
                                       growingTo: area, canvas: document.size)
             if fillsCanvas { edit.canvas = canvas }
             edit.startedEmpty = startedEmpty

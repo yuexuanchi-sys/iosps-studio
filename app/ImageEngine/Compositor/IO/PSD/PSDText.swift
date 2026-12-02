@@ -20,15 +20,15 @@ nonisolated enum PSDText {
         var anchorIsFrame: Bool
     }
 
-    static let rasterizedNote = "Editable Photoshop text becomes pixels and can’t be retyped."
-    static let firstStyleNote = "Only the first text style was kept."
-    static let warpNote = "The Photoshop text warp was omitted."
-    static let fauxNote = "Faux bold or faux italic was omitted."
-    static let justifyNote = "Full justification was imported as left alignment."
+    static let rasterizedNote = "此 Photoshop 文字图层会转换为像素，无法继续改字。"
+    static let firstStyleNote = "只保留第一种文字样式。"
+    static let warpNote = "文字变形效果无法还原。"
+    static let fauxNote = "模拟粗体和斜体无法还原。"
+    static let justifyNote = "两端对齐已改为左对齐。"
 
     static func missingFontNote(_ name: String) -> String? {
         guard NSFont(name: name, size: 12) == nil else { return nil }
-        return "The font “\(name)” isn’t installed, so the text was drawn with the system font."
+        return "本机没有安装「\(name)」，已使用系统字体显示。"
     }
 
     /// An artboard folder's rectangle on the canvas, in pixels (its `artb` descriptor, or the older `artd`/`abdd`);

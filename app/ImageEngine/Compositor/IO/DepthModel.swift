@@ -108,7 +108,15 @@ nonisolated struct DepthMap: Sendable {
         let order = values.indices.sorted { values[$0] < values[$1] }
         var spread = values
         let last = Float(values.count - 1)
-        for (rank, index) in order.enumerated() { spread[index] += (Float(rank) / last - values[index]) * amount }
+        var start = 0
+        while start < order.count {
+            var end = start + 1
+            let value = values[order[start]]
+            while end < order.count && values[order[end]] == value { end += 1 }
+            let rank = Float(start + end - 1) / (2 * last)
+            for position in start..<end { spread[order[position]] += (rank - value) * amount }
+            start = end
+        }
         return DepthMap(values: spread, width: width, height: height)
     }
 }

@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 @testable import IOSPS
 
@@ -48,6 +49,9 @@ final class CompositorBatchB1Tests: XCTestCase {
 
     @MainActor
     func testRawDNGDevelopsWithOrientationAndEditableGradeSurvivesReopen() async throws {
+        XCTAssertNil(Bundle.main.url(forResource: "CameraRawTables", withExtension: "bin"))
+        XCTAssertNil(Bundle.main.url(forResource: "CameraRawShadows", withExtension: "bin"))
+        XCTAssertNil(Bundle.main.url(forResource: "DepthMini", withExtension: "mlmodelc"))
         let url = try fixture("synthetic", "dng")
         let original = try Data(contentsOf: url)
         XCTAssertTrue(RawImporter.matches(url))
@@ -55,8 +59,8 @@ final class CompositorBatchB1Tests: XCTestCase {
         let natural = try RawImporter.develop(url, settings: asShot, sixteenBit: true)
         let lifted = RawScenePreset.lowLight.develop(from: asShot)
         let bright = try RawImporter.develop(url, settings: lifted, sixteenBit: true)
-        XCTAssertEqual(natural.width, 128)
-        XCTAssertEqual(natural.height, 160)
+        XCTAssertEqual(natural.width, 320)
+        XCTAssertEqual(natural.height, 384)
         XCTAssertEqual(natural.bitsPerComponent, 16)
         XCTAssertNotEqual(try pixels(bright), try pixels(natural))
         XCTAssertTrue(RawScenePreset.camera.develop(from: lifted).isAsShot)
@@ -153,7 +157,8 @@ final class CompositorBatchB1Tests: XCTestCase {
         let psb = try fixture("layers", "psb")
         for input in [psd, psb] {
             let parsed = try PSDReader.read(from: input)
-            XCTAssertEqual(parsed.layers.count, 4)
+            XCTAssertEqual(parsed.layers.count, 5)
+            XCTAssertEqual(parsed.layers.last?.text?.style.content, "生日快乐")
             XCTAssertTrue(parsed.layers.contains { $0.isGroup })
             let layer = try XCTUnwrap(parsed.layers.first { $0.blendMode == .multiply })
             XCTAssertNotNil(layer.parentID)
@@ -167,7 +172,15 @@ final class CompositorBatchB1Tests: XCTestCase {
         editor.confirmConversions = { _ in true }
         await editor.importImages([psb])
         let snapshot = try XCTUnwrap(editor.projectSnapshot())
-        XCTAssertEqual(snapshot.manifest.layers.count, 4)
+        XCTAssertEqual(snapshot.manifest.layers.count, 5)
+        XCTAssertEqual(snapshot.manifest.layers.last?.text?.content, "生日快乐")
+        let notes = PSDWriter.summary(PSDWriter.notes(for: snapshot))
+        XCTAssertTrue(notes?.contains("无法继续改字") == true)
+        let boardFile = try fixture("artboards", "psd")
+        let boardContents = try PSDReader.read(from: boardFile)
+        let boards = try XCTUnwrap(boardContents.artboards())
+        XCTAssertEqual(boards.map(\.name), ["第一张", "第二张"])
+        XCTAssertTrue(boards.allSatisfy { $0.document.width == 32 && $0.document.layers.first?.bounds.minX == 0 })
         let output = try await ImageExporter.shared.psdData(snapshot)
         let parsed = try PSDReader.read(output.data)
         XCTAssertTrue(parsed.layers.contains { $0.isGroup })
@@ -203,6 +216,14 @@ final class CompositorBatchB1Tests: XCTestCase {
         XCTAssertEqual(exported.durations.count, 2)
         XCTAssertEqual(exported.durations[0], 0.15, accuracy: 0.01)
 
+        for index in 0..<24 {
+            timing.frameDelays[ordering[0].index] = Double(index + 18) / 100
+            editor.setGIFFrameTiming(timing, for: id)
+        }
+        for _ in 0..<24 { editor.undo() }
+        XCTAssertEqual(editor.activeLayer?.gifAnimation?.timing.frameDelays[ordering[0].index], 0.15)
+        for _ in 0..<24 { editor.redo() }
+        XCTAssertEqual(editor.activeLayer?.gifAnimation?.timing.frameDelays[ordering[0].index], 0.41)
         let output = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: output) }
         let url = output.appendingPathComponent("动图.gif")
@@ -224,7 +245,81 @@ final class CompositorBatchB1Tests: XCTestCase {
         } catch is CancellationError {
             XCTAssertFalse(FileManager.default.fileExists(atPath: cancellationTarget.path))
         }
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: output.path), [url.lastPathComponent])
+        let readOnly = output.appendingPathComponent("read-only", isDirectory: true)
+        try FileManager.default.createDirectory(at: readOnly, withIntermediateDirectories: false)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: readOnly.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: readOnly.path) }
+        let blocked = readOnly.appendingPathComponent("blocked.gif")
+        do {
+            try await ImageExporter.shared.writeNew(exported.data, to: blocked)
+            XCTFail("Read-only export unexpectedly succeeded")
+        } catch {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: blocked.path))
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: readOnly.path), [])
+        XCTAssertEqual(try Data(contentsOf: url), exported.data)
+    }
+
+    @MainActor
+    func testStaticImportsOrientationTransparencyProfilesAndPrintPageOrder() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = try testImage(width: 160, height: 128)
+        for (ext, type, orientation) in [("png", UTType.png, 1), ("jpeg", .jpeg, 6), ("tiff", .tiff, 1), ("heic", .heic, 6)] {
+            let url = directory.appendingPathComponent("sample." + ext)
+            let target = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(target, source, [kCGImagePropertyOrientation: orientation] as CFDictionary)
+            XCTAssertTrue(CGImageDestinationFinalize(target), ext)
+            let input = try await ImageImporter.shared.decode(url)
+            XCTAssertEqual(input.image.width, orientation == 6 ? source.height : source.width, ext)
+            XCTAssertEqual(input.image.height, orientation == 6 ? source.width : source.height, ext)
+            XCTAssertEqual(input.image.colorSpace?.name, CGColorSpace.sRGB, ext)
+            if type == .png || type == .tiff {
+                let alpha = try pixels(input.image)[3]
+                XCTAssertTrue((127...128).contains(alpha), ext)
+            }
+        }
+        let webp = try await ImageImporter.shared.decode(fixture("sample", "webp"))
+        XCTAssertEqual(webp.image.width, 8)
+        XCTAssertEqual(webp.image.height, 4)
+        let svg = directory.appendingPathComponent("shape.svg")
+        try Data(##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="12"><rect width="8" height="12" fill="#e34f73"/></svg>"##.utf8).write(to: svg)
+        let shape = try await ImageImporter.shared.decodeSVG(svg, fitting: nil)
+        XCTAssertEqual(shape.image.width, 16)
+        XCTAssertEqual(shape.image.height, 12)
+        XCTAssertTrue(try pixels(shape.image).contains(0))
+        let image = ExportRaster(image: source, resolution: 300)
+        let published = try await ImageExporter.shared.pngData(image)
+        let png = try XCTUnwrap(CGImageSourceCreateWithData(published as CFData, nil))
+        let pngImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(png, 0, nil))
+        XCTAssertEqual(try pixels(pngImage), try pixels(source))
+        XCTAssertNotNil(pngImage.colorSpace?.copyICCData())
+
+        let pagesFile = directory.appendingPathComponent("two-pages.pdf")
+        var mediaBox = CGRect(x: 0, y: 0, width: 24, height: 18)
+        let pdf = try XCTUnwrap(CGContext(pagesFile as CFURL, mediaBox: &mediaBox, nil))
+        for red in [0.2, 0.8] {
+            pdf.beginPDFPage(nil)
+            pdf.setFillColor(red: red, green: 0.3, blue: 0.1, alpha: 1)
+            pdf.fill(mediaBox.insetBy(dx: 2, dy: 2))
+            pdf.endPDFPage()
+        }
+        pdf.closePDF()
+        let editor = EditorSession()
+        await editor.importImages([pagesFile])
+        let snapshot = try XCTUnwrap(editor.projectSnapshot())
+        XCTAssertEqual(snapshot.manifest.layers.map(\.name), ["第 2 页", "第 1 页"])
+        XCTAssertEqual(snapshot.manifest.resolution, 300)
+        let merged = try await ImageExporter.shared.render(snapshot)
+        let copied = try XCTUnwrap(editor.renderMergedPixels())
+        XCTAssertEqual(copied.image.width, merged.image.width)
+        XCTAssertEqual(try pixels(copied.image), try pixels(merged.image))
+        let printData = try await ImageExporter.shared.pdfData(snapshot)
+        let provider = try XCTUnwrap(CGDataProvider(data: printData as CFData))
+        let document = try XCTUnwrap(CGPDFDocument(provider))
+        let page = try XCTUnwrap(document.page(at: 1))
+        XCTAssertEqual(page.getBoxRect(.mediaBox).width, 24, accuracy: 0.25)
+        XCTAssertEqual(page.getBoxRect(.mediaBox).height, 18, accuracy: 0.25)
     }
 
     private func fixture(_ name: String, _ ext: String) throws -> URL {
@@ -237,8 +332,7 @@ final class CompositorBatchB1Tests: XCTestCase {
         return directory
     }
 
-    private func testImage() throws -> CGImage {
-        let width = 64, height = 48
+    private func testImage(width: Int = 64, height: Int = 48) throws -> CGImage {
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                               bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))

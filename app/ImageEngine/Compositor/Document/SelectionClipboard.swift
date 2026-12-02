@@ -264,13 +264,16 @@ extension EditorSession {
         guard canRetainGIFSources(in: (document?.layers ?? []) + originals) else { return nil }
         let mapping = Dictionary(uniqueKeysWithValues: originals.map { ($0.id, UUID()) })
         let copies = originals.map { original in
-            ImageLayer(id: mapping[original.id]!, asset: displayedAsset(for: original),
+            let newID = mapping[original.id]!
+            var copy = ImageLayer(id: newID, asset: displayedAsset(for: original),
                 name: original.name + (original.id == layer.id ? " copy" : ""), isVisible: original.isVisible,
                 transform: original.transform, parentID: original.parentID.map { mapping[$0] ?? $0 },
                 isGroup: original.isGroup, opacity: original.opacity, blendMode: original.blendMode,
                 mask: original.mask, maskSourceID: original.maskSourceID.map { mapping[$0] ?? $0 },
                 adjustment: original.adjustment, shape: original.shape, effects: original.effects, text: original.text,
                 gradient: original.liveGradient, gifAnimation: currentGIFAnimation(for: original))
+            copy.editableFilter = original.editableFilter?.copied(to: newID)
+            return copy
         }
         document?.layers.insert(contentsOf: copies, at: index + 1)
         for original in originals where collapsedGroupIDs.contains(original.id) {
@@ -282,9 +285,10 @@ extension EditorSession {
     /// Each animation layer embeds its source and rebuilds its thumbnails on opening, even when runtime data is shared.
     func canRetainGIFSources(in layers: [ImageLayer]) -> Bool {
         var bytes = 0, thumbnailPixels = 0
-        if layers.contains(where: { $0.gifAnimation?.framePixels.isEmpty == false }) {
+        if layers.contains(where: { $0.gifAnimation?.framePixels.isEmpty == false || $0.editableFilter != nil }) {
             let pixels = layers.reduce(0) { total, layer in
                 total + (layer.asset.map { $0.image.width * $0.image.height } ?? 0)
+                    + (layer.editableFilter.map { $0.source.image.width * $0.source.image.height } ?? 0)
                     + (layer.gifAnimation?.framePixels.values.reduce(0) { $0 + $1.image.width * $1.image.height } ?? 0)
             }
             guard pixels <= DocumentLimits.documentPixelBudget else { return false }

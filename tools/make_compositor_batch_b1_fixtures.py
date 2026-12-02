@@ -1,5 +1,6 @@
 """Generate the original small RAW, Photoshop and GIF fixtures for Compositor B1."""
 
+from base64 import b64decode
 from pathlib import Path
 from struct import pack
 
@@ -8,15 +9,8 @@ TARGET = Path(__file__).resolve().parents[1] / "app/Tests/CompositorBatchB1Fixtu
 
 
 def dng():
-    width, height = 160, 128
-    strips = bytearray()
-    for y in range(height):
-        for x in range(width):
-            tile = x // 40
-            ramp = 500 + 11 * y
-            factors = [(1.0, 1.0, 1.0), (1.5, 1.0, 0.65), (0.7, 1.35, 0.8), (0.65, 0.9, 1.6)]
-            color = ((0, 1), (1, 2))[y % 2][x % 2]
-            strips.extend(pack("<H", int(ramp * factors[tile][color]) + 64))
+    width, height = 384, 320
+    preview_width, preview_height = 96, 80
 
     def short(*values):
         return 3, len(values), pack("<" + "H" * len(values), *values)
@@ -33,40 +27,64 @@ def dng():
         data = b"".join(pack("<" + kind * 2, numerator, denominator) for numerator, denominator in values)
         return (10 if signed else 5), len(values), data
 
-    tags = {
-        254: long(0), 256: long(width), 257: long(height), 258: short(16), 259: short(1),
-        262: short(32803), 271: ascii_value("IOSPS"), 272: ascii_value("Synthetic"),
-        273: long(0), 274: short(6), 277: short(1), 278: long(height),
-        279: long(len(strips)), 284: short(1), 33421: short(2, 2), 33422: (1, 4, bytes((0, 1, 1, 2))),
+    swatches = [(1.0, 1.0, 1.0), (1.5, 1.0, 0.65), (0.7, 1.35, 0.8), (0.65, 0.9, 1.6)]
+    mosaic = bytearray()
+    for y in range(height):
+        for x in range(width):
+            level = 540 + 4 * y
+            channel = ((0, 1), (1, 2))[y % 2][x % 2]
+            mosaic.extend(pack("<H", int(level * swatches[x // (width // 4)][channel]) + 64))
+
+    thumbnail = bytearray()
+    for y in range(preview_height):
+        for x in range(preview_width):
+            base = 48 + y
+            thumbnail.extend(int(base * value) for value in swatches[x // (preview_width // 4)])
+
+    root_tags = {
+        254: long(1), 256: long(preview_width), 257: long(preview_height), 258: short(8, 8, 8),
+        259: short(1), 262: short(2), 271: ascii_value("IOSPS"), 272: ascii_value("Synthetic"),
+        273: long(0), 274: short(6), 277: short(3), 278: long(preview_height),
+        279: long(len(thumbnail)), 284: short(1), 330: long(0),
         50706: (1, 4, bytes((1, 4, 0, 0))), 50707: (1, 4, bytes((1, 1, 0, 0))),
-        50708: ascii_value("IOSPS Synthetic"), 50710: (1, 3, bytes((0, 1, 2))), 50711: short(1),
-        50713: short(1, 1), 50714: short(64), 50717: long(4095),
-        50718: fraction((1, 1), (1, 1)), 50719: long(0, 0), 50720: long(width, height),
+        50708: ascii_value("IOSPS Synthetic"),
         50721: fraction((3241, 1000), (-1537, 1000), (-499, 1000), (-969, 1000), (1876, 1000),
                         (42, 1000), (56, 1000), (-204, 1000), (1057, 1000), signed=True),
         50728: fraction((1, 1), (1, 1), (1, 1)), 50730: fraction((0, 1), signed=True),
-        50778: short(21), 50829: long(0, 0, height, width),
+        50778: short(21),
     }
-    prefix = b"II" + pack("<HIH", 42, 8, len(tags))
-    position = len(prefix) + len(tags) * 12 + 4
-    entries, overflow = bytearray(), bytearray()
-    strip_index = 0
-    for tag, (kind, count, data) in sorted(tags.items()):
-        entries.extend(pack("<HHI", tag, kind, count))
-        if tag == 273:
-            strip_index = len(entries)
-        if len(data) <= 4:
-            entries.extend(data.ljust(4, bytes(1)))
-        else:
-            entries.extend(pack("<I", position + len(overflow)))
-            overflow.extend(data)
-            if len(overflow) % 2:
-                overflow.extend(bytes(1))
-    entries[strip_index:strip_index + 4] = pack("<I", position + len(overflow))
-    return prefix + entries + bytes(4) + overflow + strips
+    raw_tags = {
+        254: long(0), 256: long(width), 257: long(height), 258: short(16), 259: short(1),
+        262: short(32803), 273: long(0), 277: short(1), 278: long(height), 279: long(len(mosaic)),
+        284: short(1), 33421: short(2, 2), 33422: (1, 4, bytes((0, 1, 1, 2))),
+        50710: (1, 3, bytes((0, 1, 2))), 50711: short(1), 50713: short(1, 1),
+        50714: short(64), 50717: long(4095), 50718: fraction((1, 1), (1, 1)),
+        50719: long(0, 0), 50720: long(width, height), 50829: long(0, 0, height, width),
+    }
+
+    def directory(tags, offset):
+        data_start = offset + 2 + len(tags) * 12 + 4
+        entries, overflow = bytearray(pack("<H", len(tags))), bytearray()
+        for tag, (kind, count, value) in sorted(tags.items()):
+            entries.extend(pack("<HHI", tag, kind, count))
+            if len(value) <= 4:
+                entries.extend(value.ljust(4, bytes(1)))
+            else:
+                entries.extend(pack("<I", data_start + len(overflow)))
+                overflow.extend(value)
+                if len(overflow) % 2:
+                    overflow.extend(bytes(1))
+        return entries + bytes(4) + overflow
+
+    raw_offset = 8 + len(directory(root_tags, 8))
+    preview_offset = raw_offset + len(directory(raw_tags, raw_offset))
+    root_tags[330] = long(raw_offset)
+    root_tags[273] = long(preview_offset)
+    raw_tags[273] = long(preview_offset + len(thumbnail))
+    return b"II" + pack("<HI", 42, 8) + directory(root_tags, 8) + directory(raw_tags, raw_offset) + thumbnail + mosaic
 
 
-def photoshop(large):
+def photoshop(large, artboards=False):
     width, height = 64, 48
     plane = width * height
     def sized(data):
@@ -74,6 +92,31 @@ def photoshop(large):
 
     def extra(key, data):
         return b"8BIM" + key + pack(">I", len(data)) + data + bytes(len(data) % 2)
+
+    def unicode_value(value):
+        encoded = value.encode("utf-16be")
+        return pack(">I", len(encoded) // 2) + encoded
+
+    def key(value):
+        data = value.encode("ascii")
+        return pack(">I", 0 if len(data) == 4 else len(data)) + data
+
+    def descriptor(kind, fields, versioned=False):
+        fields = list(fields)
+        body = bytes(4) + key(kind) + pack(">I", len(fields))
+        body += b"".join(key(name) + value for name, value in fields)
+        return (pack(">I", 16) if versioned else b"") + body
+
+    def board(left, right):
+        rect = descriptor("Rct1", ((label, b"doub" + pack(">d", value)) for label, value in [
+            ("Left", left), ("Top ", 0), ("Rght", right), ("Btom", height)
+        ]))
+        return extra(b"artb", descriptor("artb", [("artboardRect", b"Objc" + rect)], versioned=True))
+
+    def text_layer():
+        text = descriptor("TxLr", [("Txt ", b"TEXT" + unicode_value("生日快乐"))], versioned=True)
+        geometry = pack(">H6dH", 1, 1, 0, 0, 1, 4, 23, 50)
+        return extra(b"TySh", geometry + text)
 
     def layer(name, blend, bounds, channels, metadata=b"", mask=b""):
         record = pack(">iiiiH", *bounds, len(channels))
@@ -96,7 +139,17 @@ def photoshop(large):
         layer("组结束", b"norm", (0, 0, 0, 0), [], extra(b"lsct", pack(">I", 3))),
         layer("混合蒙版", b"mul ", bounds, color(220, 160, 100) + [(-2, bytes(range(64)) * height)], mask=mask),
         layer("分组合成", b"pass", (0, 0, 0, 0), [], extra(b"lsct", pack(">I", 1))),
+        layer("横排文字", b"norm", (0, 0, 0, 0), [], text_layer()),
     ]
+    if artboards:
+        layers = []
+        for left, right, name in [(0, 32, "第一张"), (32, 64, "第二张")]:
+            colors = [(channel, data[:plane // 2]) for channel, data in color(62, 115, 195)]
+            layers += [
+                layer("画板分隔", b"norm", (0, 0, 0, 0), [], extra(b"lsct", pack(">I", 3))),
+                layer("画板内图层", b"norm", (0, left, height, right), colors),
+                layer(name, b"pass", (0, 0, 0, 0), [], extra(b"lsct", pack(">I", 1)) + board(left, right)),
+            ]
     info = pack(">h", len(layers)) + b"".join(record for record, _ in layers)
     info += b"".join(pixels for _, pixels in layers)
     info += bytes(len(info) % 2)
@@ -126,6 +179,8 @@ if __name__ == "__main__":
         "synthetic.dng": dng(),
         "layers.psd": photoshop(False),
         "layers.psb": photoshop(True),
+        "artboards.psd": photoshop(False, artboards=True),
         "motion.gif": gif(),
+        "sample.webp": b64decode("UklGRh4AAABXRUJQVlA4TBEAAAAvB8AAAAdQqNIWuf+BiOh/AAA="),
     }.items():
         (TARGET / name).write_bytes(data)

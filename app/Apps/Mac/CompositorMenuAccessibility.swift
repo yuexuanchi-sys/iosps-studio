@@ -5,6 +5,10 @@ import AppKit
 enum CompositorMenuAccessibility {
     private static let items: [String: String] = {
         var result: [String: String] = [
+            "文件": "compositor-menu-file",
+            "文件 › 导出为…": "compositor-export-as",
+            "编辑": "compositor-menu-edit",
+            "编辑 › 复制合并画面": "compositor-copy-merged",
             "图像": "compositor-menu-image",
             "滤镜": "compositor-menu-filter",
             "图层": "compositor-menu-layer",

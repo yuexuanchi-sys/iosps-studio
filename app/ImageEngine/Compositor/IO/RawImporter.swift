@@ -1,6 +1,5 @@
 import CoreImage
 import CoreGraphics
-import ImageIO
 import UniformTypeIdentifiers
 
 /// What a camera recorded, before anyone decided how it should look. The file holds one value per
@@ -173,10 +172,9 @@ nonisolated enum RawImporter {
 
     /// The frame's size without developing it, so an oversized file is refused before the work.
     static func pixelSize(_ url: URL) -> (width: Int, height: Int)? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = props[kCGImagePropertyPixelWidth] as? Int,
-              let height = props[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        guard let size = CIRAWFilter(imageURL: url)?.nativeSize,
+              let width = Int(exactly: size.width), let height = Int(exactly: size.height),
+              width > 0, height > 0 else { return nil }
         return (width, height)
     }
 }

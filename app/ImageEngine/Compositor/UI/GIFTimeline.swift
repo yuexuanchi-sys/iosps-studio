@@ -94,19 +94,21 @@ struct GIFTimeline: View {
     private func thumbnail(_ frame: GIFTimelineFrame, number: Int) -> some View {
         let selected = frame.index == selectedFrameIndex
         let box = RoundedRectangle(cornerRadius: 5, style: .continuous)
-        return VStack(spacing: 4) {
-            Image(decorative: frame.thumbnail, scale: 1)
-                .resizable().interpolation(.medium).aspectRatio(contentMode: .fit)
-                .frame(width: 72, height: 72)
-                .background(Color.black.opacity(0.25), in: box)
-                .overlay { box.strokeBorder(selected ? Color.accentColor : Color.white.opacity(0.12), lineWidth: selected ? 2 : 1) }
-            Text("\(number)").font(.caption2.monospacedDigit()).foregroundStyle(selected ? .primary : .secondary)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
+        return Button {
             if isPlaying { onStopPlayback() }
             Task { await onSelectFrame(frame.index) }
+        } label: {
+            VStack(spacing: 4) {
+                Image(decorative: frame.thumbnail, scale: 1)
+                    .resizable().interpolation(.medium).aspectRatio(contentMode: .fit)
+                    .frame(width: 72, height: 72)
+                    .background(Color.black.opacity(0.25), in: box)
+                    .overlay { box.strokeBorder(selected ? Color.accentColor : Color.white.opacity(0.12), lineWidth: selected ? 2 : 1) }
+                Text("\(number)").font(.caption2.monospacedDigit()).foregroundStyle(selected ? .primary : .secondary)
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .contextMenu {
             Button("向前移一帧") { onMoveFrame(frame.index, -1) }
                 .disabled(!canEditFrames || number <= 1)
@@ -131,7 +133,9 @@ struct GIFTimeline: View {
             .disabled(!canEditTiming)
             .accessibilityIdentifier("gif-frame-delay")
             Button("复制帧") { Task { await onDuplicateFrame(frame.index) } }.disabled(!canEditFrames)
+                .accessibilityIdentifier("gif-duplicate-frame")
             Button("删除帧") { Task { await onDeleteFrame(frame.index) } }.disabled(!canEditFrames || frames.count < 2)
+                .accessibilityIdentifier("gif-delete-frame")
         }
         .id(frame.index)
         .accessibilityLabel("第 \(number) 帧")

@@ -15,6 +15,7 @@ struct CameraRawGeometryControls: View {
             .labelsHidden()
             .pickerStyle(.segmented)
             .help("关闭时保留原样。参考线模式按画面上画出的线条拉直。")
+            .accessibilityIdentifier("camera-raw-geometry-upright")
             if raw.geometry.upright == .guided {
                 Button {
                     session.filterEdit?.drawingCameraRawGeometryGuide.toggle()
@@ -39,15 +40,17 @@ struct CameraRawGeometryControls: View {
                 ForEach(CameraRawProjection.allCases, id: \.self) { Text(CameraRawDisplay.name($0.rawValue)).tag($0) }
             }
             .help("透视模式校正幅度较大，直线模式校正更柔和。")
-            geometrySlider("垂直", \.vertical, help: "朝画面中心校正竖线。")
-            geometrySlider("水平", \.horizontal, help: "朝画面中心校正横线。")
-            geometrySlider("旋转", \.rotate, range: CameraRawGeometrySettings.rotateRange, help: "绕画面中心旋转。")
-            geometrySlider("宽高比", \.aspect, help: "改变画面的宽高比例。")
-            geometrySlider("缩放", \.scale, help: "在画布内缩放变换后的照片。")
-            geometrySlider("水平偏移", \.offsetX, help: "向左或向右移动照片。")
-            geometrySlider("垂直偏移", \.offsetY, help: "向上或向下移动照片。")
+            .accessibilityIdentifier("camera-raw-geometry-projection")
+            geometrySlider("垂直", \.vertical, id: "vertical", help: "朝画面中心校正竖线。")
+            geometrySlider("水平", \.horizontal, id: "horizontal", help: "朝画面中心校正横线。")
+            geometrySlider("旋转", \.rotate, id: "rotate", range: CameraRawGeometrySettings.rotateRange, help: "绕画面中心旋转。")
+            geometrySlider("宽高比", \.aspect, id: "aspect", help: "改变画面的宽高比例。")
+            geometrySlider("缩放", \.scale, id: "scale", help: "在画布内缩放变换后的照片。")
+            geometrySlider("水平偏移", \.offsetX, id: "offsetX", help: "向左或向右移动照片。")
+            geometrySlider("垂直偏移", \.offsetY, id: "offsetY", help: "向上或向下移动照片。")
             Toggle("限制裁剪", isOn: binding(\.constrainCrop))
                 .help("裁除变换后的空白边缘，再适应画布。")
+            .accessibilityIdentifier("camera-raw-geometry-constrain-crop")
         }
     }
 
@@ -62,7 +65,7 @@ struct CameraRawGeometryControls: View {
         Binding(get: { raw.geometry[keyPath: key] }, set: { value in update { $0.cameraRaw.geometry[keyPath: key] = value } })
     }
 
-    private func geometrySlider(_ title: String, _ key: WritableKeyPath<CameraRawGeometrySettings, Double>,
+    private func geometrySlider(_ title: String, _ key: WritableKeyPath<CameraRawGeometrySettings, Double>, id: String,
                                 range: ClosedRange<Double> = CameraRawGeometrySettings.toneRange, help: String) -> some View {
         let value = raw.geometry[keyPath: key]
         return HStack(spacing: 10) {
@@ -73,6 +76,7 @@ struct CameraRawGeometryControls: View {
             CameraRawSlider(value: value, range: range, track: .plain, help: help,
                             onChange: { rawValue in update { $0.cameraRaw.geometry[keyPath: key] = rawValue.rounded() } },
                             onReset: { update { $0.cameraRaw.geometry[keyPath: key] = 0 } })
+                .accessibilityIdentifier("camera-raw-geometry-\(id)")
             TextField(title, value: Binding(get: { raw.geometry[keyPath: key] },
                                             set: { newValue in update { $0.cameraRaw.geometry[keyPath: key] = newValue } }),
                       format: .number.precision(.fractionLength(0)))
@@ -98,22 +102,23 @@ struct CameraRawCalibrationControls: View {
                 ForEach(CameraRawProcessVersion.allCases, id: \.self) { Text(CameraRawDisplay.name($0.rawValue)).tag($0) }
             }
             .help("选择校准强度。第 6 版为默认。")
+            .accessibilityIdentifier("camera-raw-calibration-process")
             Text(raw.calibration.process.summary)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .help(raw.calibration.process.summary)
             Text("阴影").font(.subheadline)
-            calibrationSlider("色调", \.shadowTint, help: "为最暗区域添加绿色或品红色。")
+            calibrationSlider("色调", \.shadowTint, id: "shadowTint", help: "为最暗区域添加绿色或品红色。")
             Text("红原色").font(.subheadline)
-            calibrationSlider("色相", \.redHue, help: "改变红原色的色相。")
-            calibrationSlider("饱和度", \.redSaturation, help: "增强或减弱红原色的浓度。")
+            calibrationSlider("色相", \.redHue, id: "redHue", help: "改变红原色的色相。")
+            calibrationSlider("饱和度", \.redSaturation, id: "redSaturation", help: "增强或减弱红原色的浓度。")
             Text("绿原色").font(.subheadline)
-            calibrationSlider("色相", \.greenHue, help: "改变绿原色的色相。")
-            calibrationSlider("饱和度", \.greenSaturation, help: "增强或减弱绿原色的浓度。")
+            calibrationSlider("色相", \.greenHue, id: "greenHue", help: "改变绿原色的色相。")
+            calibrationSlider("饱和度", \.greenSaturation, id: "greenSaturation", help: "增强或减弱绿原色的浓度。")
             Text("蓝原色").font(.subheadline)
-            calibrationSlider("色相", \.blueHue, help: "改变蓝原色的色相。")
-            calibrationSlider("饱和度", \.blueSaturation, help: "增强或减弱蓝原色的浓度。")
+            calibrationSlider("色相", \.blueHue, id: "blueHue", help: "改变蓝原色的色相。")
+            calibrationSlider("饱和度", \.blueSaturation, id: "blueSaturation", help: "增强或减弱蓝原色的浓度。")
         }
     }
 
@@ -121,7 +126,7 @@ struct CameraRawCalibrationControls: View {
         Binding(get: { raw.calibration[keyPath: key] }, set: { value in update { $0.cameraRaw.calibration[keyPath: key] = value } })
     }
 
-    private func calibrationSlider(_ title: String, _ key: WritableKeyPath<CameraRawCalibrationSettings, Double>, help: String) -> some View {
+    private func calibrationSlider(_ title: String, _ key: WritableKeyPath<CameraRawCalibrationSettings, Double>, id: String, help: String) -> some View {
         let value = raw.calibration[keyPath: key]
         return HStack(spacing: 10) {
             Text(title).frame(minWidth: CameraRawControls.labelWidth, alignment: .leading).help(help)
@@ -132,6 +137,7 @@ struct CameraRawCalibrationControls: View {
             CameraRawSlider(value: value, range: CameraRawCalibrationSettings.toneRange, track: .plain, help: help,
                             onChange: { rawValue in update { $0.cameraRaw.calibration[keyPath: key] = rawValue.rounded() } },
                             onReset: { update { $0.cameraRaw.calibration[keyPath: key] = 0 } })
+                .accessibilityIdentifier("camera-raw-calibration-\(id)")
             TextField(title, value: Binding(get: { raw.calibration[keyPath: key] },
                                             set: { newValue in update { $0.cameraRaw.calibration[keyPath: key] = newValue } }),
                       format: .number.precision(.fractionLength(0)))

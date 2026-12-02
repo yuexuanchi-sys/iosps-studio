@@ -270,6 +270,7 @@ struct NativeLayerList: NSViewRepresentable {
             let exportTitle = session.selectedLayerIDs.count > 1 ? "导出所选图层为 PNG…" : "导出图层为 PNG…"
             let exportItem = NSMenuItem(title: exportTitle, action: #selector(exportLayersAction), keyEquivalent: "")
             exportItem.target = self
+            exportItem.setCompositorAccessibilityIdentifier("layer-context-export-png")
             exportItem.isEnabled = validateMenuItem(exportItem)
             menu.addItem(exportItem)
 
@@ -432,7 +433,7 @@ struct NativeLayerList: NSViewRepresentable {
             guard session.canEditLayers, let id = sender.representedObject as? UUID,
                   let filter = rows.first(where: { $0.id == id })?.editableFilter else { return }
             session.selectLayer(id)
-            session.beginFilter(filter.settings.parameters.kind)
+            session.beginFilter(filter.settings.parameters.kind, reeditingRasterFilter: true)
         }
 
         @objc private func editAdjustmentAction(_ sender: NSMenuItem) {

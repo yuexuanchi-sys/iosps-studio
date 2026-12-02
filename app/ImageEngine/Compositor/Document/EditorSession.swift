@@ -1145,7 +1145,8 @@ final class EditorSession {
                         + (layer.gifAnimation?.framePixels.values.reduce(0) { $0 + $1.image.width * $1.image.height } ?? 0)
                 } ?? 0
                 if RawImporter.matches(url) {
-                    guard let size = RawImporter.pixelSize(url) else { throw ImageImportError.unreadable }
+                    let rawSize = await Task.detached(priority: .userInitiated) { RawImporter.pixelSize(url) }.value
+                    guard let size = rawSize else { throw ImageImportError.unreadable }
                     guard size.width <= DocumentLimits.maxSide, size.height <= DocumentLimits.maxSide,
                           size.width * size.height <= DocumentLimits.documentPixelBudget - usedPixels else { throw ImageImportError.tooLarge }
                     guard let settings = await developRaw(url) else { continue }
@@ -1187,8 +1188,16 @@ final class EditorSession {
                         if let boards = parsed.artboards(), !boards.isEmpty, let opensArtboard {
                             let summary = PSDConversion(layerName: "画板",
                                 message: "将 \(boards.count) 个画板分别打开为独立标签。画板之外的图层不会导入。")
-                            guard await finishPSDReading([summary]) else { continue }
-                            for board in boards { await opensArtboard(board.document, board.name) }
+                            var ready: [(name: String, document: PSDImport)] = []
+                            var report = [summary]
+                            for board in boards {
+                                let assets = try await ImageImporter.shared.photoshopAssets(board.document)
+                                let built = try PSDDocumentBuilder.makeImport(board.document, assets: assets)
+                                ready.append((board.name, built))
+                                report.append(contentsOf: built.conversions)
+                            }
+                            guard await finishPSDReading(report) else { continue }
+                            for board in ready { await opensArtboard(board.document, board.name, parsed.cmykProfile) }
                             continue
                         }
                         psdProfile = parsed.cmykProfile
@@ -1365,35 +1374,25 @@ final class EditorSession {
 
     /// Opens each artboard of a Photoshop file as a document of its own; set by the workspace, which makes the tabs.
     /// Without it (no workspace), a file with artboards imports as one canvas, as one without them does.
-    @ObservationIgnored var opensArtboard: ((PSDDocument, String) async -> Void)?
+    @ObservationIgnored var opensArtboard: ((PSDImport, String, CMYKProfile?) async -> Void)?
     /// The layer list's Export Layers as PNGs…; set by the project controller, which shows the panels.
     @ObservationIgnored var exportsLayers: (() async -> Void)?
     /// Set while Convert to 8-Bit ends its edit, so `keepLayerDepths` lets it make 16-bit layers 8-bit.
     @ObservationIgnored var convertsToEightBit = false
 
-    /// One Photoshop artboard's layers as this tab's document, after the conversion report when there's anything in it.
-    func importArtboard(_ parsed: PSDDocument, named name: String) async {
+    /// Opens an already preflighted artboard in this tab after the import was approved.
+    func importArtboard(_ imported: PSDImport, named name: String, profile: CMYKProfile?) {
         do {
-            beginPSDReading(title: "导入「\(name)」", confirmTitle: "继续导入")
-            let imported: PSDImport
-            do {
-                let assets = try await ImageImporter.shared.photoshopAssets(parsed)
-                imported = try PSDDocumentBuilder.makeImport(parsed, assets: assets)
-            } catch {
-                endPSDReading()
-                throw error
-            }
-            guard await finishPSDReading(imported.conversions) else { return }
             let startsDocument = document == nil
             try insertPhotoshop(imported, named: name)
-            if startsDocument, let profile = parsed.cmykProfile { proofProfile = CMYK.adopt(profile) }
+            if startsDocument, let profile { proofProfile = CMYK.adopt(profile) }
         } catch {
-            importError = [importError, "\(name): \(error.localizedDescription)"].compactMap { $0 }.joined(separator: "\n\n")
+            importError = [importError, "\(name)：\(error.localizedDescription)"].compactMap { $0 }.joined(separator: "\n\n")
         }
     }
 
     func insertPhotoshop(_ imported: PSDImport, named: String, centeredAt point: CGPoint? = nil) throws {
-        beginEdit("Import Photoshop File")
+        beginEdit("导入 Photoshop 文件")
         defer { endEdit() }
         var incoming = imported.layers
         let wrapping = document != nil

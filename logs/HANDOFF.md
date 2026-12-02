@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-02 · B1 继续实现 RAW、离线体积光、PSD 与多格式导出
+
+- **B1 实施进展**　任务分支 `codex/t-0416-compositor-adjustments-effects` 的 `8b02c82` 已通过[本地调色算子的 macOS 宿主验证 46947416585](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46947416585)。`420433d` 接上可回改滤镜原图、PSD／PSB、GIF 与导出结果操作，[宿主验证 46949992771](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46949992771)待回读。合并原生 UI 套件为 `CompositorBatchB1UITests`。批次门禁及浅深色验视尚未完成。
+- **接续**　保留 T-0416 在制、T-0417 至 T-0420 就绪。继续在指定 B1 工作树回收宿主结果、修正环境或代码问题，并对最终候选执行批次门禁、下载并逐张检查原生截图，再关闭五卡。
+
+---
+
 ## 2026-12-02 · 全仓项目规划与架构文档地毯式核查修正及双工作区测试配置对齐
 
 - **根工作区与批次工作树差异核实**　核查确认：12 个废弃旧修图 UI 测试文件（`Photo*UITests.swift`，共 2,220 行）已在活跃批次工作树 `artifacts/worktrees/t-0416-compositor-adjustments-effects`（提交 `2920e80`）彻底物理删除并通过云端 `run 46938910902` 实测；根工作区 `D:/IOSPS` 因停留在早期历史分支 `codex/t-0801-mac-release`（该旧分支下原本就只有 2 个基础 UI 测试，不含 `Photo*UITests`）且此前未同步 `.github/workflows/ci.yml`，因此在编辑器工作区变更列表中看起来改动文件较少。现已将精简三档 `.github/workflows/ci.yml` 同步覆盖至根工作区 `D:/IOSPS/.github/workflows/ci.yml`，保持双工作区完全一致。
