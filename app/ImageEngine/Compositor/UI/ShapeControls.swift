@@ -16,7 +16,7 @@ struct ShapeControls: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Text("Shape").font(ToolHeaderStyle.titleFont)
             Picker("Shape", selection: Binding(get: { session.shapeKind }, set: { kind in
                 session.cancelShape()
@@ -27,7 +27,7 @@ struct ShapeControls: View {
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             .help("Shift-U (or Tab) steps through Rectangle, Ellipse and Line")
             HStack(spacing: 6) {
-                Text(showsStroke ? "Fill" : "Color")
+                Text(showsStroke ? "Fill" : "Color").fixedSize()
                 Button { session.openShapeFillPicker() } label: {
                     ColorSwatch(color: Color(nsColor: session.displayedShapeFill.nsColor))
                 }

@@ -60,7 +60,7 @@ struct BrushControls: View {
                             Text("This Layer").tag(false)
                             Text("All Layers").tag(true)
                         }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                        .pickerStyle(.menu).labelsHidden().fixedSize()
                         .help("Copy from the active layer only, or from every visible layer as shown")
                     }
                     HStack(spacing: 6) {

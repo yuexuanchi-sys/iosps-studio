@@ -62,7 +62,11 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         XCUIElement.perform(withKeyModifiers: .option) { sample.click() }
         drag(canvas, from: CGVector(dx: 0.48, dy: 0.46), to: CGVector(dx: 0.57, dy: 0.46))
         requireVisible(window.textFields["brushHardnessField"], in: window)
-        requireVisible(window.textFields["brushOpacityField"], in: window)
+        let opacity = window.textFields["brushOpacityField"]
+        requireVisible(opacity, in: window)
+        let target = window.descendants(matching: .any).matching(identifier: "editTargetBadge").firstMatch
+        XCTAssertTrue(target.exists)
+        XCTAssertLessThanOrEqual(opacity.frame.maxX, target.frame.minX - 8)
         capture(window, named: "compositor-retouch-light")
 
         window.buttons["tool-type"].click()
@@ -177,12 +181,11 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
         let radius = reopened.textFields["shapeRadiusField"]
         requireVisible(radius, in: reopened)
         requireVisible(reopened.textFields["shapeStrokeWidthField"], in: reopened)
-        let strokeLabel = reopened.staticTexts["Stroke"]
-        XCTAssertTrue(strokeLabel.exists && strokeLabel.frame.width >= 31)
-        XCTAssertLessThanOrEqual(strokeLabel.frame.height, 19)
-        let radiusLabel = reopened.staticTexts["Radius"]
-        XCTAssertTrue(radiusLabel.exists && radiusLabel.frame.width >= 32)
-        XCTAssertLessThanOrEqual(radiusLabel.frame.height, 19)
+        for (name, minimumWidth) in [("Fill", CGFloat(16)), ("Stroke", 31), ("Radius", 32)] {
+            let label = reopened.staticTexts[name]
+            XCTAssertTrue(label.exists && label.frame.width >= minimumWidth, name)
+            XCTAssertLessThanOrEqual(label.frame.height, 19, name)
+        }
         setField(radius, to: "12", in: app)
         capture(reopened, named: "compositor-shape-dark")
 
