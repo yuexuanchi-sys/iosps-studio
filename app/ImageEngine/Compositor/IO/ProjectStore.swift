@@ -154,11 +154,11 @@ nonisolated enum ProjectError: LocalizedError {
     case invalid, version(Int), missingImage, tooLarge, encode, destinationChanged, sourceChangedDuringRead
     var errorDescription: String? {
         switch self {
-        case .invalid: "This is not a valid Compositor project, or its metadata is damaged."
-        case .version(let version): "This project uses format version \(version). This app supports versions 1–\(ProjectManifest.current) and 27."
-        case .missingImage: "An image inside the project is missing or damaged. The current document has not been replaced."
-        case .tooLarge: "This project exceeds the supported canvas, layer, file-size, or \(DocumentLimits.documentBudgetMegapixels)-megapixel document limit."
-        case .encode: "An image could not be saved. The previous project has not been replaced."
+        case .invalid: "这不是有效的修图工程文件，或工程元数据已损坏。"
+        case .version(let version): "该工程使用格式版本 \(version)，当前应用支持版本 1–\(ProjectManifest.current) 与 27。"
+        case .missingImage: "工程内的某张图片已缺失或损坏，当前文档未被替换。"
+        case .tooLarge: "工程超出画布尺寸、图层数量、文件大小或 \(DocumentLimits.documentBudgetMegapixels) 百万像素上限。"
+        case .encode: "图像保存失败，原有工程文件已完好保留。"
         case .destinationChanged: String(localized: "磁盘工程已有新的版本。请将当前编辑保存为新的工程。")
         case .sourceChangedDuringRead: String(localized: "磁盘工程正在修改。请等待修改完成后重新打开。")
         }

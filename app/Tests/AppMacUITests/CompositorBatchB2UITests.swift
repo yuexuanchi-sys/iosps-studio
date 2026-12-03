@@ -35,7 +35,6 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         try Data("损坏样本".utf8).write(to: inputs.appendingPathComponent("a0.png"))
 
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = appearance
         app.launch()

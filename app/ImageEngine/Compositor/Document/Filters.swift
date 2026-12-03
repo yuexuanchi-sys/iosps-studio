@@ -893,10 +893,12 @@ extension EditorSession {
                                                                height: saved.source.image.height)
                     light.center = light.center.map { $0.applying(mapping) }
                     settings.volumetric = light
+                case .portraitBeauty(let beauty):
+                    settings.portraitBeauty = beauty
                 }
             }
             if !repeating, !startedEmpty, selection == nil, replacesRenderedImage == nil,
-               (kind == .cameraRaw || kind == .volumetricLight), let asset = layer.asset, layer.gifAnimation == nil {
+               (kind == .cameraRaw || kind == .volumetricLight || kind == .portraitBeauty), let asset = layer.asset, layer.gifAnimation == nil {
                 let used = document.layers.reduce(0) { total, layer in
                     total + (layer.asset.map { $0.image.width * $0.image.height } ?? 0)
                         + (layer.id == activeLayerID ? 0 : (layer.editableFilter.map { $0.source.image.width * $0.source.image.height } ?? 0))

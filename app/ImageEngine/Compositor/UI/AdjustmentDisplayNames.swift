@@ -197,3 +197,200 @@ extension BokehShape {
         }
     }
 }
+
+extension BrushToolMode {
+    nonisolated var displayName: String {
+        switch self {
+        case .paint: "画笔"
+        case .erase: "橡皮擦"
+        }
+    }
+}
+
+extension BlurToolMode {
+    nonisolated var displayName: String {
+        switch self {
+        case .liquify: "液化"
+        case .blur: "模糊"
+        case .smudge: "涂抹"
+        case .mosaic: "马赛克"
+        }
+    }
+}
+
+extension SpotHealingMode {
+    nonisolated var displayName: String {
+        switch self {
+        case .contentAware: "内容识别"
+        case .createTexture: "创建纹理"
+        case .proximityMatch: "近似匹配"
+        }
+    }
+}
+
+extension WandMode {
+    nonisolated var displayName: String {
+        switch self {
+        case .wand: "魔棒"
+        case .object: "主体对象"
+        }
+    }
+}
+
+extension LassoKind {
+    nonisolated var displayName: String {
+        switch self {
+        case .freehand: "自由套索"
+        case .polygonal: "多边形"
+        case .rectangle: "矩形"
+        case .ellipse: "椭圆"
+        }
+    }
+}
+
+extension SelectionMode {
+    nonisolated var displayName: String {
+        switch self {
+        case .replace: "新建"
+        case .add: "加选"
+        case .subtract: "减选"
+        }
+    }
+
+    nonisolated var controlID: String {
+        switch self {
+        case .replace: "new"
+        case .add: "add"
+        case .subtract: "subtract"
+        }
+    }
+}
+
+extension EditorSession.SelectionAmountOperation {
+    nonisolated var displayName: String {
+        switch self {
+        case .expand: "扩展"
+        case .contract: "收缩"
+        case .feather: "羽化"
+        }
+    }
+}
+
+extension GradientShape {
+    nonisolated var displayName: String {
+        switch self {
+        case .linear: "线性"
+        case .radial: "径向"
+        }
+    }
+}
+
+extension ShapeKind {
+    nonisolated var displayName: String {
+        switch self {
+        case .rectangle: "矩形"
+        case .ellipse: "椭圆"
+        case .line: "直线"
+        }
+    }
+}
+
+extension ShapeLineStyle {
+    nonisolated var displayName: String {
+        switch self {
+        case .solid: "实线"
+        case .dotted: "点线"
+        case .dashed: "虚线"
+        case .longDash: "长虚线"
+        }
+    }
+}
+
+extension ShapeLineCap {
+    nonisolated var displayName: String {
+        switch self {
+        case .square: "平头"
+        case .round: "圆头"
+        }
+    }
+}
+
+extension CanvasUnit {
+    nonisolated var displayName: String {
+        switch self {
+        case .pixels: "像素"
+        case .percent: "百分比"
+        case .inches: "英寸"
+        case .centimeters: "厘米"
+        }
+    }
+}
+
+extension TrimBasedOn {
+    nonisolated var displayName: String {
+        switch self {
+        case .transparentPixels: "透明像素"
+        case .topLeftPixelColor: "左上角像素颜色"
+        case .bottomRightPixelColor: "右下角像素颜色"
+        }
+    }
+}
+
+extension GridAppearance.Preset {
+    nonisolated var displayName: String {
+        switch self {
+        case .lightGray: "浅灰"
+        case .mediumBlue: "中蓝"
+        case .custom: "自定义"
+        }
+    }
+}
+
+extension GridAppearance.Style {
+    nonisolated var displayName: String {
+        switch self {
+        case .lines: "实线"
+        case .dashedLines: "虚线"
+        case .dots: "圆点"
+        }
+    }
+}
+
+extension TextAlignment {
+    nonisolated var displayName: String {
+        switch self {
+        case .left: "左对齐"
+        case .center: "居中对齐"
+        case .right: "右对齐"
+        }
+    }
+}
+
+extension LayerBlendMode {
+    nonisolated static let groupHeaders: [String] = [
+        "常规",
+        "变暗（适合去白底）",
+        "变亮（适合去黑底）",
+        "增强对比",
+        "差值对比",
+        "色彩调整",
+    ]
+
+    nonisolated var menuHint: String? {
+        switch self {
+        case .multiply: "去白底常用"
+        case .screen: "去黑底常用"
+        case .linearDodge: "发光叠加"
+        case .softLight: "自然增反差"
+        case .overlay: "增强反差"
+        case .color: "只改色彩"
+        case .luminosity: "只改明暗"
+        default: nil
+        }
+    }
+
+    nonisolated var menuTitle: String {
+        if let hint = menuHint { return "\(displayName)（\(hint)）" }
+        return displayName
+    }
+}

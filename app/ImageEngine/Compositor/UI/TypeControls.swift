@@ -2,7 +2,9 @@ import SwiftUI
 import AppKit
 
 struct TypeControls: View {
+    @Environment(\.hostColorScheme) private var hostColorScheme
     @Bindable var session: EditorSession
+    @State private var showsPresets = false
     private func value<T>(_ key: WritableKeyPath<LayerTextStyle, T>) -> Binding<T> {
         Binding(get: { session.currentTextStyle[keyPath: key] }, set: { value in
             session.changeTextStyle { $0[keyPath: key] = value }
@@ -15,7 +17,63 @@ struct TypeControls: View {
     }
     var body: some View {
         HStack(spacing: 12) {
-            Text("Type").font(ToolHeaderStyle.titleFont)
+            Text("文字").font(ToolHeaderStyle.titleFont)
+            Button {
+                showsPresets.toggle()
+            } label: {
+                Label("花字样式", systemImage: "sparkles")
+                    .font(.system(size: 11.5, weight: .medium))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help("一键套用中文庆生花字预设（含原生描边与投影，可随时二次编辑）")
+            .accessibilityIdentifier("typeStylePresetButton")
+            .popover(isPresented: $showsPresets, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("一键中文花字预设")
+                        .font(.headline)
+                    Text("点击后将自动套用字体、配色及描边/投影效果；若当前未选中文字层，将在画布中央直接插入可编辑祝福语。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                        ForEach(PhotoTextStylePreset.allCases) { preset in
+                            let cfg = preset.configuration
+                            Button {
+                                _ = session.applyTextStylePreset(preset)
+                                showsPresets = false
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Text(preset.sampleText)
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(Color(.sRGB, red: cfg.red, green: cfg.green, blue: cfg.blue))
+                                        .shadow(color: cfg.shadowEnabled ? .black.opacity(cfg.shadowOpacity) : .clear,
+                                                radius: cfg.shadowEnabled ? 2 : 0, y: cfg.shadowEnabled ? 1 : 0)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 6)
+                                        .frame(maxWidth: .infinity)
+                                        .background(Color(white: 0.22), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                .strokeBorder(cfg.strokeEnabled
+                                                              ? Color(.sRGB, red: cfg.strokeRed, green: cfg.strokeGreen, blue: cfg.strokeBlue).opacity(0.85)
+                                                              : Color.primary.opacity(0.12),
+                                                              lineWidth: cfg.strokeEnabled ? 1.5 : 1)
+                                        )
+                                    Text(preset.displayName)
+                                        .font(.caption)
+                                        .foregroundStyle(.primary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier(preset.accessibilityID)
+                        }
+                    }
+                }
+                .padding(14)
+                .frame(width: 310)
+                .environment(\.colorScheme, hostColorScheme)
+            }
             ScrollView(.horizontal) {
                 HStack(spacing: 10) {
                     TypeFontPicker(fontName: Binding(get: {
@@ -36,20 +94,21 @@ struct TypeControls: View {
                         case .keep: session.keepFontPreview()
                         }
                     })
-                        .frame(width: 210).help("Font face, including bold and italic variants")
+                        .frame(width: 196).help("选择本机离线字体（含粗体与斜体变体）")
                     HStack(spacing: 6) {
-                        Text("Size").scrubbable(sensitivity: 1, value: value(\.fontSize), range: 1...2000, step: 1)
-                        TextField("Size", value: number(\.fontSize), format: .number).frame(width: 52)
+                        Text("字号").scrubbable(sensitivity: 1, value: value(\.fontSize), range: 1...2000, step: 1)
+                        TextField("字号", value: number(\.fontSize), format: .number).frame(width: 52)
+                            .accessibilityIdentifier("typeFontSizeField")
                             .arrowSteps(value: { Double(session.currentTextStyle.fontSize) },
                                         change: { stepped in session.changeTextStyle { $0.fontSize = CGFloat(min(2000, max(1, stepped))) } })
                     }
                     HStack(spacing: 6) {
-                        Text("Color")
+                        Text("颜色")
                         Button { session.openTextColorPicker() } label: {
                             let color = session.typeColor
                             ColorSwatch(color: Color(red: color.red, green: color.green, blue: color.blue))
                         }
-                        .buttonStyle(.plain).help("Text color").accessibilityLabel("Text color")
+                        .buttonStyle(.plain).help("文字颜色").accessibilityLabel("文字颜色")
                     }
                     Divider().frame(height: 18)
                     HStack(spacing: 2) {
@@ -66,35 +125,40 @@ struct TypeControls: View {
                                     .contentShape(RoundedRectangle(cornerRadius: 4))
                             }
                             .buttonStyle(.plain)
-                            .help("Align " + alignment.rawValue.lowercased())
-                            .accessibilityLabel("Align " + alignment.rawValue.lowercased())
+                            .help(alignment.displayName)
+                            .accessibilityLabel(alignment.displayName)
                             .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
-                    Text("Tracking").scrubbable(sensitivity: 1, value: value(\.tracking), range: -100...1000, step: 1)
-                    TextField("Tracking", value: number(\.tracking), format: .number).frame(width: 45)
+                    Text("字距").scrubbable(sensitivity: 1, value: value(\.tracking), range: -100...1000, step: 1)
+                    TextField("字距", value: number(\.tracking), format: .number).frame(width: 45)
                         .arrowSteps(value: { Double(session.currentTextStyle.tracking) },
                                     change: { stepped in session.changeTextStyle { $0.tracking = CGFloat(stepped) } })
-                    Text("Leading").scrubbable(sensitivity: 1, value: value(\.leading), range: 0...5000, step: 1)
-                    // 0 means Auto: the field is left empty so its "Auto" placeholder shows through.
-                    TextField("Leading", text: Binding(get: {
+                    Text("行距").scrubbable(sensitivity: 1, value: value(\.leading), range: 0...5000, step: 1)
+                    // 0 means Auto: the field is left empty so its "自动" placeholder shows through.
+                    TextField("行距", text: Binding(get: {
                         let leading = session.currentTextStyle.leading
                         return leading > 0 ? String(Int(leading.rounded())) : ""
                     }, set: { typed in
                         let value = Double(typed.trimmingCharacters(in: .whitespaces)) ?? 0
                         session.changeTextStyle { $0.leading = CGFloat(max(0, min(5000, value))) }
-                    }), prompt: Text("Auto"))
+                    }), prompt: Text("自动"))
                         .frame(width: 52)
                         .arrowSteps(value: { Double(session.currentTextStyle.lineHeight) },
                                     change: { stepped in session.changeTextStyle { $0.leading = CGFloat(max(0, stepped)) } })
-                        .help("Line height, baseline to baseline. Empty or 0 is Auto: 120% of the font size.")
+                        .help("行高（像素）。留空或 0 为自动（字号的 120%）。")
                 }
             }.scrollIndicators(.never)
             if session.textDraft != nil {
-                Button("Cancel") { session.cancelText() }
-                Button("Done") { _ = session.finishText() }
+                Button("取消") { session.cancelText() }
+                    .accessibilityIdentifier("typeCancelButton")
+                Button("完成") { _ = session.finishText() }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("typeDoneButton")
             } else {
-                Button("Edit Text") { session.editActiveText() }.disabled(session.activeLayer?.liveText == nil)
+                Button("编辑文字") { session.editActiveText() }
+                    .accessibilityIdentifier("typeEditButton")
+                    .disabled(session.activeLayer?.liveText == nil)
             }
         }
         .textFieldStyle(.roundedBorder).padding(.horizontal, 18).toolHeaderBar()
@@ -166,7 +230,7 @@ private struct TypeFontPicker: NSViewRepresentable {
         button.cell?.lineBreakMode = .byTruncatingTail
         button.cell?.usesSingleLineMode = true
         button.cell?.alignment = .left
-        button.setAccessibilityLabel("Font")
+        button.setAccessibilityLabel("字体")
         button.open = { [weak coordinator = context.coordinator] in coordinator?.open() }
         Coordinator.prepareStyledNames()
         context.coordinator.button = button
@@ -186,7 +250,7 @@ private struct TypeFontPicker: NSViewRepresentable {
     }
 
     /// Selected letters in more than one face: the control says so, with an item of its own, which isn't a font.
-    private static let multiple = "(Multiple)"
+    private static let multiple = "（多种字体）"
     private static func isMultiple(_ item: NSMenuItem?) -> Bool { item?.representedObject as? String == multiple }
     static func showMultiple(in button: NSPopUpButton) {
         if !isMultiple(button.item(at: 0)) {

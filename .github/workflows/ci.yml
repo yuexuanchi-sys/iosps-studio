@@ -310,7 +310,7 @@ jobs:
           diff -rq app/Resources/Stickers "$signed_app/Contents/Resources/Stickers"
           diff -rq app/Resources/PrintTemplates "$signed_app/Contents/Resources/PrintTemplates"
           (cd "$output" && shasum -a 256 IOSPS.app.zip > IOSPS.app.zip.sha256)
-          open -n "$signed_app" --args --compositor-workspace
+          open -n "$signed_app"
           for attempt in {1..10}; do
             if lsof -a -c IOSPS -d txt -Fn | grep -Fx "n$executable"; then
               break
@@ -325,7 +325,7 @@ jobs:
           ')"
           test -n "$launch_pid"
           ps -p "$launch_pid" -o command= | tee "$output/launched-command.txt"
-          grep -F -- '--compositor-workspace' "$output/launched-command.txt"
+          ! grep -F -- '--compositor-workspace' "$output/launched-command.txt"
 
       - name: Upload Release build and test artifacts
         if: ${{ steps.scope.outputs.build_release == 'true' }}

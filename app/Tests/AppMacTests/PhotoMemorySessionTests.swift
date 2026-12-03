@@ -23,7 +23,6 @@ final class PhotoMemorySessionTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let mediaDir = root.appendingPathComponent("Media", isDirectory: true)
         let memoriesDir = root.appendingPathComponent("PhotoMemories", isDirectory: true)
-        let draftsDir = root.appendingPathComponent("PhotoDrafts", isDirectory: true)
         let projectsDir = root.appendingPathComponent("Projects", isDirectory: true)
         try FileManager.default.createDirectory(at: projectsDir, withIntermediateDirectories: true)
 
@@ -36,67 +35,68 @@ final class PhotoMemorySessionTests: XCTestCase {
         let library = MediaLibrary(directory: mediaDir)
         let store = PhotoMemoryStore(directory: memoriesDir, library: library)
         let memories = PhotoMemorySession(store: store)
-        let editor = PhotoEditingSession(draftStore: PhotoDraftRecoveryStore(directory: draftsDir), clock: { clock.now() })
-        editor.onSubstantiveProjectSaved = { event in _ = memories.handleProjectSaved(event) }
+        let workspace = ProjectWorkspace()
+        workspace.onSubstantiveProjectSaved = { event in _ = memories.handleProjectSaved(event) }
 
         // Save Photo A (2:1 crop -> 160x80).
-        let importedA = await editor.importPhoto(from: photoA)
-        XCTAssertTrue(importedA)
-        editor.beginCrop(aspectChoice: "2:1")
-        await editor.commitCrop()
+        await workspace.receive([photoA])
+        let tabA = workspace.current
+        tabA.controller.clock = { clock.now() }
+        tabA.session.selectTool(.crop)
+        tabA.session.cropRatioChoice = "2:1"
+        tabA.session.changeCropRatio()
+        await tabA.session.commitCrop()
         let compA = projectsDir.appendingPathComponent("work-a.comp", isDirectory: true)
-        let savedA = await editor.saveProject(to: compA)
-        XCTAssertTrue(savedA)
+        XCTAssertTrue(try await tabA.controller.save(to: compA))
         await memories.waitForInFlightPublications()
-        let idA = try XCTUnwrap(editor.currentProjectReference?.projectID)
+        let idA = ProjectID(rawValue: try XCTUnwrap(tabA.session.document?.id))
 
-        // Save Photo B later (1:1 crop -> 120x120).
+        // Save Photo B later (1:1 crop -> 120x120) in a second tab.
         clock.advance(by: 60)
-        let importedB = await editor.importPhoto(from: photoB)
-        XCTAssertTrue(importedB)
-        editor.beginCrop(aspectChoice: "1:1")
-        await editor.commitCrop()
+        await workspace.receive([photoB])
+        let tabB = workspace.current
+        tabB.controller.clock = { clock.now() }
+        tabB.session.selectTool(.crop)
+        tabB.session.cropRatioChoice = "1:1"
+        tabB.session.changeCropRatio()
+        await tabB.session.commitCrop()
         let compB = projectsDir.appendingPathComponent("work-b.comp", isDirectory: true)
-        let savedB = await editor.saveProject(to: compB)
-        XCTAssertTrue(savedB)
+        XCTAssertTrue(try await tabB.controller.save(to: compB))
         await memories.waitForInFlightPublications()
-        let idB = try XCTUnwrap(editor.currentProjectReference?.projectID)
+        let idB = ProjectID(rawValue: try XCTUnwrap(tabB.session.document?.id))
 
         XCTAssertEqual(memories.items.map(\.id), [idB, idA])
 
-        // Simulate app restart with fresh sessions -> order preserved and clicking reopens exact project.
+        // Simulate app restart -> order preserved and opening reopens exact project.
         let restartedMemories = PhotoMemorySession(store: PhotoMemoryStore(directory: memoriesDir, library: MediaLibrary(directory: mediaDir)))
         await restartedMemories.reload()
         XCTAssertEqual(restartedMemories.items.map(\.id), [idB, idA])
 
-        let restartedEditor = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("DraftsRestart", isDirectory: true)),
-            clock: { clock.now() }
-        )
-        restartedEditor.onSubstantiveProjectSaved = { event in _ = restartedMemories.handleProjectSaved(event) }
+        let restartedWorkspace = ProjectWorkspace()
+        restartedWorkspace.onSubstantiveProjectSaved = { event in _ = restartedMemories.handleProjectSaved(event) }
         let entryA = try XCTUnwrap(restartedMemories.items.first { $0.id == idA })
-        let reopenedA = await restartedEditor.openProject(reference: PhotoProjectReference(projectID: entryA.id, fileURL: entryA.projectURL))
-        XCTAssertTrue(reopenedA)
-        XCTAssertEqual(restartedEditor.pixelWidth, 160)
-        XCTAssertEqual(restartedEditor.pixelHeight, 80)
+        let openedA = await restartedWorkspace.open(entryA.projectURL)
+        XCTAssertTrue(openedA)
+        let reopenedTabA = restartedWorkspace.current
+        reopenedTabA.controller.clock = { clock.now() }
+        XCTAssertEqual(reopenedTabA.session.document?.width, 160)
+        XCTAssertEqual(reopenedTabA.session.document?.height, 80)
 
-        // Re-edit A (rotate 90 -> 80x160) and save -> updates preview & timestamp, moves A above B with NO duplicate.
+        // Re-edit A (rotate 90 -> 80x160) and save -> updates preview & moves A above B with NO duplicate.
         clock.advance(by: 120)
-        restartedEditor.rotateClockwise()
-        let resavedA = await restartedEditor.saveProject()
-        XCTAssertTrue(resavedA)
+        reopenedTabA.session.rotateCanvas(clockwise: true)
+        XCTAssertTrue(try await reopenedTabA.controller.save(to: compA))
         await restartedMemories.waitForInFlightPublications()
         XCTAssertEqual(restartedMemories.items.count, 2)
         XCTAssertEqual(restartedMemories.items.map(\.id), [idA, idB])
         XCTAssertEqual(restartedMemories.items[0].entry.pixelWidth, 80)
         XCTAssertEqual(restartedMemories.items[0].entry.pixelHeight, 160)
 
-        // Save As independent project at the EXACT SAME timestamp -> creates 3rd entry sorted deterministically by ProjectID.
+        // Save As independent project at the EXACT SAME timestamp -> creates 3rd entry sorted by ProjectID.
         let compC = projectsDir.appendingPathComponent("work-c.comp", isDirectory: true)
-        let savedAsC = await restartedEditor.saveProject(to: compC, asNew: true)
-        XCTAssertTrue(savedAsC)
+        XCTAssertTrue(try await reopenedTabA.controller.save(to: compC, asNew: true))
         await restartedMemories.waitForInFlightPublications()
-        let idC = try XCTUnwrap(restartedEditor.currentProjectReference?.projectID)
+        let idC = ProjectID(rawValue: try XCTUnwrap(reopenedTabA.session.document?.id))
         XCTAssertNotEqual(idC, idA)
         XCTAssertEqual(restartedMemories.items.count, 3)
         let topTwo = Array(restartedMemories.items.prefix(2)).map(\.id)
@@ -121,59 +121,52 @@ final class PhotoMemorySessionTests: XCTestCase {
         let library = MediaLibrary(directory: mediaDir)
         let store = PhotoMemoryStore(directory: memoriesDir, library: library)
         let memories = PhotoMemorySession(store: store)
-        let editor = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts", isDirectory: true)),
-            clock: { clock.now() }
-        )
-        editor.onSubstantiveProjectSaved = { event in _ = memories.handleProjectSaved(event) }
+        let workspace = ProjectWorkspace()
+        workspace.onSubstantiveProjectSaved = { event in _ = memories.handleProjectSaved(event) }
 
-        // 1. Import only, save without edit, auto-draft, standalone export -> timeline stays empty.
-        let importedSource = await editor.importPhoto(from: source)
-        XCTAssertTrue(importedSource)
-        let savedRaw = await editor.saveProject(to: projectsDir.appendingPathComponent("raw.comp", isDirectory: true))
-        XCTAssertTrue(savedRaw)
-        let savedDraft = await editor.saveDraftNow()
-        XCTAssertTrue(savedDraft)
-        let exportedPNG = await editor.exportImage(format: .png, to: root.appendingPathComponent("out.png"))
-        XCTAssertTrue(exportedPNG)
-        let exportedJPEG = await editor.exportImage(format: .jpeg, to: root.appendingPathComponent("out.jpg"))
-        XCTAssertTrue(exportedJPEG)
+        // 1. Import only, save without edit, standalone export -> timeline stays empty.
+        await workspace.receive([source])
+        let tab = workspace.current
+        tab.controller.clock = { clock.now() }
+        let session = tab.session
+        XCTAssertTrue(try await tab.controller.save(to: projectsDir.appendingPathComponent("raw.comp", isDirectory: true)))
+        try await ImageExporter.shared.exportPNG(try XCTUnwrap(session.projectSnapshot()), to: root.appendingPathComponent("out.png"))
         await memories.waitForInFlightPublications()
         XCTAssertTrue(memories.items.isEmpty)
 
         // 2. Substantive edit (1:1 crop -> 120x120) + save -> 1 entry.
-        editor.beginCrop(aspectChoice: "1:1")
-        await editor.commitCrop()
+        session.selectTool(.crop)
+        session.cropRatioChoice = "1:1"
+        session.changeCropRatio()
+        await session.commitCrop()
         let savedURL = projectsDir.appendingPathComponent("cropped.comp", isDirectory: true)
-        let savedCropped = await editor.saveProject(to: savedURL)
-        XCTAssertTrue(savedCropped)
+        XCTAssertTrue(try await tab.controller.save(to: savedURL))
         await memories.waitForInFlightPublications()
         XCTAssertEqual(memories.items.count, 1)
         let baselineEntry = memories.items[0].entry
 
         // 3. Repeat save, unsaved edit, undo-back save -> entry & timestamp unchanged.
         clock.advance(by: 30)
-        let repeatSaved = await editor.saveProject()
-        XCTAssertTrue(repeatSaved)
-        editor.rotateClockwise()
+        XCTAssertTrue(try await tab.controller.save(to: savedURL))
+        session.rotateCanvas(clockwise: true)
         await memories.waitForInFlightPublications()
         XCTAssertEqual(memories.items.count, 1)
         XCTAssertEqual(memories.items[0].entry, baselineEntry)
-        editor.undo()
-        let undoSaved = await editor.saveProject()
-        XCTAssertTrue(undoSaved)
+        session.undo()
+        XCTAssertTrue(try await tab.controller.save(to: savedURL))
         await memories.waitForInFlightPublications()
         XCTAssertEqual(memories.items.count, 1)
         XCTAssertEqual(memories.items[0].entry, baselineEntry)
 
         // 4. Read-only index directory -> previous list stays intact and retry updates cleanly without duplicates.
         clock.advance(by: 60)
-        editor.beginCrop(aspectChoice: "2:1")
-        await editor.commitCrop() // 120x60
+        session.selectTool(.crop)
+        session.cropRatioChoice = "2:1"
+        session.changeCropRatio()
+        await session.commitCrop() // 120x60
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: memoriesDir.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: memoriesDir.path) }
-        let savedWhileReadOnly = await editor.saveProject()
-        XCTAssertTrue(savedWhileReadOnly)
+        XCTAssertTrue(try await tab.controller.save(to: savedURL))
         await memories.waitForInFlightPublications()
         XCTAssertTrue(memories.hasPendingRetries)
         XCTAssertEqual(memories.items.count, 1)
@@ -187,7 +180,7 @@ final class PhotoMemorySessionTests: XCTestCase {
         XCTAssertEqual(memories.items[0].entry.pixelWidth, 120)
         XCTAssertEqual(memories.items[0].entry.pixelHeight, 60)
 
-        // 5. Handoff to PhotoMovieSession resolves the SAVED edited version (120x60, not original 200x120).
+        // 5. Handoff to PhotoMovieSession resolves the SAVED edited version (120x60).
         let movieMedia = try XCTUnwrap(memories.items[0].movieMedia)
         let movieSession = PhotoMovieSession(library: library, previewDirectory: root.appendingPathComponent("MoviePreview"))
         XCTAssertTrue(movieSession.addPreparedPhoto(movieMedia, name: memories.items[0].entry.title))

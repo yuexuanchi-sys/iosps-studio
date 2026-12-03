@@ -14,7 +14,6 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = "light"
         app.launch()
@@ -142,7 +141,6 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = "light"
         app.launch()

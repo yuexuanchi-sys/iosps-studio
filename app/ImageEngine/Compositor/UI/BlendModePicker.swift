@@ -6,12 +6,14 @@ struct BlendModePicker: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(session: session) }
     func makeNSView(context: Context) -> NSPopUpButton {
         let button = NSPopUpButton(frame: .zero, pullsDown: false)
-        // Grouped as Photoshop groups them — darkening, lightening, contrast, comparative, component —
-        // with a line between, so a long list stays readable.
+        // Grouped with plain-Chinese section headers and usage hints so beginners understand blend modes immediately.
         for (index, group) in LayerBlendMode.groups.enumerated() {
             if index > 0 { button.menu?.addItem(.separator()) }
+            if LayerBlendMode.groupHeaders.indices.contains(index) {
+                button.menu?.addItem(.sectionHeader(title: LayerBlendMode.groupHeaders[index]))
+            }
             for mode in group {
-                button.addItem(withTitle: mode.displayName)
+                button.addItem(withTitle: mode.menuTitle)
                 let item = button.itemArray.last
                 item?.representedObject = mode.rawValue
                 let id = mode.rawValue.lowercased().replacingOccurrences(of: " ", with: "-")
@@ -37,7 +39,10 @@ struct BlendModePicker: NSViewRepresentable {
     func updateNSView(_ button: NSPopUpButton, context: Context) {
         button.isEnabled = session.canEditAppearance
         if !context.coordinator.tracking {
-            button.selectItem(withTitle: (session.activeLayer?.blendMode ?? .normal).displayName)
+            let mode = session.activeLayer?.blendMode ?? .normal
+            if let item = button.itemArray.first(where: { ($0.representedObject as? String) == mode.rawValue }) {
+                button.select(item)
+            }
         }
     }
     static func dismantleNSView(_ button: NSPopUpButton, coordinator: Coordinator) {
@@ -77,7 +82,9 @@ struct BlendModePicker: NSViewRepresentable {
             let selected = (button.selectedItem?.representedObject as? String).flatMap(LayerBlendMode.init(rawValue:))
             guard session.activeLayerID == layerID, let mode = highlightedMode ?? selected else { return }
             session.setLayerBlendMode(mode)
-            button.selectItem(withTitle: mode.displayName)
+            if let item = button.itemArray.first(where: { ($0.representedObject as? String) == mode.rawValue }) {
+                button.select(item)
+            }
             highlightedMode = nil
             session.refreshCanvasPreview?()
         }

@@ -24,7 +24,6 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
             try FileManager.default.copyItem(at: source, to: inputs.appendingPathComponent(output))
         }
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = appearance
         app.launch()

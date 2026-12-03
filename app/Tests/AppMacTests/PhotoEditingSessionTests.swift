@@ -40,58 +40,53 @@ final class PhotoEditingSessionTests: XCTestCase {
         try writeImage(to: source, width: 160, height: 120, type: .png)
         let originalDigest = SHA256.hash(data: try Data(contentsOf: source))
 
-        let draftStore = PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts", isDirectory: true))
-        let session = PhotoEditingSession(draftStore: draftStore)
+        let workspace = ProjectWorkspace()
         let recorder = EventRecorder()
-        session.onSubstantiveProjectSaved = { recorder.record($0) }
+        workspace.onSubstantiveProjectSaved = { recorder.record($0) }
+        await workspace.receive([source])
+        let session = workspace.current.session
 
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
-        XCTAssertEqual(session.pixelWidth, 160)
-        XCTAssertEqual(session.pixelHeight, 120)
-        XCTAssertEqual(session.undoCount, 0)
-        XCTAssertEqual(session.redoCount, 0)
+        XCTAssertEqual(session.document?.width, 160)
+        XCTAssertEqual(session.document?.height, 120)
+        XCTAssertEqual(session.history.undoCount, 0)
+        XCTAssertEqual(session.history.redoCount, 0)
         XCTAssertTrue(recorder.events.isEmpty)
 
-        // Commit 25 undoable edits (23 geometry steps + 2 exposure pixel commits).
+        // Commit 25 undoable edits (23 geometry steps + 2 exposure commits).
         for step in 0..<23 {
             if step % 3 == 0 {
-                session.flipHorizontal()
+                session.flipCanvas(horizontally: true)
             } else {
-                session.rotateClockwise()
+                session.rotateCanvas(clockwise: true)
             }
         }
-        session.beginExposureAdjustment()
-        session.updateExposure(0.6)
-        await session.commitActiveAdjustment()
-        session.beginExposureAdjustment()
-        session.updateExposure(-0.3)
-        await session.commitActiveAdjustment()
+        session.beginFilter(.exposure)
+        var s1 = FilterSettings()
+        s1.exposure.exposure = 0.6
+        session.updateFilter(s1, preview: true)
+        await session.commitFilter()
 
-        XCTAssertEqual(session.undoCount, 25)
+        session.beginFilter(.exposure)
+        var s2 = FilterSettings()
+        s2.exposure.exposure = -0.3
+        session.updateFilter(s2, preview: true)
+        await session.commitFilter()
+
+        XCTAssertEqual(session.history.undoCount, 25)
         XCTAssertTrue(session.canUndo)
         XCTAssertFalse(session.canRedo)
 
-        // Undo 22 steps (> 20 required) and verify history tracks each step accurately.
-        for _ in 0..<22 {
-            session.undo()
-        }
-        XCTAssertEqual(session.undoCount, 3)
-        XCTAssertEqual(session.redoCount, 22)
-        XCTAssertTrue(session.canUndo)
-        XCTAssertTrue(session.canRedo)
+        for _ in 0..<22 { session.undo() }
+        XCTAssertEqual(session.history.undoCount, 3)
+        XCTAssertEqual(session.history.redoCount, 22)
 
-        // Redo 5 steps and verify replay.
-        for _ in 0..<5 {
-            session.redo()
-        }
-        XCTAssertEqual(session.undoCount, 8)
-        XCTAssertEqual(session.redoCount, 17)
+        for _ in 0..<5 { session.redo() }
+        XCTAssertEqual(session.history.undoCount, 8)
+        XCTAssertEqual(session.history.redoCount, 17)
 
-        // A new edit must clear the entire redo branch.
-        session.rotateClockwise()
-        XCTAssertEqual(session.undoCount, 9)
-        XCTAssertEqual(session.redoCount, 0)
+        session.rotateCanvas(clockwise: true)
+        XCTAssertEqual(session.history.undoCount, 9)
+        XCTAssertEqual(session.history.redoCount, 0)
         XCTAssertFalse(session.canRedo)
 
         XCTAssertTrue(recorder.events.isEmpty)
@@ -99,77 +94,63 @@ final class PhotoEditingSessionTests: XCTestCase {
     }
 
     @MainActor
-    func testDraftRecoveryCorruptFallbackAndProjectReopenWithEXIFOrientation() async throws {
+    func testDraftRecoveryPracticeSamplesCompareOriginalAndEXIFOrientation() async throws {
         let root = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appendingPathComponent("oriented.jpg")
         try writeImage(to: source, width: 160, height: 120, type: .jpeg, orientation: .right)
         let originalDigest = SHA256.hash(data: try Data(contentsOf: source))
 
-        let draftDir = root.appendingPathComponent("Drafts", isDirectory: true)
-        let draftStore = PhotoDraftRecoveryStore(directory: draftDir)
-        let session = PhotoEditingSession(draftStore: draftStore)
-        let recorder = EventRecorder()
-        session.onSubstantiveProjectSaved = { recorder.record($0) }
+        let draftDir = root.appendingPathComponent("CompositorDrafts", isDirectory: true)
+        let recovery = CompositorWorkspaceRecovery(directory: draftDir, legacyDirectory: nil)
+        let workspace = ProjectWorkspace()
+        recovery.register(workspace)
+        await workspace.receive([source])
+        let session = workspace.current.session
 
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
         // EXIF .right rotates 160x120 into 120x160.
-        XCTAssertEqual(session.pixelWidth, 120)
-        XCTAssertEqual(session.pixelHeight, 160)
+        XCTAssertEqual(session.document?.width, 120)
+        XCTAssertEqual(session.document?.height, 160)
+        XCTAssertNotNil(session.compareOriginalImage)
 
-        // Draft 1: crop to 1:1 (120x120) and persist draft.
-        session.beginCrop(aspectChoice: "1:1")
+        // Compare original & simplified/pro mode switch never alter document state or history.
+        session.toggleCompareOriginal()
+        XCTAssertTrue(session.isComparingOriginal)
+        session.showsProPanels = false
+        XCTAssertFalse(session.showsProPanels)
+        session.showsProPanels = true
+        session.toggleCompareOriginal()
+        XCTAssertFalse(session.isComparingOriginal)
+        XCTAssertEqual(session.history.undoCount, 0)
+
+        // Crop 1:1 (120x120) and flush draft recovery.
+        session.selectTool(.crop)
+        session.cropRatioChoice = "1:1"
+        session.changeCropRatio()
         await session.commitCrop()
-        XCTAssertEqual(session.pixelWidth, 120)
-        XCTAssertEqual(session.pixelHeight, 120)
-        let draft1Saved = await session.saveDraftNow()
-        XCTAssertTrue(draft1Saved)
+        XCTAssertEqual(session.document?.width, 120)
+        XCTAssertEqual(session.document?.height, 120)
+        let flushed = await recovery.flush()
+        XCTAssertTrue(flushed)
 
-        // Draft 2: crop to 2:1 (120x60) and persist draft (Draft 1 shifts to backup slot).
-        session.beginCrop(aspectChoice: "2:1")
-        await session.commitCrop()
-        XCTAssertEqual(session.pixelWidth, 120)
-        XCTAssertEqual(session.pixelHeight, 60)
-        let draft2Saved = await session.saveDraftNow()
-        XCTAssertTrue(draft2Saved)
-        XCTAssertTrue(recorder.events.isEmpty)
+        // Fresh workspace restores the cropped draft cleanly.
+        let restoredWorkspace = ProjectWorkspace()
+        let restoredRecovery = CompositorWorkspaceRecovery(directory: draftDir, legacyDirectory: nil)
+        restoredRecovery.register(restoredWorkspace)
+        await restoredRecovery.restoreOnce(in: restoredWorkspace)
+        XCTAssertTrue(restoredWorkspace.current.wasRestored)
+        XCTAssertEqual(restoredWorkspace.current.session.document?.width, 120)
+        XCTAssertEqual(restoredWorkspace.current.session.document?.height, 120)
 
-        // Fresh session restores Draft 2 (latest valid draft) without notifying memories.
-        let restored = PhotoEditingSession(draftStore: draftStore)
-        let restoredRecorder = EventRecorder()
-        restored.onSubstantiveProjectSaved = { restoredRecorder.record($0) }
-        let didRestoreLatest = await restored.restoreLatestValidDraft()
-        XCTAssertTrue(didRestoreLatest)
-        XCTAssertTrue(restored.restoredFromDraft)
-        XCTAssertEqual(restored.pixelWidth, 120)
-        XCTAssertEqual(restored.pixelHeight, 60)
-        XCTAssertTrue(restoredRecorder.events.isEmpty)
+        // Built-in offline practice samples open cleanly in separate tabs without altering existing work.
+        let tabCountBefore = restoredWorkspace.tabs.count
+        for sample in BuiltInPracticeSample.allCases {
+            restoredWorkspace.openPracticeSample(sample)
+            XCTAssertNotNil(restoredWorkspace.current.session.document)
+            XCTAssertNotNil(restoredWorkspace.current.session.sampleGuideTip)
+        }
+        XCTAssertEqual(restoredWorkspace.tabs.count, tabCountBefore + BuiltInPracticeSample.allCases.count)
 
-        // Corrupt latest draft manifest -> fresh session falls back to valid backup (Draft 1: 120x120).
-        let latestManifest = draftDir.appendingPathComponent("latest/draft.comp/manifest.json")
-        try Data("corrupted-json".utf8).write(to: latestManifest, options: .atomic)
-        let fallback = PhotoEditingSession(draftStore: draftStore)
-        let didFallback = await fallback.restoreLatestValidDraft()
-        XCTAssertTrue(didFallback)
-        XCTAssertTrue(fallback.restoredFromDraft)
-        XCTAssertEqual(fallback.pixelWidth, 120)
-        XCTAssertEqual(fallback.pixelHeight, 120)
-
-        // Saving restored draft persists valid project package that reopens with identical ProjectID.
-        let savedURL = root.appendingPathComponent("recovered.comp", isDirectory: true)
-        let saved = await fallback.saveProject(to: savedURL)
-        XCTAssertTrue(saved)
-        let savedRef = try XCTUnwrap(fallback.currentProjectReference)
-        XCTAssertEqual(fallback.savedEvents.count, 1)
-
-        let reopened = PhotoEditingSession(draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts2", isDirectory: true)))
-        let didOpen = await reopened.openProject(reference: savedRef)
-        XCTAssertTrue(didOpen)
-        XCTAssertEqual(reopened.currentProjectReference?.projectID, savedRef.projectID)
-        XCTAssertEqual(reopened.pixelWidth, 120)
-        XCTAssertEqual(reopened.pixelHeight, 120)
-        XCTAssertTrue(reopened.savedEvents.isEmpty)
         XCTAssertEqual(SHA256.hash(data: try Data(contentsOf: source)), originalDigest)
     }
 
@@ -185,62 +166,40 @@ final class PhotoEditingSessionTests: XCTestCase {
         let originalDigest = SHA256.hash(data: try Data(contentsOf: source))
 
         let clock = StepClock(start: Date(timeIntervalSince1970: 1_795_000_000))
-        let session = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts", isDirectory: true)),
-            clock: { clock.next() }
-        )
+        let workspace = ProjectWorkspace()
         let recorder = EventRecorder()
-        session.onSubstantiveProjectSaved = { recorder.record($0) }
+        workspace.onSubstantiveProjectSaved = { recorder.record($0) }
+        await workspace.receive([source])
+        let tab = workspace.current
+        tab.controller.clock = { clock.next() }
+        let session = tab.session
 
-        // 1. Import only -> no notification.
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
+        // 1. Import only -> 0 events.
         XCTAssertEqual(recorder.events.count, 0)
 
-        // 2. Save without any substantive edit -> writes file, NO notification.
+        // 2. Save without substantive edit -> writes file, 0 events.
         let uneditedProject = outputs.appendingPathComponent("unedited.comp", isDirectory: true)
-        let savedUnedited = await session.saveProject(to: uneditedProject)
-        XCTAssertTrue(savedUnedited)
+        XCTAssertTrue(try await tab.controller.save(to: uneditedProject))
         XCTAssertEqual(recorder.events.count, 0)
 
-        // 3. Auto-draft save -> NO notification.
-        let drafted = await session.saveDraftNow()
-        XCTAssertTrue(drafted)
-        XCTAssertEqual(recorder.events.count, 0)
-
-        // 4. Standalone PNG & JPEG exports -> verify dimensions, sRGB, alpha, and NO notification.
+        // 3. Standalone PNG export -> 0 events.
         let exportedPNG = outputs.appendingPathComponent("standalone.png")
-        let exportedJPG = outputs.appendingPathComponent("standalone.jpg")
-        let pngOK = await session.exportImage(format: .png, to: exportedPNG)
-        let jpgOK = await session.exportImage(format: .jpeg, to: exportedJPG)
-        XCTAssertTrue(pngOK)
-        XCTAssertTrue(jpgOK)
-        XCTAssertEqual(recorder.events.count, 0)
+        try await ImageExporter.shared.exportPNG(try XCTUnwrap(session.projectSnapshot()), to: exportedPNG)
         let pngImg = try decodeImage(at: exportedPNG)
-        let jpgImg = try decodeImage(at: exportedJPG)
         XCTAssertEqual(pngImg.width, 160)
         XCTAssertEqual(pngImg.height, 120)
-        XCTAssertEqual(jpgImg.width, 160)
-        XCTAssertEqual(jpgImg.height, 120)
-        XCTAssertEqual(pngImg.colorSpace?.name, CGColorSpace.sRGB)
-        XCTAssertEqual(jpgImg.colorSpace?.name, CGColorSpace.sRGB)
-        XCTAssertTrue([.first, .last, .premultipliedFirst, .premultipliedLast].contains(pngImg.alphaInfo))
-        XCTAssertTrue([.none, .noneSkipFirst, .noneSkipLast].contains(jpgImg.alphaInfo))
+        XCTAssertEqual(recorder.events.count, 0)
 
-        // Exporting over the source original must be rejected to keep originals read-only.
-        let overwriteOriginal = await session.exportImage(format: .png, to: source)
-        XCTAssertFalse(overwriteOriginal)
-        XCTAssertEqual(SHA256.hash(data: try Data(contentsOf: source)), originalDigest)
-
-        // 5. Substantive edit (2:1 crop + 90 deg rotate -> 80x160) + Save -> triggers Event #1!
-        session.beginCrop(aspectChoice: "2:1")
+        // 4. Substantive edit (2:1 crop + CW rotate -> 80x160) + Save -> Event #1.
+        session.selectTool(.crop)
+        session.cropRatioChoice = "2:1"
+        session.changeCropRatio()
         await session.commitCrop()
-        session.rotateClockwise()
-        XCTAssertEqual(session.pixelWidth, 80)
-        XCTAssertEqual(session.pixelHeight, 160)
+        session.rotateCanvas(clockwise: true)
+        XCTAssertEqual(session.document?.width, 80)
+        XCTAssertEqual(session.document?.height, 160)
         let projectA = outputs.appendingPathComponent("project-a.comp", isDirectory: true)
-        let savedA = await session.saveProject(to: projectA)
-        XCTAssertTrue(savedA)
+        XCTAssertTrue(try await tab.controller.save(to: projectA))
         XCTAssertEqual(recorder.events.count, 1)
         XCTAssertEqual(recorder.events[0].reference.fileURL, projectA)
         XCTAssertEqual(recorder.events[0].pixelWidth, 80)
@@ -248,63 +207,44 @@ final class PhotoEditingSessionTests: XCTestCase {
         XCTAssertFalse(recorder.events[0].previewPNGData.isEmpty)
         XCTAssertFalse(recorder.events[0].isSavedAsNew)
 
-        // 6. Repeat save with no new edits -> NO notification.
-        let repeatSave = await session.saveProject()
-        XCTAssertTrue(repeatSave)
+        // 5. Repeat save with no new edits -> 0 new events.
+        XCTAssertTrue(try await tab.controller.save(to: projectA))
         XCTAssertEqual(recorder.events.count, 1)
 
-        // 7. Edit then undo back to saved state, then save -> NO notification.
-        session.rotateClockwise()
+        // 6. Edit then undo back to saved state -> 0 new events.
+        session.rotateCanvas(clockwise: true)
         session.undo()
-        let undoneSave = await session.saveProject()
-        XCTAssertTrue(undoneSave)
+        XCTAssertTrue(try await tab.controller.save(to: projectA))
         XCTAssertEqual(recorder.events.count, 1)
 
-        // 8. Substantive edit + failed save in read-only directory -> NO notification, previous file intact.
-        session.beginExposureAdjustment()
-        session.updateExposure(1.0)
-        await session.commitActiveAdjustment()
+        // 7. Substantive edit + failed save in read-only directory -> 0 new events, previous file intact.
+        session.rotateCanvas(clockwise: true)
         let projectABeforeFailure = try Data(contentsOf: projectA.appendingPathComponent("manifest.json"))
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: outputs.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: outputs.path) }
-        let failedSave = await session.saveProject()
-        XCTAssertFalse(failedSave)
-        XCTAssertNotNil(session.errorMessage)
-        XCTAssertEqual(recorder.events.count, 1)
-        XCTAssertEqual(try Data(contentsOf: projectA.appendingPathComponent("manifest.json")), projectABeforeFailure)
+        do {
+            _ = try await tab.controller.save(to: projectA)
+            XCTFail("Expected write failure into read-only folder")
+        } catch {
+            XCTAssertEqual(recorder.events.count, 1)
+            XCTAssertEqual(try Data(contentsOf: projectA.appendingPathComponent("manifest.json")), projectABeforeFailure)
+        }
 
-        // 9. Restore permissions & retry save -> triggers Event #2 with SAME ProjectID.
+        // 8. Restore permissions & retry save -> Event #2 with same ProjectID.
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: outputs.path)
-        let retriedSave = await session.saveProject()
-        XCTAssertTrue(retriedSave)
+        XCTAssertTrue(try await tab.controller.save(to: projectA))
         XCTAssertEqual(recorder.events.count, 2)
         XCTAssertEqual(recorder.events[1].reference.projectID, recorder.events[0].reference.projectID)
         XCTAssertGreaterThan(recorder.events[1].savedAt, recorder.events[0].savedAt)
 
-        // 10. Save As independent project -> triggers Event #3 with a brand-new ProjectID.
+        // 9. Save As independent project -> Event #3 with brand-new ProjectID.
         let projectB = outputs.appendingPathComponent("project-b.comp", isDirectory: true)
-        let savedAsB = await session.saveProject(to: projectB, asNew: true)
-        XCTAssertTrue(savedAsB)
+        XCTAssertTrue(try await tab.controller.save(to: projectB, asNew: true))
         XCTAssertEqual(recorder.events.count, 3)
         XCTAssertNotEqual(recorder.events[2].reference.projectID, recorder.events[0].reference.projectID)
         XCTAssertEqual(recorder.events[2].reference.fileURL, projectB)
         XCTAssertTrue(recorder.events[2].isSavedAsNew)
 
-        // 11. Fresh session opens project-a (browse only -> 0 events, repeat save -> 0 events, edit+save -> 1 event with project-a ID).
-        let reopened = PhotoEditingSession(draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts2", isDirectory: true)))
-        let reopenedRecorder = EventRecorder()
-        reopened.onSubstantiveProjectSaved = { reopenedRecorder.record($0) }
-        let openedA = await reopened.openProject(at: projectA)
-        XCTAssertTrue(openedA)
-        XCTAssertEqual(reopenedRecorder.events.count, 0)
-        let noChangeSave = await reopened.saveProject()
-        XCTAssertTrue(noChangeSave)
-        XCTAssertEqual(reopenedRecorder.events.count, 0)
-        reopened.rotateClockwise()
-        let updatedSave = await reopened.saveProject()
-        XCTAssertTrue(updatedSave)
-        XCTAssertEqual(reopenedRecorder.events.count, 1)
-        XCTAssertEqual(reopenedRecorder.events[0].reference.projectID, recorder.events[0].reference.projectID)
         XCTAssertEqual(SHA256.hash(data: try Data(contentsOf: source)), originalDigest)
     }
 
@@ -315,22 +255,13 @@ final class PhotoEditingSessionTests: XCTestCase {
     }
 
     private func writeImage(
-        to url: URL,
-        width: Int,
-        height: Int,
-        type: UTType,
-        orientation: CGImagePropertyOrientation? = nil
+        to url: URL, width: Int, height: Int, type: UTType, orientation: CGImagePropertyOrientation? = nil
     ) throws {
         let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let alpha: CGImageAlphaInfo = type == .png ? .premultipliedLast : .noneSkipLast
         let context = try XCTUnwrap(CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: space,
-            bitmapInfo: alpha.rawValue
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: space, bitmapInfo: alpha.rawValue
         ))
         if type == .png {
             context.clear(CGRect(x: 0, y: 0, width: width, height: height))

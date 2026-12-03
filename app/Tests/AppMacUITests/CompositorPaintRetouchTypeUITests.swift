@@ -234,7 +234,6 @@ final class CompositorPaintRetouchTypeUITests: CompositorNavigationUITestCase {
 
     @MainActor
     private func launch(_ app: XCUIApplication, appearance: String, directory: URL) {
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.path
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = appearance
         app.launch()

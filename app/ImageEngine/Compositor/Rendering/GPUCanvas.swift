@@ -564,7 +564,7 @@ nonisolated enum GPUAdjustment {
     static func apply(_ adjustment: LayerAdjustment, to image: CIImage, scale: CGFloat, mapping: CGAffineTransform,
                       hdr: Bool = false, document: CGSize? = nil) -> CIImage? {
         if hdr, adjustment.kind == .exposure { return exposure(adjustment.exposure, to: image) }
-        if hdr, [.levels, .hsv, .curves, .blackWhite, .colorBalance, .gradientMap, .invert, .vignette, .tonalContrast]
+        if hdr, [.levels, .hsv, .curves, .blackWhite, .colorBalance, .gradientMap, .invert, .vignette, .tonalContrast, .lutFilter]
             .contains(adjustment.kind) {
             // Worked on in straight colors at full coverage, so the blend filters' compositing leaves them alone; the
             // coverage goes back at the end.
@@ -585,6 +585,8 @@ nonisolated enum GPUAdjustment {
         case .basicAdjustments:
             let canvas = document.map { CGRect(origin: .zero, size: $0).applying(mapping) } ?? image.extent
             return adjustment.basicAdjustments.layerImage(image, scale: scale, canvas: canvas)
+        case .lutFilter:
+            return adjustment.lutFilter.applyCI(to: image) ?? image
         case .levels:
             guard !adjustment.levels.isIdentity else { return image }
             // Enough entries that stepping between them stays well under one 8-bit level.

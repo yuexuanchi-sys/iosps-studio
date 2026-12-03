@@ -9,80 +9,88 @@ import XCTest
 
 final class PhotoPrintTemplateTests: XCTestCase {
     @MainActor
-    func testBundledLayoutsPreviewHistoryEditableLayersAndExport() async throws {
+    func testBundledLayoutsNonDestructiveClippedFrameIsolatedTabEditableLayersAndExport() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appendingPathComponent("photo.png")
         try writePhoto(to: source)
         let original = try Data(contentsOf: source)
-        let session = PhotoEditingSession(draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Draft")))
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
 
-        await session.beginPrintTemplate()
-        XCTAssertTrue(session.canApplyPrintTemplate, session.errorMessage ?? "Template preview failed")
-        XCTAssertEqual(session.printTemplates.map(\.kind), [.poster, .poster, .card, .card])
-        XCTAssertEqual([session.pixelWidth, session.pixelHeight], [1200, 1500])
-        session.selectPrintTemplate("starlight-card")
-        XCTAssertEqual([session.pixelWidth, session.pixelHeight], [1500, 1000])
-        session.updatePrintHeading("生日快乐")
-        session.updatePrintMessage("愿岁岁欢喜")
-        session.setPrintIncludesSticker(false)
-        XCTAssertEqual(session.stickerLayers.count, 0)
-        XCTAssertEqual(session.undoCount, 0)
-        session.cancelPrintTemplate()
-        XCTAssertEqual([session.pixelWidth, session.pixelHeight], [420, 280])
-        XCTAssertEqual(session.undoCount, 0)
+        let templates = try PhotoPrintTemplate.load()
+        XCTAssertEqual(templates.map(\.kind), [.poster, .poster, .card, .card])
 
-        await session.beginPrintTemplate()
-        session.commitPrintTemplate()
-        let poster = try await export(session, to: root.appendingPathComponent("Poster.png"))
-        XCTAssertEqual([poster.width, poster.height], [1200, 1500])
-        session.undo()
+        let workspace = ProjectWorkspace()
+        await workspace.receive([source])
+        let sourceTab = workspace.current
+        let sourceDocID = try XCTUnwrap(sourceTab.session.document?.id)
+        let sourceImage = try XCTUnwrap(sourceTab.session.cutoutBaseLayer?.asset?.image)
 
-        await session.beginPrintTemplate()
-        session.selectPrintTemplate("keepsake-card")
-        session.updatePrintMessage("愿岁岁欢喜")
-        XCTAssertEqual(session.stickerLayers.count, 1)
-        session.commitPrintTemplate()
-        XCTAssertEqual(session.undoCount, 1)
-        XCTAssertEqual([session.pixelWidth, session.pixelHeight], [1500, 1000])
-        session.undo()
-        XCTAssertEqual([session.pixelWidth, session.pixelHeight], [420, 280])
-        session.redo()
-        XCTAssertEqual([session.pixelWidth, session.pixelHeight], [1500, 1000])
+        // 1. Generating a poster template opens an isolated tab without touching the source photo tab.
+        let posterTemplate = try XCTUnwrap(templates.first { $0.kind == .poster })
+        let posterTab = try workspace.openTemplateProject(
+            posterTemplate, source: sourceImage, heading: "生日快乐", message: "愿岁岁欢喜", includesSticker: false
+        )
+        XCTAssertEqual(workspace.tabs.count, 2)
+        XCTAssertNotEqual(posterTab.id, sourceTab.id)
+        XCTAssertNotEqual(posterTab.session.document?.id, sourceDocID)
+        XCTAssertEqual(sourceTab.session.document?.size, CGSize(width: 420, height: 280))
+        XCTAssertEqual([posterTab.session.document?.width, posterTab.session.document?.height], [1200, 1500])
+        XCTAssertFalse(posterTab.session.document?.layers.contains { $0.name.contains("IOSPS.") } == true)
 
-        let text = try XCTUnwrap(session.textLayers.first { $0.content == "愿岁岁欢喜" })
-        let layer = try XCTUnwrap(session.editor.document?.layers.first { $0.id == text.id })
-        let box = try XCTUnwrap(layer.liveText?.style.boxSize)
-        let noteOrigin = layer.transform.origin
-        session.beginEditingTextLayer(id: text.id)
-        session.updateTextConfiguration { $0.content = "天天开心" }
-        session.commitTextTool()
-        XCTAssertEqual(session.textLayers.first?.content, "天天开心")
-        let amended = try XCTUnwrap(session.editor.document?.layers.first { $0.id == text.id })
+        // 2. Generating keepsake-card with sticker keeps full uncropped photo clipped to native vector frame.
+        let cardTemplate = try XCTUnwrap(templates.first { $0.id == "keepsake-card" })
+        let cardTab = try workspace.openTemplateProject(
+            cardTemplate, source: sourceImage, heading: "生日快乐", message: "愿岁岁欢喜", includesSticker: true
+        )
+        let session = cardTab.session
+        let doc = try XCTUnwrap(session.document)
+        XCTAssertEqual([doc.width, doc.height], [1500, 1000])
+        XCTAssertEqual(doc.layers[0].name, "相纸底色")
+        XCTAssertNotNil(doc.layers[0].liveShape)
+        XCTAssertEqual(doc.layers[1].name, "相框装饰")
+        XCTAssertEqual(doc.layers[2].name, "照片画框")
+        let photoLayer = try XCTUnwrap(doc.layers.first { $0.name == "模板照片" })
+        XCTAssertEqual(photoLayer.maskSourceID, doc.layers[2].id)
+        XCTAssertEqual(photoLayer.asset?.image.width, 420)
+        XCTAssertEqual(photoLayer.asset?.image.height, 280)
+        XCTAssertEqual(doc.layers.filter { PhotoSticker.isStickerLayerName($0.name) }.count, 1)
+
+        // 3. Text layer remains live-editable in place while keeping its boxSize and origin.
+        let textLayer = try XCTUnwrap(doc.layers.first { $0.liveText?.style.content == "愿岁岁欢喜" })
+        let box = try XCTUnwrap(textLayer.liveText?.style.boxSize)
+        let noteOrigin = textLayer.transform.origin
+        session.selectLayer(textLayer.id)
+        session.editActiveText()
+        session.changeTextStyle { $0.content = "天天开心" }
+        XCTAssertTrue(session.finishText())
+        let amended = try XCTUnwrap(session.document?.layers.first { $0.id == textLayer.id })
+        XCTAssertEqual(amended.liveText?.style.content, "天天开心")
         XCTAssertEqual(amended.liveText?.style.boxSize, box)
         XCTAssertEqual(amended.transform.origin, noteOrigin)
 
-        let project = root.appendingPathComponent("Card.comp")
-        let saved = await session.saveProject(to: project)
+        // 4. Save .comp, reopen in fresh workspace, verify live text/sticker & identical PNG pixels.
+        let project = root.appendingPathComponent("Card.comp", isDirectory: true)
+        let saved = try await cardTab.controller.save(to: project)
         XCTAssertTrue(saved)
-        let before = try await export(session, to: root.appendingPathComponent("Before.png"))
+        let before = try await exportPNG(session, to: root.appendingPathComponent("Before.png"))
         XCTAssertEqual([before.width, before.height], [1500, 1000])
-        let opened = await session.openProject(at: project)
+
+        let reopenedWorkspace = ProjectWorkspace()
+        let opened = await reopenedWorkspace.open(project)
         XCTAssertTrue(opened)
-        XCTAssertTrue(session.textLayers.contains { $0.content == "天天开心" })
-        XCTAssertEqual(session.stickerLayers.count, 1)
-        let reopened = try await export(session, to: root.appendingPathComponent("After.png"))
+        let reopenedLayers = try XCTUnwrap(reopenedWorkspace.current.session.document?.layers)
+        XCTAssertTrue(reopenedLayers.contains { $0.liveText?.style.content == "天天开心" })
+        XCTAssertEqual(reopenedLayers.filter { PhotoSticker.isStickerLayerName($0.name) }.count, 1)
+        let reopened = try await exportPNG(reopenedWorkspace.current.session, to: root.appendingPathComponent("After.png"))
         XCTAssertEqual(try pixels(reopened), try pixels(before))
         XCTAssertEqual(try Data(contentsOf: source), original)
     }
 
     @MainActor
-    private func export(_ session: PhotoEditingSession, to url: URL) async throws -> CGImage {
-        let success = await session.exportImage(format: .png, quality: 1, to: url)
-        XCTAssertTrue(success)
+    private func exportPNG(_ session: EditorSession, to url: URL) async throws -> CGImage {
+        let snapshot = try XCTUnwrap(session.projectSnapshot())
+        try await ImageExporter.shared.exportPNG(snapshot, to: url)
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
         return try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
     }

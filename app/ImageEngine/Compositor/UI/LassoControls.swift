@@ -5,56 +5,73 @@ struct LassoControls: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(session.tool == .marquee ? "Marquee" : session.tool == .wand ? "Magic" : "Lasso").font(ToolHeaderStyle.titleFont)
+            Text(session.tool == .marquee ? "选框" : session.tool == .wand ? "魔棒" : "套索").font(ToolHeaderStyle.titleFont)
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
                     if session.tool == .marquee {
-                        Picker("Shape", selection: Binding(get: { session.marqueeKind }, set: { kind in
+                        Picker("形状", selection: Binding(get: { session.marqueeKind }, set: { kind in
                             session.cancelLasso()
                             session.marqueeKind = kind
                         })) {
-                            ForEach(LassoKind.marqueeChoices, id: \.self) { Text($0.rawValue).tag($0) }
+                            ForEach(LassoKind.marqueeChoices, id: \.self) { Text($0.displayName).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                         .accessibilityIdentifier("marqueeShapePicker")
-                        .help("Press M to switch between Rectangle and Ellipse")
+                        .help("按 M 切换矩形选框与椭圆选框")
                     }
                     if session.tool == .wand {
-                        Picker("Mode", selection: Binding(get: { session.wandMode }, set: { mode in
+                        Picker("模式", selection: Binding(get: { session.wandMode }, set: { mode in
                             session.cancelLasso()
                             session.wandMode = mode
                         })) {
-                            ForEach(WandMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                            ForEach(WandMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                         .accessibilityIdentifier("wandModePicker")
-                        .help("Press Tab to switch between Wand and Object")
+                        .help("按 Tab 切换魔棒选色与对象选区")
                     }
                     if session.tool == .lasso {
-                        Picker("Lasso", selection: Binding(get: { session.lassoKind }, set: { kind in
+                        Picker("套索", selection: Binding(get: { session.lassoKind }, set: { kind in
                             session.cancelLasso()
                             session.lassoKind = kind
                         })) {
-                            ForEach(LassoKind.lassoChoices, id: \.self) { Text($0.rawValue).tag($0) }
+                            ForEach(LassoKind.lassoChoices, id: \.self) { Text($0.displayName).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                         .accessibilityIdentifier("lassoKindPicker")
-                        .help("Press L to switch between Freehand and Polygonal")
+                        .help("按 L 切换自由套索与多边形套索")
                     }
-                    // Shows held Shift/Option (or an outline's mode) live; clicking sets the choice.
-                    Picker("Mode", selection: Binding(get: { session.displayedSelectionMode },
-                                                      set: { session.selectionModeChoice = $0 })) {
-                        ForEach(SelectionMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    // Explicit modifier-free Chinese buttons for New / Add / Subtract selection modes.
+                    HStack(spacing: 2) {
+                        ForEach(SelectionMode.allCases, id: \.self) { mode in
+                            let selected = session.displayedSelectionMode == mode
+                            Button {
+                                session.selectionModeChoice = mode
+                            } label: {
+                                Text(mode.displayName)
+                                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                                    .foregroundStyle(selected ? .white : .secondary)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(selected ? Color.accentColor : .clear, in: Capsule())
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("selection-mode-\(mode.controlID)")
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
                     }
-                                                      .pickerStyle(.segmented).labelsHidden().fixedSize()
-                                                      .accessibilityIdentifier("selectionModePicker")
-                                                      .help("Hold Shift to add or Option to subtract for one outline")
+                    .padding(2)
+                    .background(Color.white.opacity(0.08), in: Capsule())
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("selectionModePicker")
+                    .help("点选新建、加选或减选，无需按住 Shift／Option 键")
                     if session.tool == .wand, session.wandMode == .wand { wandControls }
                     if session.tool == .wand, session.wandMode == .object { objectSelectionControls }
                     // Rectangles snap to whole pixels, so smoothing doesn't apply (as in Photoshop); ellipses curve.
                     if session.tool == .lasso || session.tool == .wand || (session.tool == .marquee && session.marqueeKind == .ellipse) {
-                        Toggle("Anti-alias", isOn: $session.selectionAntialiased)
-                            .help(session.tool == .wand && session.wandMode == .object ? "Smooth the detected object outline; turn off for the raw pixel mask" : "Smooth selection edges; turn off for hard pixel edges")
+                        Toggle("抗锯齿", isOn: $session.selectionAntialiased)
+                            .help(session.tool == .wand && session.wandMode == .object ? "平滑识别出的对象轮廓；关闭则保留原始像素边缘" : "平滑选区边缘；关闭后呈硬像素边缘")
                     }
                     Divider().frame(height: 18)
                     modifyControls
@@ -65,8 +82,8 @@ struct LassoControls: View {
             Spacer(minLength: 0)
             EditTargetBadge(session: session)
             if let selection = session.selection {
-                if selection.isEmpty { Text("Empty selection").foregroundStyle(.secondary) }
-                Button("Deselect") { session.deselect() }
+                if selection.isEmpty { Text("空选区").foregroundStyle(.secondary) }
+                Button("取消选择") { session.deselect() }
                     .accessibilityIdentifier("selectionDeselectButton")
                     .disabled(!session.canEditSelection)
             }
@@ -79,42 +96,42 @@ struct LassoControls: View {
     private var wandControls: some View {
         HStack(spacing: 12) {
             HStack(spacing: 6) {
-                Text("Tolerance").scrubbable(sensitivity: 1, value: $session.wandSettings.tolerance, range: 0...255)
-                TextField("Tolerance", value: Binding(get: { session.wandSettings.tolerance },
+                Text("容差").scrubbable(sensitivity: 1, value: $session.wandSettings.tolerance, range: 0...255)
+                TextField("容差", value: Binding(get: { session.wandSettings.tolerance },
                                                       set: { session.wandSettings.tolerance = min(255, max(0, $0)) }),
                           format: .number)
                     .frame(width: ToolHeaderStyle.threeDigits).textFieldStyle(.roundedBorder)
                     .arrowSteps(value: { Double(session.wandSettings.tolerance) },
                                 change: { session.wandSettings.tolerance = Int(min(255, max(0, $0.rounded()))) })
             }
-            .help("How far each color channel (0–255) can differ from the clicked color and still be selected")
-            Picker("Sample Size", selection: $session.wandSettings.sampleSize) {
+            .help("色彩通道与点击点相差在此范围内（0–255）的像素都会被选中")
+            Picker("取样大小", selection: $session.wandSettings.sampleSize) {
                 ForEach(WandSampleSize.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .labelsHidden().fixedSize()
-            .help("Match the clicked pixel, or the average of the pixels around it")
-            Picker("Sample", selection: $session.wandSettings.sampleAllLayers) {
-                Text("This Layer").tag(false)
-                Text("All Layers").tag(true)
+            .help("按单个点击像素或周围平均颜色进行匹配")
+            Picker("取样范围", selection: $session.wandSettings.sampleAllLayers) {
+                Text("当前图层").tag(false)
+                Text("所有图层").tag(true)
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .help("Read colors from the active layer only, or from every visible layer as shown")
-            Toggle("Contiguous", isOn: $session.wandSettings.contiguous)
-                .help("Select only similar pixels connected to the one you click; off selects them everywhere")
+            .help("仅按当前图层选色，或按全部可见图层合成画面选色")
+            Toggle("连续", isOn: $session.wandSettings.contiguous)
+                .help("只选择与点击处相连的相近像素；关闭后选中全图所有相近色")
         }
     }
 
     private var objectSelectionControls: some View {
         HStack(spacing: 12) {
-            Picker("Sample", selection: $session.objectSelectionSettings.sampleAllLayers) {
-                Text("This Layer").tag(false)
-                Text("All Layers").tag(true)
+            Picker("取样范围", selection: $session.objectSelectionSettings.sampleAllLayers) {
+                Text("当前图层").tag(false)
+                Text("所有图层").tag(true)
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .help("Analyze the active layer only, or every visible layer as shown")
+            .help("仅分析当前图层，或分析全部可见图层")
             HStack(spacing: 6) {
-                Text("Edge").scrubbable(sensitivity: 1, value: $session.objectSelectionSettings.edgeOffset, range: -10...10)
-                TextField("Edge", value: Binding(get: { session.objectSelectionSettings.edgeOffset },
+                Text("边缘偏移").scrubbable(sensitivity: 1, value: $session.objectSelectionSettings.edgeOffset, range: -10...10)
+                TextField("边缘偏移", value: Binding(get: { session.objectSelectionSettings.edgeOffset },
                                                  set: { session.objectSelectionSettings.edgeOffset = min(10, max(-10, $0)) }),
                           format: .number)
                     .frame(width: ToolHeaderStyle.threeDigits).textFieldStyle(.roundedBorder)
@@ -124,15 +141,15 @@ struct LassoControls: View {
             // The bar squeezes text before controls, so without this the label collapses to
             // nothing the moment a selection adds its own buttons, leaving an unlabelled number box.
             .fixedSize()
-            .help("Positive values tighten the detected mask inward; negative values expand it outward")
+            .help("正值向内收紧主体边缘，负值向外扩展边缘")
         }
     }
 
     /// Expand, Contract and Feather, sharing one pixel amount (1–500, default 5); all disabled without a selection.
     private var modifyControls: some View {
         HStack(spacing: 6) {
-            Text("Size").scrubbable(sensitivity: 1, value: $session.selectionModifyAmount, range: 1...500)
-            TextField("Size", value: Binding(get: { session.selectionModifyAmount },
+            Text("幅度").scrubbable(sensitivity: 1, value: $session.selectionModifyAmount, range: 1...500)
+            TextField("幅度", value: Binding(get: { session.selectionModifyAmount },
                                              set: { session.selectionModifyAmount = min(500, max(1, $0)) }),
                       format: .number)
                 .frame(width: ToolHeaderStyle.threeDigits).textFieldStyle(.roundedBorder)
@@ -146,13 +163,13 @@ struct LassoControls: View {
                     } label: {
                         SelectionModifyIcon(operation: operation).frame(width: 14, height: 14)
                     }
-                    .accessibilityLabel(operation.rawValue)
+                    .accessibilityLabel(operation.displayName)
                     .accessibilityIdentifier("selectionModify\(operation.rawValue)")
-                    .help("\(operation.rawValue) the selection by this many pixels")
+                    .help("按此像素值\(operation.displayName)选区")
                 }
             }
         }
-        .help("How many pixels to expand, contract or feather the selection by")
+        .help("设置扩展、收缩或羽化选区的像素值")
         .disabled(!session.canModifySelection)
     }
 }
@@ -256,29 +273,29 @@ struct SelectionAmountSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
-                Text("Amount").frame(minWidth: 60, alignment: .leading)
+                Text("像素量").frame(minWidth: 60, alignment: .leading)
                     .scrubbable(sensitivity: 1,
                                 value: Binding<Int>(get: { amount ?? 1 }, set: { input = String($0) }),
                                 range: 1...maximum)
                 AppSlider(value: Binding(get: { Double(amount ?? 1) },
                                       set: { input = String(Int($0.rounded())) }),
                        in: 1...Double(maximum))
-                TextField("Amount", text: $input)
+                TextField("像素量", text: $input)
                     .frame(width: 56).textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing).focused($focused)
                     .accessibilityIdentifier("selectionAmountField")
                     .unitSuffix("px")
             }
-            Text("Enter a whole number from 1 to \(maximum) px.")
+            Text("请输入 1 至 \(maximum) 之间的整数像素值。")
                 .font(.callout).foregroundStyle(.secondary)
                 .opacity(amount == nil ? 1 : 0)
             Divider()
             HStack {
-                Button("Cancel") { session.selectionAmountOperation = nil }
+                Button("取消") { session.selectionAmountOperation = nil }
                     .accessibilityIdentifier("selectionAmountCancel")
                     .configuredNativeShortcut(.escape)
                 Spacer()
-                Button("OK") {
+                Button("确定") {
                     if let amount { session.confirmSelectionAmount(amount) }
                 }
                 .accessibilityIdentifier("selectionAmountOK")

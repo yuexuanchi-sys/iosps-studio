@@ -17,9 +17,9 @@ nonisolated enum BlurToolMode: String, CaseIterable, Sendable {
 
     var dragInstruction: String {
         switch self {
-        case .blur: "Drag to soften"
-        case .smudge: "Drag to smudge"
-        case .liquify: "Drag to push pixels"
+        case .blur: "拖动柔和模糊局部"
+        case .smudge: "拖动涂抹晕染色彩"
+        case .liquify: "拖动轻推液化像素"
         case .mosaic: "拖动涂抹马赛克"
         }
     }

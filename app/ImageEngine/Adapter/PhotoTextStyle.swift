@@ -298,3 +298,99 @@ nonisolated struct PhotoTextConfiguration: Codable, Equatable, Hashable, Sendabl
         return config.normalized
     }
 }
+
+/// Six curated Chinese celebration/greeting flower-text presets backed by native
+/// `LayerTextStyle` + `LayerEffects` (stroke & drop shadow) so every preset remains
+/// 100% live-editable, non-destructive, and persists cleanly in `.comp`.
+nonisolated enum PhotoTextStylePreset: String, CaseIterable, Identifiable, Codable, Equatable, Hashable, Sendable {
+    case warmGold = "warm-gold"
+    case pureWhiteShadow = "pure-white-shadow"
+    case roseStroke = "rose-stroke"
+    case calligraphyKaiti = "calligraphy-kaiti"
+    case minimalCard = "minimal-card"
+    case vintageSongti = "vintage-songti"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .warmGold: "暖金庆生"
+        case .pureWhiteShadow: "纯白投影"
+        case .roseStroke: "蜜糖描边"
+        case .calligraphyKaiti: "手写楷书"
+        case .minimalCard: "简约贺卡"
+        case .vintageSongti: "复古宋体"
+        }
+    }
+
+    var sampleText: String {
+        switch self {
+        case .warmGold: "生日快乐"
+        case .pureWhiteShadow: "祝你生日快乐"
+        case .roseStroke: "岁岁平安"
+        case .calligraphyKaiti: "岁岁常欢愉"
+        case .minimalCard: "生辰吉乐"
+        case .vintageSongti: "所愿皆成真"
+        }
+    }
+
+    var accessibilityID: String { "text-preset-\(rawValue)" }
+
+    var configuration: PhotoTextConfiguration {
+        switch self {
+        case .warmGold:
+            return PhotoTextConfiguration(
+                content: sampleText, font: .pingFangSemibold, fontSize: 56,
+                red: 0.98, green: 0.80, blue: 0.30, alignment: .center,
+                strokeEnabled: true, strokeWidth: 4, strokeRed: 0.32, strokeGreen: 0.16, strokeBlue: 0.08,
+                shadowEnabled: true, shadowBlur: 10, shadowDistance: 5, shadowOpacity: 0.65
+            )
+        case .pureWhiteShadow:
+            return PhotoTextConfiguration(
+                content: sampleText, font: .pingFangSemibold, fontSize: 52,
+                red: 1.0, green: 1.0, blue: 1.0, alignment: .center,
+                strokeEnabled: false,
+                shadowEnabled: true, shadowBlur: 14, shadowDistance: 5, shadowOpacity: 0.78
+            )
+        case .roseStroke:
+            return PhotoTextConfiguration(
+                content: sampleText, font: .heiti, fontSize: 54,
+                red: 0.88, green: 0.25, blue: 0.34, alignment: .center,
+                strokeEnabled: true, strokeWidth: 5, strokeRed: 1.0, strokeGreen: 1.0, strokeBlue: 1.0,
+                shadowEnabled: true, shadowBlur: 8, shadowDistance: 4, shadowOpacity: 0.45
+            )
+        case .calligraphyKaiti:
+            return PhotoTextConfiguration(
+                content: sampleText, font: .kaiti, fontSize: 56,
+                red: 0.99, green: 0.95, blue: 0.86, alignment: .center,
+                strokeEnabled: false,
+                shadowEnabled: true, shadowBlur: 10, shadowDistance: 4, shadowOpacity: 0.62
+            )
+        case .minimalCard:
+            return PhotoTextConfiguration(
+                content: sampleText, font: .pingFangRegular, fontSize: 48,
+                red: 0.15, green: 0.14, blue: 0.13, alignment: .center,
+                strokeEnabled: true, strokeWidth: 3, strokeRed: 1.0, strokeGreen: 1.0, strokeBlue: 1.0,
+                shadowEnabled: false
+            )
+        case .vintageSongti:
+            return PhotoTextConfiguration(
+                content: sampleText, font: .songti, fontSize: 52,
+                red: 0.97, green: 0.91, blue: 0.78, alignment: .center,
+                strokeEnabled: true, strokeWidth: 2, strokeRed: 0.24, strokeGreen: 0.18, strokeBlue: 0.14,
+                shadowEnabled: true, shadowBlur: 12, shadowDistance: 6, shadowOpacity: 0.70
+            )
+        }
+    }
+
+    func makeStyle(content: String? = nil, fontSize: CGFloat? = nil) -> LayerTextStyle {
+        var config = configuration
+        if let content { config.content = content }
+        if let fontSize { config.fontSize = Double(fontSize) }
+        return config.makeLayerTextStyle()
+    }
+
+    func makeEffects() -> LayerEffects {
+        configuration.makeLayerEffects()
+    }
+}

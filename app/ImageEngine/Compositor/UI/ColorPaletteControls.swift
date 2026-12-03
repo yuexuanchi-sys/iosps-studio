@@ -32,6 +32,7 @@ private struct DefaultColorsIcon: View {
 }
 
 struct ColorPaletteControls: View {
+    @Environment(\.hostColorScheme) private var hostColorScheme
     let session: EditorSession
     @State private var choosingMaskBackground: Bool?
     private var pickerPanel: ColorPickerPanelController { .shared }
@@ -57,8 +58,8 @@ struct ColorPaletteControls: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!session.canEditPalette)
-                .help("Reset colors to black and white (D)")
-                .accessibilityLabel("Reset colors")
+                .help("恢复默认黑白前景色与背景色（D）")
+                .accessibilityLabel("重置颜色")
                 Button { session.swapPaletteColors() } label: {
                     Image(systemName: "arrow.left.arrow.right")
                         .font(.system(size: 10, weight: .regular))
@@ -68,21 +69,23 @@ struct ColorPaletteControls: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
                 .disabled(!session.canEditPalette)
-                .help("Swap foreground and background (X)")
-                .accessibilityLabel("Swap colors")
+                .help("互换前景色与背景色（X）")
+                .accessibilityLabel("互换颜色")
             }
         }
         // While a picker is open the swatches can be sampled into it, even where the palette itself can't change.
         .disabled(!session.canEditPalette && session.colorPicker == nil)
         .popover(isPresented: Binding(get: { choosingMaskBackground != nil }, set: { if !$0 { choosingMaskBackground = nil } })) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(choosingMaskBackground == true ? "Mask background" : "Mask foreground").font(.headline)
+                Text(choosingMaskBackground == true ? "蒙版背景灰阶" : "蒙版前景灰阶").font(.headline)
                 HStack {
-                    Button("Black · Hide") { chooseMask(.black) }
-                    Button("Gray · 50%") { chooseMask(PaletteColor(red: 0.5, green: 0.5, blue: 0.5)) }
-                    Button("White · Reveal") { chooseMask(.white) }
+                    Button("涂黑隐藏") { chooseMask(.black) }
+                    Button("50%半透") { chooseMask(PaletteColor(red: 0.5, green: 0.5, blue: 0.5)) }
+                    Button("涂白恢复") { chooseMask(.white) }
                 }
-            }.padding(16)
+            }
+            .padding(16)
+            .environment(\.colorScheme, hostColorScheme)
         }
         .onChange(of: session.colorPicker.map(ObjectIdentifier.init)) { _, _ in
             if let picker = session.colorPicker { pickerPanel.show(picker, session: session) }
@@ -94,7 +97,7 @@ struct ColorPaletteControls: View {
         }
     }
     private func swatch(background: Bool) -> some View {
-        let label = background ? "Background color" : "Foreground color"
+        let label = background ? "背景色" : "前景色"
         return Button {
             // With a picker open, the swatch is one more color to sample into it, as the canvas is.
             if session.colorPicker != nil { session.sampleSwatchIntoColorPicker(background: background); return }

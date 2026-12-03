@@ -15,36 +15,36 @@ struct ColorRangeSheet: View {
                         .background(edit?.effectiveMode == mode ? Color.accentColor.opacity(0.25) : .clear,
                                     in: RoundedRectangle(cornerRadius: 4))
                         .help(help(mode))
-                        .accessibilityLabel("\(mode.rawValue) color")
+                        .accessibilityLabel(mode.displayName)
                 }
                 Spacer()
             }
             preview
-            Text(edit?.hasColors == true ? "Shift-click adds a color, Option-click takes one away."
-                                         : "Click the image to pick the color to select.")
+            Text(edit?.hasColors == true ? "可点上方加减吸管，或按住 Shift 添加颜色、Option 移除颜色。"
+                                         : "请点击画面选取要选中的颜色。")
                 .font(.callout).foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                Text("Fuzziness").fixedSize()
+                Text("颜色容差").fixedSize()
                     .scrubbable(sensitivity: 1, value: fuzziness, range: ColorRangeEdit.fuzzinessRange)
                 AppSlider(value: fuzziness, in: ColorRangeEdit.fuzzinessRange)
-                TextField("Fuzziness", value: fuzziness, format: .number.precision(.fractionLength(0)))
+                TextField("颜色容差", value: fuzziness, format: .number.precision(.fractionLength(0)))
                     .frame(width: 48).textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
                     .accessibilityIdentifier("colorRangeFuzziness")
             }
-            .help("How far a color may be from the picked ones and still be selected")
-            Toggle("Invert", isOn: Binding(get: { edit?.invert ?? false }, set: { edit?.invert = $0; session.updateColorRange() }))
+            .help("颜色与取样色相差在此范围内时都会被选中")
+            Toggle("反选", isOn: Binding(get: { edit?.invert ?? false }, set: { edit?.invert = $0; session.updateColorRange() }))
                 .accessibilityIdentifier("colorRangeInvert")
-                .help("Select everything except those colors, such as all but a green screen")
+                .help("选中除取样颜色外的其余区域（例如去除纯色背景）")
             if let error = edit?.error {
                 Text(error).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             Divider()
             HStack {
-                Button("Cancel") { session.cancelColorRange() }
+                Button("取消") { session.cancelColorRange() }
                     .accessibilityIdentifier("colorRangeCancel")
                     .configuredNativeShortcut(.escape)
                 Spacer()
-                Button("OK") { session.commitColorRange() }
+                Button("确定") { session.commitColorRange() }
                     .accessibilityIdentifier("colorRangeOK")
                     .configuredNativeShortcut(.return).buttonStyle(.borderedProminent)
             }
@@ -77,9 +77,9 @@ struct ColorRangeSheet: View {
 
     private func help(_ mode: HueSampleMode) -> String {
         switch mode {
-        case .replace: "Click the image to select that color"
-        case .add: "Click the image to add that color to the selection"
-        case .remove: "Click the image to take that color out of the selection"
+        case .replace: "点击画面选取该颜色"
+        case .add: "点击画面将该颜色加入选区"
+        case .remove: "点击画面将该颜色移出选区"
         }
     }
 

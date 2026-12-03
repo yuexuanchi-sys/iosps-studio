@@ -114,59 +114,50 @@ final class PhotoFilterPresetTests: XCTestCase {
         let originalBytes = try Data(contentsOf: source)
 
         let recorder = FilterEventRecorder()
-        let session = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts", isDirectory: true))
-        )
-        session.onSubstantiveProjectSaved = { event in recorder.record(event) }
-
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
+        let workspace = ProjectWorkspace()
+        workspace.onSubstantiveProjectSaved = { event in recorder.record(event) }
+        await workspace.receive([source])
+        let session = workspace.current.session
         let baselineImage = try await renderCurrentImage(of: session)
         let baselineRGBA = try rgbaBytes(of: baselineImage)
 
-        // Open filter presets, select preset, adjust intensity, compare original, reset to original, cancel -> 0 undo.
-        session.beginFilterPresets()
-        XCTAssertTrue(session.isAdjustingFilter)
-        XCTAssertTrue(session.isAdjustingColor)
-        XCTAssertNil(session.lutFilterSettings.preset)
-        XCTAssertTrue(session.lutFilterSettings.isIdentity)
+        // Open LUT filter adjustment layer, preview, compare original, then cancel -> 0 undo, layer removed.
+        session.beginLUTFilterLayer()
+        XCTAssertEqual(session.filterEdit?.kind, .lutFilter)
+        var draft = try XCTUnwrap(session.filterEdit?.settings)
+        draft.lutFilter = PhotoLUTFilterSettings(preset: .warmPaper, intensity: 0.6)
+        session.updateFilter(draft, preview: true)
+        XCTAssertEqual(session.activeLayer?.adjustment?.lutFilter.preset, .warmPaper)
+        XCTAssertEqual(session.activeLayer?.adjustment?.lutFilter.intensityPercentage, 60)
 
-        session.selectFilterPreset(.warmPaper)
-        XCTAssertEqual(session.lutFilterSettings.preset, .warmPaper)
-        XCTAssertEqual(session.lutFilterSettings.intensityPercentage, 100)
+        session.updateFilter(draft, preview: false)
+        XCTAssertEqual(session.activeLayer?.adjustment?.lutFilter.isIdentity, true)
+        session.updateFilter(draft, preview: true)
+        XCTAssertEqual(session.activeLayer?.adjustment?.lutFilter.preset, .warmPaper)
 
-        session.updateFilterIntensity(0.6)
-        XCTAssertEqual(session.lutFilterSettings.intensityPercentage, 60)
-
-        session.setComparingOriginal(true)
-        XCTAssertTrue(session.isComparingOriginal)
-        XCTAssertEqual(session.lutFilterSettings.preset, .warmPaper)
-        session.setComparingOriginal(false)
-        XCTAssertFalse(session.isComparingOriginal)
-
-        session.selectFilterPreset(nil)
-        XCTAssertTrue(session.lutFilterSettings.isIdentity)
-
-        session.selectFilterPreset(.nordicCool)
-        session.cancelActiveAdjustment()
-        XCTAssertFalse(session.isAdjustingFilter)
-        XCTAssertEqual(session.undoCount, 0)
+        session.cancelFilter()
+        XCTAssertNil(session.filterEdit)
+        XCTAssertEqual(session.history.undoCount, 0)
+        XCTAssertEqual(session.document?.layers.count, 1)
         let afterCancel = try await renderCurrentImage(of: session)
         XCTAssertEqual(try rgbaBytes(of: afterCancel), baselineRGBA)
 
-        // Committing with no preset selected (identity) adds zero undo entries.
-        session.beginFilterPresets()
-        await session.commitActiveAdjustment()
-        XCTAssertFalse(session.isAdjustingFilter)
-        XCTAssertEqual(session.undoCount, 0)
+        // Committing identity removes the no-op LUT adjustment layer.
+        session.beginLUTFilterLayer()
+        await session.commitFilter()
+        XCTAssertNil(session.filterEdit)
+        XCTAssertEqual(session.document?.layers.count, 1)
 
-        // Committing a preset at 85% intensity adds exactly 1 undo step, supports undo/redo & save/reopen.
-        session.beginFilterPresets()
-        session.selectFilterPreset(.birthdayCandle)
-        session.updateFilterIntensity(0.85)
-        await session.commitActiveAdjustment()
-        XCTAssertFalse(session.isAdjustingFilter)
-        XCTAssertEqual(session.undoCount, 1)
+        // Committing Birthday Candle at 85% creates a clean named re-editable LUT adjustment layer.
+        session.beginLUTFilterLayer()
+        var graded = FilterSettings()
+        graded.lutFilter = PhotoLUTFilterSettings(preset: .birthdayCandle, intensity: 0.85)
+        session.updateFilter(graded, preview: true)
+        await session.commitFilter()
+        XCTAssertNil(session.filterEdit)
+        XCTAssertEqual(session.document?.layers.count, 2)
+        XCTAssertEqual(session.activeLayer?.name, "滤镜 · 烛光微醺")
+        XCTAssertEqual(session.activeLayer?.adjustment?.kind, .lutFilter)
 
         let filteredImage = try await renderCurrentImage(of: session)
         let filteredRGBA = try rgbaBytes(of: filteredImage)
@@ -181,16 +172,15 @@ final class PhotoFilterPresetTests: XCTestCase {
         XCTAssertEqual(try rgbaBytes(of: afterRedo), filteredRGBA)
 
         let savedProject = root.appendingPathComponent("filtered.comp", isDirectory: true)
-        let saved = await session.saveProject(to: savedProject)
+        let saved = try await workspace.current.controller.save(to: savedProject)
         XCTAssertTrue(saved)
         XCTAssertEqual(recorder.events.count, 1)
 
-        let reopenedSession = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("DraftsReopen", isDirectory: true))
-        )
-        let reopened = await reopenedSession.openProject(at: savedProject)
+        let reopenedWorkspace = ProjectWorkspace()
+        let reopened = await reopenedWorkspace.open(savedProject)
         XCTAssertTrue(reopened)
-        let reopenedImage = try await renderCurrentImage(of: reopenedSession)
+        XCTAssertEqual(reopenedWorkspace.current.session.document?.layers.last?.adjustment?.lutFilter.preset, .birthdayCandle)
+        let reopenedImage = try await renderCurrentImage(of: reopenedWorkspace.current.session)
         XCTAssertEqual(try rgbaBytes(of: reopenedImage), filteredRGBA)
         XCTAssertEqual(try Data(contentsOf: source), originalBytes)
     }
@@ -204,8 +194,8 @@ final class PhotoFilterPresetTests: XCTestCase {
     }
 
     @MainActor
-    private func renderCurrentImage(of session: PhotoEditingSession) async throws -> CGImage {
-        let snapshot = try XCTUnwrap(session.editor.projectSnapshot())
+    private func renderCurrentImage(of session: EditorSession) async throws -> CGImage {
+        let snapshot = try XCTUnwrap(session.projectSnapshot())
         return try await ImageExporter.shared.render(snapshot).image
     }
 

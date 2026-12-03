@@ -10,11 +10,12 @@ nonisolated struct CloneSettings: Equatable, Sendable {
 }
 
 extension EditorSession {
-    /// Option-click: where Clone Stamp copies from. A new source starts a new alignment.
+    /// Option-click or button-guided click: where Clone Stamp copies from. A new source starts a new alignment.
     func setCloneSource(_ point: CGPoint) {
         guard point.x.isFinite, point.y.isFinite else { return }
         cloneSource = point
         cloneOffset = nil
+        isSamplingCloneSource = false
     }
 
     /// The whole-pixel offset a stroke starting at `point` would copy with: aligned strokes keep

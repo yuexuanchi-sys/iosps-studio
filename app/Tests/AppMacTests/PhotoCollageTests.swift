@@ -9,70 +9,86 @@ import XCTest
 
 final class PhotoCollageTests: XCTestCase {
     @MainActor
-    func testPreviewReorderFreePositionLongExportAndProjectRoundTrip() async throws {
+    func testNonDestructiveClippedFramesAllFourModesIsolatedTabExportAndRoundTrip() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        let wide = root.appendingPathComponent("Wide.png")
-        let tall = root.appendingPathComponent("Tall.png")
-        try writePhoto(to: wide, width: 600, height: 200, color: CGColor(srgbRed: 0.8, green: 0.42, blue: 0.2, alpha: 1))
-        try writePhoto(to: tall, width: 210, height: 420, color: CGColor(srgbRed: 0.18, green: 0.64, blue: 0.62, alpha: 1))
-        let originals = try [Data(contentsOf: wide), Data(contentsOf: tall)]
-        let session = PhotoEditingSession(draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Draft")))
-        let imported = await session.importPhoto(from: wide)
-        XCTAssertTrue(imported)
+        let wideURL = root.appendingPathComponent("Wide.png")
+        let tallURL = root.appendingPathComponent("Tall.png")
+        try writePhoto(to: wideURL, width: 600, height: 200, color: CGColor(srgbRed: 0.8, green: 0.42, blue: 0.2, alpha: 1))
+        try writePhoto(to: tallURL, width: 210, height: 420, color: CGColor(srgbRed: 0.18, green: 0.64, blue: 0.62, alpha: 1))
+        let originals = try [Data(contentsOf: wideURL), Data(contentsOf: tallURL)]
 
-        await session.beginCollage()
-        XCTAssertFalse(session.canApplyCollage)
-        await session.addCollagePhotos(from: [root.appendingPathComponent("Missing.png"), tall])
-        XCTAssertTrue(session.canApplyCollage)
-        XCTAssertNotNil(session.errorMessage)
-        XCTAssertEqual([session.pixelWidth, session.pixelHeight], [1200, 1200])
-        XCTAssertEqual(session.undoCount, 0)
-        session.cancelCollage()
-        XCTAssertEqual([session.pixelWidth, session.pixelHeight], [600, 200])
+        // Open source photo in tab 1 first; generating a collage MUST open an isolated tab with a new document ID.
+        let workspace = ProjectWorkspace()
+        await workspace.receive([wideURL])
+        let sourceTab = workspace.current
+        let sourceDocID = try XCTUnwrap(sourceTab.session.document?.id)
+        let wideAsset = try await ImageImporter.shared.decode(wideURL)
+        let tallAsset = try await ImageImporter.shared.decode(tallURL)
 
-        await session.beginCollage()
-        await session.addCollagePhotos(from: [tall])
-        session.setCollageMode(.free)
-        let oldFrame = try XCTUnwrap(session.editor.document?.layers.last?.transform)
-        let second = try XCTUnwrap(session.collagePhotos.last)
-        session.selectCollagePhoto(second.id)
-        session.moveCollagePhoto(horizontal: -0.55, vertical: 0.6)
-        let adjusted = try XCTUnwrap(session.editor.document?.layers.last?.transform)
-        XCTAssertNotEqual(adjusted.origin, oldFrame.origin)
-        session.moveCollagePhoto(by: -1)
-        XCTAssertEqual(session.collagePhotos.map(\.name), ["Tall", "Wide"])
-        session.setCollageMode(.long)
-        session.setCollageGap(12)
-        let collageSize = [session.pixelWidth, session.pixelHeight]
-        XCTAssertEqual(collageSize, [1200, 2780])
-        let placed = try XCTUnwrap(session.editor.document?.layers.suffix(2))
-        XCTAssertEqual(placed.map(\.name), ["Tall", "Wide"])
-        XCTAssertGreaterThan(placed.first?.transform.size.height ?? 0, placed.last?.transform.size.height ?? 0)
-        session.commitCollage()
-        XCTAssertEqual(session.undoCount, 1)
+        let items = [
+            CollagePhotoItem(name: "Tall", image: tallAsset.image),
+            CollagePhotoItem(name: "Wide", image: wideAsset.image),
+        ]
+
+        // 1. Horizontal long collage (new B3 mode) builds clean vector frames & preserves uncropped photo pixels.
+        let horizontal = try PhotoCollage.assemble(items, mode: .horizontalLong, gap: 12)
+        XCTAssertGreaterThan(horizontal.document.width, horizontal.document.height)
+        XCTAssertFalse(horizontal.document.layers.contains { $0.name.contains("IOSPS.") })
+
+        // 2. Vertical long collage opened in isolated workspace tab preserves source tab untouched.
+        let collageTab = try workspace.openCollageProject(items, mode: .long, gap: 12, backgroundRGB: 0xf5_eee4)
+        XCTAssertEqual(workspace.tabs.count, 2)
+        XCTAssertNotEqual(collageTab.id, sourceTab.id)
+        XCTAssertNotEqual(collageTab.session.document?.id, sourceDocID)
+        XCTAssertEqual(sourceTab.session.document?.size, CGSize(width: 600, height: 200))
+
+        let session = collageTab.session
+        let doc = try XCTUnwrap(session.document)
+        XCTAssertEqual([doc.width, doc.height], [1200, 2780])
+        // Layers: [拼图底色, 拼图画框 1, Tall, 拼图画框 2, Wide]
+        XCTAssertEqual(doc.layers.count, 5)
+        XCTAssertEqual(doc.layers[0].name, "拼图底色")
+        XCTAssertNotNil(doc.layers[0].liveShape)
+        XCTAssertEqual(doc.layers[1].name, "拼图画框 1")
+        XCTAssertEqual(doc.layers[2].name, "Tall")
+        XCTAssertEqual(doc.layers[2].maskSourceID, doc.layers[1].id)
+        // Full uncropped original pixels preserved inside clipped frame!
+        XCTAssertEqual(doc.layers[2].asset?.image.width, 210)
+        XCTAssertEqual(doc.layers[2].asset?.image.height, 420)
+        XCTAssertEqual(doc.layers[4].name, "Wide")
+        XCTAssertEqual(doc.layers[4].maskSourceID, doc.layers[3].id)
+        XCTAssertEqual(doc.layers[4].asset?.image.width, 600)
+        XCTAssertEqual(doc.layers[4].asset?.image.height, 200)
+
+        // 3. Slot photo replacement works cleanly while keeping the clipping frame intact.
+        XCTAssertTrue(session.canReplaceFramedPhoto)
+        let replaced = await session.replaceActiveFramedPhoto(with: wideURL)
+        XCTAssertTrue(replaced)
+        XCTAssertEqual(session.activeLayer?.maskSourceID, doc.layers[1].id)
         session.undo()
-        XCTAssertEqual([session.pixelWidth, session.pixelHeight], [600, 200])
-        session.redo()
-        XCTAssertEqual([session.pixelWidth, session.pixelHeight], collageSize)
+        XCTAssertEqual(session.activeLayer?.name, "Tall")
 
-        let project = root.appendingPathComponent("Collage.comp")
-        let saved = await session.saveProject(to: project)
+        // 4. Save .comp, reopen, and verify PNG export pixel parity.
+        let project = root.appendingPathComponent("Collage.comp", isDirectory: true)
+        let saved = try await collageTab.controller.save(to: project)
         XCTAssertTrue(saved)
-        let before = try await export(session, to: root.appendingPathComponent("Before.png"))
-        let reopened = await session.openProject(at: project)
+        let before = try await exportPNG(session, to: root.appendingPathComponent("Before.png"))
+
+        let reopenedWorkspace = ProjectWorkspace()
+        let reopened = await reopenedWorkspace.open(project)
         XCTAssertTrue(reopened)
-        let after = try await export(session, to: root.appendingPathComponent("After.png"))
-        XCTAssertEqual([after.width, after.height], collageSize)
+        let after = try await exportPNG(reopenedWorkspace.current.session, to: root.appendingPathComponent("After.png"))
+        XCTAssertEqual([after.width, after.height], [1200, 2780])
         XCTAssertEqual(try pixels(after), try pixels(before))
-        XCTAssertEqual(try [Data(contentsOf: wide), Data(contentsOf: tall)], originals)
+        XCTAssertEqual(try [Data(contentsOf: wideURL), Data(contentsOf: tallURL)], originals)
     }
 
     @MainActor
-    private func export(_ session: PhotoEditingSession, to url: URL) async throws -> CGImage {
-        let exported = await session.exportImage(format: .png, quality: 1, to: url)
-        XCTAssertTrue(exported)
+    private func exportPNG(_ session: EditorSession, to url: URL) async throws -> CGImage {
+        let snapshot = try XCTUnwrap(session.projectSnapshot())
+        try await ImageExporter.shared.exportPNG(snapshot, to: url)
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
         return try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
     }

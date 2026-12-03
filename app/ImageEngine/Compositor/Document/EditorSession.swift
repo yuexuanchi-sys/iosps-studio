@@ -120,7 +120,7 @@ enum NavigationTool: String, CaseIterable {
     /// Tools that draw and edit selections, sharing modifiers, moving, and nudging.
     var isSelectionTool: Bool { self == .marquee || self == .lasso || self == .wand }
     var symbol: String { self == .pen ? "pencil.tip" : self == .type ? "textformat" : self == .eyedropper ? "eyedropper" : self == .marquee ? "rectangle.dashed" : self == .lasso ? "lasso" : self == .wand ? "wand.and.stars" : self == .brush ? "paintbrush.pointed" : self == .spotHealing ? "bandage" : self == .cloneStamp ? "seal" : self == .blur ? "drop" : self == .gradient ? "square.bottomhalf.filled" : self == .shape ? "square.on.circle" : self == .crop ? "crop" : self == .move ? "arrow.up.left.and.arrow.down.right" : self == .hand ? "hand.raised" : "magnifyingglass" }
-    var label: String { self == .pen ? "钢笔路径" : self == .type ? "Type (T)" : self == .eyedropper ? "Eyedropper (I)" : self == .marquee ? "Marquee (M)" : self == .lasso ? "Lasso (L)" : self == .wand ? "Magic (W) · Tab switches Wand and Object" : self == .brush ? "Brush (B) · Eraser (E)" : self == .spotHealing ? "Spot Healing Brush (J)" : self == .cloneStamp ? "Clone Stamp (S) · Option-click sets the source" : self == .blur ? "Smear (R)" : self == .gradient ? "Gradient (G)" : self == .shape ? "Shape (U) · Shift-U switches Rectangle/Ellipse" : self == .crop ? "Crop (C)" : self == .move ? "Move / Transform (V)" : self == .hand ? "Hand (H)" : "Zoom (Z)" }
+    var label: String { self == .pen ? "钢笔路径" : self == .type ? "文字工具（T）" : self == .eyedropper ? "吸管取色（I）" : self == .marquee ? "选框工具（M）" : self == .lasso ? "套索工具（L）" : self == .wand ? "魔棒／主体选区（W）· Tab 切换" : self == .brush ? "画笔（B）／橡皮擦（E）" : self == .spotHealing ? "污点修复画笔（J）" : self == .cloneStamp ? "仿制图章（S）· 点击按钮或按住 ⌥ 取样" : self == .blur ? "涂抹／模糊／液化／马赛克（R）" : self == .gradient ? "渐变工具（G）" : self == .shape ? "形状工具（U）· ⇧U 切换形状" : self == .crop ? "裁剪工具（C）" : self == .move ? "移动／自由变换（V）" : self == .hand ? "抓手平移（H）" : "缩放工具（Z）" }
 }
 
 private struct GIFLayerTimelineState {
@@ -233,6 +233,8 @@ final class EditorSession {
     var showsSampleRing = true
     var adjustmentOriginal: LayerAdjustment?
     var basicAdjustmentInsertion: BasicAdjustmentInsertion?
+    var lutFilterInsertion: BasicAdjustmentInsertion?
+    var pendingTextPresetEffects: LayerEffects?
     var adjustmentEditingID: UUID? { didSet { resumeFileRequests() } }
     /// The layer whose effects panel is open.
     var effectsEditing: LayerEffectSelection? { didSet { resumeFileRequests() } }
@@ -448,6 +450,20 @@ final class EditorSession {
     var showsBatchPhotos = false
     var showsSelectionRefinement = false
     var showsSmartSource = false
+    var showsQuickGuide = false
+    var showsStickers = false
+    var showsCutoutBackground = false
+    var showsCutoutEdgeRefineBar = false
+    var showsTemplates = false
+    var showsCollage = false
+    var showsProPanels = true
+    var isComparingOriginal = false
+    @ObservationIgnored var baselineOriginalImage: CGImage?
+    var isSamplingCloneSource = false
+    var distortModeEnabled = false
+    var wrongLayerBannerActive = false
+    var wrongLayerBannerDismissed = false
+    var sampleGuideTip: String?
     var recordedPhotoEdit: RecordedPhotoEdit?
     @ObservationIgnored var hueSaturationTask: Task<Void, Never>?
     /// The newest preview request while one is already rendering.
@@ -607,6 +623,10 @@ final class EditorSession {
         guard !isProjectBusy, brushStroke == nil, warpStroke == nil, levels == nil else { return }
         if tool != value {
             mosaicTargetNotice = nil
+            isSamplingCloneSource = false
+            distortModeEnabled = false
+            wrongLayerBannerActive = false
+            wrongLayerBannerDismissed = false
             commitTransform()
             cancelCrop()
             resolveGradient()
@@ -702,6 +722,7 @@ final class EditorSession {
     func commitTransform() {
         snapGuides = ([], [])
         blendPreview = nil
+        distortModeEnabled = false
         finishOpacityEdit()
         guard let edit = transformEdit else { return }
         defer {
@@ -743,6 +764,7 @@ final class EditorSession {
     }
     func cancelTransform() {
         snapGuides = ([], [])
+        distortModeEnabled = false
         guard let edit = transformEdit else { return }
         transformEdit = nil
         if let duplicate = transformDuplicate {
@@ -983,8 +1005,8 @@ final class EditorSession {
         guard canEditLayers, let document else { return }
         let names = Set(document.layers.map(\.name))
         var number = 1
-        while names.contains("Layer \(number)") { number += 1 }
-        var layer = ImageLayer(name: "Layer \(number)", blankSize: document.size)
+        while names.contains("图层 \(number)") { number += 1 }
+        var layer = ImageLayer(name: "图层 \(number)", blankSize: document.size)
         layer.parentID = activeLayer?.isGroup == true ? activeLayerID : activeLayer?.parentID
         if let parent = layer.parentID { collapsedGroupIDs.remove(parent) }
         let insertion = newLayerIndex(in: document.layers)
@@ -992,7 +1014,7 @@ final class EditorSession {
         layers.insert(layer, at: insertion)
         // Added in the middle of a clipping group, it joins the group.
         Self.adoptClipping(layer.id, in: &layers)
-        beginEdit("New Blank Layer")
+        beginEdit("新建空白图层")
         defer { endEdit() }
         self.document?.layers = layers
         activeLayerID = layer.id
@@ -1051,7 +1073,14 @@ final class EditorSession {
     }
     /// The menus' name for `toggleSelectedLayersVisibility`.
     var visibilityTitle: String {
-        (activeLayer?.isVisible == false ? "Show " : "Hide ") + (selectedLayerIDs.count > 1 ? "Layers" : "Layer")
+        let show = activeLayer?.isVisible == false
+        let multiple = selectedLayerIDs.count > 1
+        switch (show, multiple) {
+        case (true, true): return "显示所选图层"
+        case (true, false): return "显示图层"
+        case (false, true): return "隐藏所选图层"
+        case (false, false): return "隐藏图层"
+        }
     }
 
     /// Photoshop's eye swipe: pressing an eye shows or hides that layer, and dragging over other eyes gives them the
@@ -1260,13 +1289,15 @@ final class EditorSession {
     }
 
     func insert(_ asset: ImportedImage, centeredAt point: CGPoint? = nil, gifAnimation: GIFAnimation? = nil) {
-        beginEdit("Import")
+        beginEdit("导入图片")
         defer { endEdit() }
         if document == nil {
             let profile = asset.sourceOutputColor
                 ?? (asset.image.colorSpace?.isWideGamutRGB == true ? .displayP3 : .sRGB)
             document = CanvasDocument(width: asset.image.width, height: asset.image.height,
                                       resolution: asset.sourceResolution ?? 72, outputColor: profile)
+            baselineOriginalImage = asset.image
+            isComparingOriginal = false
             viewport.fit(documentSize: document!.size)
         }
         guard let document else { return }
@@ -1462,23 +1493,71 @@ final class EditorSession {
         if let layer { document.layers = [layer] }
         clearGIFTimeline()
         self.document = document
+        baselineOriginalImage = nil
+        isComparingOriginal = false
+        sampleGuideTip = nil
         activeLayerID = layer?.id
         renamingLayerID = nil
         viewport.fit(documentSize: document.size)
         showsNewDocument = false
     }
 
+    /// Reference bitmap shown while "对比原图" is active: prefers the initially imported original
+    /// image and falls back to the bottom-most raster photo layer in loaded projects.
+    var compareOriginalImage: CGImage? {
+        if let baselineOriginalImage { return baselineOriginalImage }
+        guard let document else { return nil }
+        return document.layers.first(where: {
+            !$0.isGroup && $0.asset != nil && $0.liveText == nil && $0.liveShape == nil && $0.adjustment == nil
+        })?.asset?.image
+    }
+
+    func toggleCompareOriginal() {
+        guard compareOriginalImage != nil else {
+            isComparingOriginal = false
+            return
+        }
+        isComparingOriginal.toggle()
+        brushRevision += 1
+    }
+
+    /// Loads an offline-generated document (such as a built-in practice sample, template card, or
+    /// collage project) cleanly into this session with a fresh history baseline.
+    func loadGeneratedDocument(_ newDocument: CanvasDocument, activeLayerID targetLayerID: UUID? = nil,
+                               baselineOriginal: CGImage? = nil) {
+        cancelCrop()
+        cancelGradient()
+        commitTransform()
+        clearGIFTimeline()
+        document = newDocument
+        activeLayerID = targetLayerID ?? newDocument.layers.last?.id
+        isMaskSelected = false
+        renamingLayerID = nil
+        projectURL = nil
+        sourceImageURL = nil
+        baselineOriginalImage = baselineOriginal
+        isComparingOriginal = false
+        showsCutoutEdgeRefineBar = false
+        wrongLayerBannerActive = false
+        wrongLayerBannerDismissed = false
+        sampleGuideTip = nil
+        history.reset()
+        viewport.fit(documentSize: newDocument.size)
+        showsNewDocument = false
+        canvasFocusRequest += 1
+    }
+
     /// A new canvas's layer: empty, or filled with the background color in full-size pixels, so painting on it keeps
     /// every pixel's detail.
     private static func firstLayer(size: CGSize, background: CGColor?) -> ImageLayer {
         guard let background, let context = try? BrushRaster.context(width: Int(size.width), height: Int(size.height), mask: false)
-        else { return ImageLayer(name: "Layer 1", blankSize: size) }
+        else { return ImageLayer(name: "图层 1", blankSize: size) }
         context.setFillColor(background)
         context.fill(CGRect(origin: .zero, size: size))
         guard let image = context.makeImage(), let thumbnail = try? PixelAdjust.thumbnail(of: image)
-        else { return ImageLayer(name: "Layer 1", blankSize: size) }
-        var layer = ImageLayer(name: "Background", blankSize: size)
-        layer.asset = ImportedImage(image: image, thumbnail: thumbnail, name: "Background")
+        else { return ImageLayer(name: "图层 1", blankSize: size) }
+        var layer = ImageLayer(name: "背景", blankSize: size)
+        layer.asset = ImportedImage(image: image, thumbnail: thumbnail, name: "背景")
         return layer
     }
 

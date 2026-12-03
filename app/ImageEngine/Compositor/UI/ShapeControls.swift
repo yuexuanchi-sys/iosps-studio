@@ -17,114 +17,112 @@ struct ShapeControls: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("Shape").font(ToolHeaderStyle.titleFont)
-            Picker("Shape", selection: Binding(get: { session.shapeKind }, set: { kind in
+            Text("形状").font(ToolHeaderStyle.titleFont)
+            Picker("形状", selection: Binding(get: { session.shapeKind }, set: { kind in
                 session.cancelShape()
                 session.shapeKind = kind
             })) {
-                ForEach(ShapeKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                ForEach(ShapeKind.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .help("Shift-U (or Tab) steps through Rectangle, Ellipse and Line")
+            .help("按 ⇧U 或 Tab 切换矩形、椭圆与直线")
             HStack(spacing: 6) {
-                Text(showsStroke ? "Fill" : "Color").fixedSize()
+                Text(showsStroke ? "填充" : "颜色").fixedSize()
                 Button { session.openShapeFillPicker() } label: {
                     ColorSwatch(color: Color(nsColor: session.displayedShapeFill.nsColor))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Fill color")
-                .help(editsLine ? "Color of the selected line"
-                      : session.shapeKind == .line ? "Color of the next line"
-                      : editsSelection ? "Fill color of the selected shape"
-                      : "Shapes fill with the foreground color; click to change it")
+                .accessibilityLabel("填充颜色")
+                .help(editsLine ? "所选直线的颜色"
+                      : session.shapeKind == .line ? "下一条直线的颜色"
+                      : editsSelection ? "所选形状的填充颜色"
+                      : "形状默认使用前景色填充；点击可更换颜色")
             }
             if showsStroke {
                 HStack(spacing: 6) {
-                    Text("Stroke").fixedSize()
+                    Text("描边").fixedSize()
                     Button { session.openShapeStrokePicker() } label: {
                         ColorSwatch(color: Color(nsColor: session.displayedShapeStroke.nsColor))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Stroke color")
-                    Text("Width").fixedSize().scrubbable(sensitivity: 1, value: strokeWidth, range: 0...5000,
+                    .accessibilityLabel("描边颜色")
+                    Text("线宽").fixedSize().scrubbable(sensitivity: 1, value: strokeWidth, range: 0...5000,
                                              onStart: session.beginShapeStyleEdit, onEnd: session.finishShapeStyleEdit)
                     // The slider covers everyday widths; typing or scrubbing reaches up to 5000.
                     AppSlider(value: Binding(get: { min(50, strokeWidth.wrappedValue) },
                                           set: { strokeWidth.wrappedValue = $0.rounded() }), in: 0...50,
                               onEditingChanged: { if $0 { session.beginShapeStyleEdit() } else { session.finishShapeStyleEdit() } })
                         .frame(width: 68)
-                    TextField("Width", value: strokeWidth, format: .number.precision(.fractionLength(0)))
+                    TextField("线宽", value: strokeWidth, format: .number.precision(.fractionLength(0)))
                         .frame(width: 48).textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("shapeStrokeWidthField")
                         .arrowSteps(value: { session.displayedStrokeWidth },
                                     change: { session.setDisplayedStrokeWidth($0) })
                 }
-                .help("Stroke drawn inside the shape, in pixels. 0 draws none")
+                .help("沿形状内侧绘制描边（像素），设为 0 表示无描边")
             }
             if showsLine {
                 HStack(spacing: 6) {
-                    Text("Width").fixedSize().scrubbable(sensitivity: 1, value: lineWidth, range: 1...5000,
+                    Text("线宽").fixedSize().scrubbable(sensitivity: 1, value: lineWidth, range: 1...5000,
                                              onStart: session.beginShapeStyleEdit, onEnd: session.finishShapeStyleEdit)
                     // The slider covers everyday widths; typing or scrubbing reaches up to 5000.
                     AppSlider(value: Binding(get: { min(50, lineWidth.wrappedValue) },
                                           set: { lineWidth.wrappedValue = $0.rounded() }), in: 1...50,
                               onEditingChanged: { if $0 { session.beginShapeStyleEdit() } else { session.finishShapeStyleEdit() } })
                         .frame(width: 68)
-                    TextField("Width", value: lineWidth, format: .number.precision(.fractionLength(0)))
+                    TextField("线宽", value: lineWidth, format: .number.precision(.fractionLength(0)))
                         .frame(width: 48).textFieldStyle(.roundedBorder)
                         .arrowSteps(value: { session.displayedLineWidth },
                                     change: { session.setDisplayedLineWidth($0) })
                 }
                 HStack(spacing: 6) {
-                    Text("Style")
-                    Picker("Style", selection: Binding(get: { session.displayedLineStyle },
+                    Text("线型")
+                    Picker("线型", selection: Binding(get: { session.displayedLineStyle },
                                                       set: { session.setDisplayedLineStyle($0) })) {
                         ForEach(ShapeLineStyle.allCases, id: \.self) { style in
-                            Image(nsImage: LineSample.style(style)).accessibilityLabel(style.rawValue).tag(style)
+                            Image(nsImage: LineSample.style(style)).accessibilityLabel(style.displayName).tag(style)
                         }
                     }
                     .pickerStyle(.menu).labelsHidden().fixedSize()
                 }
-                .help(editsLine ? "Dashes of the selected line; they grow with its width"
-                      : "Solid, dashed or dotted; dashes grow with the line's width")
+                .help(editsLine ? "所选直线的虚实样式，随线宽等比缩放"
+                      : "实线、虚线或点线；虚线段随线宽等比缩放")
                 HStack(spacing: 6) {
-                    Text("Cap")
-                    Picker("Cap", selection: Binding(get: { session.displayedLineCap },
+                    Text("端点")
+                    Picker("端点", selection: Binding(get: { session.displayedLineCap },
                                                     set: { session.setDisplayedLineCap($0) })) {
                         ForEach(ShapeLineCap.allCases, id: \.self) { cap in
-                            Label { Text(cap.rawValue) } icon: { Image(nsImage: LineSample.cap(cap)) }.tag(cap)
+                            Label { Text(cap.displayName) } icon: { Image(nsImage: LineSample.cap(cap)) }.tag(cap)
                         }
                     }
                     .pickerStyle(.menu).labelsHidden().fixedSize()
                 }
-                .help(editsLine ? "How this line's ends are finished"
-                      : "How the line's ends, and each of its dashes and dots, are finished")
+                .help(editsLine ? "设置所选直线两端样式"
+                      : "设置直线及每段虚线的端点样式")
             }
             if showsRadius {
                 HStack(spacing: 6) {
-                    Text("Radius").fixedSize().scrubbable(sensitivity: 1, value: cornerRadius, range: 0...5000,
+                    Text("圆角").fixedSize().scrubbable(sensitivity: 1, value: cornerRadius, range: 0...5000,
                                               onStart: session.beginShapeStyleEdit, onEnd: session.finishShapeStyleEdit)
                     AppSlider(value: Binding(get: { min(200, cornerRadius.wrappedValue) },
                                           set: { cornerRadius.wrappedValue = $0.rounded() }), in: 0...200,
                               onEditingChanged: { if $0 { session.beginShapeStyleEdit() } else { session.finishShapeStyleEdit() } })
                         .frame(width: 68)
-                    TextField("Radius", value: cornerRadius, format: .number.precision(.fractionLength(0)))
+                    TextField("圆角", value: cornerRadius, format: .number.precision(.fractionLength(0)))
                         .frame(width: 48).textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("shapeRadiusField")
                         .arrowSteps(value: { session.displayedCornerRadius },
                                     change: { session.setDisplayedCornerRadius($0) })
                 }
-                .help(editsSelection
-                      ? "Round this rectangle's corners by this many pixels; 0 keeps them square"
-                      : "Round the rectangle's corners by this many pixels; 0 keeps them square")
-                Toggle("Smooth Corners", isOn: Binding(get: { session.displayedShapeSmoothing },
+                .help("设置矩形圆角半径（像素），设为 0 保持直角")
+                Toggle("平滑圆角", isOn: Binding(get: { session.displayedShapeSmoothing },
                                                       set: { session.setDisplayedShapeSmoothing($0) }))
                     .toggleStyle(.checkbox)
                     .fixedSize()
                     .disabled(session.displayedCornerRadius <= 0)
                     .help(session.displayedCornerRadius <= 0
-                          ? "Set a radius above 0 to use smooth corners."
-                          : "Use smooth squircle corners at 60% smoothing, matching Figma's iOS setting")
+                          ? "圆角半径大于 0 时可开启平滑圆角"
+                          : "采用柔和超椭圆平滑圆角过渡")
             }
             Spacer(minLength: 0)
         }

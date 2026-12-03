@@ -144,13 +144,13 @@ struct NativeLayerList: NSViewRepresentable {
             }
 
             // 1. Duplicate Layer
-            let duplicateItem = NSMenuItem(title: "Duplicate Layer", action: #selector(duplicateLayerAction), keyEquivalent: "")
+            let duplicateItem = NSMenuItem(title: "复制图层", action: #selector(duplicateLayerAction), keyEquivalent: "")
             duplicateItem.target = self
             duplicateItem.isEnabled = validateMenuItem(duplicateItem)
             menu.addItem(duplicateItem)
 
             // 2. Rename…
-            let renameItem = NSMenuItem(title: "Rename…", action: #selector(renameLayerAction), keyEquivalent: "")
+            let renameItem = NSMenuItem(title: "重命名…", action: #selector(renameLayerAction), keyEquivalent: "")
             renameItem.target = self
             renameItem.isEnabled = validateMenuItem(renameItem)
             menu.addItem(renameItem)
@@ -158,11 +158,11 @@ struct NativeLayerList: NSViewRepresentable {
             // 3. Delete Layer / Delete Selected Layers
             let deleteTitle: String
             if session.isMaskSelected, let layer = session.activeLayer, session.selectedMask(for: layer) != nil {
-                deleteTitle = "Delete Mask"
+                deleteTitle = "删除蒙版"
             } else if session.selectedLayerIDs.count > 1 {
-                deleteTitle = "Delete Selected Layers"
+                deleteTitle = "删除所选图层"
             } else {
-                deleteTitle = "Delete Layer"
+                deleteTitle = "删除图层"
             }
             let deleteItem = NSMenuItem(title: deleteTitle, action: #selector(deleteLayerAction), keyEquivalent: "")
             deleteItem.target = self
@@ -172,33 +172,39 @@ struct NativeLayerList: NSViewRepresentable {
             menu.addItem(NSMenuItem.separator())
 
             // 4. Create Clipping Mask / Release Clipping Mask
-            let clippingItem = NSMenuItem(title: session.selectedClippingTitle, action: #selector(toggleClippingMaskAction), keyEquivalent: "")
+            let clippingTitle = session.releasesSelectedClipping ? "释放剪贴蒙版" : "创建剪贴蒙版"
+            let clippingItem = NSMenuItem(title: clippingTitle, action: #selector(toggleClippingMaskAction), keyEquivalent: "")
             clippingItem.target = self
             clippingItem.isEnabled = validateMenuItem(clippingItem)
             menu.addItem(clippingItem)
 
             // 5. Group Selected Layers
-            let groupItem = NSMenuItem(title: "Group Selected Layers", action: #selector(groupSelectedLayersAction), keyEquivalent: "")
+            let groupItem = NSMenuItem(title: "将选中图层编组", action: #selector(groupSelectedLayersAction), keyEquivalent: "")
             groupItem.target = self
             groupItem.isEnabled = validateMenuItem(groupItem)
             menu.addItem(groupItem)
 
             // A folder right-clicked can be ungrouped: its layers stay where they are, and the folder goes.
             if rows[row].isGroup {
-                let ungroupItem = NSMenuItem(title: "Ungroup Layers", action: #selector(ungroupLayersAction), keyEquivalent: "")
+                let ungroupItem = NSMenuItem(title: "取消编组", action: #selector(ungroupLayersAction), keyEquivalent: "")
                 ungroupItem.target = self
                 ungroupItem.isEnabled = validateMenuItem(ungroupItem)
                 menu.addItem(ungroupItem)
             }
 
             // 6. Move Out of Folder
-            let moveOutItem = NSMenuItem(title: "Move Out of Folder", action: #selector(moveOutOfFolderAction), keyEquivalent: "")
+            let moveOutItem = NSMenuItem(title: "移出编组", action: #selector(moveOutOfFolderAction), keyEquivalent: "")
             moveOutItem.target = self
             moveOutItem.isEnabled = validateMenuItem(moveOutItem)
             menu.addItem(moveOutItem)
 
             // 7. Merge Down / Merge Layers / Merge Group
-            let mergeItem = NSMenuItem(title: session.mergeTitle, action: #selector(mergeLayersAction), keyEquivalent: "")
+            let mergeTitle: String = switch session.mergeTitle {
+            case "Merge Group": "合并编组"
+            case "Merge Layers": "合并图层"
+            default: "向下合并"
+            }
+            let mergeItem = NSMenuItem(title: mergeTitle, action: #selector(mergeLayersAction), keyEquivalent: "")
             mergeItem.target = self
             mergeItem.isEnabled = validateMenuItem(mergeItem)
             menu.addItem(mergeItem)
@@ -207,13 +213,13 @@ struct NativeLayerList: NSViewRepresentable {
             // layer can go to 16 bits as well as to 8). Shown, greyed, for layers neither applies to.
             let sixteen = session.canConvertToSixteenBit, eight = session.canConvertToEightBit
             if sixteen || !eight {
-                let sixteenItem = NSMenuItem(title: "Convert to 16-Bit", action: #selector(convertToSixteenBitAction), keyEquivalent: "")
+                let sixteenItem = NSMenuItem(title: "转为 16 位色深", action: #selector(convertToSixteenBitAction), keyEquivalent: "")
                 sixteenItem.target = self
                 sixteenItem.isEnabled = validateMenuItem(sixteenItem)
                 menu.addItem(sixteenItem)
             }
             if eight {
-                let eightItem = NSMenuItem(title: "Convert to 8-Bit", action: #selector(convertToEightBitAction), keyEquivalent: "")
+                let eightItem = NSMenuItem(title: "转为 8 位色深", action: #selector(convertToEightBitAction), keyEquivalent: "")
                 eightItem.target = self
                 eightItem.isEnabled = validateMenuItem(eightItem)
                 menu.addItem(eightItem)
@@ -222,13 +228,13 @@ struct NativeLayerList: NSViewRepresentable {
             menu.addItem(NSMenuItem.separator())
 
             // 8. Add Mask >
-            let addMaskItem = NSMenuItem(title: "Add Mask", action: nil, keyEquivalent: "")
-            let addMaskSubmenu = NSMenu(title: "Add Mask")
-            let revealAllItem = NSMenuItem(title: "Reveal All (White)", action: #selector(addWhiteMaskAction), keyEquivalent: "")
+            let addMaskItem = NSMenuItem(title: "添加蒙版", action: nil, keyEquivalent: "")
+            let addMaskSubmenu = NSMenu(title: "添加蒙版")
+            let revealAllItem = NSMenuItem(title: "显示全部（白色）", action: #selector(addWhiteMaskAction), keyEquivalent: "")
             revealAllItem.target = self
             revealAllItem.isEnabled = validateMenuItem(revealAllItem)
             addMaskSubmenu.addItem(revealAllItem)
-            let hideAllItem = NSMenuItem(title: "Hide All (Black)", action: #selector(addBlackMaskAction), keyEquivalent: "")
+            let hideAllItem = NSMenuItem(title: "隐藏全部（黑色）", action: #selector(addBlackMaskAction), keyEquivalent: "")
             hideAllItem.target = self
             hideAllItem.isEnabled = validateMenuItem(hideAllItem)
             addMaskSubmenu.addItem(hideAllItem)
@@ -237,20 +243,20 @@ struct NativeLayerList: NSViewRepresentable {
             menu.addItem(addMaskItem)
 
             // 9. Enable Mask / Disable Mask
-            let toggleMaskTitle = session.activeLayer?.mask?.isEnabled == false ? "Enable Mask" : "Disable Mask"
+            let toggleMaskTitle = session.activeLayer?.mask?.isEnabled == false ? "启用蒙版" : "停用蒙版"
             let toggleMaskItem = NSMenuItem(title: toggleMaskTitle, action: #selector(toggleMaskAction), keyEquivalent: "")
             toggleMaskItem.target = self
             toggleMaskItem.isEnabled = validateMenuItem(toggleMaskItem)
             menu.addItem(toggleMaskItem)
 
             // 10. Delete Mask
-            let deleteMaskItem = NSMenuItem(title: "Delete Mask", action: #selector(deleteMaskAction), keyEquivalent: "")
+            let deleteMaskItem = NSMenuItem(title: "删除蒙版", action: #selector(deleteMaskAction), keyEquivalent: "")
             deleteMaskItem.target = self
             deleteMaskItem.isEnabled = validateMenuItem(deleteMaskItem)
             menu.addItem(deleteMaskItem)
 
             // 11. Link Mask / Unlink Mask
-            let linkMaskTitle = session.activeLayer?.mask?.isLinked == false ? "Link Mask" : "Unlink Mask"
+            let linkMaskTitle = session.activeLayer?.mask?.isLinked == false ? "链接蒙版" : "取消链接蒙版"
             let linkMaskItem = NSMenuItem(title: linkMaskTitle, action: #selector(toggleMaskLinkAction), keyEquivalent: "")
             linkMaskItem.target = self
             linkMaskItem.isEnabled = validateMenuItem(linkMaskItem)
@@ -314,7 +320,7 @@ struct NativeLayerList: NSViewRepresentable {
             case #selector(exportLayersAction):
                 return session.canStartProjectOperation && session.activeLayer != nil && session.exportsLayers != nil
             default:
-                if menuItem.submenu != nil && menuItem.title == "Add Mask" {
+                if menuItem.submenu != nil && menuItem.title == "添加蒙版" {
                     return session.canEditMask && session.activeLayer?.mask == nil
                 }
                 return true
@@ -724,7 +730,7 @@ final class LayerTableView: NSTableView {
             drawOutlined(box, in: NSRect(x: 10, y: 1, width: 19, height: 17))
             return true
         }
-        image.accessibilityDescription = releasing ? "Release clipping mask" : "Create clipping mask"
+        image.accessibilityDescription = releasing ? "释放剪贴蒙版" : "创建剪贴蒙版"
         return NSCursor(image: image, hotSpot: NSPoint(x: 3, y: 3))
     }
     private static let createClippingCursor = clippingCursor(releasing: false)
@@ -1281,7 +1287,7 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
     private var maskGap: NSLayoutConstraint!
     /// The chain symbol runs corner to corner; turned 45° counterclockwise it stands upright in a narrow gap.
     private static let linkImage: NSImage? = {
-        guard let symbol = NSImage(systemSymbolName: "link", accessibilityDescription: "Linked")?
+        guard let symbol = NSImage(systemSymbolName: "link", accessibilityDescription: "已链接")?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 10, weight: .medium)) else { return nil }
         let side = max(symbol.size.width, symbol.size.height)
         let image = NSImage(size: NSSize(width: ceil(side * 0.7), height: ceil(side * 1.45)), flipped: false) { rect in
@@ -1338,7 +1344,7 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
         maskThumbnail.action = #selector(selectMask)
         maskThumbnail.isMaskTarget = true
         thumbnail.loadsSelection = true
-        thumbnail.toolTip = "Select layer; Cmd-click to select its pixels (Cmd-Shift adds, Cmd-Option subtracts)"
+        thumbnail.toolTip = "点击选中图层；按住 ⌘ 点击载入图层像素选区"
         maskThumbnail.imageScaling = .scaleProportionallyUpOrDown
         linkButton.isBordered = false
         linkButton.title = ""
@@ -1439,7 +1445,7 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
         // While the panel filters, folders list themselves opened; the chevron says so, and collapsing
         // waits until the filter is off (toggling now would change nothing the list shows).
         disclosure.isEnabled = enabled && !session.isFilteringLayers
-        disclosure.image = NSImage(systemSymbolName: session.isFilteringLayers || !session.collapsedGroupIDs.contains(layer.id) ? "chevron.down" : "chevron.right", accessibilityDescription: "Expand or collapse folder")
+        disclosure.image = NSImage(systemSymbolName: session.isFilteringLayers || !session.collapsedGroupIDs.contains(layer.id) ? "chevron.down" : "chevron.right", accessibilityDescription: "展开或收起编组")
         // Pixel layers and masks show the whole canvas with their pixels where they sit, as Photoshop does;
         // editable text, adjustments and folders keep a square icon. Pictures redraw only when what they show changes.
         let canvas = session.document?.size ?? CGSize(width: 1, height: 1)
@@ -1452,7 +1458,7 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
         if layerID != layer.id || thumbnailKey != key {
             thumbnail.image = layer.adjustment.map { Self.adjustmentIcon($0.kind.symbol, description: $0.kind.displayName, quarterTurnClockwise: $0.kind == .curves) }
                 ?? (layer.isGroup ? Self.folderIcon
-                    : editableText ? Self.adjustmentIcon("textformat", description: "Editable text")
+                    : editableText ? Self.textLayerIcon
                     : CanvasThumbnail.layer(layer.asset?.thumbnail, transform: layer.transform, canvas: canvas, box: 36))
             thumbnailKey = key
         }
@@ -1476,41 +1482,42 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
         linkButton.isHidden = !linkable
         linkButton.image = layer.mask?.isLinked == false ? nil : Self.linkImage
         linkButton.isEnabled = thumbnail.isEnabled
-        linkButton.toolTip = layer.mask?.isLinked == false ? "Link layer and mask so they move together"
-            : "Unlink layer and mask to move or transform them separately"
-        linkButton.setAccessibilityLabel(layer.mask?.isLinked == false ? "Link mask: \(layer.name)" : "Unlink mask: \(layer.name)")
-        thumbnail.toolTip = layer.adjustment?.kind.isEditable == true ? "双击编辑调整" : editableText ? "Editable text layer" : "Select image pixels"
-        maskThumbnail.toolTip = "Select layer mask; Option-click to view it alone; Shift-click to enable/disable; Cmd-click to select its black areas (Cmd-Shift adds, Cmd-Option subtracts)"
+        linkButton.toolTip = layer.mask?.isLinked == false ? "链接图层与蒙版，使二者同步移动"
+            : "取消链接，可单独移动或变换图层与蒙版"
+        linkButton.setAccessibilityLabel(layer.mask?.isLinked == false ? "链接蒙版：\(layer.name)" : "取消链接蒙版：\(layer.name)")
+        thumbnail.toolTip = layer.adjustment?.kind.isEditable == true ? "双击编辑调整" : editableText ? "可编辑文字图层（双击编辑）" : "点击选择图像像素"
+        maskThumbnail.toolTip = "点击编辑蒙版；按住 Option 点击单独查看；按住 Shift 点击启用／停用；按住 ⌘ 点击载入选区"
         if let adjustment = layer.adjustment {
             thumbnail.setAccessibilityLabel("选择\(adjustment.kind.displayName)调整层")
             thumbnail.setAccessibilityIdentifier("adjustment-layer-" + adjustment.kind.controlID)
         } else {
-            thumbnail.setAccessibilityLabel("Select \(editableText ? "text" : "image"): \(layer.name)")
-            thumbnail.setAccessibilityIdentifier(nil)
+            thumbnail.setAccessibilityLabel("选择\(editableText ? "文字" : "图像")：\(layer.name)")
+            thumbnail.setAccessibilityIdentifier("layer-thumb-\(layer.name)")
         }
-        maskThumbnail.setAccessibilityLabel("Select mask: \(layer.name)")
+        maskThumbnail.setAccessibilityLabel("选择蒙版：\(layer.name)")
+        maskThumbnail.setAccessibilityIdentifier("mask-thumb-\(layer.name)")
         updateTarget()
         layerName = layer.name
         // A reused cell must not carry another row's half-finished rename.
         if renaming, layerID != layer.id { restoreLabel() }
         let displayName = layer.adjustment.flatMap { layer.name == $0.kind.rawValue ? $0.kind.displayName : nil } ?? layer.name
         if !renaming { nameLabel.stringValue = (layer.maskSourceID == nil ? "" : "↳ ") + displayName }
-        dimensions.stringValue = layer.liveText != nil ? "Text · Double-click to edit" : layer.adjustment.map {
+        dimensions.stringValue = layer.liveText != nil ? "文字 · 双击编辑" : layer.adjustment.map {
             $0.kind.isEditable ? "调整层 · 双击编辑" : "调整层"
-        } ?? (layer.isGroup ? "Folder" : layer.sizeLabel)
+        } ?? (layer.isGroup ? "编组" : layer.sizeLabel)
         depthTag.text = layer.depthLabel ?? ""
-        depthTag.toolTip = layer.gifAnimation != nil ? "Animated GIF: select it to show its frames under the canvas"
-            : layer.asset?.isHDR == true ? "HDR layer: keeps light brighter than white, shown as white"
-            : "16-bit layer: keeps 16 bits a channel"
+        depthTag.toolTip = layer.gifAnimation != nil ? "动态 GIF：选中后在画布下方编辑帧"
+            : layer.asset?.isHDR == true ? "HDR 图层：保留高动态范围亮度细节"
+            : "16 位图层：每通道保留 16 位高精度色深"
         depthTag.isHidden = layer.depthLabel == nil || layer.maskSourceID != nil
         depthTagFits.isActive = !depthTag.isHidden
         if let source = layer.maskSourceID {
-            let sourceName = session.document?.layers.first(where: { $0.id == source })?.name ?? "Missing source"
-            dimensions.stringValue = "Clipped to \(sourceName)"
-            dimensions.toolTip = "Clipping mask based on \(sourceName). Option-click the bottom of its row to release."
+            let sourceName = session.document?.layers.first(where: { $0.id == source })?.name ?? "缺失底图"
+            dimensions.stringValue = "已剪贴到 \(sourceName)"
+            dimensions.toolTip = "剪贴蒙版底图为「\(sourceName)」。按住 Option 点击此行底部可释放。"
         } else { dimensions.toolTip = nil }
         eye.image = NSImage(systemSymbolName: layer.isVisible ? "eye" : "eye.slash", accessibilityDescription: nil)
-        eye.setAccessibilityLabel("\(layer.isVisible ? "Hide" : "Show") \(layer.name)")
+        eye.setAccessibilityLabel("\(layer.isVisible ? "隐藏" : "显示") \(layer.name)")
         eye.isEnabled = enabled
         eye.layerID = layer.id
         eye.session = session
@@ -1527,8 +1534,8 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
         if let layer = session?.document?.layers.first(where: { $0.id == layerID }),
            let sourceID = layer.maskSourceID,
            let source = session?.document?.layers.first(where: { $0.id == sourceID }) {
-            dimensions.stringValue = "Clipped to \(source.name)"
-            dimensions.toolTip = "Clipping mask based on \(source.name). Option-click the bottom of its row to release."
+            dimensions.stringValue = "已剪贴到 \(source.name)"
+            dimensions.toolTip = "剪贴蒙版底图为「\(source.name)」。按住 Option 点击此行底部可释放。"
         }
         let active = session?.activeLayerID == layerID && session?.selectedLayerIDs.count == 1
         let mask = session?.isMaskSelected == true
@@ -1619,7 +1626,7 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
     private static var adjustmentIcons: [String: NSImage] = [:]
     /// The folder symbol at 80% of the size it would fill the thumbnail slot with.
     private static let folderIcon: NSImage? = {
-        guard let symbol = NSImage(systemSymbolName: "folder", accessibilityDescription: "Folder") else { return nil }
+        guard let symbol = NSImage(systemSymbolName: "folder", accessibilityDescription: "编组") else { return nil }
         let fit = 36 * 0.8 / max(symbol.size.width, symbol.size.height)
         let size = NSSize(width: symbol.size.width * fit, height: symbol.size.height * fit)
         let icon = NSImage(size: NSSize(width: 36, height: 36), flipped: false) { bounds in
@@ -1627,7 +1634,35 @@ private final class LayerCell: NSTableCellView, NSTextFieldDelegate {
             return true
         }
         icon.isTemplate = true
-        icon.accessibilityDescription = "Folder"
+        icon.accessibilityDescription = "编组"
+        return icon
+    }()
+    /// Custom vector "T" glyph for live text layers so Chinese macOS never shows SF Symbol `textformat` ("格式").
+    private static let textLayerIcon: NSImage = {
+        let icon = NSImage(size: NSSize(width: 36, height: 36), flipped: false) { bounds in
+            let path = NSBezierPath()
+            path.lineWidth = 2.1
+            path.lineCapStyle = .round
+            path.lineJoinStyle = .round
+            let topY: CGFloat = 26
+            let bottomY: CGFloat = 10
+            let leftX: CGFloat = 10
+            let rightX: CGFloat = 26
+            let midX: CGFloat = 18
+            path.move(to: NSPoint(x: leftX, y: topY - 3))
+            path.line(to: NSPoint(x: leftX, y: topY))
+            path.line(to: NSPoint(x: rightX, y: topY))
+            path.line(to: NSPoint(x: rightX, y: topY - 3))
+            path.move(to: NSPoint(x: midX, y: topY))
+            path.line(to: NSPoint(x: midX, y: bottomY))
+            path.move(to: NSPoint(x: midX - 4, y: bottomY))
+            path.line(to: NSPoint(x: midX + 4, y: bottomY))
+            NSColor.labelColor.setStroke()
+            path.stroke()
+            return true
+        }
+        icon.isTemplate = true
+        icon.accessibilityDescription = "可编辑文字图层"
         return icon
     }()
     private static func adjustmentIcon(_ symbolName: String, description: String, quarterTurnClockwise: Bool = false) -> NSImage? {
@@ -1942,7 +1977,7 @@ extension ImageLayer {
     var depthLabel: String? {
         if gifAnimation != nil { return "GIF" }
         guard let asset, asset.deep != nil, liveText == nil, adjustment == nil, !isGroup else { return nil }
-        return asset.isHDR ? "HDR" : "16-Bit"
+        return asset.isHDR ? "HDR" : "16位"
     }
 }
 

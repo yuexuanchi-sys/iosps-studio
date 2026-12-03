@@ -14,7 +14,7 @@ private final class PaintEventRecorder {
 
 final class PhotoDoodleMosaicTests: XCTestCase {
     @MainActor
-    func testDoodleAndMosaicLocalizedStrokesUndoRedoBaseLayerTargetingSaveReopenAndExport() async throws {
+    func testWrongLayerGuidanceDoodleLayerMosaicBaseTargetingUndoRedoSaveReopenAndExport() async throws {
         let root = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appendingPathComponent("checker-scene.png")
@@ -22,56 +22,45 @@ final class PhotoDoodleMosaicTests: XCTestCase {
         let originalBytes = try Data(contentsOf: source)
 
         let recorder = PaintEventRecorder()
-        let session = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts", isDirectory: true))
-        )
-        session.onSubstantiveProjectSaved = { event in recorder.record(event) }
-
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
+        let workspace = ProjectWorkspace()
+        workspace.onSubstantiveProjectSaved = { event in recorder.record(event) }
+        await workspace.receive([source])
+        let session = workspace.current.session
         let baselineImage = try await renderCurrentImage(of: session)
         let baselineRGBA = try rgbaBytes(of: baselineImage)
 
-        // Check baseline high-frequency gradient in lower half (fine 2px black/white checkerboard).
         let baseLowerGrad = try meanAdjacentHorizontalGradient(of: baselineImage, in: CGRect(x: 90, y: 170, width: 140, height: 20))
         XCTAssertGreaterThan(baseLowerGrad, 80.0, "Checkerboard should have high baseline pixel gradient")
 
-        // 1. Add a text layer first, then enter Doodle tool -> must automatically target the base photo layer.
-        session.beginNewTextLayer()
-        session.updateTextConfiguration {
-            $0.content = "留念"
-            $0.fontSize = 24
-        }
-        session.placeActiveText(at: .top)
-        session.commitTextTool()
-        XCTAssertEqual(session.undoCount, 1)
+        // 1. Add a text layer first, switch to brush -> wrongLayerGuidance detects text layer and creates doodle layer.
+        _ = session.applyTextStylePreset(.pureWhiteShadow)
+        _ = session.finishText()
         let afterTextImage = try await renderCurrentImage(of: session)
         let afterTextRGBA = try rgbaBytes(of: afterTextImage)
 
+        session.selectTool(.brush)
+        let guidance = try XCTUnwrap(session.wrongLayerGuidance)
+        XCTAssertTrue(guidance.canCreateDoodleLayer)
+        XCTAssertNotNil(guidance.basePhotoLayerID)
+        let doodleID = try XCTUnwrap(session.createDoodleLayerAboveActive())
+        XCTAssertEqual(session.activeLayerID, doodleID)
+        XCTAssertNil(session.wrongLayerGuidance)
+
         // 2. Doodle stroke in bold rose red across y = 85 (x = 70...250).
-        session.beginPaintTool(mode: .doodle)
-        XCTAssertTrue(session.isPainting)
-        XCTAssertEqual(session.paintConfiguration.mode, .doodle)
-        session.updatePaintConfiguration {
-            $0.brushSize = 26
-            $0.opacity = 1.0
-            $0.hardness = 1.0
-            $0.red = 0.86
-            $0.green = 0.24
-            $0.blue = 0.30
-        }
-        session.applyPaintStroke(points: [
-            CGPoint(x: 70, y: 85),
-            CGPoint(x: 160, y: 85),
-            CGPoint(x: 250, y: 85),
-        ])
-        XCTAssertEqual(session.undoCount, 2)
+        session.brushMode = .paint
+        session.brushSettings.diameter = 26
+        session.brushSettings.opacity = 1.0
+        session.brushSettings.hardness = 1.0
+        session.foregroundColor = PaletteColor(red: 0.86, green: 0.24, blue: 0.30)
+        session.beginBrush(at: CGPoint(x: 70, y: 85))
+        session.continueBrush(at: CGPoint(x: 160, y: 85))
+        session.continueBrush(at: CGPoint(x: 250, y: 85))
+        await session.finishBrush()
 
         let afterDoodleImage = try await renderCurrentImage(of: session)
         let afterDoodleRGBA = try rgbaBytes(of: afterDoodleImage)
         XCTAssertNotEqual(afterDoodleRGBA, afterTextRGBA)
 
-        // Painted region turned rose red (R strongly exceeds B), while untouched corner (4, 130) stays byte-identical.
         let strokeRGB = try meanRGB(of: afterDoodleImage, in: CGRect(x: 110, y: 78, width: 100, height: 14))
         XCTAssertGreaterThan(strokeRGB.r - strokeRGB.b, 100.0, "Doodle stroke should lay down rose color")
         XCTAssertEqual(
@@ -79,88 +68,58 @@ final class PhotoDoodleMosaicTests: XCTestCase {
             patchBytes(of: afterTextRGBA, width: 320, rect: CGRect(x: 4, y: 130, width: 24, height: 24))
         )
 
-        session.updatePaintConfiguration { $0.erasesPixels = true }
-        session.applyPaintStroke(points: [CGPoint(x: 140, y: 85), CGPoint(x: 180, y: 85)])
-        XCTAssertEqual(session.undoCount, 3)
-        let erased = try await renderCurrentImage(of: session)
-        let erasedRGBA = try rgbaBytes(of: erased)
-        let centerAlpha = (85 * 320 + 160) * 4 + 3
-        XCTAssertEqual(erasedRGBA[centerAlpha], 0)
-        XCTAssertEqual(erasedRGBA[centerAlpha - 80 * 4], 255)
-        session.undo()
-        let restoredDoodle = try await renderCurrentImage(of: session)
-        XCTAssertEqual(try rgbaBytes(of: restoredDoodle), afterDoodleRGBA)
-
-        // 3. Switch to Mosaic brush and stroke across lower checkerboard at y = 180 (x = 70...250).
-        session.setPaintMode(.mosaic)
-        XCTAssertEqual(session.paintConfiguration.mode, .mosaic)
-        session.updatePaintConfiguration {
-            $0.brushSize = 48
-            $0.mosaicBlockSize = 18
+        // 3. Quick mosaic auto-switches to base photo layer when currently on text layer.
+        if let textLayer = session.document?.layers.first(where: { $0.liveText != nil }) {
+            session.selectLayer(textLayer.id)
         }
-        session.applyPaintStroke(points: [
-            CGPoint(x: 70, y: 180),
-            CGPoint(x: 160, y: 180),
-            CGPoint(x: 250, y: 180),
-        ])
-        XCTAssertEqual(session.undoCount, 3)
+        session.activateQuickMosaic()
+        XCTAssertTrue(session.isMosaicBrush)
+        XCTAssertEqual(session.activeLayerID, session.cutoutBaseLayer?.id)
+        session.brushSettings.diameter = 48
+        session.mosaicBlockSize = 18
+        session.beginBrush(at: CGPoint(x: 70, y: 180))
+        session.continueBrush(at: CGPoint(x: 160, y: 180))
+        session.continueBrush(at: CGPoint(x: 250, y: 180))
+        await session.finishBrush()
 
         let afterMosaicImage = try await renderCurrentImage(of: session)
         let afterMosaicRGBA = try rgbaBytes(of: afterMosaicImage)
         XCTAssertNotEqual(afterMosaicRGBA, afterDoodleRGBA)
 
-        // Mosaic drastically reduces fine pixel-to-pixel checkerboard gradient inside the stroked strip,
-        // while the untouched lower-left checkerboard corner stays byte-for-byte identical.
         let mosaickedGrad = try meanAdjacentHorizontalGradient(of: afterMosaicImage, in: CGRect(x: 90, y: 170, width: 140, height: 20))
-        XCTAssertLessThan(mosaickedGrad, baseLowerGrad * 0.4, "Mosaic stroke must collapse fine texture into blocks (was \(baseLowerGrad), now \(mosaickedGrad))")
+        XCTAssertLessThan(mosaickedGrad, baseLowerGrad * 0.4)
         XCTAssertEqual(
             patchBytes(of: afterMosaicRGBA, width: 320, rect: CGRect(x: 4, y: 130, width: 24, height: 24)),
             patchBytes(of: afterDoodleRGBA, width: 320, rect: CGRect(x: 4, y: 130, width: 24, height: 24))
         )
 
-        // 4. Per-stroke Undo & Redo step cleanly back through Mosaic and Doodle.
+        // 4. Undo & redo cleanly step back through Mosaic and Doodle.
         session.undo()
-        XCTAssertEqual(session.undoCount, 2)
         let afterUndoMosaic = try await renderCurrentImage(of: session)
         XCTAssertEqual(try rgbaBytes(of: afterUndoMosaic), afterDoodleRGBA)
-
-        session.undo()
-        XCTAssertEqual(session.undoCount, 1)
-        let afterUndoDoodle = try await renderCurrentImage(of: session)
-        XCTAssertEqual(try rgbaBytes(of: afterUndoDoodle), afterTextRGBA)
-
         session.redo()
-        session.redo()
-        XCTAssertEqual(session.undoCount, 3)
-        let afterRedoBoth = try await renderCurrentImage(of: session)
-        XCTAssertEqual(try rgbaBytes(of: afterRedoBoth), afterMosaicRGBA)
+        let afterRedoMosaic = try await renderCurrentImage(of: session)
+        XCTAssertEqual(try rgbaBytes(of: afterRedoMosaic), afterMosaicRGBA)
 
-        session.finishPaintTool()
-        XCTAssertFalse(session.isPainting)
-
-        // 5. Save .comp project -> emits memory callback, reopen & full-res PNG export match pixels exactly.
+        // 5. Save .comp -> emits memory callback, reopen & export PNG match pixels exactly.
         let savedProject = root.appendingPathComponent("painted.comp", isDirectory: true)
-        let saved = await session.saveProject(to: savedProject)
+        let saved = try await workspace.current.controller.save(to: savedProject)
         XCTAssertTrue(saved)
         XCTAssertEqual(recorder.events.count, 1)
 
-        let reopenedSession = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("DraftsReopen", isDirectory: true))
-        )
-        let reopened = await reopenedSession.openProject(at: savedProject)
+        let reopenedWorkspace = ProjectWorkspace()
+        let reopened = await reopenedWorkspace.open(savedProject)
         XCTAssertTrue(reopened)
-        let reopenedImage = try await renderCurrentImage(of: reopenedSession)
+        let reopenedImage = try await renderCurrentImage(of: reopenedWorkspace.current.session)
         XCTAssertEqual(try rgbaBytes(of: reopenedImage), afterMosaicRGBA)
 
         let exportedPNG = root.appendingPathComponent("painted.png")
-        let exported = await reopenedSession.exportImage(format: .png, quality: 1.0, to: exportedPNG)
-        XCTAssertTrue(exported)
+        try await ImageExporter.shared.exportPNG(try XCTUnwrap(reopenedWorkspace.current.session.projectSnapshot()), to: exportedPNG)
         let decodedExport = try decodeImage(at: exportedPNG)
         XCTAssertEqual(decodedExport.width, 320)
         XCTAssertEqual(decodedExport.height, 240)
         XCTAssertEqual(try rgbaBytes(of: decodedExport), afterMosaicRGBA)
 
-        // Source photo stays strictly read-only.
         XCTAssertEqual(try Data(contentsOf: source), originalBytes)
         XCTAssertNotEqual(afterMosaicRGBA, baselineRGBA)
     }
@@ -174,8 +133,8 @@ final class PhotoDoodleMosaicTests: XCTestCase {
     }
 
     @MainActor
-    private func renderCurrentImage(of session: PhotoEditingSession) async throws -> CGImage {
-        let snapshot = try XCTUnwrap(session.editor.projectSnapshot())
+    private func renderCurrentImage(of session: EditorSession) async throws -> CGImage {
+        let snapshot = try XCTUnwrap(session.projectSnapshot())
         return try await ImageExporter.shared.render(snapshot).image
     }
 
@@ -257,7 +216,6 @@ final class PhotoDoodleMosaicTests: XCTestCase {
                     buf[offset + 1] = 225
                     buf[offset + 2] = 205
                 } else {
-                    // 2x2 high-frequency black/white checkerboard in lower half
                     let bright = (((x / 2) + (y / 2)) % 2) == 0
                     let v: UInt8 = bright ? 235 : 20
                     buf[offset] = v

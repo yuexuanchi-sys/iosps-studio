@@ -3,7 +3,7 @@ import AppKit
 nonisolated enum ContentFill {
     enum Failure: LocalizedError {
         case noSource
-        var errorDescription: String? { "Not enough unselected, opaque image pixels to synthesize a fill. Use a smaller selection with some surrounding image." }
+        var errorDescription: String? { "周围可用于参考的像素不足，无法合成填充内容。请适当缩小选区并保留周围照片画面。" }
     }
     static func run(_ job: FilterJob) throws -> CGImage {
         guard let selection = job.selection else { throw Failure.noSource }

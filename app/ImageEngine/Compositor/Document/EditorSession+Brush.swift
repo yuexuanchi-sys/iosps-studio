@@ -1,6 +1,122 @@
 import AppKit
 
+struct WrongLayerGuidance: Equatable {
+    let message: String
+    let canCreateDoodleLayer: Bool
+    let basePhotoLayerID: UUID?
+    let basePhotoLayerName: String?
+    let canRevealHiddenLayer: Bool
+    let canDeselectEmpty: Bool
+}
+
 extension EditorSession {
+    /// Inline friendly guidance shown when a painting tool is active on a non-pixel or incompatible layer.
+    var wrongLayerGuidance: WrongLayerGuidance? {
+        guard tool.isBrushTool, let document, !isMaskSelected else { return nil }
+        let visible = document.effectiveVisibleIDs
+        let pixels = document.layers.filter { visible.contains($0.id) && canPixelate($0) }
+        let basePhoto = PhotoBackground.baseIndex(in: pixels).map { pixels[$0] }
+        let fallbackID = basePhoto?.id != activeLayerID ? basePhoto?.id : nil
+        let fallbackName = fallbackID != nil ? basePhoto?.name : nil
+
+        if selection?.isEmpty == true {
+            return WrongLayerGuidance(
+                message: "当前选区为空，画面上没有可涂抹区域。",
+                canCreateDoodleLayer: false, basePhotoLayerID: nil, basePhotoLayerName: nil,
+                canRevealHiddenLayer: false, canDeselectEmpty: true
+            )
+        }
+        guard let layer = activeLayer else {
+            return WrongLayerGuidance(
+                message: "当前画布还没有图层，可一键新建涂鸦层开始绘制。",
+                canCreateDoodleLayer: true, basePhotoLayerID: nil, basePhotoLayerName: nil,
+                canRevealHiddenLayer: false, canDeselectEmpty: false
+            )
+        }
+        if selectedLayerIDs.count > 1 {
+            return WrongLayerGuidance(
+                message: "当前同时选中了多个图层，无法直接绘制。",
+                canCreateDoodleLayer: true, basePhotoLayerID: fallbackID, basePhotoLayerName: fallbackName,
+                canRevealHiddenLayer: false, canDeselectEmpty: false
+            )
+        }
+        if layer.isGroup {
+            return WrongLayerGuidance(
+                message: "「\(layer.name)」是图层编组，不能直接涂抹像素。",
+                canCreateDoodleLayer: true, basePhotoLayerID: fallbackID, basePhotoLayerName: fallbackName,
+                canRevealHiddenLayer: false, canDeselectEmpty: false
+            )
+        }
+        if !visible.contains(layer.id) {
+            return WrongLayerGuidance(
+                message: "「\(layer.name)」当前已隐藏，请先显示或在上方新建涂鸦层。",
+                canCreateDoodleLayer: true, basePhotoLayerID: fallbackID, basePhotoLayerName: fallbackName,
+                canRevealHiddenLayer: true, canDeselectEmpty: false
+            )
+        }
+        if layer.adjustment != nil {
+            return WrongLayerGuidance(
+                message: "「\(layer.name)」是调整层，可在上方新建涂鸦层或切到底图照片层。",
+                canCreateDoodleLayer: true, basePhotoLayerID: fallbackID, basePhotoLayerName: fallbackName,
+                canRevealHiddenLayer: false, canDeselectEmpty: false
+            )
+        }
+        if layer.smartSource != nil {
+            return WrongLayerGuidance(
+                message: "「\(layer.name)」是智能滤镜层，可在上方新建涂鸦层或切到底图。",
+                canCreateDoodleLayer: true, basePhotoLayerID: fallbackID, basePhotoLayerName: fallbackName,
+                canRevealHiddenLayer: false, canDeselectEmpty: false
+            )
+        }
+        if layer.liveText != nil || layer.liveShape != nil || PhotoSticker.isStickerLayerName(layer.name) {
+            let kind = layer.liveText != nil ? "文字" : layer.liveShape != nil ? "形状" : "贴纸"
+            return WrongLayerGuidance(
+                message: "当前是\(kind)图层「\(layer.name)」，建议在上方新建涂鸦层或切到底图继续绘制。",
+                canCreateDoodleLayer: true, basePhotoLayerID: fallbackID, basePhotoLayerName: fallbackName,
+                canRevealHiddenLayer: false, canDeselectEmpty: false
+            )
+        }
+        return nil
+    }
+
+    @discardableResult
+    func createDoodleLayerAboveActive() -> UUID? {
+        guard canEditLayers, let document else { return nil }
+        let names = Set(document.layers.map(\.name))
+        var number = 1
+        while names.contains("涂鸦层 \(number)") { number += 1 }
+        var layer = ImageLayer(name: "涂鸦层 \(number)", blankSize: document.size)
+        layer.parentID = activeLayer?.isGroup == true ? activeLayerID : activeLayer?.parentID
+        if let parent = layer.parentID { collapsedGroupIDs.remove(parent) }
+        let insertion = newLayerIndex(in: document.layers)
+        var layers = document.layers
+        layers.insert(layer, at: insertion)
+        Self.adoptClipping(layer.id, in: &layers)
+        beginEdit("新建涂鸦层")
+        self.document?.layers = layers
+        activeLayerID = layer.id
+        isMaskSelected = false
+        wrongLayerBannerActive = false
+        wrongLayerBannerDismissed = false
+        endEdit()
+        canvasFocusRequest += 1
+        return layer.id
+    }
+
+    @discardableResult
+    func switchToBasePhotoLayer() -> UUID? {
+        guard let document else { return nil }
+        let visible = document.effectiveVisibleIDs
+        let pixels = document.layers.filter { visible.contains($0.id) && canPixelate($0) }
+        guard let index = PhotoBackground.baseIndex(in: pixels) else { return nil }
+        let target = pixels[index]
+        selectLayerTarget(target.id, mask: false)
+        wrongLayerBannerActive = false
+        wrongLayerBannerDismissed = false
+        canvasFocusRequest += 1
+        return target.id
+    }
+
     var isMosaicBrush: Bool { tool == .blur && blurMode == .mosaic }
 
     private func canPixelate(_ layer: ImageLayer) -> Bool {
@@ -46,27 +162,27 @@ extension EditorSession {
     /// nothing about the target is in the way; while the editor is busy (a transform, a dialog) a press just waits.
     var paintRefusal: String? {
         guard canEditLayers, let layer = activeLayer, !canPaint else { return nil }
-        if selectedLayerIDs.count > 1 { return "Several layers are selected. Select just one to paint on it." }
+        if selectedLayerIDs.count > 1 { return "当前同时选中了多个图层，请只保留一个目标图层后再绘制。" }
         if layer.isGroup, !isMaskSelected {
-            return "“\(layer.name)” is a folder, which has no pixels of its own. Paint on a layer inside it, or on the folder’s mask."
+            return "「\(layer.name)」是图层编组，没有独立像素。请在上方新建涂鸦层，或选中编组内的图层／蒙版后再绘制。"
         }
         if document?.effectiveVisibleIDs.contains(layer.id) != true {
-            return "“\(layer.name)” is hidden, or inside a hidden folder. Show it to paint on it."
+            return "「\(layer.name)」当前处于隐藏状态，请先点击图层左侧眼睛图标显示后再绘制。"
         }
         if isMaskSelected, selectedMask(for: layer)?.isEnabled != true {
-            return "The layer mask is turned off. Shift-click its thumbnail to turn it on, then paint."
+            return "当前图层蒙版已停用。请按住 Shift 点击蒙版缩略图或在右键菜单中启用后再绘制。"
         }
         if !isMaskSelected, layer.smartSource != nil {
-            return "请在「智能滤镜」面板绘制滤镜蒙版，或新建像素图层后绘制。"
+            return "请在「智能滤镜」面板绘制滤镜蒙版，或在上方新建涂鸦层后绘制。"
         }
         if !isMaskSelected, layer.adjustment != nil {
-            return "“\(layer.name)” is an adjustment layer, with no pixels to paint. Paint on its mask instead."
+            return "「\(layer.name)」是调整图层，无法直接绘制像素。请在其蒙版上涂抹，或在上方新建涂鸦层。"
         }
         if isMosaicBrush, isMaskSelected || !canPixelate(layer) {
-            return String(localized: "马赛克需要像素图层。请选择图层的图像缩略图。")
+            return String(localized: "马赛克需要像素图层。请选择图层的图像缩略图，或切到底图照片层。")
         }
         if selection?.isEmpty == true {
-            return "Nothing is selected, so there’s nowhere to paint. Choose Select › Deselect (⌘D) to paint anywhere."
+            return "当前选区为空，没有可涂抹区域。请先点击「取消选择」（⌘D）后再绘制。"
         }
         return nil
     }
@@ -107,7 +223,8 @@ extension EditorSession {
         var sourceOffset: CGSize?
         if tool == .cloneStamp {
             guard let offset = cloneStrokeOffset(at: point) else {
-                brushError = "Option-click where Clone Stamp should copy from first."
+                isSamplingCloneSource = true
+                brushError = "请先点击上方「点画布取样」按钮（或按住 Option 点击画布）设置仿制取样点。"
                 return
             }
             sourceOffset = offset

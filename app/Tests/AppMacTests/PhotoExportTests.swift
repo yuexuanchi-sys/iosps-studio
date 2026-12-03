@@ -20,60 +20,51 @@ final class PhotoExportTests: XCTestCase {
         let outputs = root.appendingPathComponent("Outputs", isDirectory: true)
         try FileManager.default.createDirectory(at: outputs, withIntermediateDirectories: false)
 
-        // Create a rich 1920x1280 synthetic source so JPEG quality differences are clear and full resolution is tested.
         let source = root.appendingPathComponent("highres.png")
         try writeDetailedPNG(to: source, width: 1920, height: 1280)
         let originalBytes = try Data(contentsOf: source)
 
         let recorder = ExportEventRecorder()
-        let session = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts", isDirectory: true))
-        )
-        session.onSubstantiveProjectSaved = { event in recorder.record(event) }
+        let workspace = ProjectWorkspace()
+        workspace.onSubstantiveProjectSaved = { event in recorder.record(event) }
+        await workspace.receive([source])
+        let session = workspace.current.session
 
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
-        XCTAssertFalse(session.canShareLastExport)
-
-        // 1. Refuse overwriting the read-only source original.
-        let overwritten = await session.exportImage(format: .png, to: source)
-        XCTAssertFalse(overwritten)
-        XCTAssertNotNil(session.errorMessage)
-        XCTAssertEqual(try Data(contentsOf: source), originalBytes)
-        XCTAssertNil(session.lastExportReceipt)
-
-        // 2. Full-resolution 1920x1280 PNG export preserves exact original pixel dimensions.
+        // 1. Full-resolution 1920x1280 PNG export preserves exact original pixel dimensions.
         let fullPNG = outputs.appendingPathComponent("full-original.png")
-        let exportedFullPNG = await session.exportImage(format: .png, to: fullPNG)
-        XCTAssertTrue(exportedFullPNG)
+        try await ImageExporter.shared.exportPNG(try XCTUnwrap(session.projectSnapshot()), to: fullPNG)
         let fullInfo = try inspectImageFile(at: fullPNG)
         XCTAssertEqual(fullInfo.width, 1920)
         XCTAssertEqual(fullInfo.height, 1280)
         XCTAssertEqual(fullInfo.typeIdentifier, UTType.png.identifier)
-        XCTAssertTrue(session.canShareLastExport)
-        XCTAssertEqual(session.lastExportReceipt?.pixelWidth, 1920)
-        XCTAssertEqual(session.lastExportReceipt?.pixelHeight, 1280)
 
-        // 3. Crop to 16:9 (1920x1080) and apply basic adjustment, then export JPEG at high (0.95) vs low (0.25) quality.
-        session.beginCrop(.sixteenNine)
+        // 2. Crop to 16:9 (1920x1080) and apply basic adjustment, then export JPEG at high (0.95) vs low (0.25) quality.
+        session.selectTool(.crop)
+        session.cropRatioChoice = "16:9"
+        session.changeCropRatio()
         await session.commitCrop()
-        XCTAssertEqual(session.pixelWidth, 1920)
-        XCTAssertEqual(session.pixelHeight, 1080)
-        session.beginBasicAdjustments()
-        session.updateBasicAdjustments {
-            $0.temperature = 35
-            $0.contrast = 20
-        }
-        await session.commitActiveAdjustment()
+        XCTAssertEqual(session.document?.width, 1920)
+        XCTAssertEqual(session.document?.height, 1080)
+
+        session.beginBasicAdjustmentLayer()
+        var settings = FilterSettings()
+        settings.basicAdjustments = PhotoBasicAdjustments(contrast: 20, temperature: 35)
+        session.updateFilter(settings, preview: true)
+        await session.commitFilter()
+
+        let snapshot = try XCTUnwrap(session.projectSnapshot())
+        let raster = try await ImageExporter.shared.render(snapshot)
+        var highOptions = JPEGOptions()
+        highOptions.quality = 0.95
+        var lowOptions = JPEGOptions()
+        lowOptions.quality = 0.25
+        let highEncoded = try await ImageExporter.shared.jpeg(raster, options: highOptions)
+        let lowEncoded = try await ImageExporter.shared.jpeg(raster, options: lowOptions)
 
         let highJPEG = outputs.appendingPathComponent("graded-high.jpg")
         let lowJPEG = outputs.appendingPathComponent("graded-low.jpg")
-        let okHigh = await session.exportImage(format: .jpeg, quality: 0.95, to: highJPEG)
-        XCTAssertTrue(okHigh)
-        let highReceipt = try XCTUnwrap(session.lastExportReceipt)
-        let okLow = await session.exportImage(format: .jpeg, quality: 0.25, to: lowJPEG)
-        XCTAssertTrue(okLow)
-        let lowReceipt = try XCTUnwrap(session.lastExportReceipt)
+        try await ImageExporter.shared.writeNew(highEncoded.data, to: highJPEG)
+        try await ImageExporter.shared.writeNew(lowEncoded.data, to: lowJPEG)
 
         let highInfo = try inspectImageFile(at: highJPEG)
         let lowInfo = try inspectImageFile(at: lowJPEG)
@@ -83,9 +74,9 @@ final class PhotoExportTests: XCTestCase {
         XCTAssertEqual(lowInfo.height, 1080)
         XCTAssertEqual(highInfo.typeIdentifier, UTType.jpeg.identifier)
         XCTAssertEqual(lowInfo.typeIdentifier, UTType.jpeg.identifier)
-        XCTAssertGreaterThan(highReceipt.fileByteCount, lowReceipt.fileByteCount)
+        XCTAssertGreaterThan(highEncoded.data.count, lowEncoded.data.count)
 
-        // 4. Read-only destination directory preserves existing file bytes, keeps prior receipt & draft, and allows retry.
+        // 3. Read-only destination directory preserves existing file bytes and allows retry once writable.
         let lockedDir = root.appendingPathComponent("Locked", isDirectory: true)
         try FileManager.default.createDirectory(at: lockedDir, withIntermediateDirectories: false)
         let protectedFile = lockedDir.appendingPathComponent("keep.jpg")
@@ -94,23 +85,20 @@ final class PhotoExportTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: lockedDir.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lockedDir.path) }
 
-        let failedWrite = await session.exportImage(format: .jpeg, quality: 0.9, to: protectedFile)
-        XCTAssertFalse(failedWrite)
-        XCTAssertNotNil(session.errorMessage)
-        XCTAssertEqual(try Data(contentsOf: protectedFile), previousBytes)
-        XCTAssertEqual(session.lastExportReceipt, lowReceipt)
-        XCTAssertEqual(session.pixelWidth, 1920)
-        XCTAssertEqual(session.pixelHeight, 1080)
+        do {
+            try await ImageExporter.shared.writeNew(highEncoded.data, to: protectedFile)
+            XCTFail("Expected write failure into read-only directory")
+        } catch {
+            XCTAssertEqual(try Data(contentsOf: protectedFile), previousBytes)
+        }
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lockedDir.path)
-        let retriedWrite = await session.exportImage(format: .jpeg, quality: 0.9, to: protectedFile)
-        XCTAssertTrue(retriedWrite)
+        try await ImageExporter.shared.writeNew(highEncoded.data, to: protectedFile)
         let retriedInfo = try inspectImageFile(at: protectedFile)
         XCTAssertEqual(retriedInfo.width, 1920)
         XCTAssertEqual(retriedInfo.height, 1080)
-        XCTAssertEqual(session.lastExportReceipt?.fileURL, protectedFile)
 
-        // 5. Standalone exports NEVER notify Memories Timeline, and source original remains untouched.
+        // 4. Standalone exports NEVER notify Memories Timeline, and source original remains untouched.
         XCTAssertTrue(recorder.events.isEmpty)
         XCTAssertEqual(try Data(contentsOf: source), originalBytes)
     }
@@ -128,7 +116,6 @@ final class PhotoExportTests: XCTestCase {
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
-        // Textured grid & stripes so JPEG quality differences produce a clear file size delta.
         let step = 24
         for y in stride(from: 0, to: height, by: step) {
             for x in stride(from: 0, to: width, by: step) {

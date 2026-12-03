@@ -48,9 +48,9 @@ final class CanvasRulerNSView: NSView {
         super.init(frame: .zero)
         setAccessibilityElement(true)
         setAccessibilityRole(.unknown)
-        let label = axis == .horizontal ? "Horizontal ruler" : "Vertical ruler"
-        setAccessibilityLabel(label)
-        setAccessibilityIdentifier(label)
+        let identifier = axis == .horizontal ? "Horizontal ruler" : "Vertical ruler"
+        setAccessibilityLabel(axis == .horizontal ? "水平标尺" : "垂直标尺")
+        setAccessibilityIdentifier(identifier)
     }
 
     required init?(coder: NSCoder) { nil }

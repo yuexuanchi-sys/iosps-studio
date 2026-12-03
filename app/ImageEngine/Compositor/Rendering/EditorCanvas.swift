@@ -15,6 +15,9 @@ struct EditorCanvas: NSViewRepresentable {
         _ = session.extrasHideGuides
         _ = session.guideDrag
         _ = session.document?.guides
+        _ = session.isComparingOriginal
+        _ = session.distortModeEnabled
+        _ = session.isSamplingCloneSource
         view.synchronizeDisplay()
         view.window?.isDocumentEdited = session.isModified
     }
@@ -636,6 +639,7 @@ final class CanvasView: NSView {
         let textTransform: LayerTransform?
         /// The mask shown by itself, which may be one the composite doesn't draw (disabled, or a folder's).
         let maskAlone: ObjectIdentifier?
+        let isComparingOriginal: Bool
     }
 
     @discardableResult
@@ -669,7 +673,8 @@ final class CanvasView: NSView {
                 DisplayState.FolderMask(id: $0.id, maskID: $0.mask?.enabledImage.map { ObjectIdentifier($0) },
                                         transform: session.displayedTransform(for: $0))
             }, textStyle: session.textDraft?.style, textTransform: session.textDraft == nil ? nil : inlineTextEditor?.shownTransform,
-            maskAlone: session.maskAloneLayer?.mask.map { ObjectIdentifier($0.asset.image) })
+            maskAlone: session.maskAloneLayer?.mask.map { ObjectIdentifier($0.asset.image) },
+            isComparingOriginal: session.isComparingOriginal)
         var changed = false
         if displayedState != state {
             if let previous = displayedState, previous.documentID == state.documentID,
@@ -996,7 +1001,22 @@ final class CanvasView: NSView {
                 }
             }
         }
-        if session.viewport.zoom >= Self.crispZoom, !visible.isNull, !visible.isEmpty {
+        if session.isComparingOriginal, let original = session.compareOriginalImage {
+            let drawRect: CGRect
+            if original.width == document.width && original.height == document.height {
+                drawRect = rect
+            } else {
+                let scale = min(rect.width / max(1, CGFloat(original.width)), rect.height / max(1, CGFloat(original.height)))
+                let size = CGSize(width: CGFloat(original.width) * scale, height: CGFloat(original.height) * scale)
+                drawRect = CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height)
+            }
+            context.saveGState()
+            context.interpolationQuality = .high
+            context.translateBy(x: drawRect.minX, y: drawRect.maxY)
+            context.scaleBy(x: 1, y: -1)
+            context.draw(original, in: CGRect(origin: .zero, size: drawRect.size))
+            context.restoreGState()
+        } else if session.viewport.zoom >= Self.crispZoom, !visible.isNull, !visible.isEmpty {
             drawDocumentPixels(covering: visible, clippedTo: pixels, document: document, in: context)
         } else {
             // Draw native-resolution assets into the same document/view mapping as navigation.
@@ -1576,7 +1596,7 @@ final class CanvasView: NSView {
     private func restoreToolCursor() {
         if session.hueTargeting { NSCursor.resizeLeftRight.set() }
         else if session.tool.isSelectionTool, !spaceHeld { lassoCursor.set() }
-        else if session.tool == .cloneStamp, session.cloneSource != nil, !optionHeld, !spaceHeld { Self.hiddenCursor.set() }
+        else if session.tool == .cloneStamp, session.cloneSource != nil, !optionHeld, !session.isSamplingCloneSource, !spaceHeld { Self.hiddenCursor.set() }
         else { toolCursor.set() }
     }
 
@@ -1607,7 +1627,7 @@ final class CanvasView: NSView {
         if session.tool.isSelectionTool, !spaceHeld { addCursorRect(bounds, cursor: lassoCursor); return }
         // Clone Stamp with a source: the brush circle, its preview and the source crosshair stand in
         // for the cursor. Holding Option to pick a new source brings the crosshair back.
-        if session.tool == .cloneStamp, session.cloneSource != nil, !optionHeld, !spaceHeld {
+        if session.tool == .cloneStamp, session.cloneSource != nil, !optionHeld, !session.isSamplingCloneSource, !spaceHeld {
             addCursorRect(bounds, cursor: Self.hiddenCursor)
             return
         }
@@ -1806,8 +1826,8 @@ final class CanvasView: NSView {
         if let geometry = transformOverlay.geometry, let hit = geometry.hit(point) {
             switch hit {
             case .resize(let index):
-                // Distorting (Cmd held, or already distorted) moves corners freely: the white arrow says so.
-                let distorting = session.transformEdit?.corners != nil || flags.contains(.command)
+                // Distorting (Cmd held, explicit distort toggle, or already distorted) moves corners freely: the white arrow says so.
+                let distorting = session.transformEdit?.corners != nil || flags.contains(.command) || session.distortModeEnabled
                 return distorting ? Self.distortCursor : geometry.resizeCursor(for: index)
             case .rotate: return Self.rotationCursor(angle: geometry.rotationAngle(at: point))
             case .move: return duplicate ? Self.duplicateCursor : Self.moveCursor
@@ -1995,8 +2015,14 @@ final class CanvasView: NSView {
             NSCursor.closedHand.set()
         } else if session.tool.isBrushTool, let document = session.document {
             let pixel = session.viewport.documentPoint(from: point, documentSize: document.size)
-            // Option-click with Clone Stamp sets where it copies from (with the other brushes it samples a color).
-            if session.tool == .cloneStamp, event.modifierFlags.contains(.option) {
+            // Surface gentle inline guidance instead of a modal alert when painting on a non-pixel/text/shape/sticker/hidden layer.
+            if session.wrongLayerGuidance != nil, (!session.canPaint || !session.wrongLayerBannerDismissed) {
+                session.wrongLayerBannerActive = true
+                session.wrongLayerBannerDismissed = false
+                return
+            }
+            // Option-click, explicit "点画布取样" button, or first click before a source is set picks the clone source.
+            if session.tool == .cloneStamp, (event.modifierFlags.contains(.option) || session.isSamplingCloneSource || session.cloneSource == nil) {
                 session.setCloneSource(pixel)
                 updateBrushCursor()
                 window?.invalidateCursorRects(for: self)
@@ -2872,8 +2898,8 @@ final class CanvasView: NSView {
         // A value the Move bar's fields were still changing is applied first: this drag is an edit of its own.
         if session.transformEdit?.fromFields == true { session.commitTransform() }
         if session.transformEdit == nil { session.beginTransform(persistent: false) }
-        // Cmd-dragging a handle distorts, as in Photoshop; once distorted, handles keep distorting.
-        if case .resize(let index) = mode, modifiers.contains(.command) || session.transformEdit?.corners != nil {
+        // Cmd-dragging a handle or enabling the explicit distort toggle distorts; once distorted, handles keep distorting.
+        if case .resize(let index) = mode, modifiers.contains(.command) || session.distortModeEnabled || session.transformEdit?.corners != nil {
             session.beginDistort()
             if session.transformEdit?.corners != nil { mode = .distort(index) }
         }
@@ -2910,7 +2936,7 @@ extension CanvasView {
     /// run — the Metal view is hidden and the frame is drawn as before.
     func drawOnGPU(_ dirtyRect: NSRect) -> Bool {
         // Only on screen: a snapshot of the view (a test's, or a print) is drawn with Core Graphics.
-        guard allowsGPU, !snapshotting, !Self.gpuDisabled, window != nil, NSGraphicsContext.current?.isDrawingToScreen == true,
+        guard allowsGPU, !snapshotting, !Self.gpuDisabled, !session.isComparingOriginal, window != nil, NSGraphicsContext.current?.isDrawingToScreen == true,
               let renderer = GPUCanvasRenderer.shared, let document = session.document else {
             return hideGPUView(dirtyRect)
         }

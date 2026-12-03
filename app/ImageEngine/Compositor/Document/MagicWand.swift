@@ -2,7 +2,7 @@ import AppKit
 
 nonisolated enum WandSampleSize: Int, CaseIterable, Sendable {
     case point, threeByThree, fiveByFive
-    var title: String { ["Point Sample", "3 by 3 Average", "5 by 5 Average"][rawValue] }
+    var title: String { ["单点取样", "3 × 3 平均", "5 × 5 平均"][rawValue] }
     /// Pixels either side of the click that are averaged into the color to match.
     var radius: Int { rawValue }
 }
@@ -25,8 +25,8 @@ nonisolated enum MagicWand {
         case tooDetailed, memory
         var errorDescription: String? {
             switch self {
-            case .tooDetailed: "That selection is too detailed to outline. Try a different Tolerance, or turn on Contiguous."
-            case .memory: "There isn’t enough memory to make that selection."
+            case .tooDetailed: "选区边缘过于复杂，无法生成轮廓。请调整容差或开启「连续」后重试。"
+            case .memory: "当前可用内存不足，无法生成此选区。"
             }
         }
     }

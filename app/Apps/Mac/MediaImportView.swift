@@ -16,7 +16,7 @@ struct MediaImportView: View {
                     .font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("从 Finder 选择…") { showsPicker = true }
+                Button("从访达选择…") { showsPicker = true }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                     .disabled(session.isImporting)
                     .accessibilityIdentifier("media-finder-picker")
@@ -62,7 +62,7 @@ struct MediaImportView: View {
 
     private var dropArea: some View {
         VStack(spacing: 4) {
-            Label("将 Finder 中的照片或视频拖到这里", systemImage: "tray.and.arrow.down")
+            Label("将访达中的照片或视频拖到这里", systemImage: "tray.and.arrow.down")
             Text("JPEG、PNG、HEIC、MOV、MP4")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)

@@ -6,6 +6,7 @@ import SwiftUI
 final class ProjectController {
     let session: EditorSession
     let persistence = CompositorProjectPersistence()
+    var clock: () -> Date = Date.init
     var onSubstantiveProjectSaved: (@MainActor (PhotoProjectSavedEvent) -> Void)?
     weak var window: NSWindow?
     weak var workspace: ProjectWorkspace?
@@ -482,7 +483,7 @@ final class ProjectController {
                     NSLocalizedDescriptionKey: ProjectError.destinationChanged.localizedDescription
                 ])
             }
-            let savedAt = Date()
+            let savedAt = clock()
             let notify = persistence.recordSave(captured, asNew: asNew)
             if asNew { session.adoptDocumentID(captured.manifest.documentID) }
             conflictingDraftSource = nil

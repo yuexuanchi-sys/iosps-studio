@@ -11,9 +11,10 @@ nonisolated enum AdjustmentKind: String, Codable, CaseIterable, Sendable {
     case vignette = "Vignette", lensEffects = "Lens Effects", tonalContrast = "Tonal Contrast"
     case sharpen = "Sharpen", reduceNoise = "Reduce Noise"
     case basicAdjustments = "Basic Adjustments"
+    case lutFilter = "LUT Filter"
     /// The menus' two groups, each in the order of the menu it comes from: the Image menu's color adjustments, then
     /// the Filter menu's filters.
-    static let imageAdjustments: [Self] = [.basicAdjustments, .curves, .levels, .hsv, .blackWhite, .colorBalance, .exposure, .gradientMap, .grain, .invert]
+    static let imageAdjustments: [Self] = [.basicAdjustments, .lutFilter, .curves, .levels, .hsv, .blackWhite, .colorBalance, .exposure, .gradientMap, .grain, .invert]
     static let filters: [Self] = [.gaussianBlur, .motionBlur, .progressiveBlur, .sharpen, .reduceNoise, .addNoise, .vignette, .bloomGlow, .rgbSplit,
                                   .lensEffects, .tonalContrast]
     var symbol: String {
@@ -39,6 +40,7 @@ nonisolated enum AdjustmentKind: String, Codable, CaseIterable, Sendable {
         case .sharpen: return "triangle.lefthalf.filled"
         case .reduceNoise: return "circle.dotted.and.circle"
         case .basicAdjustments: return "slider.horizontal.3"
+        case .lutFilter: return "camera.filters"
         }
     }
     /// The filter panel that edits this kind; Levels and Hue/Saturation have panels of their own.
@@ -64,6 +66,7 @@ nonisolated enum AdjustmentKind: String, Codable, CaseIterable, Sendable {
         case .sharpen: return .sharpen
         case .reduceNoise: return .reduceNoise
         case .basicAdjustments: return .basicAdjustments
+        case .lutFilter: return .lutFilter
         // Hue/Saturation and Levels have panels of their own; Invert has nothing to set.
         case .hsv, .levels, .invert: return nil
         }
@@ -107,6 +110,11 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
     var basicAdjustments: PhotoBasicAdjustments {
         get { basicAdjustmentSettings ?? PhotoBasicAdjustments() }
         set { basicAdjustmentSettings = newValue.isIdentity ? nil : newValue.normalized }
+    }
+    var lutFilterSettings: PhotoLUTFilterSettings?
+    var lutFilter: PhotoLUTFilterSettings {
+        get { lutFilterSettings ?? PhotoLUTFilterSettings() }
+        set { lutFilterSettings = newValue.isIdentity ? nil : newValue.normalized }
     }
     /// Progressive Blur, Bloom / Glow and RGB Split's settings.
     var filterLayer: FilterLayerSettings {
@@ -193,6 +201,7 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
         && resolvedNoiseAmount.isFinite && (0.1...400).contains(resolvedNoiseAmount)
         && filterLayer.isValid
         && basicAdjustments == basicAdjustments.normalized
+        && lutFilter == lutFilter.normalized
     }
     /// `region` is the part of the document `image` covers (the whole image at one unit per pixel when
     /// omitted), so Grain's pattern stays fixed in the document however the canvas splits its drawing.
@@ -210,6 +219,7 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
     /// read between (`DeepLayer.run`).
     func applySixteenBit(_ image: CGImage, region: CGRect? = nil, scale: CGFloat = 1, document: CGSize? = nil) throws -> CGImage {
         if kind == .basicAdjustments, basicAdjustments.isIdentity { return image }
+        if kind == .lutFilter, lutFilter.isIdentity { return image }
         if [.gaussianBlur, .motionBlur, .progressiveBlur, .bloomGlow, .lensEffects, .sharpen].contains(kind) {
             return try apply(image, region: region, scale: scale, sixteenBit: true, document: document)
         }
@@ -225,6 +235,8 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
         switch kind {
         case .basicAdjustments:
             return try basicAdjustments.applyLayer(to: image, region: region, scale: scale, document: document)
+        case .lutFilter:
+            return try lutFilter.apply(to: image)
         case .hsv:
             return try HueSaturationFilter.run(HueSaturationJob(image: image,
                 settings: resolvedHSV,
@@ -281,6 +293,7 @@ nonisolated struct LayerAdjustment: Codable, Equatable, Sendable {
 extension EditorSession {
     func addAdjustment(_ kind: AdjustmentKind) {
         if kind == .basicAdjustments { beginBasicAdjustmentLayer(); return }
+        if kind == .lutFilter { beginLUTFilterLayer(); return }
         guard canEditLayers, let document, document.layers.count < 10_000 else { return }
         var layer = ImageLayer(name: kind.displayName, blankSize: document.size)
         var adjustment = LayerAdjustment(kind: kind)

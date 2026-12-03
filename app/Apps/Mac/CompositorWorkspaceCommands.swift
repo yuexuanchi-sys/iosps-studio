@@ -86,19 +86,33 @@ struct CompositorWorkspaceCommands: Commands {
             "编辑 › 清除选区像素": "Clear Selection Pixels",
             "编辑 › 内容感知填充…": "Content-Aware Fill",
             "编辑 › 马赛克画笔": "Mosaic Brush",
-            "Layer › Add Layer Mask": "添加图层蒙版 显示全部",
-            "Layer › Add Layer Mask (Hide All)": "添加黑色蒙版 隐藏全部",
-            "Layer › Add Layer Mask from Selection": "从选区添加蒙版 显示选区",
-            "Layer › Add Layer Mask Hiding Selection": "从选区隐藏蒙版",
-            "Tool › Rectangular Marquee": "矩形选框",
-            "Tool › Elliptical Marquee": "椭圆选框",
-            "Tool › Lasso": "自由套索",
-            "Tool › Polygonal Lasso": "多边形套索",
-            "Tool › Magic Wand": "魔棒",
-            "Tool › Object Selection": "物体选区 对象选区",
-            "Tool › Crop": "裁剪",
-            "Tool › Brush": "画笔",
-            "Tool › Move / Transform": "移动 变换",
+            "图层 › 添加图层蒙版": "Add Layer Mask 显示全部",
+            "图层 › 添加图层蒙版（隐藏全部）": "Add Layer Mask Hide All 黑色蒙版",
+            "图层 › 从选区添加蒙版": "Add Layer Mask from Selection 显示选区",
+            "图层 › 添加隐藏选区蒙版": "Add Layer Mask Hiding Selection 隐藏选区",
+            "工具 › 矩形选框": "Rectangular Marquee",
+            "工具 › 椭圆选框": "Elliptical Marquee",
+            "工具 › 自由套索": "Lasso",
+            "工具 › 多边形套索": "Polygonal Lasso",
+            "工具 › 魔棒": "Magic Wand",
+            "工具 › 对象选择": "Object Selection",
+            "工具 › 裁剪": "Crop",
+            "工具 › 画笔": "Brush",
+            "工具 › 橡皮擦": "Eraser",
+            "工具 › 污点修复画笔": "Spot Healing Brush",
+            "工具 › 仿制图章": "Clone Stamp",
+            "工具 › 液化": "Liquify",
+            "工具 › 模糊": "Blur",
+            "工具 › 涂抹": "Smudge",
+            "工具 › 渐变": "Gradient",
+            "工具 › 矩形": "Rectangle",
+            "工具 › 椭圆": "Ellipse",
+            "工具 › 直线": "Line",
+            "工具 › 文字": "Type",
+            "工具 › 吸管": "Eyedropper",
+            "工具 › 抓手": "Hand",
+            "工具 › 缩放": "Zoom",
+            "工具 › 移动 / 变换": "Move Transform",
         ]
         for kind in AdjustmentKind.imageAdjustments where kind.isEditable {
             aliases["图像 › \(kind.displayName)…"] = kind.rawValue
@@ -525,6 +539,20 @@ struct CompositorWorkspaceCommands: Commands {
                 .disabled(session?.canModifySelection != true)
             }
         }
+        CommandGroup(replacing: .help) {
+            Button("修图快速上手指南…") {
+                session?.showsQuickGuide = true
+            }
+            .disabled(workspace == nil)
+            Menu("体验内置示例工程") {
+                ForEach(BuiltInPracticeSample.allCases) { sample in
+                    Button(sample.title) {
+                        workspace?.openPracticeSample(sample)
+                    }
+                }
+            }
+            .disabled(workspace?.canSwitch != true)
+        }
     }
 
     @ViewBuilder private var imageAdjustmentCommands: some View {
@@ -533,6 +561,7 @@ struct CompositorWorkspaceCommands: Commands {
                 guard let session else { return }
                 switch kind {
                 case .basicAdjustments: session.beginBasicAdjustmentLayer()
+                case .lutFilter: session.beginLUTFilterLayer()
                 case .levels: session.beginLevels()
                 case .hsv: session.beginHueSaturation()
                 default:
@@ -541,7 +570,9 @@ struct CompositorWorkspaceCommands: Commands {
             }
             .keyboardShortcut(imageAdjustmentShortcut(kind))
             .accessibilityIdentifier("compositor-image-" + kind.controlID)
-            .disabled(kind == .basicAdjustments ? session?.canBeginBasicAdjustmentLayer != true : session?.canAdjustColors != true)
+            .disabled(kind == .basicAdjustments ? session?.canBeginBasicAdjustmentLayer != true
+                      : kind == .lutFilter ? session?.canBeginLUTFilterLayer != true
+                      : session?.canAdjustColors != true)
         }
     }
 
@@ -561,7 +592,8 @@ struct CompositorWorkspaceCommands: Commands {
             ForEach(AdjustmentKind.imageAdjustments, id: \.self) { kind in
                 Button(kind.displayName + (kind.isEditable ? "…" : "")) { session?.addAdjustment(kind) }
                     .accessibilityIdentifier("compositor-new-adjustment-" + kind.controlID)
-                    .disabled(kind == .basicAdjustments && session?.canBeginBasicAdjustmentLayer != true)
+                    .disabled((kind == .basicAdjustments && session?.canBeginBasicAdjustmentLayer != true)
+                              || (kind == .lutFilter && session?.canBeginLUTFilterLayer != true))
             }
         }
         .accessibilityIdentifier("compositor-new-adjustment")

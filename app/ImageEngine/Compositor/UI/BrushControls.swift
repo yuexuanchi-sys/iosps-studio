@@ -4,72 +4,69 @@ struct BrushControls: View {
     @Bindable var session: EditorSession
     var body: some View {
         HStack(spacing: 12) {
-            Text(session.tool == .spotHealing ? "Spot Healing" : session.tool == .cloneStamp ? "Clone Stamp" : session.tool == .blur ? session.blurMode.rawValue : session.brushMode == .erase ? "Eraser" : "Brush").font(ToolHeaderStyle.titleFont)
+            Text(session.tool == .spotHealing ? "污点修复" : session.tool == .cloneStamp ? "仿制图章" : session.tool == .blur ? session.blurMode.displayName : session.brushMode == .erase ? "橡皮擦" : "画笔").font(ToolHeaderStyle.titleFont)
             ScrollView(.horizontal) {
                 HStack(spacing: 9) {
                     if session.tool == .brush {
-                        Picker("Mode", selection: $session.brushMode) {
-                            ForEach(BrushToolMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        Picker("模式", selection: $session.brushMode) {
+                            ForEach(BrushToolMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
-                        .help("Paint with the foreground color (B), or erase pixels away (E)")
+                        .accessibilityIdentifier("brushModePicker")
+                        .help("使用前景色涂画（B）或擦除像素（E）")
                         BrushPresetControls(session: session)
                     }
                     if session.isMaskSelected {
-                        Picker("Paint", selection: Binding<Int>(
-                            get: {
-                                if session.maskForegroundGray >= 0.75 { return 2 }
-                                if session.maskForegroundGray >= 0.25 { return 1 }
-                                return 0
-                            },
-                            set: { choice in
-                                switch choice {
-                                case 2: session.setPaletteColor(.white, background: false)
-                                case 1: session.setPaletteColor(PaletteColor(red: 0.5, green: 0.5, blue: 0.5), background: false)
-                                default: session.setPaletteColor(.black, background: false)
-                                }
-                            }
-                        )) {
-                            Text("Black · Hide").tag(0)
-                            Text("Gray · 50%").tag(1)
-                            Text("White · Reveal").tag(2)
-                        }
-                        .frame(width: 148)
-                        .accessibilityIdentifier("maskPaintTonePicker")
+                        maskToneCapsule
                     }
                     if session.tool == .blur {
-                        Picker("Mode", selection: $session.blurMode) {
+                        Picker("模式", selection: $session.blurMode) {
                             ForEach(BlurToolMode.allCases, id: \.self) { mode in
-                                Text(mode == .mosaic ? "马赛克" : mode.rawValue).tag(mode)
+                                Text(mode.displayName).tag(mode)
                             }
                         }
                         .labelsHidden().fixedSize()
                         .accessibilityIdentifier("smearMode")
-                        .help("Liquify pushes pixels · Blur softens · Smudge drags color · Mosaic pixelates")
+                        .help("液化推移像素 · 模糊柔和边缘 · 涂抹晕染色彩 · 马赛克局部打码")
                     }
                     if session.tool == .spotHealing {
-                        Picker("Type", selection: $session.spotHealingMode) {
-                            ForEach(SpotHealingMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        Picker("方式", selection: $session.spotHealingMode) {
+                            ForEach(SpotHealingMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                         .accessibilityIdentifier("spotHealingType")
                     }
                     if session.tool == .cloneStamp {
-                        Toggle("Aligned", isOn: $session.cloneSettings.aligned)
-                            .help("Keep the source moving with the brush between strokes; off starts every stroke at the source point")
-                        Picker("Sample", selection: $session.cloneSettings.sampleAllLayers) {
-                            Text("This Layer").tag(false)
-                            Text("All Layers").tag(true)
+                        Button {
+                            session.isSamplingCloneSource = true
+                        } label: {
+                            Label(
+                                session.isSamplingCloneSource ? "点画布取样…" : (session.cloneSource == nil ? "点画布取样" : "重设取样点"),
+                                systemImage: "scope"
+                            )
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(session.isSamplingCloneSource || session.cloneSource == nil ? .accentColor : nil)
+                        .accessibilityIdentifier("cloneStampSampleButton")
+                        .help("点击此按钮后直接在画布点一下即可设好取样点，无需按住 Option 键")
+                        Toggle("对齐", isOn: $session.cloneSettings.aligned)
+                            .accessibilityIdentifier("cloneStampAligned")
+                            .help("开启后取样点随每笔移动保持相对偏移；关闭后每笔都从同一取样点开始")
+                        Picker("取样范围", selection: $session.cloneSettings.sampleAllLayers) {
+                            Text("当前图层").tag(false)
+                            Text("所有图层").tag(true)
                         }
                         .pickerStyle(.menu).labelsHidden().fixedSize()
-                        .help("Copy from the active layer only, or from every visible layer as shown")
+                        .accessibilityIdentifier("cloneStampSampleScope")
+                        .help("仅从当前图层取样，或从所有可见图层合成画面取样")
                     }
                     HStack(spacing: 6) {
-                        Text("Size").scrubbable(sensitivity: 1.0, value: $session.brushSettings.diameter, range: 1...2000)
-                        TextField("Size", value: Binding<Double>(get: { Double(session.brushSettings.diameter) },
+                        Text("大小").scrubbable(sensitivity: 1.0, value: $session.brushSettings.diameter, range: 1...2000)
+                        TextField("大小", value: Binding<Double>(get: { Double(session.brushSettings.diameter) },
                                                                  set: { session.brushSettings.diameter = $0.isFinite ? CGFloat(min(2000, max(1, $0))) : 40 }),
                                   format: .number.precision(.fractionLength(0)))
                         .frame(width: 48).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("brushSizeField")
                         .arrowSteps(value: { Double(session.brushSettings.diameter) },
                                     change: { session.brushSettings.diameter = CGFloat(min(2000, max(1, $0))) })
                         .onChange(of: session.brushSettings.diameter) { _, value in
@@ -84,15 +81,15 @@ struct BrushControls: View {
                     if session.tool == .brush, PenInput.shared.seen {
                         Toggle(isOn: $session.brushSettings.pressureSize) { Image(systemName: "pencil.tip.crop.circle") }
                             .toggleStyle(PenPressureToggleStyle())
-                            .help("Pen pressure sets the size: a light touch paints a thinner line")
-                            .accessibilityLabel("Pressure for size")
+                            .help("按压感控制笔刷大小：轻画更细，重画更粗")
+                            .accessibilityLabel("压感控制大小")
                     }
                     // A pencil is always hard, so Hardness has nothing to do with Anti-alias off.
                     Group {
-                        Text("Hardness").fixedSize()
+                        Text("硬度").fixedSize()
                             .scrubbable(sensitivity: 0.01, value: $session.brushSettings.hardness, range: 0...1)
                         AppSlider(value: $session.brushSettings.hardness, in: 0...1).frame(width: 60)
-                        TextField("Hardness", value: Binding<Double>(get: { Double(session.brushSettings.hardness * 100) },
+                        TextField("硬度", value: Binding<Double>(get: { Double(session.brushSettings.hardness * 100) },
                                                                      set: { session.brushSettings.hardness = $0.isFinite ? CGFloat(min(1, max(0, $0 / 100))) : 1 }),
                                   format: .number.precision(.fractionLength(0)))
                         .frame(width: 42).textFieldStyle(.roundedBorder)
@@ -102,61 +99,58 @@ struct BrushControls: View {
                         .unitSuffix("%")
                     }
                     .disabled(session.tool == .brush && !session.brushSettings.antialiased)
-                    Text(session.tool == .blur ? "Strength" : "Opacity").fixedSize()
+                    Text(session.tool == .blur ? "强度" : "不透明度").fixedSize()
                         .scrubbable(sensitivity: 0.01, value: $session.brushSettings.opacity, range: 0.01...1)
                     if !session.isMosaicBrush {
                         AppSlider(value: $session.brushSettings.opacity, in: 0.01...1).frame(width: 60)
                     }
-                    TextField("Opacity", value: Binding<Double>(get: { Double(session.brushSettings.opacity * 100) },
+                    TextField("不透明度", value: Binding<Double>(get: { Double(session.brushSettings.opacity * 100) },
                                                                 set: { session.brushSettings.opacity = $0.isFinite ? CGFloat(min(100, max(1, $0)) / 100) : 1 }),
                               format: .number.precision(.fractionLength(0)))
                     .frame(width: 42).textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("brushOpacityField")
                     .arrowSteps(value: { Double(session.brushSettings.opacity * 100) },
                                 change: { session.brushSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
-                    .help("Press 1–9 for 10–90%, 0 for 100%")
+                    .help("按数字键 1–9 设 10%–90%，按 0 设 100%")
                     .unitSuffix("%")
                     if session.tool == .brush, PenInput.shared.seen {
                         Toggle(isOn: $session.brushSettings.pressureOpacity) { Image(systemName: "pencil.tip.crop.circle") }
                             .toggleStyle(PenPressureToggleStyle())
-                            .help("Pen pressure sets the opacity: a light touch paints fainter, up to the brush’s Opacity")
-                            .accessibilityLabel("Pressure for opacity")
+                            .help("按压感控制笔刷不透明度")
+                            .accessibilityLabel("压感控制不透明度")
                     }
                     // Blur softens by a radius of its own, apart from how strongly it lays the softening down.
                     if session.tool == .blur, session.blurMode == .blur {
-                        Text("Radius").scrubbable(sensitivity: 0.1, value: $session.brushSettings.blurRadius, range: 0.5...50)
+                        Text("半径").scrubbable(sensitivity: 0.1, value: $session.brushSettings.blurRadius, range: 0.5...50)
                         // The slider covers everyday radii; typing or scrubbing reaches up to 50.
                         AppSlider(value: Binding(get: { min(20, session.brushSettings.blurRadius) },
                                               set: { session.brushSettings.blurRadius = $0 }), in: 0.5...20).frame(width: 100)
-                        TextField("Radius", value: Binding<Double>(get: { Double(session.brushSettings.blurRadius) },
+                        TextField("半径", value: Binding<Double>(get: { Double(session.brushSettings.blurRadius) },
                                                                    set: { session.brushSettings.blurRadius = $0.isFinite ? CGFloat(min(50, max(0.5, $0))) : 5 }),
                                   format: .number.precision(.fractionLength(0...1)))
                         .frame(width: 42).textFieldStyle(.roundedBorder)
                         .arrowSteps(value: { Double(session.brushSettings.blurRadius) },
                                     change: { session.brushSettings.blurRadius = CGFloat(min(50, max(0.5, $0))) })
-                        .help("How far the blur softens, in pixels")
+                        .help("模糊柔化的像素半径")
                     }
                     // Paint and Erase only: healing, cloning and smearing have their own feel.
                     if session.tool == .brush {
-                        Text("Smoothing")
+                        Text("平滑")
                             .scrubbable(sensitivity: 1, value: $session.brushSettings.smoothing, range: 0...100)
-                        AppSlider(value: $session.brushSettings.smoothing, in: 0...100).frame(width: 100)
-                        TextField("Smoothing", value: Binding<Double>(get: { Double(session.brushSettings.smoothing) },
+                        AppSlider(value: $session.brushSettings.smoothing, in: 0...100).frame(width: 80)
+                        TextField("平滑", value: Binding<Double>(get: { Double(session.brushSettings.smoothing) },
                                                                       set: { session.brushSettings.smoothing = $0.isFinite ? CGFloat(min(100, max(0, $0))) : 0 }),
                                   format: .number.precision(.fractionLength(0)))
                         .frame(width: 42).textFieldStyle(.roundedBorder)
                         .arrowSteps(value: { Double(session.brushSettings.smoothing) },
                                     change: { session.brushSettings.smoothing = CGFloat(min(100, max(0, $0))) })
-                        .help("The brush trails the pointer on a string this long, so a shaky hand still draws a smooth line")
+                        .help("减少手抖，画出更顺滑的线条")
                     }
                     if session.tool == .brush {
-                        Toggle("Anti-alias", isOn: $session.brushSettings.antialiased)
-                            .help("Smooth edges; turn off for hard pixel edges, like a pencil")
+                        Toggle("抗锯齿", isOn: $session.brushSettings.antialiased)
+                            .help("平滑笔触边缘；关闭后呈硬像素边缘")
                     }
                     Spacer(minLength: 0)
-                    if session.tool == .cloneStamp, session.cloneSource == nil {
-                        Text("Option-click to set the source").foregroundStyle(.secondary)
-                    }
                 }
             }
             .scrollIndicators(.never)
@@ -169,6 +163,40 @@ struct BrushControls: View {
         }
         .padding(.horizontal, 18).toolHeaderBar().releasesFocusOnCommit(session)
         .disabled(session.showsBusy)
+    }
+
+    private var maskToneCapsule: some View {
+        let current = session.maskForegroundGray >= 0.75 ? 2 : (session.maskForegroundGray >= 0.25 ? 1 : 0)
+        return HStack(spacing: 2) {
+            maskToneButton("涂黑隐藏", id: "mask-tone-hide", active: current == 0) {
+                session.setPaletteColor(.black, background: false)
+            }
+            maskToneButton("50%半透", id: "mask-tone-half", active: current == 1) {
+                session.setPaletteColor(PaletteColor(red: 0.5, green: 0.5, blue: 0.5), background: false)
+            }
+            maskToneButton("涂白恢复", id: "mask-tone-reveal", active: current == 2) {
+                session.setPaletteColor(.white, background: false)
+            }
+        }
+        .padding(2)
+        .background(Color.white.opacity(0.08), in: Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("maskPaintTonePicker")
+    }
+
+    private func maskToneButton(_ title: String, id: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: active ? .semibold : .regular))
+                .foregroundStyle(active ? .white : .secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(active ? Color.accentColor : .clear, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private var mosaicBlockControl: some View {

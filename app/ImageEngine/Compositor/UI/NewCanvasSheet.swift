@@ -64,6 +64,7 @@ nonisolated enum NewCanvasBackground: String, CaseIterable, Sendable {
 struct NewCanvasSheet: View {
     let session: EditorSession
     var onOpen: (() -> Void)? = nil
+    var onSample: ((BuiltInPracticeSample) -> Void)? = nil
     @AppStorage("newCanvas.width") private var lastWidth = 1920
     @AppStorage("newCanvas.height") private var lastHeight = 1080
     @State private var width = "1920"
@@ -73,6 +74,7 @@ struct NewCanvasSheet: View {
     @State private var resolution = 72.0
     @State private var background = NewCanvasBackground.transparent
     @State private var initializedSize = false
+    @State private var showsSamples = false
     @FocusState private var focusedField: Field?
     private enum Field: String {
         case width, height
@@ -174,6 +176,50 @@ struct NewCanvasSheet: View {
                 }
                 .configuredNativeShortcut(.return).buttonStyle(.borderedProminent)
                 .disabled(!valid).accessibilityIdentifier("createCanvas")
+            }
+            if onSample != nil {
+                Divider().opacity(0.4)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.15)) { showsSamples.toggle() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: showsSamples ? "chevron.down" : "chevron.right")
+                                    .font(.caption2.weight(.semibold))
+                                Text("新手练手：打开内置离线示例工程")
+                                    .font(.callout)
+                            }
+                            .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("welcome-toggle-samples")
+                        Spacer()
+                        Button("快速上手指南") {
+                            session.showsQuickGuide = true
+                        }
+                        .buttonStyle(.link)
+                        .font(.callout)
+                        .accessibilityIdentifier("welcome-quick-guide")
+                    }
+                    if showsSamples {
+                        HStack(spacing: 8) {
+                            ForEach(BuiltInPracticeSample.allCases) { sample in
+                                Button {
+                                    onSample?(sample)
+                                } label: {
+                                    Label(sample.shortTitle, systemImage: sample.systemImage)
+                                        .font(.caption)
+                                        .lineLimit(1)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .help(sample.summary)
+                                .accessibilityIdentifier("welcome-\(sample.accessibilityIdentifier)")
+                            }
+                        }
+                    }
+                }
             }
         }
         .padding(28).frame(maxWidth: 500)

@@ -303,12 +303,23 @@ extension EditorSession {
                 document?.layers[index].asset = ImportedImage(image: image, thumbnail: thumbnail, name: asset.name)
                 document?.layers[index].text = text
                 document?.layers[index].transform = transform
+                if let pendingEffects = pendingTextPresetEffects {
+                    document?.layers[index].effects = pendingEffects.isEmpty ? nil : pendingEffects
+                }
                 endEdit()
             } else {
-                addPixelLayer(image, at: draft.origin, name: Self.layerName(for: draft.style.content), editName: "New Text Layer",
+                beginEdit("新建文字图层")
+                addPixelLayer(image, at: draft.origin, name: Self.layerName(for: draft.style.content), editName: "新建文字图层",
                               dropsSelection: false, text: text)
+                if let pendingEffects = pendingTextPresetEffects,
+                   let id = activeLayerID,
+                   let idx = document?.layers.firstIndex(where: { $0.id == id }) {
+                    document?.layers[idx].effects = pendingEffects.isEmpty ? nil : pendingEffects
+                }
+                endEdit()
             }
             succeeded = true
+            pendingTextPresetEffects = nil
             textDefaults = draft.style
             textDefaults.colorRuns = nil
             textDefaults.fontRuns = nil
@@ -327,13 +338,112 @@ extension EditorSession {
         return applyText(draft)
     }
 
-    func cancelText() { textDraft = nil; canvasFocusRequest += 1 }
+    func cancelText() {
+        textDraft = nil
+        pendingTextPresetEffects = nil
+        canvasFocusRequest += 1
+    }
+
+    /// Applies one of the 6 Chinese flower-text presets (`LayerTextStyle` + native `LayerEffects`):
+    /// - If currently editing a text draft, updates its font/color and queues the preset's effects.
+    /// - If a live text layer is selected, updates it in place (single undo step).
+    /// - Otherwise inserts a new centered editable blessing text layer and enters inline editing immediately.
+    @discardableResult
+    func applyTextStylePreset(_ preset: PhotoTextStylePreset) -> UUID? {
+        guard let document else { return nil }
+        let effects = preset.makeEffects()
+        if var draft = textDraft {
+            let styled = preset.makeStyle(content: draft.style.content, fontSize: draft.style.fontSize)
+            draft.style.fontName = styled.fontName
+            draft.style.fontRuns = nil
+            draft.style.red = styled.red
+            draft.style.green = styled.green
+            draft.style.blue = styled.blue
+            draft.style.colorRuns = nil
+            draft.style.alignment = styled.alignment
+            textDraft = draft
+            pendingTextPresetEffects = effects
+            if let id = draft.layerID, let idx = document.layers.firstIndex(where: { $0.id == id }) {
+                self.document?.layers[idx].effects = effects.isEmpty ? nil : effects
+                brushRevision += 1
+            }
+            return draft.layerID
+        }
+
+        guard canEditLayers else { return nil }
+        if let id = activeLayerID,
+           let index = document.layers.firstIndex(where: { $0.id == id }),
+           let layer = document.layers[index].liveText,
+           let asset = document.layers[index].asset {
+            var style = preset.makeStyle(content: layer.style.content, fontSize: layer.style.fontSize)
+            style.boxSize = layer.style.boxSize
+            style.tracking = layer.style.tracking
+            style.leading = layer.style.leading
+            do {
+                let image = try Self.textImage(style)
+                let thumbnail = try PixelInvert.thumbnail(of: image)
+                var transform = document.layers[index].transform
+                let anchor = transform.point(.zero)
+                if style.boxSize == nil {
+                    transform.size = CGSize(
+                        width: CGFloat(image.width) * transform.size.width / CGFloat(max(1, asset.image.width)),
+                        height: CGFloat(image.height) * transform.size.height / CGFloat(max(1, asset.image.height))
+                    )
+                    let moved = transform.point(.zero)
+                    transform.origin.x += anchor.x - moved.x
+                    transform.origin.y += anchor.y - moved.y
+                }
+                finishOpacityEdit()
+                beginEdit("应用花字样式 · \(preset.displayName)")
+                self.document?.layers[index].asset = ImportedImage(image: image, thumbnail: thumbnail, name: asset.name)
+                self.document?.layers[index].text = LayerText(style: style, image: image)
+                self.document?.layers[index].transform = transform
+                self.document?.layers[index].effects = effects.isEmpty ? nil : effects
+                endEdit()
+                textDefaults = style
+                canvasFocusRequest += 1
+                return id
+            } catch {
+                brushError = error.localizedDescription
+                return nil
+            }
+        }
+
+        // No text layer currently active: create a centered editable Chinese blessing layer with native effects.
+        let defaultSize = CGFloat(PhotoTextConfiguration.defaultFontSize(for: document.size))
+        let style = preset.makeStyle(content: preset.sampleText, fontSize: defaultSize)
+        do {
+            let image = try Self.textImage(style)
+            let origin = CGPoint(
+                x: ((document.size.width - CGFloat(image.width)) / 2).rounded(),
+                y: ((document.size.height - CGFloat(image.height)) / 2).rounded()
+            )
+            let text = LayerText(style: style, image: image)
+            finishOpacityEdit()
+            commitTransform()
+            beginEdit("添加花字 · \(preset.displayName)")
+            addPixelLayer(image, at: origin, name: Self.layerName(for: style.content),
+                          editName: "添加花字 · \(preset.displayName)", dropsSelection: false, text: text)
+            let createdID = activeLayerID
+            if let createdID, let idx = self.document?.layers.firstIndex(where: { $0.id == createdID }) {
+                self.document?.layers[idx].effects = effects.isEmpty ? nil : effects
+            }
+            endEdit()
+            textDefaults = style
+            selectTool(.type)
+            editActiveText()
+            return createdID
+        } catch {
+            brushError = error.localizedDescription
+            return nil
+        }
+    }
 
     func beginText(in rect: CGRect) {
         guard canEditLayers, textDraft == nil, rect.width.isFinite, rect.height.isFinite else { return }
         var style = textDefaults
         style.boxSize = CGSize(width: max(16, rect.width.rounded()), height: max(16, rect.height.rounded()))
-        guard style.boxIsValid else { brushError = "That text box exceeds the \(DocumentLimits.maxSide.formatted())-pixel or \(DocumentLimits.maxSurfaceMegapixels)-megapixel limit."; return }
+        guard style.boxIsValid else { brushError = "文本框超出最大尺寸限制（单边 \(DocumentLimits.maxSide.formatted()) 像素或 \(DocumentLimits.maxSurfaceMegapixels) 百万像素）。"; return }
         beginText(at: rect.origin, newLayer: true)
         // A dragged box is exactly where it was drawn.
         textDraft?.origin = rect.origin

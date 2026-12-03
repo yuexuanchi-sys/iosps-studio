@@ -107,6 +107,10 @@ extension EditorSession {
         canEditLayers && canAdjustColors && (document?.layers.count ?? 10_000) < 10_000
     }
 
+    var canBeginLUTFilterLayer: Bool {
+        canEditLayers && canAdjustColors && (document?.layers.count ?? 10_000) < 10_000
+    }
+
     /// Opens a live adjustment layer. Closing without applying restores the document and history.
     func beginBasicAdjustmentLayer() {
         guard canBeginBasicAdjustmentLayer, let document, let source = activeLayer else { return }
@@ -134,6 +138,37 @@ extension EditorSession {
             brushRevision += 1
         } catch {
             brushError = "无法打开基础调色。请确认照片可正常显示后重试。"
+        }
+    }
+
+    /// Opens a live non-destructive 3D LUT filter adjustment layer. Closing without applying
+    /// (or leaving "原图" selected) removes the inserted layer and restores history cleanly.
+    func beginLUTFilterLayer() {
+        guard canBeginLUTFilterLayer, let document, let source = activeLayer else { return }
+        do {
+            var layer = ImageLayer(name: AdjustmentKind.lutFilter.displayName, blankSize: document.size)
+            layer.parentID = source.parentID
+            let value = LayerAdjustment(kind: .lutFilter)
+            layer.adjustment = value
+            if let selection {
+                let coverage = try PixelAdjust.coverage(selection.clip(canvas: document.size),
+                    width: document.width, height: document.height,
+                    pixelToDocument: BrushRaster.pixelToDocument(layer.transform, width: document.width, height: document.height))
+                layer.mask = LayerMask(asset: try LayerMask.asset(from: coverage))
+            }
+            let edit = try FilterEdit(kind: .lutFilter, layer: source, selection: nil, settings: FilterSettings())
+            let index = newLayerIndex(in: document.layers)
+            finishOpacityEdit()
+            beginEdit("LUT 滤镜")
+            lutFilterInsertion = BasicAdjustmentInsertion(layerID: layer.id, previousLayerID: activeLayerID)
+            self.document?.layers.insert(layer, at: index)
+            activeLayerID = layer.id
+            adjustmentOriginal = value
+            adjustmentEditingID = layer.id
+            filterEdit = edit
+            brushRevision += 1
+        } catch {
+            brushError = "无法打开 LUT 滤镜面板。请确认照片可正常显示后重试。"
         }
     }
 }

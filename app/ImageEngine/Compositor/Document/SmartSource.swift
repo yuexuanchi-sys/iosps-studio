@@ -249,16 +249,18 @@ extension EditorSession {
             count + smartSourcePixelCount(entry)
         } ?? 0
         if let prior = layer.editableFilter {
-            let parameters: SmartFilterStage.Parameters
             switch prior.settings.parameters {
             case .cameraRaw(let grade):
-                parameters = .cameraRaw(grade)
+                stack.record.stages = [SmartFilterStage(parameters: .cameraRaw(grade), seed: prior.settings.seed)]
             case .volumetricLight(var settings):
                 settings.center = settings.center.map { CGPoint(x: $0.x / CGFloat(source.image.width),
                                                                 y: $0.y / CGFloat(source.image.height)) }
-                parameters = .volumetric(settings)
+                stack.record.stages = [SmartFilterStage(parameters: .volumetric(settings), seed: prior.settings.seed)]
+            case .portraitBeauty:
+                // Keep the already-retouched raster as the smart source baseline.
+                stack = SmartSource(record: SmartSourceRecord(sourceFile: ""), source: asset)
+                stack.refreshFilename(for: layer.id)
             }
-            stack.record.stages = [SmartFilterStage(parameters: parameters, seed: prior.settings.seed)]
         } else if allocated + source.image.width * source.image.height > DocumentLimits.documentPixelBudget {
             return false
         }

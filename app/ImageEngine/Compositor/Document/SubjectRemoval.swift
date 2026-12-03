@@ -5,7 +5,7 @@ import CoreImage
 nonisolated enum SubjectRemoval {
     enum Failure: LocalizedError {
         case noSubject
-        var errorDescription: String? { "No foreground subject was detected in this layer. Try an image with a more distinct subject." }
+        var errorDescription: String? { "未在当前图层识别到清晰的前景主体。请换一张主体更突出的照片，或改用选区工具手动抠图。" }
     }
     /// Vision's own mask for an image, kept while the panel is open so moving a slider only redoes the refining.
     private static let cache = MaskCache()

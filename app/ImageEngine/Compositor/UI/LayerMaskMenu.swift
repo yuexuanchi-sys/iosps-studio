@@ -8,10 +8,10 @@ struct LayerMaskMenu: View {
     var body: some View {
         Button {
             session.addMask(revealing: NSApp.currentEvent?.modifierFlags.contains(.option) != true)
-        } label: { FooterIcon(systemName: "rectangle.inset.filled") }
-        .help(session.selection == nil ? "Add layer mask (Option-click for a black mask)"
-              : "Add layer mask revealing the selection (Option-click to hide it)")
-        .accessibilityLabel("Add layer mask")
+        } label: { FooterIcon(systemName: "rectangle.inset.filled", caption: "蒙版") }
+        .help(session.selection == nil ? "添加图层蒙版（按住 Option 点击添加全黑隐藏蒙版）"
+              : "从当前选区添加显示蒙版（按住 Option 点击隐藏选区）")
+        .accessibilityLabel("添加图层蒙版")
         .accessibilityIdentifier("addLayerMask")
         .disabled(!session.layersLookEditable || session.selectedLayerIDs.count != 1 || session.activeLayer == nil
                   || session.activeLayer?.mask != nil)
@@ -24,11 +24,11 @@ struct MaskAloneBadge: NSViewRepresentable {
     let session: EditorSession
     let layer: ImageLayer
     func makeNSView(context: Context) -> CanvasPillView {
-        CanvasPillView(symbol: "rectangle.inset.filled", closeLabel: "Stop viewing the mask",
-                       closeHelp: "Show the image again (or Option-click the mask thumbnail)") { [session] in session.viewsMaskAlone = false }
+        CanvasPillView(symbol: "rectangle.inset.filled", closeLabel: "退出单独查看蒙版",
+                       closeHelp: "恢复显示完整画面（也可按住 Option 点击蒙版缩略图切换）") { [session] in session.viewsMaskAlone = false }
     }
     func updateNSView(_ view: CanvasPillView, context: Context) {
-        view.title = "Layer Mask"
+        view.title = "图层蒙版"
         view.detail = layer.name
     }
 }

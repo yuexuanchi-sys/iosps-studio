@@ -1,7 +1,7 @@
 import Foundation
 
 public enum PhotoCollageMode: String, CaseIterable, Equatable, Identifiable, Sendable {
-    case grid, free, long
+    case grid, free, long, horizontalLong
 
     public var id: String { rawValue }
 }
@@ -35,6 +35,7 @@ public struct PhotoCollageLayout: Equatable, Sendable {
     public static let photoCount = 2...9
     public static let gapRange = 0...48
     public static let maximumLongHeight = 12_000
+    public static let maximumLongWidth = 12_000
 
     public let width: Int
     public let height: Int
@@ -50,6 +51,7 @@ public struct PhotoCollageLayout: Equatable, Sendable {
         case .grid: return grid(count: photos.count, gap: gap)
         case .free: return free(photos: photos, gap: gap)
         case .long: return strip(photos: photos, gap: gap)
+        case .horizontalLong: return horizontalStrip(photos: photos, gap: gap)
         }
     }
 
@@ -104,5 +106,20 @@ public struct PhotoCollageLayout: Equatable, Sendable {
             return frame
         }
         return Self(width: Int(ceil(max(width * scale, 1 + 2 * scaledGap))), height: Int(ceil(y)), frames: frames)
+    }
+
+    private static func horizontalStrip(photos: [PhotoCollageInput], gap: Double) -> Self {
+        let height = 1000.0
+        let widths = photos.map { (height - 2 * gap) * Double($0.width) / Double($0.height) }
+        let naturalWidth = widths.reduce(0, +) + Double(photos.count + 1) * gap
+        let scale = min(1, Double(maximumLongWidth - photos.count) / naturalWidth)
+        let scaledGap = gap * scale
+        var x = scaledGap
+        let frames = widths.map { width in
+            let frame = Frame(x: x, y: scaledGap, width: max(1, width * scale), height: max(1, (height - 2 * gap) * scale))
+            x += frame.width + scaledGap
+            return frame
+        }
+        return Self(width: Int(ceil(x)), height: Int(ceil(max(height * scale, 1 + 2 * scaledGap))), frames: frames)
     }
 }

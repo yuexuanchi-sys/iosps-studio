@@ -41,7 +41,7 @@ extension EditorSession {
                 edit.settings = original.resolvedHSV
                 hueSaturation = edit
             case .curves, .exposure, .gradientMap, .grain, .blackWhite, .colorBalance, .gaussianBlur, .motionBlur, .addNoise,
-                 .progressiveBlur, .bloomGlow, .rgbSplit, .vignette, .lensEffects, .tonalContrast, .sharpen, .reduceNoise, .basicAdjustments:
+                 .progressiveBlur, .bloomGlow, .rgbSplit, .vignette, .lensEffects, .tonalContrast, .sharpen, .reduceNoise, .basicAdjustments, .lutFilter:
                 var settings = original.filterLayer.applied(to: FilterSettings())
                 settings.curves = original.curves
                 settings.exposure = original.exposure
@@ -57,6 +57,7 @@ extension EditorSession {
                 settings.gaussian = original.resolvedNoiseGaussian
                 settings.monochromatic = original.resolvedNoiseMonochromatic
                 settings.basicAdjustments = original.basicAdjustments
+                settings.lutFilter = original.lutFilter
                 filterEdit = try FilterEdit(kind: original.kind.filterKind ?? .curves, layer: layer, selection: nil, settings: settings)
             }
             adjustmentOriginal = original
@@ -80,7 +81,7 @@ extension EditorSession {
             guard let hueSaturation else { return nil }
             value.hsvSettings = hueSaturation.settings
         case .curves, .exposure, .gradientMap, .grain, .blackWhite, .colorBalance, .gaussianBlur, .motionBlur, .addNoise,
-             .progressiveBlur, .bloomGlow, .rgbSplit, .vignette, .lensEffects, .tonalContrast, .sharpen, .reduceNoise, .basicAdjustments:
+             .progressiveBlur, .bloomGlow, .rgbSplit, .vignette, .lensEffects, .tonalContrast, .sharpen, .reduceNoise, .basicAdjustments, .lutFilter:
             guard let filterEdit else { return nil }
             switch value.kind {
             case .exposure: value.exposure = filterEdit.settings.exposure
@@ -105,6 +106,7 @@ extension EditorSession {
             case .sharpen: value.filterLayer.sharpen = SharpenLayerSettings(filterEdit.settings)
             case .reduceNoise: value.filterLayer.reduceNoise = ReduceNoiseLayerSettings(filterEdit.settings)
             case .basicAdjustments: value.basicAdjustments = filterEdit.settings.basicAdjustments
+            case .lutFilter: value.lutFilter = filterEdit.settings.lutFilter
             default: value.curves = filterEdit.settings.curves
             }
         }
@@ -117,6 +119,7 @@ extension EditorSession {
               let value = editedAdjustment else { return false }
         var comparison = original
         if comparison.kind == .basicAdjustments { comparison.basicAdjustments = .init() }
+        if comparison.kind == .lutFilter { comparison.lutFilter = .init() }
         updateAdjustment(id, value: preview ? value : comparison)
         return true
     }
@@ -133,11 +136,19 @@ extension EditorSession {
         if let insertion = basicAdjustmentInsertion, insertion.layerID == id, !commit || value.basicAdjustments.isIdentity {
             document?.layers.removeAll { $0.id == id }
             activeLayerID = insertion.previousLayerID
+        } else if let insertion = lutFilterInsertion, insertion.layerID == id, !commit || value.lutFilter.isIdentity {
+            document?.layers.removeAll { $0.id == id }
+            activeLayerID = insertion.previousLayerID
         } else {
             updateAdjustment(id, value: commit ? value : original)
+            if commit, value.kind == .lutFilter, let preset = value.lutFilter.preset,
+               let index = document?.layers.firstIndex(where: { $0.id == id }) {
+                document?.layers[index].name = "滤镜 · \(preset.displayName)"
+            }
             if commit, value != original, value.isValid { recordedPhotoEdit = .adjustment(value) }
         }
         basicAdjustmentInsertion = nil
+        lutFilterInsertion = nil
         levels?.previewTask?.cancel()
         levels?.histogramTask?.cancel()
         filterEdit?.previewTask?.cancel()

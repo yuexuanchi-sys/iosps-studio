@@ -57,7 +57,7 @@ final class PhotoMemorySession {
         }
     }
 
-    /// Serializes substantive photo save callbacks from `PhotoEditingSession` so rapid saves stay ordered.
+    /// Serializes substantive photo save callbacks from `ProjectWorkspace` so rapid saves stay ordered.
     @discardableResult
     func handleProjectSaved(_ event: PhotoProjectSavedEvent) -> Task<Void, Never> {
         let publication = PhotoMemoryPublication(

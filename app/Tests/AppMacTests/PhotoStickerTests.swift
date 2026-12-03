@@ -46,7 +46,7 @@ final class PhotoStickerTests: XCTestCase {
     }
 
     @MainActor
-    func testStickerLivePreviewCancelCommitTransformReeditUndoRedoCompReopenAndExport() async throws {
+    func testStickerNativeLayerInsertionTransformOpacityUndoRedoCompReopenAndExport() async throws {
         let root = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appendingPathComponent("table.png")
@@ -54,126 +54,88 @@ final class PhotoStickerTests: XCTestCase {
         let originalBytes = try Data(contentsOf: source)
 
         let recorder = StickerEventRecorder()
-        let session = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts", isDirectory: true))
-        )
-        session.onSubstantiveProjectSaved = { event in recorder.record(event) }
-
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
+        let workspace = ProjectWorkspace()
+        workspace.onSubstantiveProjectSaved = { event in recorder.record(event) }
+        await workspace.receive([source])
+        let session = workspace.current.session
         let baselineImage = try await renderCurrentImage(of: session)
         let baselineRGBA = try rgbaBytes(of: baselineImage)
 
-        // 1. Live preview & cancel leaves pixels untouched and produces zero undo entries.
-        session.beginNewStickerLayer(.birthdayCake)
-        XCTAssertTrue(session.isEditingSticker)
-        let previewImage = try await renderCurrentImage(of: session)
-        XCTAssertNotEqual(try rgbaBytes(of: previewImage), baselineRGBA)
-
-        session.cancelStickerTool()
-        XCTAssertFalse(session.isEditingSticker)
-        XCTAssertEqual(session.undoCount, 0)
-        XCTAssertTrue(session.stickerLayers.isEmpty)
-        let afterCancel = try await renderCurrentImage(of: session)
-        XCTAssertEqual(try rgbaBytes(of: afterCancel), baselineRGBA)
-
-        // 2. Commit birthday cake sticker at top-right -> 1 undo step, pixels changed, transparent corners preserve backdrop.
-        session.beginNewStickerLayer(.birthdayCake)
-        session.placeActiveSticker(at: .topRight)
-        session.updateStickerConfiguration {
-            $0.scale = 0.40
-            $0.rotationDegrees = 0
-            $0.opacity = 1.0
-        }
-        session.commitStickerTool()
-        XCTAssertFalse(session.isEditingSticker)
-        XCTAssertEqual(session.undoCount, 1)
-        XCTAssertEqual(session.stickerLayers.count, 1)
-        XCTAssertEqual(session.stickerLayers.first?.sticker, .birthdayCake)
+        // 1. Insert birthday cake sticker -> clean Chinese name, selects Move tool with transform controls.
+        let stickerID = try XCTUnwrap(session.insertSticker(.birthdayCake))
+        XCTAssertEqual(session.tool, .move)
+        XCTAssertTrue(session.showsTransformControls)
+        XCTAssertEqual(session.activeLayerID, stickerID)
+        XCTAssertEqual(session.activeLayer?.name, "贴纸 · 生日蛋糕")
+        XCTAssertEqual(session.history.undoCount, 1)
 
         let placedImage = try await renderCurrentImage(of: session)
         let placedRGBA = try rgbaBytes(of: placedImage)
         XCTAssertNotEqual(placedRGBA, baselineRGBA)
-        // Bottom-left corner of photo remains untouched backdrop color (blue > red).
         XCTAssertEqual(placedRGBA[(270 * 420 + 10) * 4], baselineRGBA[(270 * 420 + 10) * 4])
 
-        // 3. Re-edit sticker: switch to golden crown, rotate 25 deg, scale 50%, opacity 80%, move to bottom-left.
-        let stickerID = try XCTUnwrap(session.stickerLayers.first?.id)
-        session.beginEditingStickerLayer(id: stickerID)
-        XCTAssertTrue(session.isEditingExistingSticker)
-        session.updateStickerConfiguration {
-            $0.sticker = .goldenCrown
-            $0.scale = 0.50
-            $0.rotationDegrees = 25
-            $0.opacity = 0.80
-        }
-        session.placeActiveSticker(at: .bottomLeft)
-        session.commitStickerTool()
-        XCTAssertEqual(session.undoCount, 2)
-        XCTAssertEqual(session.stickerLayers.first?.sticker, .goldenCrown)
+        // 2. Transform (move/rotate) and adjust opacity directly as a standard Compositor layer.
+        session.beginTransform(persistent: true)
+        session.transformEdit?.draft.origin = CGPoint(x: 36, y: 28)
+        session.transformEdit?.draft.rotation = 25
+        session.commitTransform()
+        session.setLayerOpacity(0.8)
+        session.finishOpacityEdit()
 
         let transformedImage = try await renderCurrentImage(of: session)
         let transformedRGBA = try rgbaBytes(of: transformedImage)
         XCTAssertNotEqual(transformedRGBA, placedRGBA)
 
-        // 4. Undo & Redo step cleanly between sticker states.
+        // 3. Undo & Redo step cleanly.
+        session.undo()
         session.undo()
         let afterUndo = try await renderCurrentImage(of: session)
         XCTAssertEqual(try rgbaBytes(of: afterUndo), placedRGBA)
         session.redo()
+        session.redo()
         let afterRedo = try await renderCurrentImage(of: session)
         XCTAssertEqual(try rgbaBytes(of: afterRedo), transformedRGBA)
 
-        // 5. Save .comp project -> emits memory callback, reopen keeps sticker layer editable & pixels identical.
+        // 4. Save .comp -> emits memory callback, reopen preserves sticker layer & exact pixels.
         let savedProject = root.appendingPathComponent("decorated.comp", isDirectory: true)
-        let saved = await session.saveProject(to: savedProject)
+        let saved = try await workspace.current.controller.save(to: savedProject)
         XCTAssertTrue(saved)
         XCTAssertEqual(recorder.events.count, 1)
 
-        let reopenedSession = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("DraftsReopen", isDirectory: true))
-        )
-        let reopened = await reopenedSession.openProject(at: savedProject)
+        let reopenedWorkspace = ProjectWorkspace()
+        let reopened = await reopenedWorkspace.open(savedProject)
         XCTAssertTrue(reopened)
-        XCTAssertEqual(reopenedSession.stickerLayers.count, 1)
-        XCTAssertEqual(reopenedSession.stickerLayers.first?.sticker, .goldenCrown)
-
-        let reopenedID = try XCTUnwrap(reopenedSession.stickerLayers.first?.id)
-        reopenedSession.beginEditingStickerLayer(id: reopenedID)
-        XCTAssertEqual(reopenedSession.stickerConfiguration.sticker, .goldenCrown)
-        XCTAssertEqual(reopenedSession.stickerConfiguration.rotationWholeDegrees, 25)
-        XCTAssertEqual(reopenedSession.stickerConfiguration.opacityPercentage, 80)
-        reopenedSession.cancelStickerTool()
-
+        let reopenedSession = reopenedWorkspace.current.session
+        let reopenedStickers = (reopenedSession.document?.layers ?? []).filter { PhotoSticker.isStickerLayerName($0.name) }
+        XCTAssertEqual(reopenedStickers.count, 1)
+        XCTAssertEqual(reopenedStickers.first?.name, "贴纸 · 生日蛋糕")
         let reopenedImage = try await renderCurrentImage(of: reopenedSession)
         XCTAssertEqual(try rgbaBytes(of: reopenedImage), transformedRGBA)
 
-        // 6. Full-resolution PNG export matches canvas pixels exactly.
+        // 5. Full-resolution PNG export matches canvas pixels exactly.
         let exportedPNG = root.appendingPathComponent("decorated.png")
-        let exported = await reopenedSession.exportImage(format: .png, quality: 1.0, to: exportedPNG)
-        XCTAssertTrue(exported)
+        try await ImageExporter.shared.exportPNG(try XCTUnwrap(reopenedSession.projectSnapshot()), to: exportedPNG)
         let decodedExport = try decodeImage(at: exportedPNG)
         XCTAssertEqual(decodedExport.width, 420)
         XCTAssertEqual(decodedExport.height, 280)
         XCTAssertEqual(try rgbaBytes(of: decodedExport), transformedRGBA)
 
-        // 7. Delete sticker -> undoable and restores baseline backdrop.
-        reopenedSession.deleteStickerLayer(id: reopenedID)
-        XCTAssertTrue(reopenedSession.stickerLayers.isEmpty)
+        // 6. Delete sticker -> undoable and restores baseline backdrop.
+        reopenedSession.selectLayer(try XCTUnwrap(reopenedStickers.first?.id))
+        reopenedSession.deleteLayerOrMask()
         let afterDelete = try await renderCurrentImage(of: reopenedSession)
         XCTAssertEqual(try rgbaBytes(of: afterDelete), baselineRGBA)
         reopenedSession.undo()
-        XCTAssertEqual(reopenedSession.stickerLayers.count, 1)
+        XCTAssertEqual(reopenedSession.document?.layers.filter { PhotoSticker.isStickerLayerName($0.name) }.count, 1)
 
-        // Source photo stays strictly read-only.
         XCTAssertEqual(try Data(contentsOf: source), originalBytes)
     }
 
     // MARK: - Helpers
 
     @MainActor
-    private func renderCurrentImage(of session: PhotoEditingSession) async throws -> CGImage {
-        let snapshot = try XCTUnwrap(session.editor.projectSnapshot())
+    private func renderCurrentImage(of session: EditorSession) async throws -> CGImage {
+        let snapshot = try XCTUnwrap(session.projectSnapshot())
         return try await ImageExporter.shared.render(snapshot).image
     }
 

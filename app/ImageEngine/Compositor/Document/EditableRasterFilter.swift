@@ -6,11 +6,13 @@ nonisolated struct EditableRasterFilterSettings: Codable, Equatable, Sendable {
     enum Parameters: Codable, Equatable, Sendable {
         case cameraRaw(CameraRawSettings)
         case volumetricLight(VolumetricLightSettings)
+        case portraitBeauty(PhotoBeautySettings)
 
         var kind: FilterKind {
             switch self {
             case .cameraRaw: .cameraRaw
             case .volumetricLight: .volumetricLight
+            case .portraitBeauty: .portraitBeauty
             }
         }
     }
@@ -25,6 +27,7 @@ nonisolated struct EditableRasterFilterSettings: Codable, Equatable, Sendable {
         switch parameters {
         case .cameraRaw(let value): return value.isValid && value == value.normalized
         case .volumetricLight(let value): return value == value.normalized
+        case .portraitBeauty(let value): return value == value.normalized
         }
     }
 }
@@ -58,6 +61,8 @@ extension FilterEdit {
             // Keep the position attached to the source pixels across layer transforms.
             light.center = light.center.map { $0.applying(mapping.inverted()) }
             parameters = .volumetricLight(light)
+        case .portraitBeauty:
+            parameters = .portraitBeauty(value.portraitBeauty.normalized)
         default:
             return nil
         }

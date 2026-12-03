@@ -25,9 +25,9 @@ struct ProjectTabOverflow: Equatable {
     var contentWidth: CGFloat { visible.last.map { $0.x + $0.width } ?? pill.map { $0.x + $0.width } ?? 0 }
 }
 
-/// "N more tabs", singular for one.
+/// "另有 N 个标签".
 func projectTabOverflowLabel(for hiddenCount: Int) -> String {
-    hiddenCount == 1 ? "1 more tab" : "\(hiddenCount) more tabs"
+    "另有 \(hiddenCount) 个标签"
 }
 
 /// Lays out the strip left to right: everything shows when it all fits. Otherwise tabs are dropped from the

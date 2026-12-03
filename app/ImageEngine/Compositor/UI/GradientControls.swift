@@ -5,33 +5,33 @@ struct GradientControls: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text("Gradient").font(ToolHeaderStyle.titleFont)
+            Text("渐变").font(ToolHeaderStyle.titleFont)
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    Picker("Shape", selection: $session.gradientSettings.shape) {
-                        ForEach(GradientShape.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    Picker("形状", selection: $session.gradientSettings.shape) {
+                        ForEach(GradientShape.allCases, id: \.self) { Text($0.displayName).tag($0) }
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
-                    .help("Linear runs along the line; Radial spreads out from the start point")
+                    .help("线性沿直线过渡；径向从起点向四周扩散")
                     swatch
-                    Picker("Colors", selection: $session.gradientSettings.style) {
+                    Picker("颜色", selection: $session.gradientSettings.style) {
                         ForEach(GradientStyle.allCases, id: \.self) { style in
                             Text(style == .foregroundToBackground ? "前景到背景" : "前景到透明").tag(style)
                         }
                     }
                     .labelsHidden().fixedSize()
-                    Toggle("Reverse", isOn: $session.gradientSettings.reversed).fixedSize()
-                    Text("Opacity").fixedSize()
+                    Toggle("反转", isOn: $session.gradientSettings.reversed).fixedSize()
+                    Text("不透明度").fixedSize()
                         .scrubbable(sensitivity: 0.01, value: $session.gradientSettings.opacity, range: 0.01...1)
                     AppSlider(value: $session.gradientSettings.opacity, in: 0.01...1).frame(width: 50)
-                    TextField("Opacity", value: Binding<Double>(get: { Double(session.gradientSettings.opacity * 100) },
+                    TextField("不透明度", value: Binding<Double>(get: { Double(session.gradientSettings.opacity * 100) },
                                                                 set: { session.gradientSettings.opacity = $0.isFinite ? CGFloat(min(100, max(1, $0)) / 100) : 1 }),
                               format: .number.precision(.fractionLength(0)))
                     .frame(width: 42).textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("gradientOpacityField")
                     .arrowSteps(value: { Double(session.gradientSettings.opacity * 100) },
                                 change: { session.gradientSettings.opacity = CGFloat(min(100, max(1, $0)) / 100) })
-                    .help("Press 1–9 for 10–90%, 0 for 100%")
+                    .help("按数字键 1–9 设 10%–90%，按 0 设 100%")
                     .unitSuffix("%")
                 }
             }
@@ -39,9 +39,9 @@ struct GradientControls: View {
             Spacer(minLength: 0)
             EditTargetBadge(session: session)
             if session.gradientEdit != nil {
-                Button("Cancel") { session.cancelGradient() }
+                Button("取消") { session.cancelGradient() }
                     .accessibilityIdentifier("gradientCancel")
-                Button("Apply") { Task { await session.commitGradient() } }
+                Button("应用") { Task { await session.commitGradient() } }
                     .accessibilityIdentifier("gradientApply")
             } else if session.canEditActiveGradient {
                 Button("编辑渐变") { session.editActiveGradient() }

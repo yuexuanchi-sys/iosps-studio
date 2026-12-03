@@ -102,68 +102,53 @@ final class PhotoBasicAdjustmentTests: XCTestCase {
         let originalBytes = try Data(contentsOf: source)
 
         let recorder = AdjustEventRecorder()
-        let session = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("Drafts", isDirectory: true))
-        )
-        session.onSubstantiveProjectSaved = { event in recorder.record(event) }
-
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
+        let workspace = ProjectWorkspace()
+        workspace.onSubstantiveProjectSaved = { event in recorder.record(event) }
+        await workspace.receive([source])
+        let session = workspace.current.session
         let baselineRGBA = try rgbaBytes(of: try await renderCurrentImage(of: session))
 
-        // Open basic adjustments, modify multiple sliders, verify compare-original toggle preserves values.
-        session.beginBasicAdjustments()
-        XCTAssertTrue(session.isAdjustingBasic)
-        XCTAssertTrue(session.isAdjustingColor)
-        session.updateBasicAdjustments {
-            $0.brightness = 25
-            $0.temperature = 40
-            $0.vignette = 50
-        }
-        XCTAssertEqual(session.basicAdjustments.brightness, 25)
-        XCTAssertEqual(session.basicAdjustments.temperature, 40)
-        XCTAssertEqual(session.basicAdjustments.vignette, 50)
+        // Open live basic adjustment layer, modify sliders, compare original, then cancel -> 0 undo.
+        session.beginBasicAdjustmentLayer()
+        XCTAssertEqual(session.filterEdit?.kind, .basicAdjustments)
+        var draft = try XCTUnwrap(session.filterEdit?.settings)
+        draft.basicAdjustments.brightness = 25
+        draft.basicAdjustments.temperature = 40
+        draft.basicAdjustments.vignette = 50
+        session.updateFilter(draft, preview: true)
+        XCTAssertEqual(session.activeLayer?.adjustment?.basicAdjustments.temperature, 40)
 
-        session.setComparingOriginal(true)
-        XCTAssertTrue(session.isComparingOriginal)
-        XCTAssertEqual(session.basicAdjustments.temperature, 40)
-        session.setComparingOriginal(false)
-        XCTAssertFalse(session.isComparingOriginal)
+        // Compare original hides adjustment preview without losing values.
+        session.updateFilter(draft, preview: false)
+        XCTAssertEqual(session.activeLayer?.adjustment?.basicAdjustments.isIdentity, true)
+        session.updateFilter(draft, preview: true)
+        XCTAssertEqual(session.activeLayer?.adjustment?.basicAdjustments.temperature, 40)
 
-        // Single-item reset & reset-all work cleanly.
-        session.resetBasicAdjustment(\.temperature)
-        XCTAssertEqual(session.basicAdjustments.temperature, 0)
-        XCTAssertEqual(session.basicAdjustments.brightness, 25)
-        session.resetAllBasicAdjustments()
-        XCTAssertTrue(session.basicAdjustments.isIdentity)
-
-        // Cancel leaves canvas identical and adds zero undo entries.
-        session.updateBasicAdjustments { $0.exposure = 1.0 }
-        session.cancelActiveAdjustment()
-        XCTAssertFalse(session.isAdjustingBasic)
-        XCTAssertEqual(session.undoCount, 0)
+        // Cancel removes inserted layer and restores exact baseline with zero undo entries.
+        session.cancelFilter()
+        XCTAssertNil(session.filterEdit)
+        XCTAssertEqual(session.history.undoCount, 0)
+        XCTAssertEqual(session.document?.layers.count, 1)
         let afterCancel = try await renderCurrentImage(of: session)
         XCTAssertEqual(try rgbaBytes(of: afterCancel), baselineRGBA)
 
-        // Committing all-zero adjustments adds zero undo entries.
-        session.beginBasicAdjustments()
-        await session.commitActiveAdjustment()
-        XCTAssertFalse(session.isAdjustingBasic)
-        XCTAssertEqual(session.undoCount, 0)
+        // Committing all-zero adjustments removes the no-op layer cleanly.
+        session.beginBasicAdjustmentLayer()
+        await session.commitFilter()
+        XCTAssertNil(session.filterEdit)
+        XCTAssertEqual(session.document?.layers.count, 1)
 
-        // Committing non-zero adjustments produces exactly 1 undo step, supports undo/redo, and notifies memories on save.
-        session.beginBasicAdjustments()
-        session.updateBasicAdjustments {
-            $0.brightness = 30
-            $0.contrast = 25
-            $0.saturation = 20
-            $0.temperature = 45
-            $0.shadows = 30
-            $0.vignette = 40
-        }
-        await session.commitActiveAdjustment()
-        XCTAssertFalse(session.isAdjustingBasic)
-        XCTAssertEqual(session.undoCount, 1)
+        // Committing non-zero adjustments produces 1 undoable adjustment layer, supports undo/redo & .comp save/reopen.
+        session.beginBasicAdjustmentLayer()
+        var graded = FilterSettings()
+        graded.basicAdjustments = PhotoBasicAdjustments(
+            brightness: 30, contrast: 25, saturation: 20, temperature: 45, shadows: 30, vignette: 40
+        )
+        session.updateFilter(graded, preview: true)
+        await session.commitFilter()
+        XCTAssertNil(session.filterEdit)
+        XCTAssertEqual(session.document?.layers.count, 2)
+        XCTAssertEqual(session.activeLayer?.adjustment?.kind, .basicAdjustments)
 
         let adjustedImage = try await renderCurrentImage(of: session)
         let adjustedRGBA = try rgbaBytes(of: adjustedImage)
@@ -178,16 +163,14 @@ final class PhotoBasicAdjustmentTests: XCTestCase {
         XCTAssertEqual(try rgbaBytes(of: afterRedo), adjustedRGBA)
 
         let savedProject = root.appendingPathComponent("adjusted.comp", isDirectory: true)
-        let saved = await session.saveProject(to: savedProject)
+        let saved = try await workspace.current.controller.save(to: savedProject)
         XCTAssertTrue(saved)
         XCTAssertEqual(recorder.events.count, 1)
 
-        let reopenedSession = PhotoEditingSession(
-            draftStore: PhotoDraftRecoveryStore(directory: root.appendingPathComponent("DraftsReopen", isDirectory: true))
-        )
-        let reopened = await reopenedSession.openProject(at: savedProject)
+        let reopenedWorkspace = ProjectWorkspace()
+        let reopened = await reopenedWorkspace.open(savedProject)
         XCTAssertTrue(reopened)
-        let reopenedImage = try await renderCurrentImage(of: reopenedSession)
+        let reopenedImage = try await renderCurrentImage(of: reopenedWorkspace.current.session)
         XCTAssertEqual(try rgbaBytes(of: reopenedImage), adjustedRGBA)
         XCTAssertEqual(try Data(contentsOf: source), originalBytes)
     }
@@ -202,8 +185,8 @@ final class PhotoBasicAdjustmentTests: XCTestCase {
     }
 
     @MainActor
-    private func renderCurrentImage(of session: PhotoEditingSession) async throws -> CGImage {
-        let snapshot = try XCTUnwrap(session.editor.projectSnapshot())
+    private func renderCurrentImage(of session: EditorSession) async throws -> CGImage {
+        let snapshot = try XCTUnwrap(session.projectSnapshot())
         return try await ImageExporter.shared.render(snapshot).image
     }
 

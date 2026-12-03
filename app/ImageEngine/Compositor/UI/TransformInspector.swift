@@ -1,6 +1,9 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct TransformInspector: View {
+    @Environment(\.hostColorScheme) private var hostColorScheme
     @Bindable var session: EditorSession
     @State private var showsOptions = false
     private var value: LayerTransform {
@@ -42,16 +45,51 @@ struct TransformInspector: View {
                 }.fixedSize()
                 Button("更多") { showsOptions.toggle() }
                     .accessibilityIdentifier("transformOptions")
-                    .popover(isPresented: $showsOptions, arrowEdge: .bottom) { options }
+                    .popover(isPresented: $showsOptions, arrowEdge: .bottom) {
+                        options.environment(\.colorScheme, hostColorScheme)
+                    }
 
             // Numbers describe an ordinary transform; while distorted, the handles are the controls.
             }.disabled((!session.canTransform && session.transformEdit == nil) || session.transformEdit?.corners != nil)
+            Toggle("斜切扭曲", isOn: Binding(
+                get: { session.distortModeEnabled || session.transformEdit?.corners != nil },
+                set: { enabled in
+                    session.distortModeEnabled = enabled
+                    if enabled {
+                        if session.transformEdit == nil { session.beginTransform(persistent: true) }
+                        if session.transformEdit?.corners == nil { session.beginDistort() }
+                    }
+                }
+            ))
+            .toggleStyle(.button)
+            .accessibilityIdentifier("transformDistortToggle")
+            .help("开启后直接用鼠标拖动四个角点即可自由斜切扭曲，无需按住 ⌘ 键")
+            .disabled(!session.canTransform && session.transformEdit == nil)
             // Outside the group the numbers are disabled with, so a move in progress leaves it alone.
             AlignButton(session: session)
             }
                 .padding(.horizontal, 8)
           }.scrollIndicators(.never)
             .accessibilityIdentifier("transformFieldsScroll")
+          if session.canReplaceFramedPhoto {
+              Button("更换槽位照片…") {
+                  Task {
+                      let panel = NSOpenPanel()
+                      panel.title = "更换槽位照片"
+                      panel.prompt = "替换"
+                      panel.allowedContentTypes = UTType.importableImages
+                      panel.allowsMultipleSelection = false
+                      let response = await panel.begin()
+                      if response == .OK, let url = panel.url {
+                          _ = await session.replaceActiveFramedPhoto(with: url)
+                      }
+                  }
+              }
+              .controlSize(.small)
+              .buttonStyle(.bordered)
+              .help("保留当前画框裁切边界，直接替换为另一张照片")
+              .accessibilityIdentifier("replace-framed-photo-button")
+          }
           EditTargetBadge(session: session)
           // Only an edit that waits for them — typed values, ⌘T, a distortion — has anything to cancel or apply. A
           // handle drag applies itself on release, and ghosted buttons after it read as the pixels being resampled,
@@ -184,6 +222,7 @@ struct TransformValueField: View {
 /// three ways and distributing two. Layers line up with
 /// the selection, with the canvas when one layer is selected, or else with each other; distributing takes three or more.
 private struct AlignButton: View {
+    @Environment(\.hostColorScheme) private var hostColorScheme
     @Bindable var session: EditorSession
     @State private var showing = false
 
@@ -193,22 +232,27 @@ private struct AlignButton: View {
             .disabled(!session.canAlignLayers)
             .help("对齐多个图层，或将当前图层对齐到选区或画布。")
             .popover(isPresented: $showing, arrowEdge: .bottom) {
-                // Horizontal on the top row, vertical below: align three ways, then distribute two.
-                VStack(alignment: .leading, spacing: 6) {
-                    row([.left, .horizontalCenter, .right], [.horizontalCenters, .horizontalSpacing])
-                    row([.top, .verticalCenter, .bottom], [.verticalCenters, .verticalSpacing])
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("水平对齐与分布").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    row([(.left, "左对齐"), (.horizontalCenter, "水平居中"), (.right, "右对齐")],
+                        [(.horizontalCenters, "居中分布"), (.horizontalSpacing, "等距分布")])
+                    Divider()
+                    Text("垂直对齐与分布").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    row([(.top, "顶对齐"), (.verticalCenter, "垂直居中"), (.bottom, "底对齐")],
+                        [(.verticalCenters, "居中分布"), (.verticalSpacing, "等距分布")])
                 }
-                .padding(8)
+                .padding(10)
+                .environment(\.colorScheme, hostColorScheme)
             }
     }
 
-    private func row(_ alignments: [LayerAlignment], _ distributions: [LayerDistribution]) -> some View {
-        HStack(spacing: 2) {
-            ForEach(alignments, id: \.self) { alignment in
-                icon(alignment.symbol, alignment.displayName) { session.alignLayers(alignment) }
+    private func row(_ alignments: [(LayerAlignment, String)], _ distributions: [(LayerDistribution, String)]) -> some View {
+        HStack(spacing: 4) {
+            ForEach(alignments, id: \.0) { alignment, shortLabel in
+                icon(alignment.symbol, shortLabel, alignment.displayName) { session.alignLayers(alignment) }
             }
-            ForEach(distributions, id: \.self) { distribution in
-                icon(distribution.symbol, distribution.displayName) {
+            ForEach(distributions, id: \.0) { distribution, shortLabel in
+                icon(distribution.symbol, shortLabel, distribution.displayName) {
                     session.distributeLayers(distribution)
                 }
                 .disabled(!session.canDistributeLayers)
@@ -216,9 +260,14 @@ private struct AlignButton: View {
         }
     }
 
-    private func icon(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+    private func icon(_ symbol: String, _ shortLabel: String, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 15)).frame(width: 30, height: 28).contentShape(Rectangle())
+            VStack(spacing: 2) {
+                Image(systemName: symbol).font(.system(size: 13))
+                Text(shortLabel).font(.system(size: 10)).lineLimit(1)
+            }
+            .frame(minWidth: 42, minHeight: 34)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.borderless).help(title).accessibilityLabel(title)
         .accessibilityIdentifier("transform-" + symbol)

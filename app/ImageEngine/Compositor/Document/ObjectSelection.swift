@@ -18,8 +18,8 @@ nonisolated enum ObjectSelection {
 
         var errorDescription: String? {
             switch self {
-            case .unsupported: "Object Selection requires macOS 14 or later."
-            case .render: "The object mask could not be rendered."
+            case .unsupported: "对象选择需要 macOS 14 或更高版本。"
+            case .render: "无法生成该对象的选区蒙版，请换个位置点击重试。"
             }
         }
     }

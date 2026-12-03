@@ -13,7 +13,6 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         try writePhoto(image, size: CGSize(width: 320, height: 220), color: color)
 
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = "light"
         app.launch()
@@ -232,7 +231,6 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
 
     @MainActor
     private func launch(_ app: XCUIApplication, directory: URL, appearance: String) {
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = appearance
         app.launch()

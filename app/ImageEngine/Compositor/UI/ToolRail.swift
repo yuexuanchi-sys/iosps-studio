@@ -65,6 +65,7 @@ struct ToolRailStack: View {
             Group {
                 if tool == .gradient { GradientToolIcon().frame(width: 18, height: 18) }
                 else if tool == .cloneStamp { CloneStampToolIcon().frame(width: 18, height: 18) }
+                else if tool == .type { TypeToolIcon().frame(width: 18, height: 18) }
                 else if tool == .lasso, session.lassoKind == .polygonal { PolygonalLassoToolIcon().frame(width: 18, height: 18) }
                 else if tool == .wand, session.wandMode == .object { ObjectSelectionToolIcon().frame(width: 18, height: 18) }
                 // The Marquee's icon follows its shape: a dashed circle in Ellipse mode.
@@ -87,5 +88,41 @@ struct ToolRailStack: View {
         .accessibilityIdentifier("tool-\(tool.rawValue)")
         .foregroundStyle(.primary)
         .accessibilityAddTraits(session.tool == tool ? .isSelected : [])
+    }
+}
+
+/// Crisp serif-inspired "T" vector icon for the Type tool so Chinese macOS never substitutes SF Symbol `textformat` ("格式").
+struct TypeToolIcon: View {
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width, h = size.height
+            let topY = h * 0.16
+            let bottomY = h * 0.84
+            let midX = w * 0.5
+            let leftX = w * 0.16
+            let rightX = w * 0.84
+            let serifDrop = h * 0.14
+            let footHalf = w * 0.18
+
+            var strokes = Path()
+            // Top bar with subtle downward serifs
+            strokes.move(to: CGPoint(x: leftX, y: topY + serifDrop))
+            strokes.addLine(to: CGPoint(x: leftX, y: topY))
+            strokes.addLine(to: CGPoint(x: rightX, y: topY))
+            strokes.addLine(to: CGPoint(x: rightX, y: topY + serifDrop))
+            // Vertical stem
+            strokes.move(to: CGPoint(x: midX, y: topY))
+            strokes.addLine(to: CGPoint(x: midX, y: bottomY))
+            // Base serif
+            strokes.move(to: CGPoint(x: midX - footHalf, y: bottomY))
+            strokes.addLine(to: CGPoint(x: midX + footHalf, y: bottomY))
+
+            context.stroke(
+                strokes,
+                with: .foreground,
+                style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round)
+            )
+        }
+        .accessibilityHidden(true)
     }
 }

@@ -57,8 +57,17 @@ struct FilterSheet: View {
                     settings: Binding(get: { settings.basicAdjustments }, set: { new in update { $0.basicAdjustments = new } }),
                     previews: Binding(get: { edit?.preview ?? true }, set: { session.updateFilter(settings, preview: $0) })
                 )
-            case .lutFilter, .portraitBeauty:
-                EmptyView()
+            case .lutFilter:
+                LUTFilterControls(
+                    settings: Binding(get: { settings.lutFilter }, set: { new in update { $0.lutFilter = new } }),
+                    previews: Binding(get: { edit?.preview ?? true }, set: { session.updateFilter(settings, preview: $0) }),
+                    previewSource: edit?.previewSource
+                )
+            case .portraitBeauty:
+                BeautyFilterControls(
+                    settings: Binding(get: { settings.portraitBeauty }, set: { new in update { $0.portraitBeauty = new } }),
+                    previews: Binding(get: { edit?.preview ?? true }, set: { session.updateFilter(settings, preview: $0) })
+                )
             case .colorBalance:
                 ColorPresetPicker(id: "color-balance-preset", current: settings.colorBalance, values: \.colorBalance) {
                     var value = settings
@@ -234,7 +243,7 @@ struct FilterSheet: View {
                 control("红色偏移", id: "lens-red", \.lensRedCorrection, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
                 control("蓝色偏移", id: "lens-blue", \.lensBlueCorrection, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
             }
-            if edit?.kind != .basicAdjustments {
+            if edit?.kind != .basicAdjustments && edit?.kind != .lutFilter && edit?.kind != .portraitBeauty {
                 Toggle("预览效果", isOn: Binding(get: { edit?.preview ?? true },
                                                 set: { session.updateFilter(settings, preview: $0) }))
                     .accessibilityIdentifier("filter-preview")
@@ -306,8 +315,8 @@ struct FilterSheet: View {
 
     private var panelWidth: CGFloat {
         switch edit?.kind {
-        case .basicAdjustments: 480
-        case .volumetricLight: 440
+        case .basicAdjustments, .lutFilter: 480
+        case .volumetricLight, .portraitBeauty: 440
         default: 380
         }
     }

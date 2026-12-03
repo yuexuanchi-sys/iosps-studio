@@ -188,6 +188,29 @@ nonisolated struct PhotoLUTFilterSettings: Codable, Equatable, Hashable, Sendabl
         return Self(preset: preset, intensity: clamped)
     }
 
+    /// Applies the selected `.cube` LUT in Core Image space for real-time GPU canvas rendering.
+    func applyCI(
+        to original: CIImage,
+        cubeLoader: (PhotoFilterPreset) throws -> ParsedCubeLUT = { try CubeLUTCache.lut(for: $0) }
+    ) -> CIImage? {
+        let s = normalized
+        guard let preset = s.preset, s.intensity > 0 else {
+            return original
+        }
+        guard let cube = try? cubeLoader(preset) else { return nil }
+        let filtered = original.applyingFilter("CIColorCube", parameters: [
+            "inputCubeDimension": cube.dimension,
+            "inputCubeData": cube.rgbaFloatData,
+        ])
+        if s.intensity >= 1.0 {
+            return filtered.cropped(to: original.extent)
+        }
+        return original.applyingFilter("CIDissolveTransition", parameters: [
+            kCIInputTargetImageKey: filtered,
+            kCIInputTimeKey: s.intensity,
+        ]).cropped(to: original.extent)
+    }
+
     /// Applies the selected `.cube` LUT via Core Image `CIColorCube` and linearly blends by `intensity`.
     func apply(
         to image: CGImage,

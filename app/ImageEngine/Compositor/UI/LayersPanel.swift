@@ -82,49 +82,51 @@ struct LayersFooter: View {
     let session: EditorSession
 
     var body: some View {
-        // No spacing: each button's hit area supplies it (8 pt either side makes the 16 pt gap).
-        HStack(spacing: 0) {
-            Button { session.addBlankLayer() } label: { FooterIcon(systemName: "plus.square") }
+        HStack(spacing: 2) {
+            Button { session.addBlankLayer() } label: { FooterIcon(systemName: "plus.square", caption: "新建") }
                 .help("新建空白图层（⇧⌘N）").accessibilityLabel("新建空白图层")
                 .accessibilityIdentifier("addBlankLayer").disabled(!session.layersLookEditable)
-            Button { session.groupSelectedLayers() } label: { FooterIcon(systemName: "folder.badge.plus") }
+            Button { session.groupSelectedLayers() } label: { FooterIcon(systemName: "folder.badge.plus", caption: "编组") }
                 .help("将选中图层编组（⌘G）").accessibilityLabel("编组图层")
                 .accessibilityIdentifier("groupSelectedLayers").disabled(!session.layersLookEditable)
             LayerMaskMenu(session: session)
             // Two menus, as the menu bar has: the Image menu's adjustments, then the Filter menu's filters.
-            FooterMenu(systemName: "circle.lefthalf.filled", items: AdjustmentKind.imageAdjustments.map { kind in
+            FooterMenu(systemName: "circle.lefthalf.filled", caption: "调色", items: AdjustmentKind.imageAdjustments.map { kind in
                 (kind.displayName, "footer-adjustment-" + kind.controlID,
-                 kind != .basicAdjustments || session.canBeginBasicAdjustmentLayer, { session.addAdjustment(kind) })
+                 (kind != .basicAdjustments || session.canBeginBasicAdjustmentLayer)
+                 && (kind != .lutFilter || session.canBeginLUTFilterLayer),
+                 { session.addAdjustment(kind) })
             })
-                .help("新建调整层").accessibilityLabel("新建调整层")
+                .help("新建调色／调整层").accessibilityLabel("新建调整层")
                 .accessibilityIdentifier("addAdjustmentLayer")
                 .disabled(!session.layersLookEditable)
-            FooterMenu(items: AdjustmentKind.filters.map { kind in
+            FooterMenu(caption: "滤镜", items: AdjustmentKind.filters.map { kind in
                 (kind.displayName, "footer-filter-" + kind.controlID, true, { session.addAdjustment(kind) })
             }) { CheckerCircleIcon() }
                 .help("新建滤镜层").accessibilityLabel("新建滤镜层")
                 .accessibilityIdentifier("addFilterLayer")
                 .disabled(!session.layersLookEditable)
-            FooterMenu(systemName: "sparkles", items: LayerEffectKind.allCases.map { kind in
+            FooterMenu(systemName: "sparkles", caption: "样式", items: LayerEffectKind.allCases.map { kind in
                 (kind.displayName + "…", "footer-effect-" + kind.controlID, true, { session.addEffect(kind) })
             })
-                .help("添加图层样式").accessibilityLabel("图层样式")
+                .help("添加描边／投影等图层样式").accessibilityLabel("图层样式")
                 .accessibilityIdentifier("layerEffects").disabled(!session.layersLookEditable || session.activeLayer?.isGroup != false || session.activeLayer?.asset == nil)
-            Spacer()
-            Button { session.deleteLayerOrMask() } label: { FooterIcon(systemName: "trash") }
+            Spacer(minLength: 2)
+            Button { session.deleteLayerOrMask() } label: { FooterIcon(systemName: "trash", caption: "删除") }
                 .help(session.selectedEffect != nil ? "删除所选样式" : session.isMaskSelected ? "删除图层蒙版" : session.selectedLayerIDs.count > 1 ? "删除所选图层" : "删除当前图层")
                 .accessibilityLabel(session.selectedEffect != nil ? "删除所选样式" : session.isMaskSelected ? "删除图层蒙版" : session.selectedLayerIDs.count > 1 ? "删除所选图层" : "删除当前图层")
                 .accessibilityIdentifier("deleteLayer")
                 .disabled(!session.layersLookEditable || session.activeLayer == nil)
         }
         .buttonStyle(.plain).foregroundStyle(.secondary)
-        .padding(.horizontal, 8).padding(.vertical, 4) // Plus the hit areas' 8 and 12: the original 16.
+        .padding(.horizontal, 6).padding(.vertical, 4)
     }
 }
 
 /// A footer button that opens a menu, with the plain buttons' whole hit area: a SwiftUI Menu's pop-up button is only as
 /// tall as its icon, however much room its label is given. Its arrow is the pop-up's.
 struct FooterMenu<Icon: View>: View {
+    let caption: String
     let items: [(title: String, id: String, enabled: Bool, action: @MainActor () -> Void)]
     @ViewBuilder let icon: () -> Icon
     @State private var anchor = FooterMenuAnchor()
@@ -132,22 +134,25 @@ struct FooterMenu<Icon: View>: View {
 
     var body: some View {
         Button { anchor.show(items) } label: {
-            HStack(spacing: 3) {
-                icon()
-                Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold))
+            VStack(spacing: 2) {
+                HStack(spacing: 2) {
+                    icon().font(.system(size: 12))
+                    Image(systemName: "chevron.down").font(.system(size: 6, weight: .bold))
+                }
+                Text(caption).font(.system(size: 9)).lineLimit(1)
             }
-            .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.white.opacity(0.5)))
+            .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.white.opacity(0.45)))
             .background(FooterMenuAnchorView(anchor: anchor))
-            // As wide as a pop-up button's, its arrow taking the room the plain buttons give to padding; as tall as theirs.
-            .padding(.horizontal, 4).padding(.vertical, 12)
+            .frame(minWidth: 32)
+            .padding(.horizontal, 2).padding(.vertical, 5)
             .contentShape(Rectangle())
         }
     }
 }
 
 extension FooterMenu where Icon == Image {
-    init(systemName: String, items: [(title: String, id: String, enabled: Bool, action: @MainActor () -> Void)]) {
-        self.init(items: items) { Image(systemName: systemName) }
+    init(systemName: String, caption: String, items: [(title: String, id: String, enabled: Bool, action: @MainActor () -> Void)]) {
+        self.init(caption: caption, items: items) { Image(systemName: systemName) }
     }
 }
 
@@ -230,13 +235,19 @@ private struct FooterMenuAnchorView: NSViewRepresentable {
 /// uneven, some disabled icons barely fading and others nearly gone.
 struct FooterIcon: View {
     let systemName: String
+    var caption: String? = nil
     @Environment(\.isEnabled) private var isEnabled
     var body: some View {
-        // Disabled, as dim as the menus' icons (a quarter-strength white, measured): SwiftUI halves a disabled
-        // button's own color again, so the button asks for half-strength white.
-        Image(systemName: systemName)
-            .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.white.opacity(0.5)))
-            .footerHitArea()
+        VStack(spacing: 2) {
+            Image(systemName: systemName).font(.system(size: 12))
+            if let caption {
+                Text(caption).font(.system(size: 9)).lineLimit(1)
+            }
+        }
+        .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.white.opacity(0.45)))
+        .frame(minWidth: 32)
+        .padding(.horizontal, 2).padding(.vertical, 5)
+        .contentShape(Rectangle())
     }
 }
 

@@ -201,3 +201,50 @@ nonisolated struct PhotoStickerConfiguration: Codable, Equatable, Hashable, Send
         ).normalized
     }
 }
+
+extension EditorSession {
+    /// Inserts one of the 12 built-in original transparent RGBA PNG birthday stickers as a clean,
+    /// standard native Compositor layer (`贴纸 · <名称>`) centered on the canvas, then selects it
+    /// with the Move/Transform tool ready for direct drag, scale, and rotation.
+    @discardableResult
+    func insertSticker(_ sticker: PhotoSticker, bundle: Bundle = .main) -> UUID? {
+        guard canEditLayers, let document, document.layers.count < 10_000 else { return nil }
+        do {
+            let image = try PhotoStickerCache.image(for: sticker, bundle: bundle)
+            let thumbnail = try PixelInvert.thumbnail(of: image)
+            let asset = ImportedImage(image: image, thumbnail: thumbnail, name: sticker.layerName)
+            let shortSide = min(document.size.width, document.size.height)
+            let targetSide = max(48, min(shortSide * 0.34, CGFloat(max(image.width, image.height))))
+            let aspect = CGFloat(max(1, image.width)) / CGFloat(max(1, image.height))
+            let size = aspect >= 1
+                ? CGSize(width: targetSide.rounded(), height: max(24, (targetSide / aspect).rounded()))
+                : CGSize(width: max(24, (targetSide * aspect).rounded()), height: targetSide.rounded())
+            let origin = CGPoint(
+                x: ((document.size.width - size.width) / 2).rounded(),
+                y: ((document.size.height - size.height) / 2).rounded()
+            )
+            var layer = ImageLayer(asset: asset, origin: origin)
+            layer.transform.size = size
+            layer.parentID = activeLayer?.isGroup == true ? activeLayerID : activeLayer?.parentID
+            let insertion = newLayerIndex(in: document.layers)
+            var layers = document.layers
+            layers.insert(layer, at: insertion)
+            Self.adoptClipping(layer.id, in: &layers)
+            finishOpacityEdit()
+            commitTransform()
+            beginEdit("添加贴纸 · \(sticker.displayName)")
+            self.document?.layers = layers
+            if let parent = layer.parentID { collapsedGroupIDs.remove(parent) }
+            activeLayerID = layer.id
+            isMaskSelected = false
+            endEdit()
+            selectTool(.move)
+            showsTransformControls = true
+            canvasFocusRequest += 1
+            return layer.id
+        } catch {
+            brushError = error.localizedDescription
+            return nil
+        }
+    }
+}

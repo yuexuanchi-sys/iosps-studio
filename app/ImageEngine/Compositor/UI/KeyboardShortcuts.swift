@@ -55,8 +55,8 @@ nonisolated struct ShortcutChord: Codable, Equatable, Hashable, Sendable {
         return flags
     }
     var label: String {
-        if isNone { return "None" }
-        let special = ["\u{7f}": "Delete", "\r": "Return", "\u{1b}": "Esc", "\t": "Tab", " ": "Space",
+        if isNone { return "无" }
+        let special = ["\u{7f}": "退格", "\r": "回车", "\u{1b}": "Esc", "\t": "Tab", " ": "空格",
                        "\u{f702}": "←", "\u{f703}": "→", "\u{f701}": "↓", "\u{f700}": "↑"]
         return (modifiers & 4 != 0 ? "⌃" : "") + (modifiers & 2 != 0 ? "⌥" : "")
             + (modifiers & 8 != 0 ? "⇧" : "") + (modifiers & 1 != 0 ? "⌘" : "")
@@ -81,11 +81,126 @@ struct ShortcutDefinition: Identifiable {
     var id: String { "\(group):\(title)" }
     var displayTitle: String {
         switch title {
+        case "Undo": "撤销"
+        case "Redo": "重做"
+        case "New Canvas": "新建画布"
+        case "Open Project": "打开工程"
+        case "Save": "保存工程"
+        case "Save As": "另存工程"
+        case "Export PNG": "导出 PNG"
+        case "Export As": "导出为"
+        case "Close Project": "关闭工程"
+        case "Fit Canvas": "适合窗口"
+        case "Search Commands": "搜索命令"
+        case "Actual Pixels": "实际像素"
+        case "Zoom In": "放大"
+        case "Zoom Out": "缩小"
+        case "Show Transform Controls": "显示变换控件"
+        case "Hide Compositor": "隐藏其他应用"
+        case "Cut": "剪切"
+        case "Copy": "复制"
+        case "Copy Merged": "复制合并画面"
+        case "Paste": "粘贴"
+        case "Fill with Foreground": "填充前景色"
+        case "Fill with Background": "填充背景色"
+        case "Content-Aware Fill": "内容感知填充"
+        case "Select All": "全选"
+        case "Deselect": "取消选择"
+        case "Inverse Selection": "反选"
+        case "Select Subject": "选择主体"
         case "Last Filter": "上次滤镜"
         case "Curves": AdjustmentKind.curves.displayName
         case "Levels": AdjustmentKind.levels.displayName
         case "Hue/Saturation": AdjustmentKind.hsv.displayName
-        default: title
+        case "Invert Pixels / Mask": "反相像素 / 蒙版"
+        case "Canvas Size": "画布大小"
+        case "Image Size": "图像大小"
+        case "Transform Layer / Selection": "自由变换图层 / 选区"
+        case "Duplicate / Layer via Copy": "复制图层 / 通过拷贝的图层"
+        case "Toggle Clipping Mask": "切换剪贴蒙版"
+        case "Group Layers": "编组图层"
+        case "Ungroup Layers": "取消编组"
+        case "New Blank Layer": "新建空白图层"
+        case "Move Layer Up": "上移一层"
+        case "Move Layer Down": "下移一层"
+        case "Merge Layers": "合并图层"
+        case "Show Grid": "显示网格"
+        case "Show Guides": "显示参考线"
+        case "Show Rulers": "显示标尺"
+        case "Snap": "吸附"
+        case "Lock Guides": "锁定参考线"
+        case "CMYK Proof Colors": "CMYK 印刷打样预览"
+        case "CMYK Gamut Warning": "CMYK 超色域警告"
+        case "Toggle Fullscreen: the canvas alone on black (Esc also leaves)": "切换全屏画布（Esc 也可退出）"
+        case "Select tool": "空闲光标"
+        case "Move / Transform tool": "移动 / 变换工具"
+        case "Hand tool": "抓手工具"
+        case "Zoom tool": "缩放工具"
+        case "Brush tool": "画笔工具"
+        case "Eraser": "橡皮擦"
+        case "Spot Healing": "污点修复画笔"
+        case "Clone Stamp": "仿制图章"
+        case "Type tool": "文字工具"
+        case "Gradient tool": "渐变工具"
+        case "Shape tool": "形状工具"
+        case "Eyedropper tool": "吸管工具"
+        case "Marquee / cycle shape": "选框工具 / 切换形状"
+        case "Magic": "魔棒 / 对象选择"
+        case "Lasso / cycle mode": "套索工具 / 切换模式"
+        case "Blur / Smudge / Liquify": "模糊 / 涂抹 / 液化"
+        case "Crop tool": "裁剪工具"
+        case "Swap foreground/background": "交换前景色与背景色"
+        case "Reset colors": "恢复默认黑白色"
+        case "Cycle tool mode": "切换当前工具模式"
+        case "Temporary Hand tool (hold)": "临时抓手工具（按住）"
+        case "Delete selection / layer / effect / lasso point": "删除选区 / 图层 / 样式 / 套索节点"
+        case "Apply current canvas operation": "确认当前画布操作"
+        case "Cancel current canvas operation": "取消当前画布操作"
+        case "Decrease brush size": "减小画笔大小"
+        case "Increase brush size": "增大画笔大小"
+        case "Decrease brush hardness": "减小画笔硬度"
+        case "Increase brush hardness": "增大画笔硬度"
+        case "Previous blend mode": "上一个混合模式"
+        case "Next blend mode": "下一个混合模式"
+        case "Cycle shape kind": "切换形状类型"
+        case "Finish editing text": "完成文字编辑"
+        case "Decrease tracking": "减小字距"
+        case "Increase tracking": "增大字距"
+        case "Decrease leading": "减小行距"
+        case "Increase leading": "增大行距"
+        case "Decrease tracking by 10": "大幅减小字距"
+        case "Increase tracking by 10": "大幅增大字距"
+        case "Decrease leading by 10": "大幅减小行距"
+        case "Increase leading by 10": "大幅增大行距"
+        case "Toggle Levels preview": "切换色阶预览"
+        default:
+            if title.hasPrefix("Opacity digit "), let digit = title.dropFirst("Opacity digit ".count).first {
+                "不透明度数字 \(digit)（连按两位设精确百分比）"
+            } else if title.hasPrefix("Nudge ") {
+                title.replacingOccurrences(of: "Nudge ", with: "微调")
+                    .replacingOccurrences(of: "Left", with: "向左")
+                    .replacingOccurrences(of: "Right", with: "向右")
+                    .replacingOccurrences(of: "Up", with: "向上")
+                    .replacingOccurrences(of: "Down", with: "向下")
+                    .replacingOccurrences(of: " px", with: " 像素")
+            } else if title.hasPrefix("Move selected pixels ") {
+                title.replacingOccurrences(of: "Move selected pixels ", with: "移动选区像素")
+                    .replacingOccurrences(of: "Left", with: "向左")
+                    .replacingOccurrences(of: "Right", with: "向右")
+                    .replacingOccurrences(of: "Up", with: "向上")
+                    .replacingOccurrences(of: "Down", with: "向下")
+                    .replacingOccurrences(of: " px", with: " 像素")
+            } else {
+                title
+            }
+        }
+    }
+    static func groupDisplayName(_ group: String) -> String {
+        switch group {
+        case "Menus": "菜单栏"
+        case "Canvas & Layers": "画布与图层"
+        case "Text Editing": "文字编辑"
+        default: group
         }
     }
     var isMenu: Bool { group == "Menus" }
@@ -205,7 +320,7 @@ final class ShortcutSettings {
     }
     func show(availableMenuShortcuts: Set<String>) {
         let definitions = ShortcutDefinition.all.filter { !$0.isMenu || availableMenuShortcuts.contains($0.title) }
-        panel.show(title: "Keyboard Shortcuts", content: KeyboardShortcutsSheet(settings: self, definitions: definitions))
+        panel.show(title: "键盘快捷键", content: KeyboardShortcutsSheet(settings: self, definitions: definitions))
     }
     func close() { panel.close() }
     func save(_ values: [String: ShortcutChord]) {
@@ -219,15 +334,15 @@ final class ShortcutSettings {
         for definition in ShortcutDefinition.all {
             let chord = values[definition.id] ?? definition.original
             if chord.isNone { continue }
-            guard chord.key.count == 1, (0...15).contains(chord.modifiers) else { return "Choose a single key with optional modifiers." }
+            guard chord.key.count == 1, (0...15).contains(chord.modifiers) else { return "请选择单个按键，可搭配修饰键。" }
             if definition.group == "Text Editing", chord.modifiers & 7 == 0 {
-                return "Text-editing shortcuts need Command, Option, or Control so they do not replace normal typing."
+                return "文字编辑快捷键需要包含 Command、Option 或 Control 修饰键，以免影响正常打字。"
             }
             if [ShortcutChord("q", 1), ShortcutChord(",", 1), ShortcutChord("m", 3)].contains(chord) {
-                return "\(chord.label) is reserved by macOS."
+                return "\(chord.label) 为系统保留快捷键，无法占用。"
             }
-            if let other = assigned[chord] { return "\(chord.label) is assigned to both \(other) and \(definition.title)." }
-            assigned[chord] = definition.title
+            if let other = assigned[chord] { return "\(chord.label) 同时分配给了“\(other)”和“\(definition.displayTitle)”。" }
+            assigned[chord] = definition.displayTitle
         }
         return nil
     }
@@ -294,15 +409,15 @@ private struct KeyboardShortcutsSheet: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Click a shortcut, then press its new key combination, or ⊗ to remove it. Changes apply when you save.")
+            Text("点击某个快捷键后按下新的按键组合，或点 ⊗ 清除。点击“保存”后生效。")
                 .foregroundStyle(.secondary)
-            TextField("Search shortcuts", text: $search)
+            TextField("搜索快捷键", text: $search)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("compositor-shortcut-query")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     ForEach(["Menus", "Canvas & Layers", "Text Editing"], id: \.self) { group in
-                        Text(group).font(.headline).padding(.top, 8)
+                        Text(ShortcutDefinition.groupDisplayName(group)).font(.headline).padding(.top, 8)
                         ForEach(definitions.filter {
                             $0.group == group && (search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)
                                 || $0.displayTitle.localizedCaseInsensitiveContains(search))
@@ -326,16 +441,16 @@ private struct KeyboardShortcutsSheet: View {
                                                 recording = nil
                                             } label: { Image(systemName: "xmark.circle.fill") }
                                                 .buttonStyle(.borderless).foregroundStyle(.secondary)
-                                                .help("Remove this shortcut").padding(.trailing, 7)
+                                                .help("移除此快捷键").padding(.trailing, 7)
                                         }
                                     }
                             }
                         }
                     }
                     Divider().padding(.vertical, 8)
-                    Text("Contextual keys & mouse gestures").font(.headline)
-                    Text("Text fields keep standard macOS editing keys. Dialogs share the Apply/Cancel assignments above. Numeric fields use Up/Down, with Shift for larger steps. Standard macOS commands include ⌘Q to quit and ⌃⌘F for full screen. The shortcut editor itself always uses Return to save and Esc to cancel when not recording.")
-                    Text("Option temporarily selects the eyedropper in painting tools. Shift constrains shapes/movement or adds to a selection; Option subtracts from selections or draws from center. Command-drag moves selected pixels; Command-Option-drag copies them. Option-drag duplicates layers/folders/effects; Option-click at a layer boundary toggles clipping. Command-click a thumbnail loads its selection. Control bypasses snapping. Right-drag adjusts brush size. Modifier-and-mouse gestures are fixed.")
+                    Text("上下文按键与鼠标手势").font(.headline)
+                    Text("输入框保留系统标准文本编辑键。对话框共享上方“确认/取消”键位；数值框可用上下方向键微调（按住 Shift 加大步进）。系统标准命令包括 ⌘Q 退出与 ⌃⌘F 切换全屏。未录制时按回车保存、Esc 取消。")
+                    Text("绘画工具下按住 Option 可临时吸色；选区工具下 Shift 加选、Option 减选（也可直接使用顶部“加选/减选”按钮）；⌘ 拖动可移动选区像素；Option 拖动图层可复制；⌘ 点击缩略图可载入选区；右键拖动可调笔刷大小。")
                 }.padding(.trailing, 8)
             }.frame(height: 465)
             // Only a conflict takes room here; an empty line left a wide gap above the buttons.
@@ -346,15 +461,18 @@ private struct KeyboardShortcutsSheet: View {
             }
             Divider()
             HStack {
-                Button("Restore Defaults") {
+                Button("恢复默认") {
                     let visibleIDs = Set(definitions.map(\.id))
                     recording = nil
                     draft = draft.filter { !visibleIDs.contains($0.key) }
                 }
+                .accessibilityIdentifier("shortcuts-restore")
                 Spacer()
-                Button("Cancel") { settings.close() }.keyboardShortcut(.cancelAction)
-                Button("Save") { settings.save(draft) }.keyboardShortcut(.defaultAction)
+                Button("取消") { settings.close() }.keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("shortcuts-cancel")
+                Button("保存") { settings.save(draft) }.keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("shortcuts-save")
                     .disabled(recording != nil || ShortcutSettings.problem(in: draft) != nil)
             }
         }.padding(24).frame(width: 660).fixedSize()
@@ -370,8 +488,8 @@ private struct ShortcutRecorder: NSViewRepresentable {
     func makeNSView(context: Context) -> RecorderButton { RecorderButton() }
     func updateNSView(_ button: RecorderButton, context: Context) {
         button.start = start; button.finish = finish; button.recording = recording
-        button.title = recording ? "Press keys…" : chord.label
-        button.setAccessibilityLabel(recording ? "Press a shortcut" : chord.label)
+        button.title = recording ? "请按下按键…" : chord.label
+        button.setAccessibilityLabel(recording ? "请按下快捷键" : chord.label)
         button.setAccessibilityIdentifier("compositor-shortcut-\(shortcutID)")
         if recording, button.window?.firstResponder !== button { button.window?.makeFirstResponder(button) }
     }

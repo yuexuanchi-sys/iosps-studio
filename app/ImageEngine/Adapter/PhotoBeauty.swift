@@ -3,8 +3,44 @@ import CoreImage
 import Foundation
 import Vision
 
-nonisolated struct PhotoBeautySettings: Equatable, Sendable {
-    struct Face: Equatable, Sendable {
+nonisolated enum PhotoBeautyPreset: String, CaseIterable, Identifiable, Codable, Equatable, Sendable {
+    case natural
+    case fresh
+    case soft
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .natural: "自然"
+        case .fresh: "清透"
+        case .soft: "柔和"
+        }
+    }
+
+    var smoothing: Double {
+        switch self {
+        case .natural: 0.25
+        case .fresh: 0.42
+        case .soft: 0.65
+        }
+    }
+
+    var brightening: Double {
+        switch self {
+        case .natural: 0.12
+        case .fresh: 0.28
+        case .soft: 0.22
+        }
+    }
+
+    func matches(_ settings: PhotoBeautySettings) -> Bool {
+        abs(settings.smoothing - smoothing) < 0.02 && abs(settings.brightening - brightening) < 0.02
+    }
+}
+
+nonisolated struct PhotoBeautySettings: Codable, Equatable, Sendable {
+    struct Face: Codable, Equatable, Sendable {
         let bounds: CGRect
         let protectedRegions: [CGRect]
     }
@@ -91,5 +127,59 @@ nonisolated struct PhotoBeautySettings: Equatable, Sendable {
         return CIImage(cgImage: mask).applyingGaussianBlur(sigma: 1.5)
             .cropped(to: CGRect(x: 0, y: 0, width: width, height: height))
             .transformed(by: CGAffineTransform(scaleX: extent.width / CGFloat(width), y: extent.height / CGFloat(height)))
+    }
+}
+
+extension EditorSession {
+    /// Launches offline Vision face detection and opens the non-destructive re-editable Portrait
+    /// Beauty filter sheet. If no face is detected, reports a gentle Chinese notice without
+    /// mutating the document or undo stack.
+    @discardableResult
+    func beginPortraitBeauty(initialPreset: PhotoBeautyPreset = .natural) async -> Bool {
+        guard canEditLayers, let document else { return false }
+        let targetLayer: ImageLayer
+        if let active = activeLayer, !active.isGroup, active.adjustment == nil,
+           active.asset != nil, active.liveText == nil, active.liveShape == nil,
+           !PhotoSticker.isStickerLayerName(active.name) {
+            targetLayer = active
+        } else if let idx = PhotoBackground.baseIndex(in: document.layers) {
+            targetLayer = document.layers[idx]
+            selectLayerTarget(targetLayer.id, mask: false)
+        } else {
+            brushError = "当前工程没有可美颜的照片图层。请先打开一张人像照片。"
+            return false
+        }
+
+        if let saved = targetLayer.editableFilter,
+           case .portraitBeauty = saved.settings.parameters {
+            beginFilter(.portraitBeauty)
+            return filterEdit != nil
+        }
+
+        guard let sourceImage = targetLayer.asset?.image else { return false }
+        isProjectBusy = true
+        let detected: Result<[PhotoBeautySettings.Face], Error> = await Task.detached(priority: .userInitiated) {
+            Result { try PhotoBeautySettings.detectFaces(in: sourceImage) }
+        }.value
+        isProjectBusy = false
+
+        switch detected {
+        case .failure:
+            brushError = "无法分析当前照片中的人脸区域，请换一张人像照片重试。"
+            return false
+        case .success(let faces):
+            guard !faces.isEmpty else {
+                brushError = "当前照片未检测到清晰正脸，无法启用人像美颜。可使用「调色」或「滤镜」调整肤色与光线。"
+                return false
+            }
+            var settings = filterSettings
+            settings.portraitBeauty = PhotoBeautySettings(
+                smoothing: initialPreset.smoothing,
+                brightening: initialPreset.brightening,
+                faces: faces
+            )
+            beginFilter(.portraitBeauty, initialSettings: settings)
+            return filterEdit != nil
+        }
     }
 }

@@ -17,7 +17,6 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         try writePhoto(tall, size: CGSize(width: 180, height: 320), color: CGColor(srgbRed: 0.13, green: 0.57, blue: 0.64, alpha: 1))
         let original = try Data(contentsOf: wide)
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = "light"
         app.launch()
@@ -51,7 +50,7 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         entry.click()
         verifyCanvas(window, size: "180 × 320 px", layer: "Tall")
         app.typeKey("c", modifierFlags: [])
-        XCTAssertTrue(window.buttons["Apply Crop"].waitForExistence(timeout: 10))
+        XCTAssertTrue(window.buttons["cropApply"].waitForExistence(timeout: 10))
         wideTab.click()
         verifyCanvas(window, size: "240 × 360 px", layer: "Wide")
         app.typeKey("z", modifierFlags: .command)
@@ -70,7 +69,6 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         try writePhoto(wide, size: CGSize(width: 360, height: 240), color: CGColor(srgbRed: 0.78, green: 0.33, blue: 0.19, alpha: 1))
         try writePhoto(tall, size: CGSize(width: 180, height: 320), color: CGColor(srgbRed: 0.13, green: 0.57, blue: 0.64, alpha: 1))
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = "dark"
         app.launch()
@@ -106,7 +104,6 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         try writePhoto(firstImage, size: CGSize(width: 360, height: 240), color: blue)
         try writePhoto(secondImage, size: CGSize(width: 180, height: 320), color: blue)
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launch()
         defer { if app.state != .notRunning { app.terminate() } }
@@ -141,13 +138,13 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         first.click()
         runCommand("group layers", in: app)
         let layers = window.tables["layersList"]
-        let folder = layers.staticTexts["Folder 1"]
+        let folder = layers.staticTexts["编组 1"]
         XCTAssertTrue(folder.waitForExistence(timeout: 10), layers.debugDescription)
         app.typeKey("c", modifierFlags: .command)
         second.click()
         app.typeKey("v", modifierFlags: .command)
         XCTAssertTrue(folder.waitForExistence(timeout: 10), layers.debugDescription)
-        XCTAssertTrue(layers.buttons["Select image: First"].waitForExistence(timeout: 10), layers.debugDescription)
+        XCTAssertTrue(layers.buttons["layer-thumb-First"].waitForExistence(timeout: 10), layers.debugDescription)
         app.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(folder.waitForNonExistence(timeout: 10))
         verifyCanvas(window, size: "180 × 320 px", layer: "Second")
@@ -166,7 +163,6 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         let suite = "org.iosps.tests.shortcuts." + directory.lastPathComponent
         defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launchEnvironment["IOSPS_TEST_SHORTCUT_SUITE"] = suite
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = "light"
@@ -178,7 +174,7 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         importPhoto(source, app: app, importer: importer)
         verifyCanvas(window, size: "360 × 240 px", layer: "Guide")
         runCommand("键盘快捷键", in: app)
-        let shortcuts = app.dialogs["Keyboard Shortcuts"]
+        let shortcuts = app.dialogs["键盘快捷键"]
         let query = shortcuts.textFields["compositor-shortcut-query"]
         XCTAssertTrue(query.waitForExistence(timeout: 15), app.debugDescription)
         query.click()
@@ -187,10 +183,10 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         XCTAssertTrue(recorder.waitForExistence(timeout: 10), shortcuts.debugDescription)
         recorder.click()
         app.typeKey("s", modifierFlags: .command)
-        let save = shortcuts.buttons["Save"]
+        let save = shortcuts.buttons["shortcuts-save"]
         XCTAssertFalse(save.isEnabled)
         let conflict = shortcuts.staticTexts.matching(NSPredicate(
-            format: "label CONTAINS %@ OR value CONTAINS %@", "assigned to both", "assigned to both"
+            format: "label CONTAINS %@ OR value CONTAINS %@", "同时分配给了", "同时分配给了"
         )).firstMatch
         XCTAssertTrue(conflict.waitForExistence(timeout: 5), shortcuts.debugDescription)
         recorder.click()
@@ -296,7 +292,6 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         let originalID = try XCTUnwrap(fields["documentID"] as? String)
 
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launch()
         defer { if app.state != .notRunning { app.terminate() } }
@@ -330,7 +325,7 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         app.typeKey("s", modifierFlags: .command)
         let saved = directory.appendingPathComponent("Recovered.comp", isDirectory: true)
         saveProject(saved, in: app)
-        let close = window.buttons["Close Recovered"]
+        let close = window.buttons["close-tab-Recovered"]
         XCTAssertTrue(close.waitForExistence(timeout: 15), window.debugDescription)
         let copied = try projectFields(saved)
         XCTAssertNotEqual(copied["documentID"] as? String, originalID)
@@ -417,12 +412,16 @@ class CompositorNavigationUITestCase: XCTestCase {
 
     @MainActor
     func verifyCanvas(_ window: XCUIElement, size: String, layer: String) {
+        let localizedSize = size.replacingOccurrences(of: " px", with: " 像素")
         let dimensions = window.staticTexts.matching(identifier: "canvasDimensions")
-            .matching(NSPredicate(format: "label == %@ OR value == %@", size, size)).firstMatch
+            .matching(NSPredicate(format: "label == %@ OR value == %@ OR label == %@ OR value == %@",
+                                  size, size, localizedSize, localizedSize)).firstMatch
         XCTAssertTrue(dimensions.fastExists(timeout: 15), window.debugDescription)
         let layers = window.tables["layersList"]
         XCTAssertTrue(layers.fastExists(timeout: 10))
-        XCTAssertTrue(layers.staticTexts[layer].exists || layers.buttons["Select image: \(layer)"].exists, layers.debugDescription)
+        XCTAssertTrue(layers.staticTexts[layer].exists
+                      || layers.buttons["layer-thumb-\(layer)"].exists
+                      || layers.buttons["Select image: \(layer)"].exists, layers.debugDescription)
     }
 
     @MainActor

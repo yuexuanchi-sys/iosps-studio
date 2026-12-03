@@ -29,7 +29,6 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
 
         let originalID = try projectID(original)
         let app = XCUIApplication()
-        app.launchArguments = ["--compositor-workspace"]
         app.launchEnvironment["IOSPS_TEST_VIDEO_DIRECTORY"] = directory.appendingPathComponent("Local").path
         app.launchEnvironment["IOSPS_TEST_APPEARANCE"] = "light"
         app.launch()

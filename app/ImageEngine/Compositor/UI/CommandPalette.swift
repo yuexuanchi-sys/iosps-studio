@@ -177,10 +177,10 @@ extension CommandPaletteEntry {
         let canAdd = session.canEditMask && session.activeLayer?.mask == nil
         let selected = session.selection != nil
         return [
-            CommandPaletteEntry(id: selected ? "Layer › Add Layer Mask from Selection" : "Layer › Add Layer Mask",
+            CommandPaletteEntry(id: selected ? "图层 › 从选区添加蒙版" : "图层 › 添加图层蒙版",
                                 shortcut: nil, isEnabled: canAdd,
                                 perform: { [weak session] in session?.addMask(revealing: true) }),
-            CommandPaletteEntry(id: selected ? "Layer › Add Layer Mask Hiding Selection" : "Layer › Add Layer Mask (Hide All)",
+            CommandPaletteEntry(id: selected ? "图层 › 添加隐藏选区蒙版" : "图层 › 添加图层蒙版（隐藏全部）",
                                 shortcut: nil, isEnabled: canAdd,
                                 perform: { [weak session] in session?.addMask(revealing: false) }),
         ]
@@ -192,32 +192,32 @@ extension CommandPaletteEntry {
     static func tools(for session: EditorSession) -> [CommandPaletteEntry] {
         typealias Setup = (EditorSession) -> Void
         let tools: [(String, String, NavigationTool, Setup?)] = [
-            ("Move / Transform", "V", .move, nil),
-            ("Rectangular Marquee", "M", .marquee, { $0.marqueeKind = .rectangle }),
-            ("Elliptical Marquee", "M", .marquee, { $0.marqueeKind = .ellipse }),
-            ("Lasso", "L", .lasso, { $0.lassoKind = .freehand }),
-            ("Polygonal Lasso", "L", .lasso, { $0.lassoKind = .polygonal }),
-            ("Magic Wand", "W", .wand, { $0.wandMode = .wand }),
-            ("Object Selection", "W", .wand, { $0.wandMode = .object }),
-            ("Crop", "C", .crop, nil),
-            ("Brush", "B", .brush, { $0.brushMode = .paint }),
-            ("Eraser", "E", .brush, { $0.brushMode = .erase }),
-            ("Spot Healing Brush", "J", .spotHealing, nil),
-            ("Clone Stamp", "S", .cloneStamp, nil),
-            ("Liquify", "R", .blur, { $0.blurMode = .liquify }),
-            ("Blur", "R", .blur, { $0.blurMode = .blur }),
-            ("Smudge", "R", .blur, { $0.blurMode = .smudge }),
-            ("Gradient", "G", .gradient, nil),
-            ("Rectangle", "U", .shape, { $0.shapeKind = .rectangle }),
-            ("Ellipse", "U", .shape, { $0.shapeKind = .ellipse }),
-            ("Line", "U", .shape, { $0.shapeKind = .line }),
-            ("Type", "T", .type, nil),
-            ("Eyedropper", "I", .eyedropper, nil),
-            ("Hand", "H", .hand, nil),
-            ("Zoom", "Z", .zoom, nil),
+            ("移动 / 变换", "V", .move, nil),
+            ("矩形选框", "M", .marquee, { $0.marqueeKind = .rectangle }),
+            ("椭圆选框", "M", .marquee, { $0.marqueeKind = .ellipse }),
+            ("自由套索", "L", .lasso, { $0.lassoKind = .freehand }),
+            ("多边形套索", "L", .lasso, { $0.lassoKind = .polygonal }),
+            ("魔棒", "W", .wand, { $0.wandMode = .wand }),
+            ("对象选择", "W", .wand, { $0.wandMode = .object }),
+            ("裁剪", "C", .crop, nil),
+            ("画笔", "B", .brush, { $0.brushMode = .paint }),
+            ("橡皮擦", "E", .brush, { $0.brushMode = .erase }),
+            ("污点修复画笔", "J", .spotHealing, nil),
+            ("仿制图章", "S", .cloneStamp, nil),
+            ("液化", "R", .blur, { $0.blurMode = .liquify }),
+            ("模糊", "R", .blur, { $0.blurMode = .blur }),
+            ("涂抹", "R", .blur, { $0.blurMode = .smudge }),
+            ("渐变", "G", .gradient, nil),
+            ("矩形", "U", .shape, { $0.shapeKind = .rectangle }),
+            ("椭圆", "U", .shape, { $0.shapeKind = .ellipse }),
+            ("直线", "U", .shape, { $0.shapeKind = .line }),
+            ("文字", "T", .type, nil),
+            ("吸管", "I", .eyedropper, nil),
+            ("抓手", "H", .hand, nil),
+            ("缩放", "Z", .zoom, nil),
         ]
         return tools.map { name, key, tool, setup in
-            CommandPaletteEntry(id: "Tool › \(name)", shortcut: key, isEnabled: session.document != nil,
+            CommandPaletteEntry(id: "工具 › \(name)", shortcut: key, isEnabled: session.document != nil,
                                 perform: { [weak session] in
                                     guard let session else { return }
                                     session.selectTool(tool)

@@ -45,9 +45,9 @@ public enum TrimError: LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .noContentToTrim:
-            return "No content remained after trimming."
+            return "裁切后已没有剩余画面，已保留原画布。"
         case .invalidDimensions:
-            return "The trimmed image dimensions are invalid."
+            return "裁切后的图像尺寸无效。"
         }
     }
 }

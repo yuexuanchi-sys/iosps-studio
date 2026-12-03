@@ -9,12 +9,12 @@ enum LayerType: String, CaseIterable {
 extension LayerType {
     var titleKey: LocalizedStringKey {
         switch self {
-        case .image: "Images"
-        case .shape: "Shapes"
-        case .text: "Text"
-        case .folder: "Folders"
-        case .adjustment: "Adjustments"
-        case .selected: "Selected"
+        case .image: "图像"
+        case .shape: "形状"
+        case .text: "文字"
+        case .folder: "编组"
+        case .adjustment: "调整层"
+        case .selected: "已选中"
         }
     }
     var systemImageName: String {
@@ -30,12 +30,12 @@ extension LayerType {
     /// VoiceOver's description of the type's toggle.
     var filterLabel: LocalizedStringKey {
         switch self {
-        case .image: "Filter to image layers"
-        case .shape: "Filter to shape layers"
-        case .text: "Filter to text layers"
-        case .folder: "Filter to folder layers"
-        case .adjustment: "Filter to adjustment layers"
-        case .selected: "Filter to the selected layers"
+        case .image: "仅显示图像图层"
+        case .shape: "仅显示形状图层"
+        case .text: "仅显示文字图层"
+        case .folder: "仅显示编组"
+        case .adjustment: "仅显示调整图层"
+        case .selected: "仅显示已选中图层"
         }
     }
     /// The toggle's stable identifier, cased to match "layerFilterAll".
@@ -101,6 +101,7 @@ extension EditorSession {
 /// (and itself into a close button), and a funnel that opens the type filter (blue while one is on). Escape on an
 /// empty search, or the close button, puts the title back.
 struct LayersHeader: View {
+    @Environment(\.hostColorScheme) private var hostColorScheme
     @Bindable var session: EditorSession
     @State private var searching = false
     /// Whether the funnel's type-filter panel is open.
@@ -120,15 +121,17 @@ struct LayersHeader: View {
                 searching.toggle()
             } label: { headerIcon(searching ? "xmark" : "magnifyingglass") }
                 .buttonStyle(.plain)
-                .help(searching ? "Close the search" : "Search layers by name")
-                .accessibilityLabel(searching ? "Close search" : "Search layers")
+                .help(searching ? "关闭搜索" : "按名称搜索图层")
+                .accessibilityLabel(searching ? "关闭搜索" : "搜索图层")
                 .accessibilityIdentifier("layerSearchButton")
             Button { isPresentingFilter.toggle() } label: {
                 headerIcon("line.3.horizontal.decrease", active: !session.layerTypeFilter.isEmpty)
             }
             .buttonStyle(.plain)
-            .help("Show only some kinds of layer").accessibilityLabel("Filter the layer list")
-            .popover(isPresented: $isPresentingFilter) { typeFilterPopover }
+            .help("按类型筛选图层").accessibilityLabel("筛选图层列表")
+            .popover(isPresented: $isPresentingFilter) {
+                typeFilterPopover.environment(\.colorScheme, hostColorScheme)
+            }
         }
         // As tall as the search field, so the row keeps its height when the title turns into one.
         .frame(height: 30)
@@ -147,7 +150,7 @@ struct LayersHeader: View {
     /// The funnel's contents: All Layers reads as on while no toggle is on, and turning it on clears them.
     private var typeFilterPopover: some View {
         VStack(alignment: .leading) {
-            Toggle("All Layers", systemImage: "square.3.layers.3d", isOn: Binding(
+            Toggle("全部图层", systemImage: "square.3.layers.3d", isOn: Binding(
                 get: { session.layerTypeFilter.isEmpty },
                 set: { on in if on { session.clearLayerTypeFilter() } }
             ))
@@ -204,7 +207,7 @@ private struct PlainSearchText: NSViewRepresentable {
         field.drawsBackground = false
         field.focusRingType = .none
         field.font = .systemFont(ofSize: NSFont.systemFontSize)
-        field.placeholderString = "Search Layers"
+        field.placeholderString = "搜索图层"
         field.cell?.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.delegate = context.coordinator

@@ -8,7 +8,7 @@ import XCTest
 
 final class PhotoBeautyTests: XCTestCase {
     @MainActor
-    func testLocalAdjustmentsComparisonAndProjectRoundTrip() async throws {
+    func testLocalAdjustmentsReeditableRasterFilterAndProjectRoundTrip() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -16,55 +16,48 @@ final class PhotoBeautyTests: XCTestCase {
             forResource: "astronaut", withExtension: "png", subdirectory: "PhotoBeautyFixtures"
         ))
         let original = try Data(contentsOf: source)
-        let session = PhotoEditingSession(draftStore: PhotoDraftRecoveryStore(directory: directory.appendingPathComponent("Draft")))
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
+
+        let workspace = ProjectWorkspace()
+        await workspace.receive([source])
+        let session = workspace.current.session
         let baseline = try await render(session)
         let baselineBytes = try pixels(of: baseline)
 
-        await session.beginBeautyTool()
-        XCTAssertTrue(session.isAdjustingBeauty, session.errorMessage ?? "Expected a detected face")
-        let face = try XCTUnwrap(session.beautySettings.faces.first)
+        // 1. Offline Vision face detection launches portrait beauty with protected eye/brow/lip regions.
+        let started = await session.beginPortraitBeauty(initialPreset: .natural)
+        XCTAssertTrue(started, session.brushError ?? "Expected a detected face")
+        XCTAssertEqual(session.filterEdit?.kind, .portraitBeauty)
+        let face = try XCTUnwrap(session.filterEdit?.settings.portraitBeauty.faces.first)
         XCTAssertGreaterThanOrEqual(face.protectedRegions.count, 3)
-        session.updateBeautySettings {
-            $0.smoothing = 0.9
-            $0.brightening = 0
-        }
-        let filteredSource = try XCTUnwrap(session.editor.activeLayer?.asset?.image)
-        var filterSettings = FilterSettings()
-        filterSettings.portraitBeauty = session.beautySettings
-        let smooth = try PixelFilter.run(FilterJob(kind: .portraitBeauty, image: filteredSource, settings: filterSettings,
-                                                  scale: 1, selection: nil, mapping: .identity))
-        XCTAssertNotEqual(try pixels(of: smooth), baselineBytes)
-        session.setComparingOriginal(true)
-        XCTAssertTrue(session.isComparingOriginal)
-        session.setComparingOriginal(false)
-        session.updateBeautySettings {
-            $0.smoothing = 0
-            $0.brightening = 0
-        }
-        await session.commitActiveAdjustment()
-        XCTAssertEqual(session.undoCount, 0)
-        let reset = try await render(session)
-        XCTAssertEqual(try pixels(of: reset), baselineBytes)
 
-        await session.beginBeautyTool()
-        session.updateBeautySettings {
-            $0.smoothing = 0
-            $0.brightening = 0.9
-        }
-        session.cancelActiveAdjustment()
-        XCTAssertEqual(session.undoCount, 0)
+        // Smoothness changes skin pixels.
+        var smoothSettings = try XCTUnwrap(session.filterEdit?.settings)
+        smoothSettings.portraitBeauty.smoothing = 0.9
+        smoothSettings.portraitBeauty.brightening = 0
+        let filteredSource = try XCTUnwrap(session.activeLayer?.asset?.image)
+        let smooth = try PixelFilter.run(FilterJob(kind: .portraitBeauty, image: filteredSource, settings: smoothSettings,
+                                                   scale: 1, selection: nil, mapping: .identity))
+        XCTAssertNotEqual(try pixels(of: smooth), baselineBytes)
+
+        // Cancel leaves pixels identical and adds zero undo entries.
+        session.cancelFilter()
+        XCTAssertNil(session.filterEdit)
+        XCTAssertEqual(session.history.undoCount, 0)
         let cancelled = try await render(session)
         XCTAssertEqual(try pixels(of: cancelled), baselineBytes)
 
-        await session.beginBeautyTool()
-        session.updateBeautySettings {
-            $0.smoothing = 0
-            $0.brightening = 0.9
-        }
-        await session.commitActiveAdjustment()
-        XCTAssertEqual(session.undoCount, 1)
+        // 2. Commit brightening beauty edit -> 1 undo step, saves EditableRasterFilter, protects eyes/lips.
+        let started2 = await session.beginPortraitBeauty(initialPreset: .fresh)
+        XCTAssertTrue(started2)
+        var brightSettings = try XCTUnwrap(session.filterEdit?.settings)
+        brightSettings.portraitBeauty.smoothing = 0
+        brightSettings.portraitBeauty.brightening = 0.9
+        session.updateFilter(brightSettings, preview: true)
+        await session.commitFilter()
+        XCTAssertNil(session.filterEdit)
+        XCTAssertEqual(session.history.undoCount, 1)
+        XCTAssertNotNil(session.activeLayer?.editableFilter)
+
         let adjusted = try await render(session)
         let adjustedBytes = try pixels(of: adjusted)
         XCTAssertNotEqual(adjustedBytes, baselineBytes)
@@ -80,6 +73,8 @@ final class PhotoBeautyTests: XCTestCase {
         let originalEnergy = baselineBytes.enumerated().reduce(0) { $0 + ($1.offset % 4 == 3 ? 0 : Int($1.element)) }
         let adjustedEnergy = adjustedBytes.enumerated().reduce(0) { $0 + ($1.offset % 4 == 3 ? 0 : Int($1.element)) }
         XCTAssertGreaterThan(adjustedEnergy, originalEnergy)
+
+        // Undo & Redo step cleanly.
         session.undo()
         let undone = try await render(session)
         XCTAssertEqual(try pixels(of: undone), baselineBytes)
@@ -87,14 +82,24 @@ final class PhotoBeautyTests: XCTestCase {
         let redone = try await render(session)
         XCTAssertEqual(try pixels(of: redone), adjustedBytes)
 
-        let project = directory.appendingPathComponent("Portrait.comp")
-        let saved = await session.saveProject(to: project)
+        // 3. Re-opening portrait beauty restores saved parameters non-destructively from EditableRasterFilter.
+        let reopenedEdit = await session.beginPortraitBeauty()
+        XCTAssertTrue(reopenedEdit)
+        XCTAssertEqual(session.filterEdit?.settings.portraitBeauty.brightening ?? 0, 0.9, accuracy: 0.01)
+        session.cancelFilter()
+
+        // 4. Save .comp project, reopen in a fresh workspace, and export PNG matching pixels identically.
+        let project = directory.appendingPathComponent("Portrait.comp", isDirectory: true)
+        let saved = try await workspace.current.controller.save(to: project)
         XCTAssertTrue(saved)
-        let reopened = await session.openProject(at: project)
-        XCTAssertTrue(reopened)
+
+        let reopenedWorkspace = ProjectWorkspace()
+        let opened = await reopenedWorkspace.open(project)
+        XCTAssertTrue(opened)
+        XCTAssertNotNil(reopenedWorkspace.current.session.activeLayer?.editableFilter)
+        let snapshot = try XCTUnwrap(reopenedWorkspace.current.session.projectSnapshot())
         let output = directory.appendingPathComponent("Portrait.png")
-        let exported = await session.exportImage(format: .png, quality: 1, to: output)
-        XCTAssertTrue(exported)
+        try await ImageExporter.shared.exportPNG(snapshot, to: output)
         let imageSource = try XCTUnwrap(CGImageSourceCreateWithURL(output as CFURL, nil))
         let exportedImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(imageSource, 0, nil))
         XCTAssertEqual(exportedImage.width, 512)
@@ -116,18 +121,20 @@ final class PhotoBeautyTests: XCTestCase {
         let output = try XCTUnwrap(CGImageDestinationCreateWithURL(source as CFURL, UTType.png.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(output, image, nil)
         XCTAssertTrue(CGImageDestinationFinalize(output))
-        let session = PhotoEditingSession(draftStore: PhotoDraftRecoveryStore(directory: directory.appendingPathComponent("Draft")))
-        let imported = await session.importPhoto(from: source)
-        XCTAssertTrue(imported)
-        await session.beginBeautyTool()
-        XCTAssertFalse(session.isAdjustingBeauty)
-        XCTAssertNotNil(session.errorMessage)
-        XCTAssertEqual(session.undoCount, 0)
+
+        let workspace = ProjectWorkspace()
+        await workspace.receive([source])
+        let session = workspace.current.session
+        let started = await session.beginPortraitBeauty()
+        XCTAssertFalse(started)
+        XCTAssertNil(session.filterEdit)
+        XCTAssertNotNil(session.brushError)
+        XCTAssertEqual(session.history.undoCount, 0)
     }
 
     @MainActor
-    private func render(_ session: PhotoEditingSession) async throws -> CGImage {
-        let snapshot = try XCTUnwrap(session.editor.projectSnapshot())
+    private func render(_ session: EditorSession) async throws -> CGImage {
+        let snapshot = try XCTUnwrap(session.projectSnapshot())
         return try await ImageExporter.shared.render(snapshot).image
     }
 
