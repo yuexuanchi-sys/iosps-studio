@@ -42,9 +42,9 @@ nonisolated enum PSDReader {
               canvasWidth * canvasHeight <= DocumentLimits.maxSurfacePixels else {
             throw ImageImportError.tooLarge
         }
-        guard depth == 8 else { throw PSDError.unsupportedDepth }
         // RGB, or CMYK, whose layers come in as RGB through the file's own profile (Photoshop's color mode 4).
         guard mode == 3 || mode == 4 else { throw PSDError.unsupportedColorMode }
+        guard depth == 8 || (mode == 3 && depth == 16) else { throw PSDError.unsupportedDepth }
         try cursor.skip(Int(try cursor.u32()))
         let resourcesLength = Int(try cursor.u32())
         try cursor.need(resourcesLength)
@@ -85,9 +85,13 @@ nonisolated enum PSDReader {
         guard layerSection >= 4 else {
             return PSDDocument(width: canvasWidth, height: canvasHeight, resolution: resolution, cmykProfile: cmykProfile, layers: [])
         }
-        let layerInfoLength = try checkedLength(isPSB ? cursor.u64() : UInt64(cursor.u32()))
-        try cursor.need(layerInfoLength)
-        if layerInfoLength == 0 {
+        let mainInfoLength = try checkedLength(isPSB ? cursor.u64() : UInt64(cursor.u32()))
+        try cursor.need(mainInfoLength)
+        let start = cursor.offset
+        let deepInfo = depth == 16 ? try findDeepLayerInfo(&cursor, mainInfoLength: mainInfoLength, isPSB: isPSB) : nil
+        cursor.offset = deepInfo?.start ?? start
+        let layerInfoLength = deepInfo?.length ?? mainInfoLength
+        guard layerInfoLength >= 2 else {
             return PSDDocument(width: canvasWidth, height: canvasHeight, resolution: resolution, cmykProfile: cmykProfile, layers: [])
         }
         cursor.limit = cursor.offset + layerInfoLength
@@ -106,13 +110,33 @@ nonisolated enum PSDReader {
         var usedPixels = 0
         for index in raw.indices {
             try decodeChannels(&cursor, layer: &raw[index], remainingPixels: remainingPixels - usedPixels, isPSB: isPSB,
-                               cmyk: cmykProfile)
+                               cmyk: cmykProfile, depth: Int(depth))
             if let image = raw[index].image { usedPixels += image.width * image.height }
         }
         cursor.offset = layerSectionEnd
         return PSDDocument(width: canvasWidth, height: canvasHeight, resolution: resolution, cmykProfile: cmykProfile,
                            layers: try assemble(raw, canvas: CGSize(width: canvasWidth, height: canvasHeight),
                                                 remainingPixels: remainingPixels - usedPixels))
+    }
+
+    private static func findDeepLayerInfo(_ cursor: inout PSDCursor, mainInfoLength: Int, isPSB: Bool)
+        throws -> (start: Int, length: Int)? {
+        try cursor.skip(mainInfoLength)
+        guard let limit = cursor.limit, cursor.offset + 4 <= limit else { return nil }
+        let globalMask = Int(try cursor.u32())
+        try cursor.skip(globalMask)
+        while cursor.offset + 12 <= limit {
+            let signature = try cursor.string(4)
+            guard signature == "8BIM" || signature == "8B64" else { break }
+            let key = try cursor.string(4)
+            let wide = signature == "8B64" || (isPSB && psbLargeAdditionalInfoKeys.contains(key))
+            let length = try checkedLength(wide ? cursor.u64() : UInt64(cursor.u32()))
+            try cursor.need(length)
+            if key == "Lr16", length >= 2 { return (cursor.offset, length) }
+            try cursor.skip(length)
+            try cursor.skip((4 - length % 4) % 4)
+        }
+        return nil
     }
 
     private struct RawLayer {
@@ -307,7 +331,7 @@ nonisolated enum PSDReader {
     }
 
     private static func decodeChannels(_ cursor: inout PSDCursor, layer: inout RawLayer, remainingPixels: Int, isPSB: Bool,
-                                       cmyk: CMYKProfile? = nil) throws {
+                                       cmyk: CMYKProfile? = nil, depth: Int) throws {
         var planes: [Int: [UInt8]] = [:]
         let width = max(0, layer.right - layer.left)
         let height = max(0, layer.bottom - layer.top)
@@ -333,14 +357,21 @@ nonisolated enum PSDReader {
             let targetH = isMask ? maskHeight : height
             let crop = isMask ? layer.maskCrop : layer.imageCrop
             if targetW > 0, targetH > 0 {
-                planes[channel.id] = try PSDChannelCoder.decode(compression: compression, width: sourceW, height: sourceH,
-                                                                 data: payload, largeDocument: isPSB, crop: crop)
+                let stride = depth / 8
+                let byteCrop = crop.map { PSDCrop(x: $0.x * stride, y: $0.y, width: $0.width * stride, height: $0.height) }
+                planes[channel.id] = try PSDChannelCoder.decode(compression: compression, width: sourceW * stride,
+                    height: sourceH, data: payload, largeDocument: isPSB, crop: byteCrop, sampleBytes: stride)
             }
         }
         if layer.hasMask, maskWidth > 0, maskHeight > 0, let gray = planes[-2], gray.count >= maskWidth * maskHeight {
-            layer.maskImage = try PSDChannelCoder.maskImage(width: maskWidth, height: maskHeight, gray: gray)
+            let bytes = depth == 16 ? stride(from: 0, to: gray.count, by: 2).map { gray[$0] } : gray
+            layer.maskImage = try PSDChannelCoder.maskImage(width: maskWidth, height: maskHeight, gray: bytes)
         }
         guard width > 0, height > 0 else { return }
+        if depth == 16 {
+            layer.image = try PSDChannelCoder.rgba16Image(width: width, height: height, planes: planes)
+            return
+        }
         let opaque = [UInt8](repeating: 255, count: width * height)
         let black = [UInt8](repeating: 0, count: width * height)
         var red = planes[0] ?? black
@@ -381,6 +412,10 @@ nonisolated enum PSDReader {
             record.clipping = layer.clipping
             record.kind = kind(layer, isGroup: isGroup)
             record.croppedToCanvas = layer.cropped
+            record.roundTripMetadata = PSDLayerMetadata(layer.extra)
+            let known = recognizedAdditionalBlocks.union(adjustmentKeys)
+            record.omittedAdditionalBlocks = layer.extra.keys.filter { !known.contains($0) }.count
+            if layer.extra["lclr"] != nil, record.roundTripMetadata == nil { record.omittedAdditionalBlocks += 1 }
             let hasEffects = record.kind == .effects || layer.extra.keys.contains(where: { ["lfx2", "lrFX", "lmfx"].contains($0) })
             if hasEffects, layer.fill != 255 {
                 record.opacity = Double(layer.opacity) / 255
@@ -431,6 +466,11 @@ nonisolated enum PSDReader {
         if layer.extra.keys.contains(where: { Self.adjustmentKeys.contains($0) }) { return .adjustment }
         return .raster
     }
+
+    private static let recognizedAdditionalBlocks: Set<String> = [
+        "luni", "lyid", "lsct", "lsdk", "lclr", "iOpa", "TySh", "tySh", "txt2", "artb", "artd", "abdd",
+        "vmsk", "vsms", "vogk", "vstk", "SoCo", "SoLd", "SoLE", "lfx2", "lrFX", "lmfx",
+    ]
 
     static let adjustmentKeys: Set<String> = [
         "levl", "curv", "hue2", "hue ", "expA", "grdm", "brit", "blnc", "nvrt",
@@ -504,6 +544,10 @@ nonisolated enum PSDAdjustments {
         if let data = extra["levl"] { return levels(data) }
         if let data = extra["curv"] { return curves(data) }
         if let data = extra["hue2"] ?? extra["hue "] { return hue(data) }
+        if let data = extra["expA"] { return exposure(data) }
+        if let data = extra["blnc"] { return colorBalance(data) }
+        if let data = extra["blwh"] { return parseBlackWhite(data) }
+        if extra["nvrt"] != nil { return LayerAdjustment(kind: .invert) }
         return nil
     }
 
@@ -526,21 +570,27 @@ nonisolated enum PSDAdjustments {
     }
 
     private static func curves(_ data: Data) -> LayerAdjustment? {
-        guard data.count >= 5 else { return nil }
-        var offset = 0
-        if data[offset] == 0 { offset += 1 }
-        guard offset + 2 <= data.count else { return nil }
-        let version = u16(data, offset)
-        offset += 2
-        guard version == 1 || version == 4 else { return nil }
-        guard offset + 2 <= data.count else { return nil }
-        let count = Int(u16(data, offset))
-        offset += 2
+        guard data.count >= 7, data[0] == 0 else { return nil }
+        let version = u16(data, 1)
+        let header = u32(data, 3)
+        let channels: [Int]
+        switch version {
+        case 1:
+            channels = (0..<32).filter { header & (UInt32(1) << $0) != 0 }
+        case 4:
+            guard header <= 32 else { return nil }
+            channels = Array(0..<Int(header))
+        default:
+            return nil
+        }
+        guard !channels.isEmpty else { return nil }
+        var offset = 7
         var settings = CurvesSettings()
-        for channel in 0..<min(4, count) {
+        for channel in channels {
             guard offset + 2 <= data.count else { return nil }
             let points = Int(u16(data, offset))
             offset += 2
+            guard (2...19).contains(points), offset + 4 * points <= data.count else { return nil }
             var curve = [CurvePoint]()
             for _ in 0..<points {
                 guard offset + 4 <= data.count else { return nil }
@@ -549,12 +599,12 @@ nonisolated enum PSDAdjustments {
                 offset += 4
                 curve.append(CurvePoint(x: min(255, max(0, input)), y: min(255, max(0, output))))
             }
-            if curve.count >= 2 {
-                curve.sort { $0.x < $1.x }
-                if curve.first?.x != 0 { curve.insert(CurvePoint(x: 0, y: curve.first!.y), at: 0) }
-                if curve.last?.x != 255 { curve.append(CurvePoint(x: 255, y: curve.last!.y)) }
-                settings.channels[channel] = curve
-            }
+            guard settings.channels.indices.contains(channel) else { continue }
+            curve.sort { $0.x < $1.x }
+            guard let first = curve.first, let last = curve.last else { return nil }
+            if first.x != 0 { curve.insert(CurvePoint(x: 0, y: first.y), at: 0) }
+            if last.x != 255 { curve.append(CurvePoint(x: 255, y: last.y)) }
+            settings.channels[channel] = curve
         }
         guard settings.isValid else { return nil }
         return LayerAdjustment(kind: .curves, curves: settings)
@@ -587,6 +637,30 @@ nonisolated enum PSDAdjustments {
             offset += 14
         }
         return LayerAdjustment(kind: .hsv, hsvSettings: settings)
+    }
+
+    private static func exposure(_ data: Data) -> LayerAdjustment? {
+        guard data.count >= 14, u16(data, 0) == 1 else { return nil }
+        let settings = ExposureSettings(exposure: Double(Float(bitPattern: u32(data, 2))),
+                                        offset: Double(Float(bitPattern: u32(data, 6))),
+                                        gamma: Double(Float(bitPattern: u32(data, 10))))
+        guard settings.isValid else { return nil }
+        return LayerAdjustment(kind: .exposure, exposureSettings: settings)
+    }
+
+    private static func colorBalance(_ data: Data) -> LayerAdjustment? {
+        guard data.count >= 19 else { return nil }
+        var settings = ColorBalanceSettings()
+        for (index, component) in balanceComponents.enumerated() {
+            settings[keyPath: component] = Double(i16(data, index * 2))
+        }
+        settings.preserveLuminosity = data[18] != 0
+        guard settings.isValid else { return nil }
+        return LayerAdjustment(kind: .colorBalance, colorBalanceSettings: settings)
+    }
+
+    private static func u32(_ data: Data, _ offset: Int) -> UInt32 {
+        UInt32(u16(data, offset)) << 16 | UInt32(u16(data, offset + 2))
     }
 
     private static func u16(_ data: Data, _ offset: Int) -> UInt16 {

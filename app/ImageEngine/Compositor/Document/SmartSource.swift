@@ -246,8 +246,7 @@ extension EditorSession {
         var stack = SmartSource(record: SmartSourceRecord(sourceFile: ""), source: source)
         stack.refreshFilename(for: layer.id)
         let allocated = document?.layers.reduce(0) { count, entry in
-            count + (entry.asset.map { $0.image.width * $0.image.height } ?? 0)
-                + ((entry.smartSource?.source ?? entry.editableFilter?.source).map { $0.image.width * $0.image.height } ?? 0)
+            count + smartSourcePixelCount(entry)
         } ?? 0
         if let prior = layer.editableFilter {
             let parameters: SmartFilterStage.Parameters
@@ -280,8 +279,7 @@ extension EditorSession {
         let sourcePixels = stack.source.image.width * stack.source.image.height
         let otherPixels = document.layers.reduce(0) { count, entry in
             guard entry.id != original.id else { return count }
-            return count + (entry.asset.map { $0.image.width * $0.image.height } ?? 0)
-                + ((entry.smartSource?.source ?? entry.editableFilter?.source).map { $0.image.width * $0.image.height } ?? 0)
+            return count + smartSourcePixelCount(entry)
         }
         guard stack.record.isValid(layerID: original.id),
               sourcePixels * 2 <= DocumentLimits.documentPixelBudget - otherPixels else { return false }
@@ -301,6 +299,13 @@ extension EditorSession {
         } catch {
             return false
         }
+    }
+
+    private func smartSourcePixelCount(_ layer: ImageLayer) -> Int {
+        let rendered = layer.asset.map { $0.image.width * $0.image.height } ?? 0
+        let original = layer.smartSource?.source ?? layer.editableFilter?.source
+        let source = original.map { $0.image.width * $0.image.height } ?? 0
+        return rendered + source
     }
 
     func rasterizeSmartSource() {

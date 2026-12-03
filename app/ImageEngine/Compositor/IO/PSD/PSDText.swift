@@ -35,14 +35,14 @@ nonisolated enum PSDText {
     /// nil for an ordinary folder.
     static func artboard(extra: [String: Data]) -> CGRect? {
         guard let data = extra["artb"] ?? extra["artd"] ?? extra["abdd"] else { return nil }
-        var reader = Reader(data: data)
+        var reader = PSDDescriptorReader(data: data)
         guard let rect = reader.descriptor(versioned: true)?.rect("artboardRect"), rect.width >= 1, rect.height >= 1 else { return nil }
         return rect
     }
 
     static func parse(extra: [String: Data]) -> Source? {
         guard let data = extra["TySh"] ?? extra["tySh"], data.count <= 8_000_000 else { return nil }
-        var reader = Reader(data: data)
+        var reader = PSDDescriptorReader(data: data)
         guard reader.u16() == 1 else { return nil }
         guard let xx = reader.f64(), let xy = reader.f64(), let yx = reader.f64(),
               let yy = reader.f64(), let tx = reader.f64(), let ty = reader.f64(),
@@ -103,6 +103,84 @@ nonisolated enum PSDText {
                                        rotation: source.rotation, flipY: source.flipY)
         guard transform.isValid else { throw ProjectError.tooLarge }
         return (image, transform)
+    }
+
+    static func placementForExport(_ style: LayerTextStyle, image: CGImage, transform: LayerTransform) -> CGAffineTransform? {
+        guard style.isValid, !style.content.isEmpty, style.fontRuns == nil, style.colorRuns == nil,
+              style.boxSize == nil else { return nil }
+        let matrix = BrushRaster.pixelToDocument(transform, width: image.width, height: image.height)
+        guard let placed = placement(xx: matrix.a, xy: matrix.c, yx: matrix.b, yy: matrix.d, tx: matrix.tx, ty: matrix.ty),
+              (1...2000).contains(style.fontSize * placed.pixelScale) else { return nil }
+        return matrix
+    }
+
+    static func encode(_ style: LayerTextStyle, image: CGImage, transform: LayerTransform) -> Data? {
+        guard let matrix = placementForExport(style, image: image, transform: transform) else { return nil }
+        let size = CGSize(width: image.width, height: image.height)
+        let local = CGPoint(x: horizontalAnchor(style, width: size.width), y: baseline(style, image: size))
+        let anchor = local.applying(matrix)
+        let photoshopText = style.content.replacingOccurrences(of: "\r\n", with: "\r")
+            .replacingOccurrences(of: "\n", with: "\r")
+        var body = PSDBytes()
+        body.u16(1)
+        for value in [matrix.a, matrix.c, matrix.b, matrix.d, anchor.x, anchor.y] { body.f64(Double(value)) }
+        body.u16(50)
+        body.descriptor(classID: "TxLr", fields: [
+            ("Txt ", .unicode(photoshopText + "\0")),
+            ("Ornt", .enumeration("Ornt", "Hrzn")),
+            ("AntA", .enumeration("Annt", "AnSm")),
+            ("TextIndex", .integer(0)),
+            ("EngineData", .data(engineData(style, text: photoshopText))),
+        ], versioned: true)
+        body.u16(1)
+        body.descriptor(classID: "warp", fields: [
+            ("warpStyle", .enumeration("warpStyle", "warpNone")),
+            ("warpValue", .double(0)),
+            ("warpPerspective", .double(0)),
+            ("warpPerspectiveOther", .double(0)),
+            ("warpRotate", .enumeration("Ornt", "Hrzn")),
+        ], versioned: true)
+        // The legacy type bounds are four signed 32-bit coordinates in text space.
+        for value in [-local.x, -local.y, size.width - local.x, size.height - local.y] {
+            body.i32(Int(value.rounded()))
+        }
+        return body.bytes
+    }
+
+    private static func engineData(_ style: LayerTextStyle, text: String) -> Data {
+        let content = text + "\r"
+        let justification = switch style.alignment {
+        case .left: 0
+        case .right: 1
+        case .center: 2
+        }
+        let tracking = Int((style.tracking / style.fontSize * 1000).rounded())
+        let styleRun = "<< /StyleSheet << /StyleSheetData << /Font 0 /FontSize \(style.fontSize) "
+            + "/Tracking \(tracking) /AutoLeading \(style.leading == 0) /Leading \(style.leading) "
+            + "/FillColor << /Type 1 /Values [ 1 \(style.red) \(style.green) \(style.blue) ] >> >> >> >>"
+        let paragraphs = content.split(separator: "\r", omittingEmptySubsequences: false).dropLast()
+        let paragraphRun = "<< /ParagraphSheet << /Properties << /Justification \(justification) >> >> >>"
+        let paragraphRuns = Array(repeating: paragraphRun, count: paragraphs.count).joined(separator: " ")
+        let paragraphLengths = paragraphs.map { String($0.utf16.count + 1) }.joined(separator: " ")
+        var bytes = Data("<< /EngineDict << /Editor << /Text ".utf8)
+        bytes.append(engineString(content))
+        let runs = " >> /StyleRun << /RunArray [ \(styleRun) ] /RunLengthArray [ \(content.utf16.count) ] >> "
+            + "/ParagraphRun << /RunArray [ \(paragraphRuns) ] /RunLengthArray [ \(paragraphLengths) ] >> >> "
+            + "/ResourceDict << /FontSet [ << /Name "
+        bytes.append(contentsOf: runs.utf8)
+        bytes.append(engineString(style.fontName))
+        bytes.append(contentsOf: " /Script 0 /FontType 0 /Synthetic 0 >> ] >> >>".utf8)
+        return bytes
+    }
+
+    private static func engineString(_ value: String) -> Data {
+        var data = Data([40, 254, 255])
+        for byte in value.data(using: .utf16BigEndian) ?? Data() {
+            if byte == 40 || byte == 41 || byte == 92 { data.append(92) }
+            data.append(byte)
+        }
+        data.append(41)
+        return data
     }
 
     private struct Placement {
@@ -510,7 +588,7 @@ private nonisolated struct EngineCursor {
     }
 }
 
-private nonisolated enum DescriptorValue {
+nonisolated enum DescriptorValue {
     case text(String)
     case number(Double)
     case enumeration(String)
@@ -519,7 +597,7 @@ private nonisolated enum DescriptorValue {
     case list([DescriptorValue])
 }
 
-private nonisolated extension Dictionary where Key == String, Value == DescriptorValue {
+nonisolated extension Dictionary where Key == String, Value == DescriptorValue {
     func string(_ key: String) -> String? {
         if case .text(let text) = self[key] { return text }
         return nil
@@ -545,23 +623,25 @@ private nonisolated extension Dictionary where Key == String, Value == Descripto
 }
 
 /// Descriptor walker from the same specification (class and keys are length-prefixed, or 4 bytes when the length is 0).
-private nonisolated struct Reader {
+nonisolated struct PSDDescriptorReader {
     let data: Data
     var offset = 0
     var remaining: Int { data.count - offset }
 
-    mutating func descriptor(versioned: Bool) -> [String: DescriptorValue]? {
+    mutating func descriptor(versioned: Bool, depth: Int = 0) -> [String: DescriptorValue]? {
+        guard depth <= 64 else { return nil }
         if versioned, u32() != 16 { return nil }
         guard unicode() != nil, identifier() != nil, let count = u32(), count <= 10_000 else { return nil }
         var items: [String: DescriptorValue] = [:]
         for _ in 0..<Int(count) {
-            guard let key = identifier(), let type = fourCC(), let value = value(type) else { return nil }
+            guard let key = identifier(), let type = fourCC(), let value = value(type, depth: depth) else { return nil }
             items[key] = value
         }
         return items
     }
 
-    mutating func value(_ type: String) -> DescriptorValue? {
+    mutating func value(_ type: String, depth: Int) -> DescriptorValue? {
+        guard depth <= 64 else { return nil }
         switch type {
         case "doub":
             guard let number = f64() else { return nil }
@@ -577,8 +657,8 @@ private nonisolated struct Reader {
             let bits = raw.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
             return .number(Double(Int64(bitPattern: bits)))
         case "bool":
-            guard u8() != nil else { return nil }
-            return .number(0)
+            guard let boolean = u8(), boolean <= 1 else { return nil }
+            return .number(Double(boolean))
         case "TEXT":
             guard let text = unicode() else { return nil }
             return .text(text)
@@ -589,13 +669,13 @@ private nonisolated struct Reader {
             guard let length = u32(), length <= 8_000_000, let raw = bytes(Int(length)) else { return nil }
             return .data(raw)
         case "Objc", "GlbO":
-            guard let nested = descriptor(versioned: false) else { return nil }
+            guard let nested = descriptor(versioned: false, depth: depth + 1) else { return nil }
             return .descriptor(nested)
         case "VlLs":
             guard let count = u32(), count <= 10_000 else { return nil }
             var items: [DescriptorValue] = []
             for _ in 0..<Int(count) {
-                guard let itemType = fourCC(), let item = value(itemType) else { return nil }
+                guard let itemType = fourCC(), let item = value(itemType, depth: depth + 1) else { return nil }
                 items.append(item)
             }
             return .list(items)

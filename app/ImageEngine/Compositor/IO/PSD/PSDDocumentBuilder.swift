@@ -69,6 +69,9 @@ nonisolated enum PSDDocumentBuilder {
                     notes.append("调整图层可以继续编辑，显示效果可能与源文件略有差异。")
                 }
             }
+            if record.omittedAdditionalBlocks > 0 {
+                notes.append("有 \(record.omittedAdditionalBlocks) 项 Photoshop 扩展设置无法转换。")
+            }
             for note in notes {
                 conversions.append(PSDConversion(layerName: record.name, message: note))
             }
@@ -115,6 +118,7 @@ nonisolated enum PSDDocumentBuilder {
             } else if record.mask != nil {
                 conversions.append(PSDConversion(layerName: record.name, message: "此图层蒙版无法转换为 8 位灰度，导入时会跳过。"))
             }
+            layer.psdMetadata = record.roundTripMetadata
             layers.append(layer)
         }
         let idToIndex = Dictionary(uniqueKeysWithValues: layers.enumerated().map { ($0.element.id, $0.offset) })
@@ -140,7 +144,8 @@ nonisolated enum PSDDocumentBuilder {
     }
 
     private static func imported(_ image: CGImage, name: String) throws -> ImportedImage {
-        ImportedImage(image: image, thumbnail: try PixelAdjust.thumbnail(of: image), name: name)
+        if image.bitsPerComponent > 8 { return try DeepLayer.asset(image, name: name) }
+        return ImportedImage(image: image, thumbnail: try PixelAdjust.thumbnail(of: image), name: name)
     }
 }
 

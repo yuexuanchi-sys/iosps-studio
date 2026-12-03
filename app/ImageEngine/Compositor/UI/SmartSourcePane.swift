@@ -202,7 +202,7 @@ private struct SmartSourcePane: View {
             }
         case .cameraRaw(let value):
             parameter("曝光", id: "raw-exposure", value: Double(value.exposure), in: -5...5) {
-                var grade = value; grade.exposure = Float($0)
+                var grade = value; grade.exposure = $0
                 draft.record.stages[index].parameters = .cameraRaw(grade.normalized)
             }
         case .volumetric(let value):

@@ -3,24 +3,30 @@ import Foundation
 
 /// Writes a document as a layered Photoshop `.psd`, from Adobe's *Photoshop File Formats Specification*, for handing
 /// work to people on Photoshop or After Effects. Pixel layers keep their names, places, opacity, visibility, blend
-/// modes and masks; folders become groups and clipping stacks stay clipped. Text, shapes and layer effects go out as
-/// the pixels they draw; adjustment layers are left out. A flattened copy is written too, for apps that don't read
+/// modes and masks; folders become groups and clipping stacks stay clipped. Supported text and adjustment settings
+/// are written as editable layers, with a raster fallback for other features. A flattened copy serves apps that don't read
 /// layers. With a 16-bit layer in the document, the whole file is 16 bits a channel.
 nonisolated enum PSDWriter {
     /// Something that doesn't go into the file as it is in Compositor, said in the Export As sheet.
     struct Note: Equatable {
         let layerName: String
         let change: Change
-        enum Change: Equatable { case textAsPixels, shapeAsPixels, effectsAsPixels, adjustmentLeftOut }
+        enum Change: Equatable { case textAsPixels, shapeAsPixels, effectsAsPixels, adjustmentLeftOut, smartSourceAsPixels }
     }
 
     /// What `write` will change, in layer order, top first.
     static func notes(for snapshot: ProjectSnapshot) -> [Note] {
         snapshot.manifest.layers.reversed().flatMap { layer -> [Note] in
-            if layer.adjustment != nil { return [Note(layerName: layer.name, change: .adjustmentLeftOut)] }
+            if let adjustment = layer.adjustment {
+                return PSDAdjustments.encoded(adjustment) == nil
+                    ? [Note(layerName: layer.name, change: .adjustmentLeftOut)] : []
+            }
             guard layer.isGroup != true else { return [] }
             var changes: [Note.Change] = []
-            if layer.text != nil { changes.append(.textAsPixels) }
+            if layer.text != nil, !canWriteEditableText(layer, asset: snapshot.images[layer.id]) {
+                changes.append(.textAsPixels)
+            }
+            if layer.smartSource != nil || layer.editableFilter != nil { changes.append(.smartSourceAsPixels) }
             if layer.shape != nil { changes.append(.shapeAsPixels) }
             if let effects = layer.effects?.visible, !effects.isEmpty, effects.isValid { changes.append(.effectsAsPixels) }
             return changes.map { Note(layerName: layer.name, change: $0) }
@@ -39,7 +45,8 @@ nonisolated enum PSDWriter {
             names(.textAsPixels).map { "以下文字会转换为像素，无法继续改字 \($0)" },
             names(.effectsAsPixels).map { "以下图层样式会合并到像素 \($0)" },
             names(.shapeAsPixels).map { "以下形状会转换为像素 \($0)" },
-            names(.adjustmentLeftOut).map { "以下调整不会作为可编辑图层写出 \($0)" },
+            names(.adjustmentLeftOut).map { "以下调整的效果只保留在合成预览 \($0)" },
+            names(.smartSourceAsPixels).map { "以下智能滤镜保留当前像素效果 \($0)" },
         ].compactMap { $0 }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
@@ -104,6 +111,7 @@ nonisolated enum PSDWriter {
         var mask: (rect: PSDRect, defaultValue: UInt8, disabled: Bool, unlinked: Bool)?
         /// 1 an open group, 3 the divider closing it; nil a layer.
         var section: Int?
+        var blocks: [(String, Data)] = []
     }
 
     private static func layerSection(_ snapshot: ProjectSnapshot, sixteenBit: Bool) throws -> Data {
@@ -127,9 +135,10 @@ nonisolated enum PSDWriter {
                     group.opacity = layer.opacity ?? 1
                     group.hidden = !layer.isVisible
                     group.channels = emptyChannels(sixteenBit: sixteenBit)
+                    if let metadata = layer.psdMetadata, metadata.isValid { group.blocks.append(("lclr", metadata.colorLabel)) }
                     try addFolderMask(layer, snapshot: snapshot, to: &group, sixteenBit: sixteenBit)
                     records.append(group)
-                } else if layer.adjustment == nil {
+                } else if layer.adjustment.map({ PSDAdjustments.encoded($0) != nil }) ?? true {
                     records.append(try record(for: layer, snapshot: snapshot, sixteenBit: sixteenBit))
                 }
             }
@@ -173,14 +182,26 @@ nonisolated enum PSDWriter {
                 if section != 3 { divider.ascii("8BIM"); divider.ascii(record.blendKey) }
                 extra.block("lsct", divider.bytes)
             }
+            for (key, payload) in record.blocks { extra.block(key, payload) }
             info.data(extra.bytes, lengthPrefixed: true)
         }
         for record in records { for channel in record.channels { info.data(channel.data) } }
         if info.bytes.count % 2 == 1 { info.zeros(1) }
 
         var section = PSDBytes()
-        section.data(info.bytes, lengthPrefixed: true)
-        section.u32(0) // no global layer mask
+        if sixteenBit {
+            section.u32(0)
+            section.u32(0) // no global layer mask
+            section.ascii("8BIM")
+            section.ascii("Lr16")
+            section.u32(info.bytes.count)
+            section.data(info.bytes)
+            section.zeros((4 - info.bytes.count % 4) % 4)
+            section.block("Mt16", Data())
+        } else {
+            section.data(info.bytes, lengthPrefixed: true)
+            section.u32(0) // no global layer mask
+        }
         return section.bytes
     }
 
@@ -194,15 +215,30 @@ nonisolated enum PSDWriter {
         record.opacity = layer.opacity ?? 1
         record.hidden = !layer.isVisible
         record.clipping = layer.maskSourceID != nil
+        if let metadata = layer.psdMetadata, metadata.isValid { record.blocks.append(("lclr", metadata.colorLabel)) }
         let canvas = CGRect(x: 0, y: 0, width: snapshot.manifest.width, height: snapshot.manifest.height)
+        if let adjustment = layer.adjustment, let block = PSDAdjustments.encoded(adjustment) {
+            record.blocks.append((block.key, block.data))
+            record.channels = emptyChannels(sixteenBit: sixteenBit)
+            try addFolderMask(layer, snapshot: snapshot, to: &record, sixteenBit: sixteenBit)
+            return record
+        }
         guard let asset = snapshot.images[layer.id] else {
             record.channels = emptyChannels(sixteenBit: sixteenBit)
             return record
         }
         let image = sixteenBit ? (try? DeepLayer.flattened(asset)) ?? asset.image : asset.image
-        let fullMask = snapshot.mask(for: layer).map { LayerMask(asset: $0.asset, isEnabled: true, placement: $0.placement, isLinked: $0.isLinked) }
-        let maskGrid = fullMask?.clipImage(placement: fullMask?.placement, over: layer.transform, width: image.width, height: image.height)
-        let effects = LayerEffectsRenderer.cached(image, mask: snapshot.mask(for: layer)?.enabledImage == nil ? nil : maskGrid,
+        if let text = layer.text, canWriteEditableText(layer, asset: asset),
+           let type = PSDText.encode(text, image: asset.image, transform: layer.transform) {
+            record.blocks.append(("TySh", type))
+        }
+        let fullMask = snapshot.mask(for: layer)
+        let maskGrid = fullMask.flatMap { original in
+            var enabled = original
+            enabled.isEnabled = true
+            return enabled.clipImage(placement: enabled.placement, over: layer.transform, width: image.width, height: image.height)
+        }
+        let effects = LayerEffectsRenderer.cached(image, mask: fullMask?.isEnabled == true ? maskGrid : nil,
                                                   effects: layer.effects)
         let placement = effects.map { LayerEffectsRenderer.placed(layer.transform, image: $0.image, inset: $0.inset) } ?? layer.transform
         let area = bounds(of: placement).intersection(canvas).integral
@@ -234,7 +270,12 @@ nonisolated enum PSDWriter {
         return record
     }
 
-    /// A folder's mask, over the whole canvas.
+    private static func canWriteEditableText(_ layer: ProjectLayerRecord, asset: ImportedImage?) -> Bool {
+        guard let text = layer.text, let asset, layer.effects?.visible.isEmpty != false else { return false }
+        return PSDText.placementForExport(text, image: asset.image, transform: layer.transform) != nil
+    }
+
+    /// A folder or adjustment layer's mask, over the whole canvas.
     private static func addFolderMask(_ folder: ProjectLayerRecord, snapshot: ProjectSnapshot, to record: inout Record,
                                       sixteenBit: Bool) throws {
         guard let mask = snapshot.mask(for: folder) else { return }
@@ -242,9 +283,10 @@ nonisolated enum PSDWriter {
         let context = try surface(canvas, sixteenBit: sixteenBit, gray: true)
         context.setFillColor(gray: 0, alpha: 1)
         context.fill(canvas)
-        LayerRenderer.draw(mask.asset.image, transform: folder.transform, center: folder.transform.center, in: context)
+        let placement = mask.placement ?? folder.transform
+        LayerRenderer.draw(mask.asset.image, transform: placement, center: placement.center, in: context)
         let rect = PSDRect(canvas)
-        record.mask = (rect, 0, !mask.isEnabled, false)
+        record.mask = (rect, 0, !mask.isEnabled, !mask.isLinked)
         record.channels.append((-2, channel(try grayPlane(context, sixteenBit: sixteenBit), width: rect.width, height: rect.height,
                                             sixteenBit: sixteenBit)))
     }

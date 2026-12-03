@@ -8,8 +8,8 @@ nonisolated enum PSDError: LocalizedError, Equatable {
         switch self {
         case .truncated: "无法读取 Photoshop 文件。文件可能损坏或没有写完。"
         case .unsupportedVersion: "无法识别此 Photoshop 文件的版本。"
-        case .unsupportedColorMode: "此 Photoshop 文件需要使用 RGB 或 CMYK，每通道 8 位。"
-        case .unsupportedDepth: "此 Photoshop 文件需要使用 RGB 或 CMYK，每通道 8 位。"
+        case .unsupportedColorMode: "此 Photoshop 文件需要使用 RGB 或 CMYK 色彩模式。"
+        case .unsupportedDepth: "可导入每通道 8 位或 16 位的 RGB，以及每通道 8 位的 CMYK Photoshop 文件。"
         case .unsupportedCompression: "此 Photoshop 文件的图层采用暂不支持的压缩方式。"
         }
     }
@@ -63,6 +63,8 @@ nonisolated struct PSDRecord: @unchecked Sendable {
     var text: PSDText.Source?
     /// An artboard folder's rectangle on the canvas.
     var artboard: CGRect?
+    var roundTripMetadata: PSDLayerMetadata?
+    var omittedAdditionalBlocks = 0
 }
 
 extension PSDDocument {
@@ -100,6 +102,22 @@ extension PSDDocument {
             return (artboard.name, PSDDocument(width: width, height: height, resolution: resolution, cmykProfile: cmykProfile,
                                                layers: inside))
         }
+    }
+}
+
+/// A Photoshop layer's color label is independent of its geometry, pixels, and layer IDs.
+nonisolated struct PSDLayerMetadata: Codable, Equatable, Sendable {
+    let colorLabel: Data
+
+    init?(_ blocks: [String: Data]) {
+        guard let label = blocks["lclr"], Self.validLabel(label) else { return nil }
+        colorLabel = label
+    }
+
+    var isValid: Bool { Self.validLabel(colorLabel) }
+
+    private static func validLabel(_ data: Data) -> Bool {
+        data.count == 8 && data[data.startIndex] == 0 && data[data.startIndex + 1] <= 7
     }
 }
 

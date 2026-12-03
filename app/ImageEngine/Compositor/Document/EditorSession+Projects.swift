@@ -24,7 +24,7 @@ extension EditorSession {
             }
             if let source = layer.retainedSource { filterSources[layer.id] = source }
             return ProjectLayerRecord(id: layer.id, name: layer.name, isVisible: layer.isVisible,
-                transform: layer.transform, imageFile: asset?.file(for: layer.id), parentID: layer.parentID, isGroup: layer.isGroup, opacity: layer.opacity, blendMode: layer.blendMode, maskFile: layer.mask == nil ? nil : "\(layer.id.uuidString).mask.png", maskEnabled: layer.mask?.isEnabled, maskSourceID: layer.maskSourceID, adjustment: layer.adjustment, maskPlacement: layer.mask?.placement, maskLinked: layer.mask?.isLinked, maskOutline: layer.mask?.vectorOutline, shape: layer.liveShape?.style, effects: layer.effects, text: layer.liveText?.style, gradient: layer.liveGradient?.style, editableFilter: layer.editableFilter?.settings, smartSource: layer.smartSource?.record, gif: gif)
+                transform: layer.transform, imageFile: asset?.file(for: layer.id), parentID: layer.parentID, isGroup: layer.isGroup, opacity: layer.opacity, blendMode: layer.blendMode, maskFile: layer.mask == nil ? nil : "\(layer.id.uuidString).mask.png", maskEnabled: layer.mask?.isEnabled, maskSourceID: layer.maskSourceID, adjustment: layer.adjustment, maskPlacement: layer.mask?.placement, maskLinked: layer.mask?.isLinked, maskOutline: layer.mask?.vectorOutline, shape: layer.liveShape?.style, effects: layer.effects, text: layer.liveText?.style, gradient: layer.liveGradient?.style, editableFilter: layer.editableFilter?.settings, smartSource: layer.smartSource?.record, psdMetadata: layer.psdMetadata, gif: gif)
         }
         return ProjectSnapshot(manifest: ProjectManifest(resolution: document.resolution, documentID: document.id, width: document.width,
             height: document.height, activeLayerID: activeLayerID, layers: layers,
@@ -129,6 +129,7 @@ extension ProjectSnapshot {
                     layer.smartSource = SmartSource(record: record, source: source)
                 }
             }
+            layer.psdMetadata = $0.psdMetadata
             return layer
         }
     }

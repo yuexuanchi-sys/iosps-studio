@@ -30,7 +30,7 @@ actor CanvasResizer {
                     moved.origin.x += offset.x
                     moved.origin.y += offset.y
                     return moved
-                }, maskLinked: layer.maskLinked, maskOutline: layer.maskOutline, shape: layer.shape, effects: layer.effects, text: layer.text, gradient: layer.gradient, editableFilter: layer.editableFilter, smartSource: layer.smartSource, gif: gif))
+                }, maskLinked: layer.maskLinked, maskOutline: layer.maskOutline, shape: layer.shape, effects: layer.effects, text: layer.text, gradient: layer.gradient, editableFilter: layer.editableFilter, smartSource: layer.smartSource, psdMetadata: layer.psdMetadata, gif: gif))
         }
         var images = snapshot.images
         // A colored extension is separate bottom-layer content. The old canvas

@@ -175,7 +175,7 @@ final class CompositorBatchB1Tests: XCTestCase {
         XCTAssertEqual(snapshot.manifest.layers.count, 5)
         XCTAssertEqual(snapshot.manifest.layers.last?.text?.content, "生日快乐")
         let notes = PSDWriter.summary(PSDWriter.notes(for: snapshot))
-        XCTAssertTrue(notes?.contains("无法继续改字") == true)
+        XCTAssertFalse(notes?.contains("无法继续改字") == true)
         let boardFile = try fixture("artboards", "psd")
         let boardContents = try PSDReader.read(from: boardFile)
         let boards = try XCTUnwrap(boardContents.artboards())
@@ -185,10 +185,11 @@ final class CompositorBatchB1Tests: XCTestCase {
         let parsed = try PSDReader.read(output.data)
         XCTAssertTrue(parsed.layers.contains { $0.isGroup })
         XCTAssertTrue(parsed.layers.contains { $0.blendMode == .multiply && $0.mask != nil })
+        XCTAssertEqual(parsed.layers.last?.text?.style.content, "生日快乐")
         XCTAssertEqual(output.preview.width, 64)
         XCTAssertThrowsError(try PSDReader.read(Data("8BPS".utf8)))
         var wrong = try Data(contentsOf: psd)
-        wrong[23] = 16
+        wrong[23] = 32
         XCTAssertThrowsError(try PSDReader.read(wrong)) { error in
             XCTAssertEqual(error as? PSDError, .unsupportedDepth)
             XCTAssertTrue(error.localizedDescription.contains("8 位"))

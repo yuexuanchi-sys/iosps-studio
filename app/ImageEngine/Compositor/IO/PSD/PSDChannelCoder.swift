@@ -1,3 +1,4 @@
+import Compression
 import CoreGraphics
 import Foundation
 
@@ -9,11 +10,16 @@ nonisolated struct PSDCrop: Sendable {
 }
 
 /// Unpacks Photoshop layer channels from Adobe’s 2019 Photoshop File Formats
-/// Specification (Image Data, compression 0 raw and 1 PackBits).
+/// Specification (Image Data, raw, PackBits, and ZIP with optional prediction).
 nonisolated enum PSDChannelCoder {
     static func decode(compression: Int, width: Int, height: Int, data: Data, largeDocument: Bool = false,
-                       crop: PSDCrop? = nil) throws -> [UInt8] {
+                       crop: PSDCrop? = nil, sampleBytes: Int = 1) throws -> [UInt8] {
         guard width > 0, height > 0 else { return [] }
+        if compression == 2 || compression == 3 {
+            let decoded = try decodeZIP(data, width: width, height: height, prediction: compression == 3, sampleBytes: sampleBytes)
+            if let crop { return try cropRaw(width: width, height: height, data: Data(decoded), crop: crop) }
+            return decoded
+        }
         guard let crop else {
             return try decodeFull(compression: compression, width: width, height: height, data: data, largeDocument: largeDocument)
         }
@@ -28,6 +34,50 @@ nonisolated enum PSDChannelCoder {
         default:
             throw PSDError.unsupportedCompression
         }
+    }
+
+    private static func decodeZIP(_ data: Data, width: Int, height: Int, prediction: Bool, sampleBytes: Int)
+        throws -> [UInt8] {
+        let (size, overflow) = width.multipliedReportingOverflow(by: height)
+        guard !overflow, size <= 2 * DocumentLimits.maxSurfacePixels else { throw ImageImportError.tooLarge }
+        guard data.count >= 8, sampleBytes == 1 || sampleBytes == 2 else { throw PSDError.truncated }
+        let header = Int(data[0]) * 256 + Int(data[1])
+        guard data[0] & 15 == 8, data[0] >> 4 <= 7, header % 31 == 0,
+              data[1] & 32 == 0 else { throw PSDError.truncated }
+        let count = size + 1
+        var bytes = [UInt8](repeating: 0, count: count)
+        let written = bytes.withUnsafeMutableBufferPointer { destination in
+            data.withUnsafeBytes { source in
+                guard let output = destination.baseAddress, let input = source.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+                return compression_decode_buffer(output, count, input + 2, data.count - 6, nil, COMPRESSION_ZLIB)
+            }
+        }
+        guard written == size else { throw PSDError.truncated }
+        bytes.removeLast()
+        let checksum = data.suffix(4).reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+        var a: UInt32 = 1, b: UInt32 = 0
+        for byte in bytes {
+            a = (a + UInt32(byte)) % 65521
+            b = (b + a) % 65521
+        }
+        guard checksum == (b << 16 | a) else { throw PSDError.truncated }
+        if prediction {
+            for row in 0..<height {
+                let start = row * width
+                if sampleBytes == 1 {
+                    for index in (start + 1)..<(start + width) { bytes[index] &+= bytes[index - 1] }
+                } else {
+                    var previous: UInt16 = 0
+                    for index in stride(from: start, to: start + width, by: 2) {
+                        let delta = UInt16(bytes[index]) << 8 | UInt16(bytes[index + 1])
+                        previous &+= delta
+                        bytes[index] = UInt8(previous >> 8)
+                        bytes[index + 1] = UInt8(truncatingIfNeeded: previous)
+                    }
+                }
+            }
+        }
+        return bytes
     }
 
     private static func decodeFull(compression: Int, width: Int, height: Int, data: Data, largeDocument: Bool) throws -> [UInt8] {
@@ -98,6 +148,38 @@ nonisolated enum PSDChannelCoder {
             pixels[i * 4 + 3] = a
         }
         return try image(width: width, height: height, rgba: pixels)
+    }
+
+    static func rgba16Image(width: Int, height: Int, planes: [Int: [UInt8]]) throws -> CGImage {
+        let count = width * height
+        for channel in [0, 1, 2, -1] {
+            if let plane = planes[channel], plane.count < count * 2 { throw PSDError.truncated }
+        }
+        var pixels = [UInt16](repeating: 0, count: count * 4)
+        func sample(_ plane: [UInt8]?, _ offset: Int, missing: UInt32) -> UInt32 {
+            guard let plane else { return missing }
+            return UInt32(plane[offset]) << 8 | UInt32(plane[offset + 1])
+        }
+        let red = planes[0], green = planes[1], blue = planes[2], alpha = planes[-1]
+        for index in 0..<count {
+            let offset = index * 2
+            let target = index * 4
+            let a = sample(alpha, offset, missing: 65535)
+            pixels[target] = UInt16((sample(red, offset, missing: 0) * a + 32767) / 65535)
+            pixels[target + 1] = UInt16((sample(green, offset, missing: 0) * a + 32767) / 65535)
+            pixels[target + 2] = UInt16((sample(blue, offset, missing: 0) * a + 32767) / 65535)
+            pixels[target + 3] = UInt16(a)
+        }
+        let data = pixels.withUnsafeBytes { Data($0) }
+        guard let provider = CGDataProvider(data: data as CFData),
+              let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let image = CGImage(width: width, height: height, bitsPerComponent: 16, bitsPerPixel: 64,
+                                  bytesPerRow: width * 8, space: colorSpace,
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue
+                                      | CGBitmapInfo.byteOrder16Little.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        else { throw PSDError.truncated }
+        return image
     }
 
     static func image(width: Int, height: Int, rgba: [UInt8]) throws -> CGImage {

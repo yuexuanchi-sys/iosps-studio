@@ -65,6 +65,7 @@ nonisolated struct ProjectLayerRecord: Codable, Sendable {
     var gradient: LayerGradientStyle? = nil
     var editableFilter: EditableRasterFilterSettings? = nil
     var smartSource: SmartSourceRecord? = nil
+    var psdMetadata: PSDLayerMetadata? = nil
     var retainedSourceFile: String? { smartSource?.sourceFile ?? editableFilter?.sourceFile }
     /// The embedded animation and masks scoped to individual frames. Missing before version 27.
     var gif: ProjectGIFRecord? = nil
@@ -411,6 +412,7 @@ actor ProjectStore {
         guard (1...DocumentLimits.maxSide).contains(manifest.width), (1...DocumentLimits.maxSide).contains(manifest.height),
               manifest.layers.count <= 10_000 else { throw ProjectError.tooLarge }
         for layer in manifest.layers {
+            if let metadata = layer.psdMetadata, !metadata.isValid { throw ProjectError.invalid }
             if let outline = layer.maskOutline, layer.maskFile == nil || !outline.isValid { throw ProjectError.invalid }
             if layer.shape?.smoothing == true {
                 guard manifest.version >= 14 else { throw ProjectError.invalid }

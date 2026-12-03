@@ -6,7 +6,7 @@ struct ImageLayer: Identifiable, Equatable {
         lhs.id == rhs.id && lhs.name == rhs.name && lhs.isVisible == rhs.isVisible && lhs.transform == rhs.transform
             && lhs.asset?.image === rhs.asset?.image && lhs.parentID == rhs.parentID && lhs.isGroup == rhs.isGroup && lhs.opacity == rhs.opacity && lhs.blendMode == rhs.blendMode && lhs.mask == rhs.mask && lhs.maskSourceID == rhs.maskSourceID && lhs.adjustment == rhs.adjustment && lhs.shape == rhs.shape && lhs.text == rhs.text && lhs.effects == rhs.effects
             && lhs.gradient == rhs.gradient && lhs.gifAnimation == rhs.gifAnimation && lhs.editableFilter == rhs.editableFilter
-            && lhs.smartSource == rhs.smartSource
+            && lhs.smartSource == rhs.smartSource && lhs.psdMetadata == rhs.psdMetadata
     }
     let id: UUID
     var asset: ImportedImage?
@@ -31,6 +31,7 @@ struct ImageLayer: Identifiable, Equatable {
     var gradient: LayerGradient?
     var editableFilter: EditableRasterFilter? = nil
     var smartSource: SmartSource? = nil
+    var psdMetadata: PSDLayerMetadata? = nil
     var retainedSource: ImportedImage? { smartSource?.source ?? editableFilter?.source }
     nonisolated var size: CGSize { transform.size }
 
