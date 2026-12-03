@@ -421,14 +421,10 @@ extension EditorSession {
             let text = LayerText(style: style, image: image)
             finishOpacityEdit()
             commitTransform()
-            beginEdit("添加花字 · \(preset.displayName)")
             addPixelLayer(image, at: origin, name: Self.layerName(for: style.content),
-                          editName: "添加花字 · \(preset.displayName)", dropsSelection: false, text: text)
+                          editName: "添加花字 · \(preset.displayName)", dropsSelection: false,
+                          text: text, effects: effects.isEmpty ? nil : effects)
             let createdID = activeLayerID
-            if let createdID, let idx = self.document?.layers.firstIndex(where: { $0.id == createdID }) {
-                self.document?.layers[idx].effects = effects.isEmpty ? nil : effects
-            }
-            endEdit()
             textDefaults = style
             selectTool(.type)
             editActiveText()

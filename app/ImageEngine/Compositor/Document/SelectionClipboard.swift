@@ -322,12 +322,13 @@ extension EditorSession {
     /// Inserts pixels as a new layer above the active one (inside its folder), all in one undo
     /// step. Pasting drops the selection, as in Photoshop; a drawn shape keeps it. With a folder active, the layer
     /// goes in at the folder's top, or with `besideFolder`, just above the folder, outside it.
-    func addPixelLayer(_ image: CGImage, at origin: CGPoint, name: String, editName: String, dropsSelection: Bool = true, shape: LayerShape? = nil, text: LayerText? = nil, besideFolder: Bool = false) {
+    func addPixelLayer(_ image: CGImage, at origin: CGPoint, name: String, editName: String, dropsSelection: Bool = true, shape: LayerShape? = nil, text: LayerText? = nil, effects: LayerEffects? = nil, besideFolder: Bool = false) {
         guard let document, let thumbnail = try? PixelInvert.thumbnail(of: image) else { return }
         var layer = ImageLayer(asset: ImportedImage(image: image, thumbnail: thumbnail, name: name), origin: origin)
         layer.name = name
         layer.shape = shape
         layer.text = text
+        layer.effects = effects
         let intoFolder = activeLayer?.isGroup == true && !besideFolder
         layer.parentID = intoFolder ? activeLayerID : activeLayer?.parentID
         // Into a folder, it goes at the top of the folder, as a new blank layer does.

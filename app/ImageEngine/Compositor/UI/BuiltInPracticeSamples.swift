@@ -56,20 +56,25 @@ enum BuiltInPracticeSample: String, CaseIterable, Identifiable {
         }
     }
 
+    private static func makeAsset(name: String, image: CGImage) -> ImportedImage {
+        let thumbnail = (try? PixelAdjust.thumbnail(of: image)) ?? image
+        return ImportedImage(image: image, thumbnail: thumbnail, name: name)
+    }
+
     @MainActor
     func buildDocument() -> (document: CanvasDocument, activeLayerID: UUID?, selectMask: Bool, initialTool: NavigationTool, baseline: CGImage?) {
         let size = CGSize(width: 800, height: 600)
         switch self {
         case .cutout:
             let image = Self.renderCutoutScene(size: size)
-            let asset = ImportedImage(name: "主体照片", image: image)
+            let asset = Self.makeAsset(name: "主体照片", image: image)
             let layer = ImageLayer(asset: asset, origin: .zero)
             let document = CanvasDocument(width: Int(size.width), height: Int(size.height), layers: [layer])
             return (document, layer.id, false, .move, image)
 
         case .retouch:
             let image = Self.renderRetouchScene(size: size)
-            let asset = ImportedImage(name: "海边风景", image: image)
+            let asset = Self.makeAsset(name: "海边风景", image: image)
             let layer = ImageLayer(asset: asset, origin: .zero)
             let document = CanvasDocument(width: Int(size.width), height: Int(size.height), layers: [layer])
             return (document, layer.id, false, .spotHealing, image)
@@ -77,8 +82,8 @@ enum BuiltInPracticeSample: String, CaseIterable, Identifiable {
         case .blend:
             let sunset = Self.renderSunsetBackdrop(size: size)
             let starry = Self.renderStarryOverlay(size: size)
-            let baseLayer = ImageLayer(asset: ImportedImage(name: "晚霞底图", image: sunset), origin: .zero)
-            var topLayer = ImageLayer(asset: ImportedImage(name: "星光前景", image: starry), origin: .zero)
+            let baseLayer = ImageLayer(asset: Self.makeAsset(name: "晚霞底图", image: sunset), origin: .zero)
+            var topLayer = ImageLayer(asset: Self.makeAsset(name: "星光前景", image: starry), origin: .zero)
             topLayer.mask = LayerMask.solid(revealing: true)
             let document = CanvasDocument(width: Int(size.width), height: Int(size.height), layers: [baseLayer, topLayer])
             return (document, topLayer.id, true, .brush, sunset)

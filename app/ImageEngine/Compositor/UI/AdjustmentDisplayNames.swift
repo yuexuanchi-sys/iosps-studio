@@ -340,7 +340,14 @@ extension GridAppearance.Preset {
     nonisolated var displayName: String {
         switch self {
         case .lightGray: "浅灰"
+        case .lightBlue: "浅蓝"
+        case .lightRed: "浅红"
+        case .green: "绿色"
         case .mediumBlue: "中蓝"
+        case .yellow: "黄色"
+        case .magenta: "品红"
+        case .cyan: "青色"
+        case .black: "黑色"
         case .custom: "自定义"
         }
     }

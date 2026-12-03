@@ -76,7 +76,7 @@ final class PhotoDoodleMosaicTests: XCTestCase {
         XCTAssertTrue(session.isMosaicBrush)
         XCTAssertEqual(session.activeLayerID, session.cutoutBaseLayer?.id)
         session.brushSettings.diameter = 48
-        session.mosaicBlockSize = 18
+        session.brushSettings.mosaicBlockSize = 18
         session.beginBrush(at: CGPoint(x: 70, y: 180))
         session.continueBrush(at: CGPoint(x: 160, y: 180))
         session.continueBrush(at: CGPoint(x: 250, y: 180))

@@ -102,7 +102,8 @@ final class PhotoEditingSessionTests: XCTestCase {
         let originalDigest = SHA256.hash(data: try Data(contentsOf: source))
 
         let draftDir = root.appendingPathComponent("CompositorDrafts", isDirectory: true)
-        let recovery = CompositorWorkspaceRecovery(directory: draftDir, legacyDirectory: nil)
+        let legacyDir = root.appendingPathComponent("LegacyDrafts", isDirectory: true)
+        let recovery = CompositorWorkspaceRecovery(directory: draftDir, legacyDirectory: legacyDir)
         let workspace = ProjectWorkspace()
         recovery.register(workspace)
         await workspace.receive([source])
@@ -135,7 +136,7 @@ final class PhotoEditingSessionTests: XCTestCase {
 
         // Fresh workspace restores the cropped draft cleanly.
         let restoredWorkspace = ProjectWorkspace()
-        let restoredRecovery = CompositorWorkspaceRecovery(directory: draftDir, legacyDirectory: nil)
+        let restoredRecovery = CompositorWorkspaceRecovery(directory: draftDir, legacyDirectory: legacyDir)
         restoredRecovery.register(restoredWorkspace)
         await restoredRecovery.restoreOnce(in: restoredWorkspace)
         XCTAssertTrue(restoredWorkspace.current.wasRestored)
