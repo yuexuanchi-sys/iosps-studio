@@ -47,7 +47,8 @@ final class PhotoMemorySessionTests: XCTestCase {
         tabA.session.changeCropRatio()
         await tabA.session.commitCrop()
         let compA = projectsDir.appendingPathComponent("work-a.comp", isDirectory: true)
-        XCTAssertTrue(try await tabA.controller.save(to: compA))
+        let savedCompA = try await tabA.controller.save(to: compA)
+        XCTAssertTrue(savedCompA)
         await memories.waitForInFlightPublications()
         let idA = ProjectID(rawValue: try XCTUnwrap(tabA.session.document?.id))
 
@@ -61,7 +62,8 @@ final class PhotoMemorySessionTests: XCTestCase {
         tabB.session.changeCropRatio()
         await tabB.session.commitCrop()
         let compB = projectsDir.appendingPathComponent("work-b.comp", isDirectory: true)
-        XCTAssertTrue(try await tabB.controller.save(to: compB))
+        let savedCompB = try await tabB.controller.save(to: compB)
+        XCTAssertTrue(savedCompB)
         await memories.waitForInFlightPublications()
         let idB = ProjectID(rawValue: try XCTUnwrap(tabB.session.document?.id))
 
@@ -85,7 +87,8 @@ final class PhotoMemorySessionTests: XCTestCase {
         // Re-edit A (rotate 90 -> 80x160) and save -> updates preview & moves A above B with NO duplicate.
         clock.advance(by: 120)
         reopenedTabA.session.rotateCanvas(clockwise: true)
-        XCTAssertTrue(try await reopenedTabA.controller.save(to: compA))
+        let resavedCompA = try await reopenedTabA.controller.save(to: compA)
+        XCTAssertTrue(resavedCompA)
         await restartedMemories.waitForInFlightPublications()
         XCTAssertEqual(restartedMemories.items.count, 2)
         XCTAssertEqual(restartedMemories.items.map(\.id), [idA, idB])
@@ -94,7 +97,8 @@ final class PhotoMemorySessionTests: XCTestCase {
 
         // Save As independent project at the EXACT SAME timestamp -> creates 3rd entry sorted by ProjectID.
         let compC = projectsDir.appendingPathComponent("work-c.comp", isDirectory: true)
-        XCTAssertTrue(try await reopenedTabA.controller.save(to: compC, asNew: true))
+        let savedCompC = try await reopenedTabA.controller.save(to: compC, asNew: true)
+        XCTAssertTrue(savedCompC)
         await restartedMemories.waitForInFlightPublications()
         let idC = ProjectID(rawValue: try XCTUnwrap(reopenedTabA.session.document?.id))
         XCTAssertNotEqual(idC, idA)
@@ -129,7 +133,8 @@ final class PhotoMemorySessionTests: XCTestCase {
         let tab = workspace.current
         tab.controller.clock = { clock.now() }
         let session = tab.session
-        XCTAssertTrue(try await tab.controller.save(to: projectsDir.appendingPathComponent("raw.comp", isDirectory: true)))
+        let savedRaw = try await tab.controller.save(to: projectsDir.appendingPathComponent("raw.comp", isDirectory: true))
+        XCTAssertTrue(savedRaw)
         try await ImageExporter.shared.exportPNG(try XCTUnwrap(session.projectSnapshot()), to: root.appendingPathComponent("out.png"))
         await memories.waitForInFlightPublications()
         XCTAssertTrue(memories.items.isEmpty)
@@ -140,20 +145,23 @@ final class PhotoMemorySessionTests: XCTestCase {
         session.changeCropRatio()
         await session.commitCrop()
         let savedURL = projectsDir.appendingPathComponent("cropped.comp", isDirectory: true)
-        XCTAssertTrue(try await tab.controller.save(to: savedURL))
+        let savedCropped1 = try await tab.controller.save(to: savedURL)
+        XCTAssertTrue(savedCropped1)
         await memories.waitForInFlightPublications()
         XCTAssertEqual(memories.items.count, 1)
         let baselineEntry = memories.items[0].entry
 
         // 3. Repeat save, unsaved edit, undo-back save -> entry & timestamp unchanged.
         clock.advance(by: 30)
-        XCTAssertTrue(try await tab.controller.save(to: savedURL))
+        let savedCropped2 = try await tab.controller.save(to: savedURL)
+        XCTAssertTrue(savedCropped2)
         session.rotateCanvas(clockwise: true)
         await memories.waitForInFlightPublications()
         XCTAssertEqual(memories.items.count, 1)
         XCTAssertEqual(memories.items[0].entry, baselineEntry)
         session.undo()
-        XCTAssertTrue(try await tab.controller.save(to: savedURL))
+        let savedCropped3 = try await tab.controller.save(to: savedURL)
+        XCTAssertTrue(savedCropped3)
         await memories.waitForInFlightPublications()
         XCTAssertEqual(memories.items.count, 1)
         XCTAssertEqual(memories.items[0].entry, baselineEntry)
@@ -166,7 +174,8 @@ final class PhotoMemorySessionTests: XCTestCase {
         await session.commitCrop() // 120x60
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: memoriesDir.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: memoriesDir.path) }
-        XCTAssertTrue(try await tab.controller.save(to: savedURL))
+        let savedCropped4 = try await tab.controller.save(to: savedURL)
+        XCTAssertTrue(savedCropped4)
         await memories.waitForInFlightPublications()
         XCTAssertTrue(memories.hasPendingRetries)
         XCTAssertEqual(memories.items.count, 1)

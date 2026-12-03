@@ -180,7 +180,8 @@ final class PhotoEditingSessionTests: XCTestCase {
 
         // 2. Save without substantive edit -> writes file, 0 events.
         let uneditedProject = outputs.appendingPathComponent("unedited.comp", isDirectory: true)
-        XCTAssertTrue(try await tab.controller.save(to: uneditedProject))
+        let savedUnedited = try await tab.controller.save(to: uneditedProject)
+        XCTAssertTrue(savedUnedited)
         XCTAssertEqual(recorder.events.count, 0)
 
         // 3. Standalone PNG export -> 0 events.
@@ -200,7 +201,8 @@ final class PhotoEditingSessionTests: XCTestCase {
         XCTAssertEqual(session.document?.width, 80)
         XCTAssertEqual(session.document?.height, 160)
         let projectA = outputs.appendingPathComponent("project-a.comp", isDirectory: true)
-        XCTAssertTrue(try await tab.controller.save(to: projectA))
+        let savedA1 = try await tab.controller.save(to: projectA)
+        XCTAssertTrue(savedA1)
         XCTAssertEqual(recorder.events.count, 1)
         XCTAssertEqual(recorder.events[0].reference.fileURL, projectA)
         XCTAssertEqual(recorder.events[0].pixelWidth, 80)
@@ -209,13 +211,15 @@ final class PhotoEditingSessionTests: XCTestCase {
         XCTAssertFalse(recorder.events[0].isSavedAsNew)
 
         // 5. Repeat save with no new edits -> 0 new events.
-        XCTAssertTrue(try await tab.controller.save(to: projectA))
+        let savedA2 = try await tab.controller.save(to: projectA)
+        XCTAssertTrue(savedA2)
         XCTAssertEqual(recorder.events.count, 1)
 
         // 6. Edit then undo back to saved state -> 0 new events.
         session.rotateCanvas(clockwise: true)
         session.undo()
-        XCTAssertTrue(try await tab.controller.save(to: projectA))
+        let savedA3 = try await tab.controller.save(to: projectA)
+        XCTAssertTrue(savedA3)
         XCTAssertEqual(recorder.events.count, 1)
 
         // 7. Substantive edit + failed save in read-only directory -> 0 new events, previous file intact.
@@ -233,14 +237,16 @@ final class PhotoEditingSessionTests: XCTestCase {
 
         // 8. Restore permissions & retry save -> Event #2 with same ProjectID.
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: outputs.path)
-        XCTAssertTrue(try await tab.controller.save(to: projectA))
+        let savedA4 = try await tab.controller.save(to: projectA)
+        XCTAssertTrue(savedA4)
         XCTAssertEqual(recorder.events.count, 2)
         XCTAssertEqual(recorder.events[1].reference.projectID, recorder.events[0].reference.projectID)
         XCTAssertGreaterThan(recorder.events[1].savedAt, recorder.events[0].savedAt)
 
         // 9. Save As independent project -> Event #3 with brand-new ProjectID.
         let projectB = outputs.appendingPathComponent("project-b.comp", isDirectory: true)
-        XCTAssertTrue(try await tab.controller.save(to: projectB, asNew: true))
+        let savedB = try await tab.controller.save(to: projectB, asNew: true)
+        XCTAssertTrue(savedB)
         XCTAssertEqual(recorder.events.count, 3)
         XCTAssertNotEqual(recorder.events[2].reference.projectID, recorder.events[0].reference.projectID)
         XCTAssertEqual(recorder.events[2].reference.fileURL, projectB)
