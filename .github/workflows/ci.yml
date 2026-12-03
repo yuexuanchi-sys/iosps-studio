@@ -219,7 +219,7 @@ jobs:
           test -d "$result" || exit 0
           output="$RUNNER_TEMP/iosps-test-failures"
           mkdir -p "$output"
-          xcrun xcresulttool export attachments --path "$result" --output-path "$output" --only-failures || true
+          xcrun xcresulttool export attachments --path "$result" --output-path "$output" || true
           for report in ~/Library/Logs/DiagnosticReports/IOSPS-*.ips; do
             if [[ -f "$report" ]]; then cp "$report" "$output/"; fi
           done

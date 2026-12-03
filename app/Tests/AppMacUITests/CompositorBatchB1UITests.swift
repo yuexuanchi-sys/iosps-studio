@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import XCTest
 
@@ -40,11 +39,8 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
         let open = app.sheets.containing(.button, identifier: "OKButton").firstMatch
         XCTAssertTrue(open.fastExists(timeout: 10))
         UITestFastIO.goTo(inputs, in: app)
-        let firstFile = open.textFields.matching(NSPredicate(format: "value == %@", "1.dng")).firstMatch
-        XCTAssertTrue(firstFile.fastExists(timeout: 10), open.debugDescription)
-        firstFile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
-        app.typeKey("a", modifierFlags: .command)
         UITestFastIO.confirmPanel(open, in: app)
+        XCTAssertTrue(open.fastGone(timeout: 15), open.debugDescription)
 
         let develop = app.buttons["raw-develop-import"]
         XCTAssertTrue(develop.fastExists(timeout: 20), app.debugDescription)

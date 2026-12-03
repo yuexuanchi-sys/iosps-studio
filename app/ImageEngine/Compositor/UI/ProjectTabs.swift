@@ -12,7 +12,7 @@ struct ProjectWorkspaceView: View {
         let tab = workspace.current
         VStack(spacing: 0) {
             if !tab.session.canvasOnly {
-                documentBar
+                documentBar.disabled(workspace.isManaging)
                 Divider()
                 if tab.controller.conflictingDraftSource != nil {
                     Text("当前编辑与磁盘工程不一致。保存时请选择新位置，磁盘工程会保留。")
@@ -33,6 +33,7 @@ struct ProjectWorkspaceView: View {
                         Text(message)
                         Spacer()
                         Button("重试草稿保存") { Task { await recovery.flush() } }
+                            .disabled(workspace.isManaging)
                     }
                     .font(.callout)
                     .padding(.horizontal, 12)
@@ -41,10 +42,10 @@ struct ProjectWorkspaceView: View {
             }
             ContentView(session: tab.session, workspace: workspace)
                 .id(tab.id)
+                .disabled(workspace.isManaging)
                 .psdConversionSheet(tab.session)
                 .rawDevelopSheet(tab.session)
         }
-        .disabled(workspace.isManaging)
         .focusedSceneValue(\.compositorWorkspace, workspace)
     }
 
@@ -89,9 +90,10 @@ struct ProjectWorkspaceView: View {
         choosingImages = true
         defer { choosingImages = false }
         let panel = NSOpenPanel()
-        panel.title = String(localized: "选取照片")
+        panel.title = String(localized: "选取照片或文件夹")
         panel.prompt = String(localized: "打开")
-        panel.allowedContentTypes = UTType.importableImages
+        panel.allowedContentTypes = UTType.importableImages + [.folder]
+        panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
         let response = if let window = workspace.window {
             await panel.beginSheetModal(for: window)
@@ -99,7 +101,15 @@ struct ProjectWorkspaceView: View {
             await panel.begin()
         }
         guard response == .OK else { return }
-        await workspace.receive(panel.urls)
+        let selections = panel.urls
+        let scopedSelections = selections.filter { $0.startAccessingSecurityScopedResource() }
+        defer { for url in scopedSelections { url.stopAccessingSecurityScopedResource() } }
+        let files = selections.flatMap { url -> [URL] in
+            guard ImageFolder.matches(url) else { return [url] }
+            let images = ImageFolder.images(in: url)
+            return images.isEmpty ? [url] : images
+        }
+        await workspace.receive(files)
     }
 }
 
