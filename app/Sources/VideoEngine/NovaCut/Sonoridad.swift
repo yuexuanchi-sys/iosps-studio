@@ -386,10 +386,10 @@ enum ObjetivoDeSonoridad: String, Codable, CaseIterable, Sendable, Identifiable 
 
     var nombre: String {
         switch self {
-        case .ninguno: return "Sin normalizar"
-        case .youtube: return "YouTube / Spotify (−14 LUFS)"
-        case .appleMusicPodcast: return "Apple / pódcast (−16 LUFS)"
-        case .broadcastR128: return "Difusión EBU R128 (−23 LUFS)"
+        case .ninguno: return "保留原音量"
+        case .youtube: return "网络视频（−14 LUFS）"
+        case .appleMusicPodcast: return "音乐与播客（−16 LUFS）"
+        case .broadcastR128: return "广播 EBU R128（−23 LUFS）"
         }
     }
 
@@ -430,17 +430,15 @@ struct PlanDeNormalizacion: Sendable, Equatable {
         // dejó subir nada y el montaje se queda lejos de donde se pedía.
         if limitadoPorPico {
             let base = String(
-                format: "%@%.1f dB → %.1f LUFS, pico %.1f dBTP",
+                format: "%@%.1f dB → %.1f LUFS，峰值 %.1f dBTP",
                 ganancia > 0 ? "+" : "", ganancia, sonoridadResultante, picoResultante
             )
-            return base + ". No se sube más para no pasar el techo de pico: "
-                + "para llegar al objetivo haría falta comprimir, y comprimir sin decirlo "
-                + "cambiaría el sonido del montaje."
+            return base + "。已按峰值上限限制提升幅度。"
         }
-        if ganancia == 0 { return "Ya está en el objetivo; no se toca el nivel." }
+        if ganancia == 0 { return "当前响度已达到目标。" }
         let signo = ganancia > 0 ? "+" : ""
         return String(
-            format: "%@%.1f dB → %.1f LUFS, pico %.1f dBTP",
+            format: "%@%.1f dB → %.1f LUFS，峰值 %.1f dBTP",
             signo, ganancia, sonoridadResultante, picoResultante
         )
     }

@@ -22,6 +22,20 @@ enum ParseadorDeCubes {
     private nonisolated(unsafe) static var cache: [String: CuboDeLUT] = [:]
     private static let cerrojo = NSLock()
 
+    static func rutaLocal(_ referencia: String) -> String? {
+        guard !referencia.isEmpty else { return nil }
+        if referencia.hasPrefix("/") {
+            return FileManager.default.isReadableFile(atPath: referencia) ? referencia : nil
+        }
+        guard referencia == (referencia as NSString).lastPathComponent,
+              (referencia as NSString).pathExtension.lowercased() == "cube" else { return nil }
+        return Bundle.main.url(
+            forResource: (referencia as NSString).deletingPathExtension,
+            withExtension: "cube",
+            subdirectory: "LUTs"
+        )?.path
+    }
+
     static func cargar(ruta: String) -> CuboDeLUT? {
         cerrojo.lock()
         if let cubo = cache[ruta] {

@@ -67,7 +67,7 @@ struct Timebase: Codable, Hashable, Sendable {
         let texto = abs(valor.rounded() - valor) < 0.001
             ? String(Int(valor.rounded()))
             : String(format: "%.3f", valor)
-        return "\(texto) fps" + (dropFrame ? " DF" : "")
+        return "\(texto) 帧/秒" + (dropFrame ? "（丢帧时间码）" : "")
     }
 
     func segundos(_ frames: Int64) -> Double {
@@ -76,7 +76,7 @@ struct Timebase: Codable, Hashable, Sendable {
 
     func frames(segundos: Double) -> Int64 {
         guard segundos.isFinite else { return 0 }
-        return Int64((segundos * Double(numerador) / Double(denominador)).rounded())
+        return Int64(exactly: (segundos * Double(numerador) / Double(denominador)).rounded()) ?? 0
     }
 
     /// `CMTime` exacto, sin pasar por coma flotante en ningún punto.
@@ -368,20 +368,20 @@ enum ModoDeFusion: String, Codable, CaseIterable, Hashable, Sendable {
 
     var nombre: String {
         switch self {
-        case .normal: "Normal"
-        case .multiplicar: "Multiplicar"
-        case .pantalla: "Pantalla"
-        case .superponer: "Superponer"
-        case .aclarar: "Aclarar"
-        case .oscurecer: "Oscurecer"
-        case .colorDodge: "Color dodge"
-        case .colorBurn: "Color burn"
-        case .luzFuerte: "Luz fuerte"
-        case .luzSuave: "Luz suave"
-        case .diferencia: "Diferencia"
-        case .exclusion: "Exclusión"
-        case .color: "Color"
-        case .luminosidad: "Luminosidad"
+        case .normal: "正常"
+        case .multiplicar: "正片叠底"
+        case .pantalla: "滤色"
+        case .superponer: "叠加"
+        case .aclarar: "变亮"
+        case .oscurecer: "变暗"
+        case .colorDodge: "颜色减淡"
+        case .colorBurn: "颜色加深"
+        case .luzFuerte: "强光"
+        case .luzSuave: "柔光"
+        case .diferencia: "差值"
+        case .exclusion: "排除"
+        case .color: "颜色"
+        case .luminosidad: "明度"
         }
     }
 
@@ -420,8 +420,8 @@ struct MascaraDeClip: Codable, Hashable, Sendable {
 
         var nombre: String {
             switch self {
-            case .rectangulo: "Rectángulo"
-            case .elipse: "Elipse"
+            case .rectangulo: "矩形"
+            case .elipse: "椭圆"
             }
         }
     }
@@ -469,11 +469,17 @@ struct ClipKeyframe: Codable, Hashable, Sendable {
 enum TipoDeTransicion: String, Codable, CaseIterable, Hashable, Sendable {
     case disolucion
     case fundidoNegro
+    case fundidoBlanco
+    case empuje
+    case barrido
 
     var nombre: String {
         switch self {
-        case .disolucion: "Disolución"
-        case .fundidoNegro: "Fundido a negro"
+        case .disolucion: "叠化"
+        case .fundidoNegro: "淡入淡出黑场"
+        case .fundidoBlanco: "淡入淡出白场"
+        case .empuje: "向左推移"
+        case .barrido: "从左擦入"
         }
     }
 }
@@ -575,11 +581,11 @@ enum FormaDeTitulo: String, Codable, CaseIterable, Hashable, Sendable {
 
     var nombre: String {
         switch self {
-        case .texto: "Texto"
-        case .rectangulo: "Rectángulo"
-        case .elipse: "Elipse"
-        case .linea: "Línea"
-        case .imagen: "Imagen"
+        case .texto: "文字"
+        case .rectangulo: "矩形"
+        case .elipse: "椭圆"
+        case .linea: "线条"
+        case .imagen: "图像"
         }
     }
 }
@@ -648,6 +654,7 @@ struct Clip: Identifiable, Codable, Hashable, Sendable {
     /// Ruta al archivo `.cube` de la LUT del clip. Se aplica en el compositor,
     /// después de la cadena de color primaria.
     var lutDeColor: String? = nil
+    var intensidadDeLUT: Double? = nil
     /// Título: texto dibujado sobre el vídeo en el tramo del clip. Un clip de
     /// título no usa su medio (como una pista de ajuste no usa el suyo).
     var esTitulo: Bool = false
@@ -744,6 +751,20 @@ struct Clip: Identifiable, Codable, Hashable, Sendable {
         return piezas
     }
 
+    func consumoDeOrigen(hasta frame: Int64) -> Int64 {
+        let limite = max(0, min(frame, duracion))
+        return piezasDeVelocidad().reduce(into: Int64(0)) { acumulado, pieza in
+            let longitud = pieza.hasta - pieza.desde
+            guard longitud > 0, limite > pieza.desde else { return }
+            if limite >= pieza.hasta {
+                acumulado += pieza.consumo
+            } else {
+                let progreso = Double(limite - pieza.desde) / Double(longitud)
+                acumulado += Int64((Double(pieza.consumo) * progreso).rounded(.down))
+            }
+        }
+    }
+
     func contiene(_ frame: Int64) -> Bool { frame >= inicio && frame < fin }
 
     func transformacionEn(frame relativo: Int64) -> TransformacionDeClip {
@@ -806,14 +827,14 @@ enum EtiquetaDeColor: String, Codable, CaseIterable, Hashable, Sendable {
 
     var nombre: String {
         switch self {
-        case .ninguna: "Sin etiqueta"
-        case .rojo: "Rojo"
-        case .naranja: "Naranja"
-        case .amarillo: "Amarillo"
-        case .verde: "Verde"
-        case .azul: "Azul"
-        case .morado: "Morado"
-        case .rosa: "Rosa"
+        case .ninguna: "无标签"
+        case .rojo: "红色"
+        case .naranja: "橙色"
+        case .amarillo: "黄色"
+        case .verde: "绿色"
+        case .azul: "蓝色"
+        case .morado: "紫色"
+        case .rosa: "粉色"
         }
     }
 }
@@ -1151,13 +1172,13 @@ enum Herramienta: String, CaseIterable, Identifiable, Sendable {
 
     var nombre: String {
         switch self {
-        case .seleccion: "Selección"
-        case .cuchilla: "Cuchilla"
-        case .ripple: "Ripple"
-        case .roll: "Roll"
-        case .slip: "Slip"
-        case .slide: "Slide"
-        case .mano: "Mano"
+        case .seleccion: "选择"
+        case .cuchilla: "分割"
+        case .ripple: "波纹裁切"
+        case .roll: "滚动裁切"
+        case .slip: "滑动素材"
+        case .slide: "滑移片段"
+        case .mano: "抓手"
         }
     }
 
@@ -1201,6 +1222,40 @@ enum ModoDeRecorte: Sendable {
 /// copia, y no existe la posibilidad de que el historial guarde una referencia al
 /// mismo objeto que se está editando —el fallo clásico que hace que deshacer
 /// «no haga nada»—.
+enum EncuadreDeProyecto: String, Codable, CaseIterable, Hashable, Sendable {
+    case horizontal
+    case vertical
+    case cuadrado
+
+    var nombre: String {
+        switch self {
+        case .horizontal: "横屏 16∶9"
+        case .vertical: "竖屏 9∶16"
+        case .cuadrado: "方形 1∶1"
+        }
+    }
+
+    var tamano: CGSize {
+        switch self {
+        case .horizontal: CGSize(width: 1920, height: 1080)
+        case .vertical: CGSize(width: 1080, height: 1920)
+        case .cuadrado: CGSize(width: 1080, height: 1080)
+        }
+    }
+}
+
+enum RellenoDeEncuadre: String, Codable, CaseIterable, Hashable, Sendable {
+    case desenfoque
+    case cubrir
+
+    var nombre: String {
+        switch self {
+        case .desenfoque: "保留全画面，模糊背景"
+        case .cubrir: "裁切并铺满画面"
+        }
+    }
+}
+
 struct LineaDeTiempo: Codable, Hashable, Sendable {
     var timebase: Timebase = .p25
     var pistas: [Pista] = []
@@ -1216,6 +1271,8 @@ struct LineaDeTiempo: Codable, Hashable, Sendable {
     var bins: [MediaBin]? = nil
     var gruposMulticam: [GrupoMulticam]? = nil
     var transcripciones: [Transcripcion]? = nil
+    var encuadre: EncuadreDeProyecto? = nil
+    var relleno: RellenoDeEncuadre? = nil
 
     var duracion: Int64 { pistas.map(\.fin).max() ?? 0 }
 
@@ -1236,7 +1293,9 @@ struct LineaDeTiempo: Codable, Hashable, Sendable {
                     "\($0.grupoID):\($0.inicial):\($0.cortes.map { "\($0.frame)@\($0.mediaID)" }.joined(separator: ";"))"
                 } ?? ""
                 let rampas = (clip.rampasDeVelocidad ?? []).map { "\($0.frame)@\($0.velocidad)" }.joined(separator: ";")
-                partes.append("\(clip.id):\(clip.mediaID):\(clip.inicio):\(clip.duracion):\(clip.entradaEnOrigen):\(clip.velocidad):\(clip.habilitado):\(clip.esAjuste):\(clip.esTitulo):\(multicam):\(rampas)")
+                let entrada = clip.transicionEntrada.map { "\($0.tipo.rawValue)@\($0.duracion)" } ?? ""
+                let salida = clip.transicionSalida.map { "\($0.tipo.rawValue)@\($0.duracion)" } ?? ""
+                partes.append("\(clip.id):\(clip.mediaID):\(clip.inicio):\(clip.duracion):\(clip.entradaEnOrigen):\(clip.velocidad):\(clip.habilitado):\(clip.esAjuste):\(clip.esTitulo):\(multicam):\(rampas):\(entrada):\(salida)")
             }
         }
         if let grupos = gruposMulticam {
@@ -1279,42 +1338,44 @@ struct LineaDeTiempo: Codable, Hashable, Sendable {
 
         if anadidos.count == 1, let id = anadidos.first,
            let clip = despues.clip(id) {
-            return "Añadido «\(clip.nombre)»"
+            return "添加了「\(clip.nombre)」"
         }
         if quitados.count == 1, let id = quitados.first,
            let clip = antes.clip(id) {
-            return "Quitado «\(clip.nombre)»"
+            return "移除了「\(clip.nombre)」"
         }
         if anadidos.count > 0 || quitados.count > 0 {
-            return "\(anadidos.count) añadido\(anadidos.count == 1 ? "" : "s"), \(quitados.count) quitado\(quitados.count == 1 ? "" : "s")"
+            return "添加 \(anadidos.count) 段，移除 \(quitados.count) 段"
         }
 
         // Los clips que siguen están: mira qué cambió en el primero que difiere.
         let comunes = despues.todosLosClips.compactMap { antes.clip($0.clip.id) != nil ? $0.clip : nil }
         for clip in comunes {
             guard let anterior = antes.clip(clip.id) else { continue }
-            if anterior.inicio != clip.inicio { return "Movido «\(clip.nombre)»" }
-            if anterior.duracion != clip.duracion { return "Recortado «\(clip.nombre)»" }
+            if anterior.inicio != clip.inicio { return "移动了「\(clip.nombre)」" }
+            if anterior.duracion != clip.duracion { return "裁切了「\(clip.nombre)」" }
             if anterior.color != clip.color || anterior.lutDeColor != clip.lutDeColor
+                || anterior.intensidadDeLUT != clip.intensidadDeLUT
                 || anterior.color.curvas != nil || clip.color.curvas != nil
                 || anterior.color.ruedas != nil || clip.color.ruedas != nil {
-                return "Color de «\(clip.nombre)»"
+                return "调整了「\(clip.nombre)」的色彩"
             }
-            if anterior.ganancia != clip.ganancia { return "Ganancia de «\(clip.nombre)»" }
-            if anterior.transformacion != clip.transformacion { return "Transformación de «\(clip.nombre)»" }
+            if anterior.ganancia != clip.ganancia { return "调整了「\(clip.nombre)」的音量" }
+            if anterior.transformacion != clip.transformacion { return "调整了「\(clip.nombre)」的变换" }
             if anterior.entradaFundido != clip.entradaFundido || anterior.salidaFundido != clip.salidaFundido {
-                return "Fundidos de «\(clip.nombre)»"
+                return "调整了「\(clip.nombre)」的淡入淡出"
             }
             if anterior.velocidad != clip.velocidad || anterior.rampasDeVelocidad != clip.rampasDeVelocidad {
-                return "Velocidad de «\(clip.nombre)»"
+                return "调整了「\(clip.nombre)」的速度"
             }
             if anterior.modoDeFusion != clip.modoDeFusion || anterior.mascara != clip.mascara || anterior.croma != clip.croma {
-                return "Composición de «\(clip.nombre)»"
+                return "调整了「\(clip.nombre)」的合成"
             }
         }
-        if antes.marcadores.count != despues.marcadores.count { return "Marcadores" }
-        if antes.timebase != despues.timebase { return "Base de tiempo" }
-        return "Edición"
+        if antes.marcadores.count != despues.marcadores.count { return "编辑了标记" }
+        if antes.timebase != despues.timebase { return "更改了项目帧率" }
+        if antes.encuadre != despues.encuadre || antes.relleno != despues.relleno { return "调整了画幅" }
+        return "编辑了时间轴"
     }
 
     func indiceDePista(_ id: UUID) -> Int? { pistas.firstIndex { $0.id == id } }

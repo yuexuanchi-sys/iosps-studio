@@ -9,17 +9,19 @@ enum PresetExportacion: String, CaseIterable, Identifiable, Sendable {
     case prores
     case audio
     case master
+    case chat
 
     var id: String { rawValue }
 
     var nombre: String {
         switch self {
-        case .mp4: "MP4 · H.264 1080p"
-        case .hevc: "MP4 · H.265/HEVC 1080p"
-        case .vertical: "MP4 vertical · 1080×1920"
-        case .prores: "ProRes 422 · máxima calidad"
-        case .audio: "Audio · M4A"
-        case .master: "Master · máxima calidad"
+        case .mp4: "1080p 高清横屏 MP4"
+        case .hevc: "1080p 高效压缩 MP4"
+        case .vertical: "手机竖屏 9:16 MP4"
+        case .prores: "ProRes 422 · 最高画质"
+        case .audio: "仅导出音频 M4A"
+        case .master: "母版 · 最高画质"
+        case .chat: "适合聊天发送 MP4"
         }
     }
 
@@ -46,12 +48,15 @@ enum PresetExportacion: String, CaseIterable, Identifiable, Sendable {
         case .prores: AVAssetExportPresetAppleProRes422LPCM
         case .master: AVAssetExportPresetHighestQuality
         case .mp4, .vertical: AVAssetExportPresetHighestQuality
+        case .chat: AVAssetExportPresetMediumQuality
         }
     }
 
     var tamano: CGSize? {
         switch self {
         case .vertical: CGSize(width: 1080, height: 1920)
+        case .mp4, .hevc: CGSize(width: 1920, height: 1080)
+        case .chat: CGSize(width: 960, height: 540)
         default: nil
         }
     }

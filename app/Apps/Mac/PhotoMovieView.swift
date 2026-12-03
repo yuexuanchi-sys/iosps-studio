@@ -11,6 +11,7 @@ struct PhotoMovieView: View {
     }
 
     let session: PhotoMovieSession
+    let onSendToEditor: () -> Void
     @State private var pickerKind = PickerKind.photos
     @State private var showsPicker = false
     @State private var selection = 0
@@ -57,6 +58,9 @@ struct PhotoMovieView: View {
                 .accessibilityIdentifier("photo-movie-add-photos")
             Button("自定义配乐…") { presentPicker(.music) }
                 .accessibilityIdentifier("photo-movie-select-music")
+            Button("送去剪辑", action: onSendToEditor)
+                .disabled(!hasPhotos)
+                .accessibilityIdentifier("photo-movie-send-to-video")
             Button("导出 MP4…", action: chooseExportDestination)
                 .buttonStyle(.borderedProminent)
                 .disabled(!hasPhotos)

@@ -10,6 +10,7 @@ struct PhotoMemoryTimelineView: View {
     let onGoToEditor: () -> Void
     let onContinueEditing: (PhotoProjectReference) -> Void
     let onMakeMovie: (ImportedMedia, String) -> Void
+    let onSendToEditor: (ImportedMedia, String) -> Void
 
     @FocusState private var focusedMemoryID: ProjectID?
 
@@ -229,6 +230,12 @@ struct PhotoMemoryTimelineView: View {
                 }
                 .disabled(item.movieMedia == nil)
                 .accessibilityIdentifier("memories-make-movie")
+
+                Button("送去剪辑", systemImage: "scissors") {
+                    if let media = item.movieMedia { onSendToEditor(media, item.entry.title) }
+                }
+                .disabled(item.movieMedia == nil)
+                .accessibilityIdentifier("memories-send-to-video")
 
                 Button("继续编辑", systemImage: "slider.horizontal.3") {
                     onContinueEditing(PhotoProjectReference(projectID: item.id, fileURL: item.projectURL))

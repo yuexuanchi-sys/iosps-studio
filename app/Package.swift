@@ -26,13 +26,14 @@ products.append(.library(name: "DesignSystem", targets: ["DesignSystem"]))
 targets.append(.target(name: "DesignSystem", dependencies: ["GiftKit"], resources: [.process("Resources")]))
 targets.append(.executableTarget(name: "BirthdaySmokeSnapshot", dependencies: ["DesignSystem", "GiftKit"]))
 products.append(.library(name: "VideoEngine", targets: ["VideoEngine"]))
-targets.append(.target(name: "VideoEngine", dependencies: ["BirthdayCore", "TemplateKit", "TimelineKit"]))
+targets.append(.target(name: "VideoEngine", dependencies: ["BirthdayCore", "MediaIO", "TemplateKit", "TimelineKit"]))
+targets.append(.testTarget(name: "VideoEngineTests", dependencies: ["VideoEngine"]))
 #endif
 
 let package = Package(
     name: "IOSPSModules",
     defaultLocalization: "zh-Hans",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("26.0")],
     products: products,
     targets: targets
 )

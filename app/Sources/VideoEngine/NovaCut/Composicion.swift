@@ -1,15 +1,19 @@
-import AppKit
 import AudioToolbox
 import AVFoundation
 import CoreGraphics
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
-import QuartzCore
 
 // Constantes de parámetros de Core Image que el módulo no reexporta.
 private let kCIInputNeutral = "inputNeutral"
 private let kCIInputTargetNeutral = "inputTargetNeutral"
+
+private enum ErrorDeMedioLocal: LocalizedError {
+    case archivoInvalido
+
+    var errorDescription: String? { "请选择可读取的本地素材文件。" }
+}
 
 /// Resumen del reloj de presentación de una pista de vídeo.
 ///
@@ -124,6 +128,7 @@ struct MedioResuelto {
 
     @MainActor
     static func cargar(id: UUID, url: URL) async throws -> MedioResuelto {
+        guard url.isFileURL, !url.hasDirectoryPath else { throw ErrorDeMedioLocal.archivoInvalido }
         let asset = AVURLAsset(url: url, options: [
             AVURLAssetPreferPreciseDurationAndTimingKey: true,
             AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue),
@@ -159,8 +164,7 @@ struct MedioResuelto {
     /// la ventana inicial.
     @MainActor
     static func esCadenciaVFR(pista: AVAssetTrack) async -> Bool {
-        guard let marcas = await marcasDePresentacion(pista: pista),
-              let resumen = resumenDePTS(marcas) else {
+        guard let marcas = await marcasDePresentacion(pista: pista), !marcas.isEmpty else {
             // Si no se puede inspeccionar el reloj, no se debe convertir esa
             // falta de evidencia en una falsa garantía de sincronía.
             return true
@@ -168,7 +172,7 @@ struct MedioResuelto {
         // Un clip corto con marcas regulares es CFR: con pocos frames un hueco
         // se sigue viendo. Tratarlo como VFR mandaba cualquier clip de un
         // segundo al conformado, que necesita el escalador por hardware.
-        return resumen.esVFR
+        return resumenDePTS(marcas)?.esVFR ?? false
     }
 
     /// Lee los PTS sin decodificar imágenes. El resultado se ordena porque los
@@ -253,7 +257,7 @@ struct MedioResuelto {
     /// Reduce el audio a picos PCM mono para dibujar una forma de onda ligera.
     /// Lee a 8 kHz y por bloques, por lo que no carga el archivo entero en memoria.
     static func formaDeOnda(url: URL, puntos: Int = 160) async -> [Float]? {
-        guard puntos > 0 else { return nil }
+        guard url.isFileURL, puntos > 0 else { return nil }
         let asset = AVURLAsset(url: url, options: [
             AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue),
         ])
@@ -278,12 +282,12 @@ struct MedioResuelto {
         lector.add(salida)
         guard lector.startReading() else { return nil }
 
-        let muestrasPorPunto = max(1, Int((duracion * frecuencia / Double(puntos)).rounded(.up)))
         var picos = [Float](repeating: 0, count: puntos)
-        var indiceDeMuestra = 0
-
-        while let buffer = salida.copyNextSampleBuffer(),
-              let bloque = CMSampleBufferGetDataBuffer(buffer) {
+        defer { lector.cancelReading() }
+        while let buffer = salida.copyNextSampleBuffer() {
+            guard !Task.isCancelled else { return nil }
+            let inicio = CMSampleBufferGetPresentationTimeStamp(buffer).seconds
+            guard inicio.isFinite, let bloque = CMSampleBufferGetDataBuffer(buffer) else { continue }
             let bytes = CMBlockBufferGetDataLength(bloque)
             guard bytes >= 2 else { continue }
             var datos = [UInt8](repeating: 0, count: bytes)
@@ -300,13 +304,14 @@ struct MedioResuelto {
             for offset in stride(from: 0, to: bytes - 1, by: 2) {
                 let bits = UInt16(datos[offset]) | (UInt16(datos[offset + 1]) << 8)
                 let muestra = abs(Float(Int16(bitPattern: bits))) / 32_768
-                let punto = min(puntos - 1, indiceDeMuestra / muestrasPorPunto)
+                let tiempo = inicio + Double(offset / 2) / frecuencia
+                let fraccion = max(0, min(1, tiempo / duracion))
+                let punto = min(puntos - 1, Int(fraccion * Double(puntos)))
                 picos[punto] = max(picos[punto], muestra)
-                indiceDeMuestra += 1
             }
         }
 
-        return picos.contains(where: { $0 > 0 }) ? picos : nil
+        return lector.status == .completed ? picos : nil
     }
 }
 
@@ -317,9 +322,9 @@ private enum CompositorError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .sinInstruccion: "El compositor recibió una instrucción que no puede leer."
-        case .sinFrame: "El compositor no recibió el frame de origen."
-        case .sinBuffer: "El compositor no pudo obtener un buffer de destino."
+        case .sinInstruccion: "无法读取画面合成指令。"
+        case .sinFrame: "无法读取原始画面。"
+        case .sinBuffer: "无法分配画面合成缓冲区。"
         }
     }
 }
@@ -366,6 +371,8 @@ final class InstruccionConColor: AVMutableVideoCompositionInstruction {
     var colorDeClip: ColorDeClip?
     /// Ruta al archivo `.cube` del clip que manda en el tramo, o `nil`.
     var lutDeClip: String?
+    var intensidadDeLUT: Double = 1
+    var sobreposiciones: [SobreposicionDeVideo] = []
     /// Efectos por capa, indexados por el trackID de su pista de composición:
     /// máscara, modo de fusión, viñeta y desenfoque de cada clip del tramo.
     var efectosPorCapa: [Int32: EfectosDeCapa] = [:]
@@ -379,10 +386,40 @@ struct EfectosDeCapa {
     var vignette: Double = 0
     var radioDeVignette: Double = 0.75
     var desenfoque: Double = 0
+    var matrizDeFondo: CGAffineTransform?
+    var color: ColorDeClip?
+    var lut: String?
+    var intensidadDeLUT: Double = 1
+    var transicion: TransicionDeCapa?
 
     var tieneEfectos: Bool {
         modoDeFusion != .normal || mascara?.activa == true || croma?.esNeutro == false
-            || vignette > 0.001 || desenfoque > 0.001
+            || vignette > 0.001 || desenfoque > 0.001 || matrizDeFondo != nil
+            || color?.esNeutro == false || lut != nil || transicion != nil
+    }
+}
+
+struct TransicionDeCapa {
+    let tipo: TipoDeTransicion
+    let rango: CMTimeRange
+    let entrante: Bool
+
+    func progreso(en tiempo: CMTime) -> Double {
+        max(0, min(1, CMTimeSubtract(tiempo, rango.start).seconds / rango.duration.seconds))
+    }
+}
+
+struct SobreposicionDeVideo {
+    let imagen: CIImage
+    let rango: CMTimeRange
+    let fundido: Double
+
+    func opacidad(en tiempo: CMTime) -> Float {
+        guard CMTimeRangeContainsTime(rango, time: tiempo) else { return 0 }
+        guard fundido > 0 else { return 1 }
+        let entrada = CMTimeSubtract(tiempo, rango.start).seconds
+        let salida = CMTimeSubtract(rango.end, tiempo).seconds
+        return Float(max(0, min(1, min(entrada, salida) / fundido)))
     }
 }
 
@@ -441,6 +478,8 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
         // compone igual, solo sin cadena de color.
         let color = (instruccion as? InstruccionConColor)?.colorDeClip
         let lut = (instruccion as? InstruccionConColor)?.lutDeClip
+        let intensidad = (instruccion as? InstruccionConColor)?.intensidadDeLUT ?? 1
+        let sobreposiciones = (instruccion as? InstruccionConColor)?.sobreposiciones ?? []
         let efectosPorCapa = (instruccion as? InstruccionConColor)?.efectosPorCapa ?? [:]
 
         // El contrato de `AVVideoCompositing` exige terminar con `finish(...)` en
@@ -459,6 +498,7 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
            Self.recorteDe(unica, en: tiempo, inicioDeLaInstruccion: inicioDeLaInstruccion).isNull,
            color?.esNeutro != false,
            lut == nil,
+           sobreposiciones.isEmpty,
            !(efectosPorCapa[unica.trackID]?.tieneEfectos ?? false) {
             if let frame = request.sourceFrame(byTrackID: unica.trackID) {
                 request.finish(withComposedVideoFrame: frame)
@@ -467,10 +507,11 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
         }
 
         // Fondo de la instrucción, como hace el compositor nativo.
+        let rectDeRender = CGRect(origin: .zero, size: request.renderContext.size)
         let fondo: CIImage = {
             let cg = instruccion.backgroundColor ?? CGColor(red: 0, green: 0, blue: 0, alpha: 1)
             return CIImage(color: CIColor(cgColor: cg))
-                .cropped(to: CGRect(origin: .zero, size: request.renderContext.size))
+                .cropped(to: rectDeRender)
         }()
 
         // Las capas van de arriba abajo en la lista de la instrucción; se
@@ -480,7 +521,8 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
         for capa in instruccion.layerInstructions.reversed() {
             guard request.sourceTrackIDs.contains(where: { $0.int32Value == capa.trackID }),
                   let frame = request.sourceFrame(byTrackID: capa.trackID) else { continue }
-            var imagen = CIImage(cvPixelBuffer: frame)
+            let original = CIImage(cvPixelBuffer: frame)
+            var imagen = original
 
             let recorte = Self.recorteDe(capa, en: tiempo, inicioDeLaInstruccion: inicioDeLaInstruccion)
             if !recorte.isNull, !recorte.isEmpty {
@@ -513,7 +555,44 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
                 imagen = Self.aplicar(croma, a: imagen)
             }
 
-            let opacidad = Self.opacidadDe(capa, en: tiempo, inicioDeLaInstruccion: inicioDeLaInstruccion)
+            if let matriz = efectos.matrizDeFondo {
+                let fondoDifuminado = original.transformed(by: matriz)
+                    .clampedToExtent()
+                    .applyingGaussianBlur(sigma: min(tamanoDeRender.width, tamanoDeRender.height) * 0.025)
+                    .cropped(to: rectDeRender)
+                imagen = imagen.composited(over: fondoDifuminado)
+            }
+            if let color = efectos.color, !color.esNeutro {
+                imagen = Self.aplicar(color, a: imagen)
+            }
+            if let ruta = efectos.lut {
+                imagen = Self.aplicar(lut: ruta, intensidad: efectos.intensidadDeLUT, a: imagen)
+            }
+
+            var opacidad = Self.opacidadDe(capa, en: tiempo, inicioDeLaInstruccion: inicioDeLaInstruccion)
+            if let transicion = efectos.transicion {
+                let progreso = transicion.progreso(en: tiempo)
+                switch transicion.tipo {
+                case .disolucion:
+                    if transicion.entrante { opacidad *= Float(progreso) }
+                case .fundidoNegro, .fundidoBlanco:
+                    if !transicion.entrante {
+                        compuesta = CIImage(color: transicion.tipo == .fundidoNegro ? .black : .white)
+                            .cropped(to: rectDeRender)
+                    }
+                    opacidad *= Float(transicion.entrante ? max(0, 2 * progreso - 1) : max(0, 1 - 2 * progreso))
+                case .empuje:
+                    let desplazamiento = tamanoDeRender.width * (transicion.entrante ? 1 - progreso : -progreso)
+                    imagen = imagen.transformed(by: CGAffineTransform(translationX: desplazamiento, y: 0))
+                case .barrido:
+                    if transicion.entrante {
+                        guard progreso > 0 else { continue }
+                        imagen = imagen.cropped(to: CGRect(
+                            x: 0, y: 0, width: tamanoDeRender.width * progreso, height: tamanoDeRender.height
+                        ))
+                    }
+                }
+            }
             if opacidad < 1 {
                 // El compositor nativo mezcla el frame opaco con el peso de su
                 // opacidad: out = frame·α + fondo·(1−α). Los frames llegan
@@ -540,7 +619,19 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
             compuesta = Self.aplicar(color, a: compuesta)
         }
         if let rutaDeLut = lut {
-            compuesta = Self.aplicar(lut: rutaDeLut, a: compuesta)
+            compuesta = Self.aplicar(lut: rutaDeLut, intensidad: intensidad, a: compuesta)
+        }
+        // Draw the same timed overlays for AVPlayer and file export.
+        for sobreposicion in sobreposiciones {
+            let opacidad = sobreposicion.opacidad(en: tiempo)
+            guard opacidad > 0 else { continue }
+            var imagen = sobreposicion.imagen
+            if opacidad < 1 {
+                imagen = imagen.applyingFilter("CIColorMatrix", parameters: [
+                    "inputAVector": CIVector(x: 0, y: 0, z: 0, w: CGFloat(opacidad)),
+                ])
+            }
+            compuesta = imagen.composited(over: compuesta)
         }
 
         guard let buffer = request.renderContext.newPixelBuffer() else {
@@ -696,11 +787,18 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
     /// se declara: corrección primaria primero, LUT encima—. Las LUTs se
     /// cachean por ruta; si el archivo no se puede leer o parsear, la imagen
     /// sale sin tocar (el constructor ya avisó de que la LUT no se encontró).
-    static func aplicar(lut ruta: String, a imagen: CIImage) -> CIImage {
-        guard let cubo = ParseadorDeCubes.cargar(ruta: ruta) else { return imagen }
-        return imagen.applyingFilter("CIColorCube", parameters: [
+    static func aplicar(lut ruta: String, intensidad: Double = 1, a imagen: CIImage) -> CIImage {
+        let peso = intensidad.isFinite ? max(0, min(1, intensidad)) : 1
+        guard peso > 0, let ruta = ParseadorDeCubes.rutaLocal(ruta),
+              let cubo = ParseadorDeCubes.cargar(ruta: ruta) else { return imagen }
+        let procesada = imagen.applyingFilter("CIColorCube", parameters: [
             "inputCubeDimension": cubo.tamano,
             "inputCubeData": cubo.datos as NSData,
+        ])
+        guard peso < 1 else { return procesada }
+        return imagen.applyingFilter("CIDissolveTransition", parameters: [
+            kCIInputTargetImageKey: procesada,
+            kCIInputTimeKey: peso,
         ])
     }
 
@@ -906,9 +1004,7 @@ struct MontajeRenderizable {
     /// Pistas de vídeo ya compuestas: sus clips renderizados (con la pista de
     /// composición de cada uno) se reutilizan en la reconstrucción incremental.
     let pistasCompuestas: [(pista: Pista, clips: [ClipRenderizado])]
-    /// Pistas de audio de la composición, en el orden en que se crearon (una
-    /// por clip de audio). Se reutilizan igual que las de vídeo.
-    let tracksDeAudio: [AVMutableCompositionTrack]
+    let tracksDeAudio: [UUID: AVMutableCompositionTrack]
 
     init(
         composicion: AVMutableComposition,
@@ -918,7 +1014,7 @@ struct MontajeRenderizable {
         avisos: [AvisoDeMontaje],
         firma: String,
         pistasCompuestas: [(pista: Pista, clips: [ClipRenderizado])],
-        tracksDeAudio: [AVMutableCompositionTrack]
+        tracksDeAudio: [UUID: AVMutableCompositionTrack]
     ) {
         self.composicion = composicion
         self.composicionDeVideo = composicionDeVideo
@@ -1087,9 +1183,14 @@ enum ConstructorDeMontaje {
         _ linea: LineaDeTiempo,
         medios: [UUID: MedioResuelto],
         tamanoDeSalida: CGSize? = nil,
-        reutilizando previo: MontajeRenderizable? = nil
+        reutilizando previo: MontajeRenderizable? = nil,
+        formasDeOnda: [UUID: [Float]] = [:]
     ) -> MontajeRenderizable {
-        let firma = linea.firmaDeComposicion
+        let fuentes = medios.values
+            .sorted { $0.id.uuidString < $1.id.uuidString }
+            .map { "\($0.id):\($0.assetParaMontaje.url.path)" }
+            .joined(separator: "|")
+        let firma = linea.firmaDeComposicion + "|" + fuentes
         // La reconstrucción incremental reutiliza las pistas cuando la
         // estructura no cambió: solo se rehacen las instrucciones y la mezcla,
         // que es donde viven los atributos (color, ganancia, keyframes…).
@@ -1108,7 +1209,7 @@ enum ConstructorDeMontaje {
             guard let medio = medios[clip.mediaID], medio.esVFR, !medio.estaConformado,
                    vfrAdvertidos.insert(clip.mediaID).inserted else { continue }
             avisos.append(AvisoDeMontaje(
-                "«\(clip.nombre)» tiene cadencia variable: la sincronía exacta requiere conformar sus PTS antes de entregar",
+                "「\(clip.nombre)」是可变帧率素材，导出前需要完成帧率转换以保持音画同步。",
                 critico: true
             ))
         }
@@ -1135,9 +1236,20 @@ enum ConstructorDeMontaje {
             if let id = pista.fuenteDeDucking, let encontrada = pistasDeAudio.first(where: { $0.id == id }) {
                 fuente = encontrada
             } else {
-                fuente = pistasDeAudio.first
+                fuente = pistasDeAudio.first { $0.id != pista.id && !$0.silenciada }
             }
-            return fuente?.clips.filter { $0.habilitado }.map { ($0.inicio, $0.fin) } ?? []
+            guard let fuente, fuente.id != pista.id, !fuente.silenciada,
+                  !haySoloDeAudio || fuente.solo else { return [] }
+            let rangos = fuente.clips.flatMap { clip -> [(inicio: Int64, fin: Int64)] in
+                guard clip.habilitado, let medio = medios[clip.mediaID], medio.tieneAudio,
+                      clip.ganancia + fuente.volumenDB > -60 else { return [] }
+                guard let picos = formasDeOnda[clip.mediaID] else { return [(clip.inicio, clip.fin)] }
+                return rangosAudibles(
+                    clip, picos: picos, duracionDelMedio: timebase.frames(medio.duracion),
+                    nivelDePista: fuente.volumenDB
+                )
+            }
+            return unirRangos(rangos)
         }
 
         var pistasDeVideoCompuestas: [(pista: Pista, clips: [ClipRenderizado])] = []
@@ -1158,16 +1270,15 @@ enum ConstructorDeMontaje {
                 let visible = pista.visible && (!haySoloDeVideo || pista.solo)
                 let clips = pista.clips.filter { $0.habilitado && visible }.sorted { $0.inicio < $1.inicio }
                 var renderizados: [ClipRenderizado] = []
-                var cursorDePista = 0
-                for (indice, clip) in clips.enumerated() {
+                for clip in clips {
                     if clip.esAjuste || clip.esTitulo { continue }
-                    guard cursorDePista < entrada.clips.count else { break }
-                    let render = clipParaRenderizar(clip, en: clips, indice: indice)
+                    guard let anterior = entrada.clips.first(where: { $0.original.id == clip.id }) else { continue }
+                    var render = clip
+                    render.duracion = anterior.render.duracion
                     renderizados.append(ClipRenderizado(
                         original: clip, render: render,
-                        pista: entrada.clips[cursorDePista].pista
+                        pista: anterior.pista
                     ))
-                    cursorDePista += 1
                 }
                 if !renderizados.isEmpty {
                     if pistasDeVideoCompuestas.indices.contains(indicePista) {
@@ -1192,24 +1303,28 @@ enum ConstructorDeMontaje {
                 // herramienta de post-proceso que los subtítulos.
                 if clip.esTitulo { continue }
                 guard let medio = medios[clip.mediaID] else {
-                    avisos.append(AvisoDeMontaje("«\(clip.nombre)» no encuentra su archivo", critico: true))
+                    avisos.append(AvisoDeMontaje("找不到「\(clip.nombre)」的源文件", critico: true))
                     continue
                 }
                 guard medio.tieneVideo,
                       let destino = composicion.addMutableTrack(
                         withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid
                       ) else { continue }
-                let render = clipParaRenderizar(clip, en: clips, indice: indice)
+                var render = clipParaRenderizar(clip, en: clips, indice: indice, esVideo: true)
                 let ok: Bool
                 if let multicam = clip.multicam {
-                    ok = insertarMulticam(render, multicam: multicam, de: linea, medios: medios,
+                    ok = insertarMulticam(clip, multicam: multicam, de: linea, medios: medios,
                                           tipo: .video, en: destino, timebase: timebase, avisos: &avisos)
                 } else {
-                    ok = insertar(render, de: medio, tipo: .video, en: destino, timebase: timebase, avisos: &avisos)
+                    ok = insertar(clip, de: medio, tipo: .video, en: destino, timebase: timebase, avisos: &avisos)
                 }
                 if !ok {
                     composicion.removeTrack(destino)
                     continue
+                }
+                if render.duracion > clip.duracion,
+                   !extenderCola(clip, hasta: render.fin, de: medio, en: destino, timebase: timebase) {
+                    render.duracion = clip.duracion
                 }
                 renderizados.append(ClipRenderizado(original: clip, render: render, pista: destino))
             }
@@ -1222,9 +1337,9 @@ enum ConstructorDeMontaje {
         for pista in pistasDeVideo {
             for clip in pista.clips where clip.habilitado {
                 if let lut = clip.lutDeColor, !lut.isEmpty,
-                   !FileManager.default.fileExists(atPath: lut) {
+                   ParseadorDeCubes.rutaLocal(lut) == nil {
                     avisos.append(AvisoDeMontaje(
-                        "«\(clip.nombre)» no encuentra su LUT: \(lut)", critico: false
+                        "找不到「\(clip.nombre)」的滤镜：\(lut)", critico: false
                     ))
                 }
             }
@@ -1232,31 +1347,24 @@ enum ConstructorDeMontaje {
 
         // MARK: Audio
 
-        var tracksDeAudioCreadas: [AVMutableCompositionTrack] = []
-        // Cursor en la lista plana de pistas de audio del render anterior: los
-        // clips se recorren en el mismo orden (la firma lo garantiza), así que
-        // la pista que le toca a cada clip es la del cursor.
-        var cursorDeAudio = 0
+        var tracksDeAudio: [UUID: AVMutableCompositionTrack] = [:]
         for pista in pistasDeAudio {
             let suena = !pista.silenciada && (!haySoloDeAudio || pista.solo)
+            let tramosParaDucking = suena && pista.duckingActivo ? rangosDe(pista) : []
             let clips = pista.clips.filter { $0.habilitado }.sorted { $0.inicio < $1.inicio }
             guard !clips.isEmpty else { continue }
 
             for (indice, clip) in clips.enumerated() {
                 guard let medio = medios[clip.mediaID], medio.tieneAudio else { continue }
                 let destino: AVMutableCompositionTrack
-                if let incremental, cursorDeAudio < incremental.tracksDeAudio.count {
-                    destino = incremental.tracksDeAudio[cursorDeAudio]
+                let render = clipParaRenderizar(clip, en: clips, indice: indice)
+                if let existente = incremental?.tracksDeAudio[clip.id] {
+                    destino = existente
                 } else {
                     guard let creada = composicion.addMutableTrack(
                         withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid
                     ) else { continue }
                     destino = creada
-                    tracksDeAudioCreadas.append(destino)
-                }
-                cursorDeAudio += 1
-                let render = clipParaRenderizar(clip, en: clips, indice: indice)
-                if incremental == nil {
                     let ok: Bool
                     if let multicam = clip.multicam {
                         ok = insertarMulticam(render, multicam: multicam, de: linea, medios: medios,
@@ -1269,6 +1377,7 @@ enum ConstructorDeMontaje {
                         continue
                     }
                 }
+                tracksDeAudio[clip.id] = destino
 
                 let parametros = AVMutableAudioMixInputParameters(track: destino)
                 if !suena {
@@ -1280,7 +1389,7 @@ enum ConstructorDeMontaje {
                         a: parametros,
                         timebase: timebase,
                         nivelDePista: nivelDePista,
-                        ducking: pista.duckingActivo ? rangosDe(pista) : []
+                        ducking: tramosParaDucking
                     )
                     // El procesamiento de la pista viaja en el mismo parámetro
                     // de mezcla que el volumen, así que la reproducción y la
@@ -1346,7 +1455,7 @@ enum ConstructorDeMontaje {
             avisos: avisos,
             firma: firma,
             pistasCompuestas: pistasDeVideoCompuestas,
-            tracksDeAudio: incremental?.tracksDeAudio ?? tracksDeAudioCreadas
+            tracksDeAudio: tracksDeAudio
         )
     }
 
@@ -1372,29 +1481,68 @@ enum ConstructorDeMontaje {
 
     // MARK: - Inserción
 
-    private static func clipParaRenderizar(_ clip: Clip, en clips: [Clip], indice: Int) -> Clip {
+    private static func transicionEntre(_ anterior: Clip, _ siguiente: Clip) -> Transicion? {
+        guard anterior.fin == siguiente.inicio, anterior.habilitado, siguiente.habilitado,
+              !anterior.esAjuste, !siguiente.esAjuste, !anterior.esTitulo, !siguiente.esTitulo,
+              anterior.multicam == nil, siguiente.multicam == nil,
+              let salida = anterior.transicionSalida,
+              let entrada = siguiente.transicionEntrada else { return nil }
+        let duracion = min(salida.duracion, entrada.duracion, anterior.duracion, siguiente.duracion)
+        guard duracion > 0 else { return nil }
+        return Transicion(tipo: salida.tipo, duracion: duracion)
+    }
+
+    private static func clipParaRenderizar(_ clip: Clip, en clips: [Clip], indice: Int, esVideo: Bool = false) -> Clip {
         var render = clip
 
-        if indice > 0 {
+        if !esVideo, indice > 0 {
             let anterior = clips[indice - 1]
-            if anterior.fin == clip.inicio,
-               let salida = anterior.transicionSalida,
-               let entrada = clip.transicionEntrada {
-                render.entradaFundido = max(render.entradaFundido, min(salida.duracion, entrada.duracion))
+            if let transicion = transicionEntre(anterior, clip) {
+                render.entradaFundido = max(render.entradaFundido, transicion.duracion)
             }
         }
 
         if indice + 1 < clips.count {
             let siguiente = clips[indice + 1]
-            if clip.fin == siguiente.inicio,
-               let salida = clip.transicionSalida,
-               let entrada = siguiente.transicionEntrada {
-                let duracion = min(salida.duracion, entrada.duracion)
-                render.duracion += duracion
-                render.salidaFundido = max(render.salidaFundido, duracion)
+            if let transicion = transicionEntre(clip, siguiente) {
+                render.duracion += transicion.duracion
+                if !esVideo { render.salidaFundido = max(render.salidaFundido, transicion.duracion) }
             }
         }
         return render
+    }
+
+    private static func extenderCola(
+        _ clip: Clip,
+        hasta fin: Int64,
+        de medio: MedioResuelto,
+        en destino: AVMutableCompositionTrack,
+        timebase: Timebase
+    ) -> Bool {
+        guard let fuente = medio.pistaDeVideoParaMontaje else { return false }
+        let inicio = timebase.tiempo(clip.fin)
+        let duracion = timebase.tiempo(fin - clip.fin)
+        let rango = fuente.timeRange
+        let salida = timebase.tiempo(clip.salidaEnOrigen)
+        let disponible = CMTimeSubtract(rango.end, salida)
+        let longitud = timebase.tiempo(1)
+        let usarCola = clip.duracionEnOrigen > 0 && CMTimeCompare(disponible, duracion) >= 0
+        let ultimaMuestra = clip.duracionEnOrigen > 0 ? CMTimeSubtract(salida, longitud) : salida
+        let origen = usarCola ? salida : max(rango.start, min(
+            ultimaMuestra, CMTimeSubtract(rango.end, longitud)
+        ))
+        let cantidad = usarCola ? duracion : min(longitud, CMTimeSubtract(rango.end, origen))
+        guard cantidad.isNumeric, cantidad.seconds > 0 else { return false }
+        do {
+            try destino.insertTimeRange(CMTimeRange(start: origen, duration: cantidad), of: fuente, at: inicio)
+            if cantidad != duracion {
+                // A clip ending at its source boundary still has a transition handle.
+                destino.scaleTimeRange(CMTimeRange(start: inicio, duration: cantidad), toDuration: duracion)
+            }
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// Inserta los tramos de ángulo de un clip multicámara en su pista.
@@ -1417,23 +1565,23 @@ enum ConstructorDeMontaje {
         avisos: inout [AvisoDeMontaje]
     ) -> Bool {
         guard clip.velocidad == 1, clip.rampasDeVelocidad == nil else {
-            avisos.append(AvisoDeMontaje("«\(clip.nombre)» va a velocidad distinta de 1: el retime multicámara todavía no está soportado", critico: true))
+            avisos.append(AvisoDeMontaje("「\(clip.nombre)」是多机位片段，目前只能按原速播放", critico: true))
             return false
         }
         guard let grupo = linea.gruposMulticam?.first(where: { $0.id == multicam.grupoID }) else {
-            avisos.append(AvisoDeMontaje("«\(clip.nombre)» no encuentra su grupo multicámara", critico: true))
+            avisos.append(AvisoDeMontaje("找不到「\(clip.nombre)」的多机位素材组", critico: true))
             return false
         }
         let segmentos = multicam.segmentos(duracion: clip.duracion)
         guard !segmentos.isEmpty else {
-            avisos.append(AvisoDeMontaje("«\(clip.nombre)» no tiene ángulos que mostrar", critico: true))
+            avisos.append(AvisoDeMontaje("「\(clip.nombre)」没有可用的机位", critico: true))
             return false
         }
 
         var alguno = false
         for segmento in segmentos {
             guard let medio = medios[segmento.mediaID] else {
-                avisos.append(AvisoDeMontaje("«\(clip.nombre)» no encuentra el ángulo \(segmento.mediaID)", critico: true))
+                avisos.append(AvisoDeMontaje("找不到「\(clip.nombre)」的机位 \(segmento.mediaID)", critico: true))
                 continue
             }
             let desfase = grupo.desfases[segmento.mediaID] ?? 0
@@ -1468,7 +1616,7 @@ enum ConstructorDeMontaje {
         let grupoT = clip.inicio + segmento.desde
         let entradaOrigen = grupoT - desfase
         guard entradaOrigen >= 0 else {
-            avisos.append(AvisoDeMontaje("«\(clip.nombre)» pedía material antes del arranque del ángulo", critico: true))
+            avisos.append(AvisoDeMontaje("「\(clip.nombre)」的起点早于机位素材", critico: true))
             return false
         }
         let entrada = timebase.tiempo(entradaOrigen)
@@ -1476,7 +1624,7 @@ enum ConstructorDeMontaje {
         let disponible = CMTimeSubtract(medio.duracionParaMontaje, entrada)
         if CMTimeCompare(duracionDeOrigen, disponible) > 0 {
             duracionDeOrigen = disponible
-            avisos.append(AvisoDeMontaje("«\(clip.nombre)» pedía más metraje del que tiene el ángulo", critico: false))
+            avisos.append(AvisoDeMontaje("「\(clip.nombre)」超出了机位素材的时长", critico: false))
         }
         guard CMTimeCompare(duracionDeOrigen, .zero) > 0 else { return false }
 
@@ -1484,7 +1632,7 @@ enum ConstructorDeMontaje {
         do {
             try destino.insertTimeRange(rangoDeOrigen, of: origen, at: timebase.tiempo(grupoT))
         } catch {
-            avisos.append(AvisoDeMontaje("«\(clip.nombre)» no se pudo montar: \(error.localizedDescription)", critico: true))
+            avisos.append(AvisoDeMontaje("无法合成「\(clip.nombre)」：\(error.localizedDescription)", critico: true))
             return false
         }
         return true
@@ -1501,7 +1649,7 @@ enum ConstructorDeMontaje {
         guard let origen = (tipo == .video ? medio.pistaDeVideoParaMontaje : medio.pistaDeAudioParaMontaje) else { return false }
 
         if clip.velocidad < 0 {
-            avisos.append(AvisoDeMontaje("«\(clip.nombre)» va marcha atrás y eso todavía necesita renderizado previo", critico: true))
+            avisos.append(AvisoDeMontaje("「\(clip.nombre)」的倒放需要预先渲染", critico: true))
             return false
         }
 
@@ -1534,6 +1682,7 @@ enum ConstructorDeMontaje {
         timebase: Timebase,
         avisos: inout [AvisoDeMontaje]
     ) -> Bool {
+        if tipo == .audio, pieza.consumo == 0 { return false }
         // Un congelado (velocidad 0) no consume material: se inserta un solo
         // frame de origen y se estira a la duración del tramo.
         let framesDeOrigen: Int64 = pieza.consumo == 0 ? 1 : pieza.consumo
@@ -1542,9 +1691,9 @@ enum ConstructorDeMontaje {
         let disponible = CMTimeSubtract(medio.duracionParaMontaje, entrada)
         if CMTimeCompare(duracionDeOrigen, disponible) > 0 {
             duracionDeOrigen = disponible
-            avisos.append(AvisoDeMontaje("«\(clip.nombre)» pedía más metraje del que tiene el archivo", critico: false))
+            avisos.append(AvisoDeMontaje("「\(clip.nombre)」超出了源文件的时长", critico: false))
         }
-        posicionDeOrigen += framesDeOrigen
+        posicionDeOrigen += pieza.consumo
         guard CMTimeCompare(duracionDeOrigen, .zero) > 0 else { return false }
 
         let rangoDeOrigen = CMTimeRange(start: entrada, duration: duracionDeOrigen)
@@ -1554,7 +1703,7 @@ enum ConstructorDeMontaje {
         do {
             try destino.insertTimeRange(rangoDeOrigen, of: origen, at: inicio)
         } catch {
-            avisos.append(AvisoDeMontaje("«\(clip.nombre)» no se pudo montar: \(error.localizedDescription)", critico: true))
+            avisos.append(AvisoDeMontaje("无法合成「\(clip.nombre)」：\(error.localizedDescription)", critico: true))
             return false
         }
 
@@ -1569,6 +1718,48 @@ enum ConstructorDeMontaje {
     }
 
     // MARK: - Audio
+
+    static func rangosAudibles(
+        _ clip: Clip,
+        picos: [Float],
+        duracionDelMedio: Int64,
+        nivelDePista: Double
+    ) -> [(inicio: Int64, fin: Int64)] {
+        guard !picos.isEmpty, duracionDelMedio > 0 else { return [] }
+        let framesPorPico = Double(duracionDelMedio) / Double(picos.count)
+        let umbral = Float(pow(10, (-36 - nivelDePista - clip.ganancia) / 20))
+        let audibles = picos.indices.filter { picos[$0] >= umbral }
+        var inicioDeOrigen = Double(clip.entradaEnOrigen)
+        var rangos: [(inicio: Int64, fin: Int64)] = []
+        for pieza in clip.piezasDeVelocidad() where pieza.consumo > 0 {
+            let finDeOrigen = inicioDeOrigen + Double(pieza.consumo)
+            let escala = Double(pieza.hasta - pieza.desde) / Double(pieza.consumo)
+            for indice in audibles {
+                let desde = max(inicioDeOrigen, Double(indice) * framesPorPico)
+                let hasta = min(finDeOrigen, Double(indice + 1) * framesPorPico)
+                guard desde < hasta else { continue }
+                let base = clip.inicio + pieza.desde
+                rangos.append((
+                    base + Int64(((desde - inicioDeOrigen) * escala).rounded(.down)),
+                    base + Int64(((hasta - inicioDeOrigen) * escala).rounded(.up))
+                ))
+            }
+            inicioDeOrigen = finDeOrigen
+        }
+        return unirRangos(rangos)
+    }
+
+    private static func unirRangos(_ rangos: [(inicio: Int64, fin: Int64)]) -> [(inicio: Int64, fin: Int64)] {
+        var unidos: [(inicio: Int64, fin: Int64)] = []
+        for rango in rangos.sorted(by: { $0.inicio < $1.inicio }) {
+            if let anterior = unidos.last, rango.inicio <= anterior.fin {
+                unidos[unidos.count - 1].fin = max(anterior.fin, rango.fin)
+            } else {
+                unidos.append(rango)
+            }
+        }
+        return unidos
+    }
 
     /// Ganancia, fundidos y ducking como rampas explícitas y contiguas.
     ///
@@ -1744,11 +1935,22 @@ enum ConstructorDeMontaje {
         palabrasDelMontaje: [PalabraDelMontaje]
     ) -> AVMutableVideoComposition {
         let timebase = linea.timebase
+        let titulos = pistasDeVideo.reversed().flatMap { $0.clips.filter(\.esTitulo) }
+        let capasSuperpuestas = sobreposiciones(
+            subtitulos: subtitulos, estilos: estilos, palabras: palabrasDelMontaje,
+            titulos: titulos, tamano: tamano, timebase: timebase
+        )
 
         // Los cortes de todas las pistas definen los tramos en los que la escena no
         // cambia. Dentro de cada tramo la lista de capas es fija, que es justo lo
         // que exige una instrucción de composición.
-        var fronteras: Set<Int64> = [0]
+        var fronteras: Set<Int64> = [0, linea.duracion]
+        for pista in pistasDeVideo {
+            for ajuste in pista.clips where ajuste.esAjuste && ajuste.habilitado {
+                fronteras.insert(ajuste.inicio)
+                fronteras.insert(ajuste.fin)
+            }
+        }
         for (_, clips) in pistas {
             for clipRenderizado in clips where clipRenderizado.render.habilitado {
                 let clip = clipRenderizado.render
@@ -1776,52 +1978,66 @@ enum ConstructorDeMontaje {
 
             var capas: [AVMutableVideoCompositionLayerInstruction] = []
             var efectosPorCapa: [Int32: EfectosDeCapa] = [:]
-            // El color y la LUT del tramo son los del clip visible de la pista
-            // superior, incluida una pista de ajuste que no genera renderizado.
-            // Las pistas originales van de la inferior a la superior (el mismo
-            // orden que la inserción), así que se recorren al revés: la primera
-            // con un clip en el tramo es la que manda. El código anterior cogía
-            // la inferior, contradiciendo su propio comentario —otro bug de dos
-            // pistas con color—.
-            var colorDelTramo: ColorDeClip?
-            var lutDelTramo: String?
-            for pista in pistasDeVideo.reversed() {
-                guard let clip = pista.clips.first(where: {
-                    $0.habilitado && $0.inicio <= desde && $0.fin >= hasta
-                }) else { continue }
-                colorDelTramo = clip.color
-                lutDelTramo = clip.lutDeColor
-                break
-            }
+            let ajuste = pistasDeVideo.reversed().lazy.compactMap { pista in
+                pista.clips.first { $0.esAjuste && $0.habilitado && $0.inicio <= desde && $0.fin >= hasta }
+            }.first
+            let relleno = linea.relleno ?? .desenfoque
+            let lienzoExplicito = linea.encuadre != nil || linea.relleno != nil
+            var tienePistaBase = false
             for (_, clips) in pistas {
-                guard let renderizado = clips.first(where: {
-                    $0.render.habilitado && $0.render.inicio <= desde && $0.render.fin >= hasta
-                }) else { continue }
-                let clip = renderizado.original
-                // En un clip multicámara la fuente del tramo es el ángulo
-                // activo ahí; el clip en sí no dice qué medio es.
-                let medioID = clip.multicam?.medioActivo(en: max(0, desde - clip.inicio)) ?? clip.mediaID
-                guard let medio = medios[medioID] else { continue }
-                let transformacion = clip.transformacionEn(frame: max(0, desde - clip.inicio))
-
-                let capa = AVMutableVideoCompositionLayerInstruction(assetTrack: renderizado.pista)
-                capa.setTransform(
-                    matrizDe(clip, transformacion: transformacion, medio: medio, tamanoDeSalida: tamano),
-                    at: timebase.tiempo(desde)
-                )
-                aplicarOpacidad(renderizado.render, transformacion: transformacion, a: capa, tramo: (desde, hasta), timebase: timebase)
-                aplicarRecorte(transformacion: transformacion, a: capa, medio: medio, tamano: tamano, en: timebase.tiempo(desde))
-                capas.append(capa)
-                // Los efectos de la capa viajan en la instrucción, indexados por
-                // el trackID de su pista: el compositor los aplica por capa.
-                efectosPorCapa[renderizado.pista.trackID] = EfectosDeCapa(
-                    modoDeFusion: clip.modoDeFusion,
-                    mascara: clip.mascara,
-                    croma: clip.croma,
-                    vignette: clip.color.vignette,
-                    radioDeVignette: clip.color.radioDeVignette,
-                    desenfoque: clip.color.desenfoque
-                )
+                let activos = clips.filter { $0.render.habilitado && $0.render.inicio <= desde && $0.render.fin >= hasta }
+                guard !activos.isEmpty else { continue }
+                let esPistaBase = !tienePistaBase
+                var transicion: Transicion?
+                var rangoDeTransicion: CMTimeRange?
+                if activos.count == 2 {
+                    let saliente = activos[0].original
+                    let entrante = activos[1].original
+                    if let efecto = transicionEntre(saliente, entrante) {
+                        transicion = efecto
+                        rangoDeTransicion = CMTimeRange(
+                            start: timebase.tiempo(entrante.inicio),
+                            duration: timebase.tiempo(efecto.duracion)
+                        )
+                    }
+                }
+                for (indice, renderizado) in activos.enumerated() {
+                    let clip = renderizado.original
+                    let medioID = clip.multicam?.medioActivo(en: max(0, desde - clip.inicio)) ?? clip.mediaID
+                    guard let medio = medios[medioID] else { continue }
+                    let transformacion = clip.transformacionEn(frame: max(0, desde - clip.inicio))
+                    let capa = AVMutableVideoCompositionLayerInstruction(assetTrack: renderizado.pista)
+                    let cubrir = relleno == .cubrir
+                    capa.setTransform(
+                        matrizDe(clip, transformacion: transformacion, medio: medio, tamanoDeSalida: tamano, cubrir: cubrir),
+                        at: timebase.tiempo(desde)
+                    )
+                    aplicarOpacidad(renderizado.render, transformacion: transformacion, a: capa, tramo: (desde, hasta), timebase: timebase)
+                    aplicarRecorte(transformacion: transformacion, a: capa, medio: medio, tamano: tamano, en: timebase.tiempo(desde))
+                    capas.append(capa)
+                    let orientada = medio.tamanoVisible
+                    let tieneBordes = abs(orientada.width * tamano.height - orientada.height * tamano.width) > 1
+                    let matrizDeFondo = lienzoExplicito && esPistaBase && !cubrir && tieneBordes
+                        ? matrizDe(clip, transformacion: .init(), medio: medio, tamanoDeSalida: tamano, cubrir: true)
+                        : nil
+                    let efecto = transicion.flatMap { transicion in
+                        rangoDeTransicion.map { TransicionDeCapa(tipo: transicion.tipo, rango: $0, entrante: indice == 1) }
+                    }
+                    efectosPorCapa[renderizado.pista.trackID] = EfectosDeCapa(
+                        modoDeFusion: clip.modoDeFusion,
+                        mascara: clip.mascara,
+                        croma: clip.croma,
+                        vignette: clip.color.vignette,
+                        radioDeVignette: clip.color.radioDeVignette,
+                        desenfoque: clip.color.desenfoque,
+                        matrizDeFondo: matrizDeFondo,
+                        color: clip.color,
+                        lut: clip.lutDeColor,
+                        intensidadDeLUT: clip.intensidadDeLUT ?? 1,
+                        transicion: efecto
+                    )
+                    tienePistaBase = true
+                }
             }
 
             let instruccion = InstruccionConColor()
@@ -1833,11 +2049,14 @@ enum ConstructorDeMontaje {
             // pista superior del montaje tiene que quedar la primera.
             instruccion.layerInstructions = capas.reversed()
             instruccion.backgroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
-            // El color y la LUT del clip visible de la pista superior, que es lo
-            // que se ve.
-            instruccion.colorDeClip = colorDelTramo
-            instruccion.lutDeClip = lutDelTramo
+            instruccion.colorDeClip = ajuste?.color
+            instruccion.lutDeClip = ajuste?.lutDeColor
+            instruccion.intensidadDeLUT = ajuste?.intensidadDeLUT ?? 1
             instruccion.efectosPorCapa = efectosPorCapa
+            instruccion.sobreposiciones = capasSuperpuestas.filter {
+                CMTimeCompare($0.rango.start, instruccion.timeRange.end) < 0
+                    && CMTimeCompare($0.rango.end, instruccion.timeRange.start) > 0
+            }
             instrucciones.append(instruccion)
         }
 
@@ -1854,6 +2073,7 @@ enum ConstructorDeMontaje {
             )
             sola.layerInstructions = []
             sola.backgroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
+            sola.sobreposiciones = capasSuperpuestas
             instrucciones.append(sola)
         }
         composicion.instructions = instrucciones
@@ -1866,303 +2086,114 @@ enum ConstructorDeMontaje {
             return conColor?.colorDeClip?.esNeutro == false
                 || conColor?.colorDeClip?.tieneAjustes == true
                 || conColor?.lutDeClip != nil
+                || conColor?.sobreposiciones.isEmpty == false
                 || conEfectos
         }) {
             composicion.customVideoCompositorClass = CompositorDeColor.self
         }
-        if !subtitulos.isEmpty || pistasDeVideo.contains(where: { $0.clips.contains { $0.esTitulo } }) {
-            let titulos = pistasDeVideo
-                .reversed()
-                .flatMap { pista in pista.clips.filter { $0.esTitulo } }
-            composicion.animationTool = herramientaDeSubtitulos(
-                subtitulos, estilos: estilos, palabrasDelMontaje: palabrasDelMontaje,
-                titulos: titulos, tamano: tamano, timebase: timebase
-            )
-        }
         return composicion
     }
 
-    /// Quema los subtítulos con su estilo y, si lo pide, resalta la palabra que suena.
-    ///
-    /// El resalte palabra a palabra sale del mismo dato que la edición por texto:
-    /// `palabrasDelMontaje` ya coloca cada palabra del transcript en los frames del
-    /// montaje donde se oye, con velocidad y recorte resueltos. Aquí se dibuja una
-    /// capa por palabra y se anima su color: la que está sonando se pinta con el
-    /// color de resalte y las demás con el del texto. Sin transcript —o con el modo
-    /// en «ninguno»— se quema el subtítulo entero de una vez, como siempre.
-    private static func herramientaDeSubtitulos(
-        _ subtitulos: [Subtitulo],
+    private static func sobreposiciones(
+        subtitulos: [Subtitulo],
         estilos: [EstiloDeSubtitulo],
-        palabrasDelMontaje: [PalabraDelMontaje],
-        titulos: [Clip] = [],
+        palabras: [PalabraDelMontaje],
+        titulos: [Clip],
         tamano: CGSize,
         timebase: Timebase
-    ) -> AVVideoCompositionCoreAnimationTool {
-        let contenedor = CALayer()
-        contenedor.frame = CGRect(origin: .zero, size: tamano)
-        let video = CALayer()
-        video.frame = contenedor.bounds
-        contenedor.addSublayer(video)
-
-        for titulo in titulos {
-            quemaTitulo(titulo, en: contenedor, tamano: tamano, timebase: timebase)
+    ) -> [SobreposicionDeVideo] {
+        var capas = titulos.compactMap { clip -> SobreposicionDeVideo? in
+            guard clip.habilitado, clip.duracion > 0, let titulo = clip.titulo,
+                  let imagen = imagenDeTitulo(titulo, tamano: tamano) else { return nil }
+            return SobreposicionDeVideo(
+                imagen: imagen,
+                rango: CMTimeRange(start: timebase.tiempo(clip.inicio), duration: timebase.tiempo(clip.duracion)),
+                fundido: min(timebase.segundos(titulo.fundido), timebase.segundos(clip.duracion) / 2)
+            )
         }
-
-        func estiloDe(_ subtitulo: Subtitulo) -> EstiloDeSubtitulo {
-            estilos.first { $0.nombre == subtitulo.estilo } ?? .porDefecto
-        }
-
-        for subtitulo in subtitulos {
-            let estilo = estiloDe(subtitulo)
-            let inicio = timebase.segundos(subtitulo.inicio)
-            let duracion = max(0.01, timebase.segundos(subtitulo.fin - subtitulo.inicio))
-            let fundido = min(0.15, duracion / 2)
-            let opacidad = CAKeyframeAnimation(keyPath: "opacity")
-            opacidad.values = [0, 1, 1, 0]
-            opacidad.keyTimes = [0, fundido / duracion, 1 - fundido / duracion, 1].map(NSNumber.init(value:))
-            opacidad.beginTime = inicio
-            opacidad.duration = duracion
-            opacidad.isRemovedOnCompletion = false
-            opacidad.fillMode = .both
-
-            let palabras = palabrasDelMontaje.filter { $0.desde >= subtitulo.inicio && $0.desde < subtitulo.fin }
-
-            let resaltar = estilo.modoDeResalte != .ninguno && !palabras.isEmpty
-            if resaltar {
-                quemaPorPalabras(
-                    subtitulo, palabras: palabras, estilo: estilo,
-                    tamano: tamano, timebase: timebase,
-                    inicio: inicio, duracion: duracion, fundido: fundido,
-                    en: contenedor
-                )
-            } else {
-                let capa = capaDeTexto(subtitulo.texto, estilo: estilo, tamano: tamano)
-                capa.opacity = 0
-                capa.add(opacidad, forKey: "editorcito.subtitle.\(subtitulo.id.uuidString)")
-                contenedor.addSublayer(capa)
+        for subtitulo in subtitulos where subtitulo.fin > subtitulo.inicio {
+            let estilo = SubtitulosService.estilo(para: subtitulo, estilos: estilos)
+            guard let raster = SubtitleOverlay.render(subtitulo.texto, estilo: estilo, tamano: tamano) else { continue }
+            let palabrasActivas = estilo.modoDeResalte == .ninguno ? [] : palabras.filter {
+                $0.hasta > subtitulo.inicio && $0.desde < subtitulo.fin
+            }
+            var limites: Set<Int64> = [subtitulo.inicio, subtitulo.fin]
+            for palabra in palabrasActivas {
+                limites.insert(max(subtitulo.inicio, palabra.desde))
+                limites.insert(min(subtitulo.fin, palabra.hasta))
+            }
+            let ordenados = limites.sorted()
+            for (desde, hasta) in zip(ordenados, ordenados.dropFirst()) {
+                let palabra = palabrasActivas.first { $0.desde <= desde && $0.hasta > desde }
+                var estiloActivo = estilo
+                if palabra != nil, estilo.modoDeResalte == .linea { estiloActivo.color = estilo.colorDeResalte }
+                let activa = palabra == nil ? raster : SubtitleOverlay.render(
+                    subtitulo.texto, estilo: estiloActivo, tamano: tamano,
+                    resaltar: estilo.modoDeResalte == .palabra ? palabra?.texto : nil
+                ) ?? raster
+                capas.append(SobreposicionDeVideo(
+                    imagen: CIImage(cgImage: activa.image).transformed(by: CGAffineTransform(
+                        translationX: activa.frame.minX, y: activa.frame.minY
+                    )),
+                    rango: CMTimeRange(start: timebase.tiempo(desde), duration: timebase.tiempo(hasta - desde)),
+                    fundido: 0
+                ))
             }
         }
-        return AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: video, in: contenedor)
+        return capas
     }
 
-    /// Quema un título sobre el vídeo en el tramo del clip.
-    ///
-    /// El título es una capa de texto con fundido de entrada y salida,
-    /// posicionada en el lienzo. Comparte el mecanismo de los subtítulos
-    /// (CoreAnimation post-proceso), así que reproduce y exporta igual.
-    private static func quemaTitulo(
-        _ clip: Clip,
-        en contenedor: CALayer,
-        tamano: CGSize,
-        timebase: Timebase
-    ) {
-        guard let titulo = clip.titulo else { return }
-        let inicio = timebase.segundos(clip.inicio)
-        let duracion = max(0.01, timebase.segundos(clip.duracion))
-        let fundido = min(timebase.segundos(titulo.fundido), duracion / 2)
-
-        let capa: CALayer
+    private static func imagenDeTitulo(_ titulo: TituloDeClip, tamano: CGSize) -> CIImage? {
+        let centro = CGPoint(x: tamano.width * titulo.posicionX,
+                             y: tamano.height * (1 - titulo.posicionY))
+        func centrada(_ imagen: CIImage) -> CIImage {
+            imagen.transformed(by: CGAffineTransform(
+                translationX: centro.x - imagen.extent.midX,
+                y: centro.y - imagen.extent.midY
+            ))
+        }
         switch titulo.forma {
         case .texto:
-            guard !titulo.texto.isEmpty else { return }
-            let fuente = NSFont(name: titulo.fuente, size: titulo.tamano) ?? NSFont.boldSystemFont(ofSize: titulo.tamano)
-            let textLayer = CATextLayer()
-            textLayer.string = titulo.texto
-            textLayer.font = fuente
-            textLayer.fontSize = titulo.tamano
-            textLayer.foregroundColor = colorDe(titulo.color)
-            textLayer.alignmentMode = .center
-            textLayer.contentsScale = 2
-
-            let medida = NSAttributedString(string: titulo.texto, attributes: [.font: fuente])
-                .boundingRect(with: CGSize(width: tamano.width * 0.9, height: titulo.tamano * 4),
-                              options: [.usesLineFragmentOrigin], context: nil)
-            let ancho = min(tamano.width * 0.9, max(medida.width + titulo.tamano, 60))
-            let alto = medida.height + titulo.tamano * 0.4
-            let centro = CGPoint(x: tamano.width * titulo.posicionX,
-                                 y: tamano.height * (1 - titulo.posicionY))
-            textLayer.frame = CGRect(x: centro.x - ancho / 2, y: centro.y - alto / 2,
-                                     width: ancho, height: alto)
-            // El contorno se pinta con un borde del color de la fuente.
-            if titulo.contorno > 0 {
-                textLayer.borderColor = textLayer.foregroundColor
-                textLayer.borderWidth = titulo.contorno
-            }
-            capa = textLayer
-
-        case .rectangulo, .elipse, .linea:
-            let ancho = tamano.width * titulo.ancho
-            let alto = titulo.forma == .linea
-                ? max(4, titulo.contorno > 0 ? titulo.contorno : 6)
-                : tamano.height * titulo.alto
-            let centro = CGPoint(x: tamano.width * titulo.posicionX,
-                                 y: tamano.height * (1 - titulo.posicionY))
-            let rect = CGRect(x: centro.x - ancho / 2, y: centro.y - alto / 2,
-                              width: ancho, height: alto)
-            let forma = CAShapeLayer()
-            let camino = CGMutablePath()
-            switch titulo.forma {
-            case .rectangulo:
-                let radio = min(8, alto / 2)
-                camino.addRoundedRect(in: rect, cornerWidth: radio, cornerHeight: radio)
-            case .elipse:
-                camino.addEllipse(in: rect)
-            default:
-                camino.move(to: CGPoint(x: rect.minX, y: centro.y))
-                camino.addLine(to: CGPoint(x: rect.maxX, y: centro.y))
-            }
-            forma.path = camino
-            if titulo.contorno > 0 {
-                forma.fillColor = CGColor.clear
-                forma.strokeColor = colorDe(titulo.color)
-                forma.lineWidth = titulo.contorno
-            } else {
-                forma.fillColor = colorDe(titulo.color)
-            }
-            capa = forma
-
+            let estilo = EstiloDeSubtitulo(
+                nombre: "title", fuente: titulo.fuente, cuerpo: titulo.tamano, color: titulo.color,
+                contorno: titulo.contorno, opacidadDeFondo: 0, posicion: 0.5, margen: 0.03
+            )
+            guard let raster = SubtitleOverlay.render(titulo.texto, estilo: estilo, tamano: tamano) else { return nil }
+            return centrada(CIImage(cgImage: raster.image))
         case .imagen:
-            guard let ruta = titulo.rutaDeImagen,
-                  let imagen = NSImage(contentsOfFile: ruta) else { return }
-            let capaDeImagen = CALayer()
-            capaDeImagen.contents = imagen.cgImage(forProposedRect: nil, context: nil, hints: nil)
-            let ancho = tamano.width * titulo.ancho
-            // Mantiene la relación de aspecto de la imagen: un logotipo no se
-            // deforma por el tamaño declarado del título.
-            let proporcion = imagen.size.height > 0 ? imagen.size.width / imagen.size.height : 1
-            let alto = min(tamano.height * titulo.alto, ancho / max(proporcion, 0.01))
-            let anchoFinal = alto * proporcion
-            let centro = CGPoint(x: tamano.width * titulo.posicionX,
-                                 y: tamano.height * (1 - titulo.posicionY))
-            capaDeImagen.frame = CGRect(x: centro.x - anchoFinal / 2, y: centro.y - alto / 2,
-                                        width: anchoFinal, height: alto)
-            capaDeImagen.contentsGravity = .resizeAspect
-            capa = capaDeImagen
+            guard let ruta = titulo.rutaDeImagen, ruta.hasPrefix("/"),
+                  let imagen = CIImage(contentsOf: URL(fileURLWithPath: ruta), options: [.applyOrientationProperty: true]),
+                  imagen.extent.width > 0, imagen.extent.height > 0 else { return nil }
+            let factor = min(
+                tamano.width * titulo.ancho / imagen.extent.width,
+                tamano.height * titulo.alto / imagen.extent.height
+            )
+            return centrada(imagen.transformed(by: CGAffineTransform(scaleX: factor, y: factor)))
+        case .rectangulo, .elipse, .linea:
+            let ancho = ceil(tamano.width * titulo.ancho)
+            let alto = titulo.forma == .linea ? ceil(max(4, titulo.contorno)) : ceil(tamano.height * titulo.alto)
+            guard ancho > 0, alto > 0, ancho <= tamano.width, alto <= tamano.height,
+                  let contexto = CGContext(
+                    data: nil, width: Int(ancho), height: Int(alto), bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  ) else { return nil }
+            let color = CGColor(red: titulo.rojo, green: titulo.verde, blue: titulo.azul, alpha: 1)
+            let borde = titulo.forma == .linea ? 0 : max(0, min(titulo.contorno, min(ancho, alto) / 2))
+            let rect = CGRect(x: 0, y: 0, width: ancho, height: alto).insetBy(dx: borde / 2, dy: borde / 2)
+            let forma = titulo.forma == .elipse
+                ? CGPath(ellipseIn: rect, transform: nil)
+                : CGPath(rect: rect, transform: nil)
+            contexto.addPath(forma)
+            if borde > 0 {
+                contexto.setStrokeColor(color)
+                contexto.setLineWidth(borde)
+                contexto.strokePath()
+            } else {
+                contexto.setFillColor(color)
+                contexto.fillPath()
+            }
+            return contexto.makeImage().map { centrada(CIImage(cgImage: $0)) }
         }
-
-        capa.opacity = 0
-        let animacion = CAKeyframeAnimation(keyPath: "opacity")
-        animacion.values = [0, 1, 1, 0]
-        animacion.keyTimes = [0, fundido / duracion, 1 - fundido / duracion, 1].map(NSNumber.init(value:))
-        animacion.beginTime = inicio
-        animacion.duration = duracion
-        animacion.isRemovedOnCompletion = false
-        animacion.fillMode = .both
-        capa.add(animacion, forKey: "editorcito.title.\(clip.id.uuidString)")
-        contenedor.addSublayer(capa)
-    }
-
-    /// Dibuja un subtítulo palabra a palabra, con la activa resaltada.
-    private static func quemaPorPalabras(
-        _ subtitulo: Subtitulo,
-        palabras: [PalabraDelMontaje],
-        estilo: EstiloDeSubtitulo,
-        tamano: CGSize,
-        timebase: Timebase,
-        inicio: Double,
-        duracion: Double,
-        fundido: Double,
-        en contenedor: CALayer
-    ) {
-        // Una capa por palabra, colocada según la fuente y el tamaño. Todas heredan
-        // la misma posición base; el texto es el que las hace distintas.
-        let fuente = NSFont(name: estilo.fuente, size: estilo.cuerpo) ?? NSFont.boldSystemFont(ofSize: estilo.cuerpo)
-        let colorBase = colorDe(estilo.color)
-        let colorActivo = colorDe(estilo.colorDeResalte)
-        let margen = tamano.width * estilo.margen
-        let ancho = tamano.width - margen * 2
-        let altura = estilo.cuerpo * 1.6
-        let y = tamano.height * (0.08 + 0.68 * estilo.posicion)
-
-        for palabra in palabras {
-            let capa = CATextLayer()
-            capa.string = palabra.texto
-            capa.font = fuente
-            capa.fontSize = estilo.cuerpo
-            capa.foregroundColor = colorBase
-            capa.alignmentMode = .center
-            capa.contentsScale = 2
-            // El resalte por palabra no lleva fondo: el fondo del estilo se pinta en
-            // una capa aparte debajo, para no dibujar un rectángulo por palabra.
-            capa.frame = CGRect(x: margen, y: y, width: ancho, height: altura)
-            capa.position = CGPoint(x: tamano.width / 2, y: y + altura / 2)
-            capa.bounds = CGRect(x: 0, y: 0, width: ancho, height: altura)
-            capa.opacity = 0
-
-            let desde = timebase.segundos(palabra.desde)
-            let hasta = timebase.segundos(palabra.hasta)
-            let colorAnimacion = CAKeyframeAnimation(keyPath: "foregroundColor")
-            // La palabra se pinta activa mientras suena; fuera, del color del texto.
-            colorAnimacion.values = [
-                colorBase, colorActivo, colorActivo, colorBase
-            ]
-            colorAnimacion.keyTimes = [
-                0,
-                max(0, (desde - inicio) / duracion),
-                min(1, (hasta - inicio) / duracion),
-                1
-            ].map(NSNumber.init(value:))
-            colorAnimacion.beginTime = inicio
-            colorAnimacion.duration = duracion
-            colorAnimacion.isRemovedOnCompletion = false
-            colorAnimacion.fillMode = .both
-            capa.add(colorAnimacion, forKey: "editorcito.highlight.\(palabra.id.uuidString)")
-
-            let opacidad = CAKeyframeAnimation(keyPath: "opacity")
-            opacidad.values = [0, 1, 1, 0]
-            opacidad.keyTimes = [0, fundido / duracion, 1 - fundido / duracion, 1].map(NSNumber.init(value:))
-            opacidad.beginTime = inicio
-            opacidad.duration = duracion
-            opacidad.isRemovedOnCompletion = false
-            opacidad.fillMode = .both
-            capa.add(opacidad, forKey: "editorcito.subtitle.\(subtitulo.id.uuidString)")
-            contenedor.addSublayer(capa)
-        }
-
-        // El fondo del estilo, en una sola capa debajo de las palabras.
-        if estilo.opacidadDeFondo > 0 {
-            let fondo = CALayer()
-            fondo.backgroundColor = colorDe(estilo.fondo).copy(alpha: estilo.opacidadDeFondo)
-            fondo.frame = CGRect(x: margen, y: y, width: ancho, height: altura)
-            fondo.cornerRadius = 6
-            fondo.opacity = 0
-            let opacidad = CAKeyframeAnimation(keyPath: "opacity")
-            opacidad.values = [0, 1, 1, 0]
-            opacidad.keyTimes = [0, fundido / duracion, 1 - fundido / duracion, 1].map(NSNumber.init(value:))
-            opacidad.beginTime = inicio
-            opacidad.duration = duracion
-            opacidad.isRemovedOnCompletion = false
-            opacidad.fillMode = .both
-            fondo.add(opacidad, forKey: "editorcito.background.\(subtitulo.id.uuidString)")
-            contenedor.addSublayer(fondo)
-        }
-    }
-
-    /// La capa de texto de un subtítulo con el estilo aplicado.
-    private static func capaDeTexto(
-        _ texto: String,
-        estilo: EstiloDeSubtitulo,
-        tamano: CGSize
-    ) -> CATextLayer {
-        let capa = CATextLayer()
-        let margen = tamano.width * estilo.margen
-        capa.frame = CGRect(x: margen, y: tamano.height * (0.08 + 0.68 * estilo.posicion),
-                            width: tamano.width - margen * 2, height: estilo.cuerpo * 1.6)
-        capa.string = texto
-        capa.fontSize = estilo.cuerpo
-        capa.font = NSFont(name: estilo.fuente, size: estilo.cuerpo) ?? NSFont.boldSystemFont(ofSize: estilo.cuerpo)
-        capa.alignmentMode = .center
-        capa.foregroundColor = colorDe(estilo.color)
-        if estilo.opacidadDeFondo > 0 {
-            capa.backgroundColor = colorDe(estilo.fondo).copy(alpha: estilo.opacidadDeFondo)
-        }
-        capa.cornerRadius = 6
-        capa.contentsScale = 2
-        return capa
-    }
-
-    private static func colorDe(_ c: ColorDeSubtitulo) -> CGColor {
-        CGColor(red: c.rojo, green: c.verde, blue: c.azul, alpha: 1)
     }
 
     private static func aplicarOpacidad(
@@ -2228,7 +2259,8 @@ enum ConstructorDeMontaje {
         _ clip: Clip,
         transformacion: TransformacionDeClip,
         medio: MedioResuelto,
-        tamanoDeSalida: CGSize
+        tamanoDeSalida: CGSize,
+        cubrir: Bool = false
     ) -> CGAffineTransform {
         let orientada = medio.tamanoVisible
         guard orientada.width > 0, orientada.height > 0 else { return .identity }
@@ -2241,7 +2273,9 @@ enum ConstructorDeMontaje {
 
         // Encaje "contener": la imagen entra entera y sobra fondo, en vez de
         // recortar sin avisar por los lados.
-        let factor = min(tamanoDeSalida.width / orientada.width, tamanoDeSalida.height / orientada.height)
+        let horizontal = tamanoDeSalida.width / orientada.width
+        let vertical = tamanoDeSalida.height / orientada.height
+        let factor = cubrir ? max(horizontal, vertical) : min(horizontal, vertical)
         let escalada = CGSize(width: orientada.width * factor, height: orientada.height * factor)
         matriz = matriz
             .concatenating(CGAffineTransform(scaleX: factor, y: factor))
@@ -2273,6 +2307,7 @@ enum ConstructorDeMontaje {
     /// clip, y evita la pregunta de configuración que nadie sabe contestar antes de
     /// haber visto el material.
     static func tamanoSugerido(_ linea: LineaDeTiempo, medios: [UUID: MedioResuelto]) -> CGSize {
+        if let encuadre = linea.encuadre { return encuadre.tamano }
         for pista in linea.pistas where pista.tipo == .video {
             for clip in pista.clips.sorted(by: { $0.inicio < $1.inicio }) {
                 if let medio = medios[clip.mediaID], medio.tieneVideo {

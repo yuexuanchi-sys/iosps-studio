@@ -4,6 +4,7 @@ import Foundation
 import GiftKit
 import MediaIO
 import SwiftUI
+import VideoEngine
 
 @main
 @MainActor
@@ -13,7 +14,7 @@ struct IOSPSApp: App {
     @State private var session: MediaImportSession
     @State private var photoMemories: PhotoMemorySession
     @State private var photoMovie: PhotoMovieSession
-    @State private var editor: VideoEditingSession
+    @State private var editor: EditorState
     @State private var compositorRecovery: CompositorWorkspaceRecovery
     @State private var birthday = Self.makeBirthdaySession()
     @State private var celebration = BirthdayCelebrationPanel()
@@ -21,7 +22,6 @@ struct IOSPSApp: App {
     init() {
         let local = Self.localDataDirectory()
         let library = MediaLibrary(directory: local.appending(path: "Media", directoryHint: .isDirectory))
-        let drafts = FileDraftStore(directory: local.appending(path: "Drafts", directoryHint: .isDirectory))
         let memoryStore = PhotoMemoryStore(
             directory: local.appending(path: "PhotoMemories", directoryHint: .isDirectory),
             library: library
@@ -30,7 +30,9 @@ struct IOSPSApp: App {
         _session = State(wrappedValue: MediaImportSession(library: library))
         _photoMemories = State(wrappedValue: photoMemories)
         _photoMovie = State(wrappedValue: PhotoMovieSession(library: library))
-        _editor = State(wrappedValue: VideoEditingSession(library: library, drafts: drafts))
+        _editor = State(wrappedValue: EditorState(
+            library: library, draftDirectory: local.appending(path: "NovaCutDrafts", directoryHint: .isDirectory)
+        ))
         _compositorRecovery = State(wrappedValue: CompositorWorkspaceRecovery(
             directory: local.appending(path: "CompositorDrafts", directoryHint: .isDirectory),
             legacyDirectory: local.appending(path: "PhotoDrafts", directoryHint: .isDirectory)
@@ -116,7 +118,7 @@ final class IOSPSAppDelegate: NSObject, NSApplicationDelegate {
     private var observesCompositorMenus = false
     var compositorRecovery: CompositorWorkspaceRecovery?
     var hasPendingDraftFlush: (@MainActor () -> Bool)?
-    var flushBeforeTermination: (@MainActor () async -> Void)?
+    var flushBeforeTermination: (@MainActor () async -> Bool)?
 
     func registerCompositorWorkspace(_ workspace: ProjectWorkspace) {
         if !observesCompositorMenus {
@@ -154,7 +156,10 @@ final class IOSPSAppDelegate: NSObject, NSApplicationDelegate {
                     return
                 }
             }
-            await flush?()
+            if let flush, await flush() == false {
+                sender.reply(toApplicationShouldTerminate: false)
+                return
+            }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -178,7 +183,7 @@ private struct MainWindow: View {
     let session: MediaImportSession
     let photoMemories: PhotoMemorySession
     let photoMovie: PhotoMovieSession
-    let editor: VideoEditingSession
+    let editor: EditorState
     let birthday: BirthdayHomeSession
     let celebration: BirthdayCelebrationPanel
     let appDelegate: IOSPSAppDelegate
@@ -202,10 +207,11 @@ private struct MainWindow: View {
             }
             .onAppear {
                 appDelegate.hasPendingDraftFlush = {
-                    photoMemories.hasInFlightPublication
+                    photoMemories.hasInFlightPublication || editor.hasPendingDraft
                 }
                 appDelegate.flushBeforeTermination = {
                     await photoMemories.waitForInFlightPublications()
+                    return !editor.hasPendingDraft || editor.flushDraft()
                 }
             }
             .task {
@@ -268,6 +274,14 @@ private struct MainWindow: View {
                     photoMemories.closeDetail()
                     _ = photoMovie.addPreparedPhoto(media, name: title)
                     pageSelection = .movie
+                },
+                onSendToEditor: { media, title in
+                    photoMemories.closeDetail()
+                    Task {
+                        await editor.restoreDraft()
+                        editor.appendPhoto(media, name: title)
+                        pageSelection = .video
+                    }
                 }
             )
         case .photo:
@@ -278,9 +292,17 @@ private struct MainWindow: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         case .movie:
-            PhotoMovieView(session: photoMovie)
+            PhotoMovieView(session: photoMovie, onSendToEditor: {
+                Task {
+                    await editor.restoreDraft()
+                    editor.appendPhotos(photoMovie.photos.map { ($0.id, $0.sourceURL, $0.name) })
+                    pageSelection = .video
+                }
+            })
         case .video:
-            VideoEditorView(session: editor)
+            NovaCutWorkspaceView(editor: editor, filters: PhotoFilterPreset.allCases.map {
+                .init(id: $0.rawValue, name: $0.displayName)
+            })
         case .birthday:
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 greeting(at: context.date)

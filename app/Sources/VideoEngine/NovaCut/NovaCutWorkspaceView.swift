@@ -1,0 +1,1901 @@
+// Derived from NovaCut src/ui/App.swift at 722178133bc8d82592ddc093382511e3e8e591b2.
+// Copyright (c) 2026 Jesus Monje Gonzalez. Distributed under the MIT license.
+import AppKit
+import AVFoundation
+import AVKit
+import BirthdayCore
+import Combine
+import CoreGraphics
+import CoreMedia
+import CoreVideo
+import Foundation
+import MediaIO
+import SwiftUI
+import TemplateKit
+import UniformTypeIdentifiers
+
+struct PlayerView: NSViewRepresentable {
+    let player: AVPlayer
+    var conControles: Bool = false
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.player = player
+        view.controlsStyle = conControles ? .floating : .none
+        view.videoGravity = .resizeAspect
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {
+        view.player = player
+        view.controlsStyle = conControles ? .floating : .none
+    }
+}
+public struct NovaCutWorkspaceView: View {
+    @ObservedObject private var editor: EditorState
+
+    private let filters: [FilterChoice]
+
+    public struct FilterChoice: Identifiable, Sendable {
+        public let id: String
+        public let name: String
+
+        public init(id: String, name: String) {
+            self.id = id
+            self.name = name
+        }
+    }
+
+    public init(editor: EditorState, filters: [FilterChoice]) {
+        self.editor = editor
+        self.filters = filters
+    }
+
+    private enum Workbench: String, Identifiable {
+        case transition, audio, export
+        var id: String { rawValue }
+    }
+
+    @State private var workbench: Workbench?
+    @State private var keepsGaps = false
+    @State private var transitionKind = TipoDeTransicion.disolucion
+    @State private var transitionSeconds = 0.5
+    @State private var commandQuery = ""
+    @State private var exportPreset = PresetExportacion.mp4
+    @State private var pendingExportPreset: PresetExportacion?
+
+    @AppStorage("iosps.video.interfaceScale") private var escalaDeInterfaz = 1.0
+    @State private var historiaExpandida = false
+    @State private var borradorLote = AjustesLote.vacio
+
+    public var body: some View {
+        GeometryReader { geo in
+            contenido
+                .frame(
+                    width: geo.size.width / escalaDeInterfaz,
+                    height: geo.size.height / escalaDeInterfaz,
+                    alignment: .topLeading
+                )
+                .scaleEffect(escalaDeInterfaz, anchor: .topLeading)
+        }
+        .frame(
+            minWidth: Self.anchoMinimoDelLienzo * escalaDeInterfaz,
+            minHeight: Self.altoMinimoDelLienzo * escalaDeInterfaz
+        )
+        .clipped()
+        .background(Color(nsColor: .windowBackgroundColor))
+        .onDeleteCommand { deleteSelection() }
+        .dropDestination(for: URL.self) { urls, _ in
+            editor.importURLs(urls)
+            return true
+        }
+        .onChange(of: editor.selectedClipIDs) { _, _ in prepararBorradorLote() }
+        .onAppear {
+            prepararBorradorLote()
+            editor.activateKeyboard()
+        }
+        .onDisappear { editor.pause() }
+        .task { await editor.restoreDraft() }
+        .accessibilityIdentifier("novacut-workspace")
+        .sheet(item: Binding(
+            get: { editor.clipConCurvasAbiertas.map { CurvasSheet(id: $0) } },
+            set: { if $0 == nil { editor.cerrarEditorDeCurvas() } }
+        )) { sheet in
+            CurvasEditorView(editor: editor, clipID: sheet.id)
+        }
+        .sheet(isPresented: $editor.mostrarSubtitulos) { PanelDeSubtitulos(editor: editor) }
+        .sheet(isPresented: $editor.mostrarCentroDeComandos) { commandPanel }
+        .sheet(item: $workbench, onDismiss: exportAfterDismissal) { panel in
+            switch panel {
+            case .transition: transitionPanel
+            case .audio: audioPanel
+            case .export: exportPanel
+            }
+        }
+    }
+
+    private func exportAfterDismissal() {
+        guard let preset = pendingExportPreset else { return }
+        pendingExportPreset = nil
+        editor.exportMovie(preset: preset)
+    }
+
+    private func prepararBorradorLote() {
+        let clips = editor.seleccionados().compactMap { editor.montaje.clip($0) }
+        guard !clips.isEmpty else {
+            borradorLote = .vacio
+            return
+        }
+        borradorLote = .vacio
+    }
+
+    private static let anchoMinimoDelLienzo: Double = 700
+    private static let altoMinimoDelLienzo: Double = 470
+
+    private var contenido: some View {
+        VStack(spacing: 0) {
+            topBar
+            Divider().frame(height: 1)
+            VSplitView {
+                HSplitView {
+                    mediaPanel
+                        .frame(minWidth: 145, idealWidth: 190, maxWidth: 460, maxHeight: .infinity, alignment: .top)
+                    monitor
+                        .frame(minWidth: 230, maxHeight: .infinity, alignment: .top)
+                    inspector
+                        .frame(minWidth: 175, idealWidth: 230, maxWidth: 460, maxHeight: .infinity, alignment: .top)
+                }
+                .frame(minHeight: 200, maxHeight: .infinity)
+
+                timeline.frame(minHeight: 190, idealHeight: 260, maxHeight: .infinity)
+            }
+            .frame(maxHeight: .infinity)
+            statusBar
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private var controlesDeTamano: some View {
+        Menu {
+            Picker("界面大小", selection: $escalaDeInterfaz) {
+                ForEach([0.8, 0.9, 1.0, 1.15, 1.3, 1.5], id: \.self) { valor in
+                    Text(valor == 1.0 ? "100%（原始大小）" : String(format: "%.0f %%", valor * 100))
+                        .tag(valor)
+                }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            Button("放大") { ajustarEscala(0.1) }
+            Button("缩小") { ajustarEscala(-0.1) }
+        } label: {
+            Label(String(format: "%.0f %%", escalaDeInterfaz * 100), systemImage: "textformat.size")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("调整剪辑工作区的显示大小")
+    }
+
+    private func ajustarEscala(_ delta: Double) {
+        escalaDeInterfaz = min(max(escalaDeInterfaz + delta, 0.7), 1.8)
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                barraSuperior.padding(.horizontal, 12).frame(height: 40)
+            }
+            Divider()
+            exportButton
+                .padding(.horizontal, 10)
+        }
+        .frame(height: 40)
+        .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    private var barraSuperior: some View {
+        HStack(spacing: 5) {
+            action("导入", icon: "plus", id: "import", help: "导入视频、照片或音频", editor.importMedia)
+                .disabled(editor.isImporting || editor.isOpening)
+            action("分割", icon: "scissors", id: "split", help: "在播放位置分割片段", editor.splitAtPlayhead)
+                .disabled(editor.duracionEnFrames == 0)
+            action("删除", icon: "trash", id: "delete", help: "删除选中的片段", deleteSelection)
+                .disabled(editor.selectedClipID == nil)
+            action("转场", icon: "square.on.square", id: "transitions", help: "给拼接处添加转场") {
+                workbench = .transition
+            }
+            .disabled(editor.duracionEnFrames == 0)
+            action("配乐", icon: "music.note", id: "audio", help: "添加配乐、调节音量或录制旁白") {
+                workbench = .audio
+            }
+            action("字幕", icon: "captions.bubble", id: "subtitles", help: "添加、编辑或导入字幕") {
+                editor.mostrarSubtitulos = true
+            }
+            action("撤销", icon: "arrow.uturn.backward", id: "undo", help: "撤销上一步", editor.undo)
+                .disabled(!editor.canUndo)
+            action("重做", icon: "arrow.uturn.forward", id: "redo", help: "重做刚撤销的操作", editor.redo)
+                .disabled(!editor.canRedo)
+            Menu("更多") {
+                Button("打开工程…", action: editor.openProject).accessibilityIdentifier("novacut-open")
+                Button("保存工程…", action: editor.saveProject).accessibilityIdentifier("novacut-save")
+                Button("保存工程副本…", action: editor.guardarVersion).accessibilityIdentifier("novacut-save-version")
+                Button("从文件夹重连素材…", action: editor.revincularDesdeCarpeta)
+                    .disabled(!editor.hayMediosOffline)
+                    .accessibilityIdentifier("novacut-relink")
+                Divider()
+                Toggle("删除时保留空隙", isOn: $keepsGaps).accessibilityIdentifier("novacut-keep-gap")
+                Button("搜索命令…") { editor.mostrarCentroDeComandos = true }
+                    .accessibilityIdentifier("novacut-commands")
+                Button("快速体验示例", action: editor.addPracticeExample)
+                    .disabled(editor.duracionEnFrames > 0)
+                    .accessibilityIdentifier("novacut-example")
+                Menu("专业工具") {
+                    Button("生成预览代理", action: editor.generarProxies).disabled(editor.media.isEmpty)
+                        .accessibilityIdentifier("novacut-generate-proxies")
+                    Toggle("使用预览代理", isOn: Binding(
+                        get: { editor.proxiesActivos }, set: editor.fijarProxies
+                    ))
+                    .accessibilityIdentifier("novacut-use-proxies")
+                    Button("清理代理缓存", action: editor.limpiarProxies)
+                        .accessibilityIdentifier("novacut-clear-proxies")
+                    if editor.generandoProxies {
+                        Button("取消生成代理", action: editor.cancelarGeneracionDeProxies)
+                            .accessibilityIdentifier("novacut-cancel-proxies")
+                    }
+                    Divider()
+                    Button("导入 EDL…", action: editor.importarEDL).accessibilityIdentifier("novacut-import-edl")
+                    Button("导出 EDL…", action: editor.exportarEDL).accessibilityIdentifier("novacut-export-edl")
+                    Button("导出 FCPXML…", action: editor.exportarFCPXML).accessibilityIdentifier("novacut-export-xml")
+                    Button("导入其他剪辑工程…", action: editor.importarOtroProyecto)
+                        .accessibilityIdentifier("novacut-import-project")
+                    Button("删去音频中的静音段", action: editor.quitarSilencios)
+                        .accessibilityIdentifier("novacut-remove-silence")
+                    controlesDeTamano
+                }
+                .accessibilityIdentifier("novacut-advanced")
+            }
+            .accessibilityIdentifier("novacut-more")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .fixedSize()
+    }
+
+    private func deleteSelection() {
+        if keepsGaps { editor.removeSelectedClip() } else { editor.borrarConArrastre() }
+    }
+
+    private func action(_ label: String, icon: String, id: String, help: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) { Label(label, systemImage: icon).labelStyle(.titleAndIcon) }
+            .help(help)
+            .accessibilityIdentifier("novacut-" + id)
+    }
+
+    private var exportButton: some View {
+        Button("导出", systemImage: "arrow.up.right.square") { workbench = .export }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .disabled(editor.duracionEnFrames == 0 || editor.isExporting)
+            .accessibilityIdentifier("novacut-export")
+    }
+
+    private var transitionPanel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("添加转场").font(.headline)
+            Picker("过渡效果", selection: $transitionKind) {
+                ForEach(TipoDeTransicion.allCases, id: \.self) { Text($0.nombre).tag($0) }
+            }
+            .accessibilityIdentifier("novacut-transition-type")
+            HStack {
+                Text("时长")
+                Slider(value: $transitionSeconds, in: 0.1...3, step: 0.1)
+                    .accessibilityLabel("转场时长")
+                    .accessibilityIdentifier("novacut-transition-duration")
+                Text("\(transitionSeconds, format: .number.precision(.fractionLength(1))) 秒")
+                    .monospacedDigit()
+            }
+            HStack {
+                Button("关闭") { workbench = nil }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("novacut-transition-close")
+                Spacer()
+                Button("应用到所有拼接处") {
+                    editor.applyTransitionToAll(transitionKind, seconds: transitionSeconds)
+                    workbench = nil
+                }
+                .accessibilityIdentifier("novacut-transition-all")
+                Button("应用到选中片段") {
+                    if let clip = editor.selectedClip {
+                        editor.fijarTransicion(clip.id, tipo: transitionKind,
+                                              duracion: editor.timebase.frames(segundos: transitionSeconds))
+                    }
+                    workbench = nil
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(editor.selectedClip == nil)
+                .accessibilityIdentifier("novacut-transition-apply")
+            }
+        }
+        .padding(22)
+        .frame(width: 455)
+        .accessibilityIdentifier("novacut-transition-panel")
+    }
+
+    private var audioPanel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("配乐与旁白").font(.headline)
+            Menu("添加内置配乐") {
+                ForEach(["music-box", "warm-piano", "sunny-acoustic", "starry-nocturne"], id: \.self) { id in
+                    Button(BuiltInMemoryTemplateCatalog.musicDisplayTitle(for: id)) { editor.addMusic(id) }
+                        .accessibilityIdentifier("novacut-music-" + id)
+                }
+            }
+            .disabled(editor.duracionEnFrames == 0)
+            .accessibilityIdentifier("novacut-add-music")
+            Button("添加本地配乐…", action: editor.addLocalMusic)
+                .disabled(editor.duracionEnFrames == 0)
+                .accessibilityIdentifier("novacut-local-music")
+            Divider()
+            if let source = editor.originalSoundTrack {
+                audioTrack(source, label: "视频原声音量", id: "original")
+            }
+            if let music = editor.musicTrack {
+                audioTrack(music, label: "背景音乐音量", id: "music")
+                Toggle("人声清晰（说话时压低配乐）", isOn: Binding(
+                    get: { music.duckingActivo }, set: editor.setVoiceClarity
+                ))
+                .accessibilityIdentifier("novacut-ducking")
+            }
+            Text(editor.status).font(.callout).foregroundStyle(.secondary)
+                .accessibilityIdentifier("novacut-audio-status")
+            HStack {
+                Button(editor.isRecording ? "结束录音" : "录制旁白", action: editor.toggleVoiceRecording)
+                    .disabled(editor.isRequestingMicrophone || editor.duracionEnFrames == 0)
+                    .accessibilityIdentifier("novacut-record")
+                Spacer()
+                Button("完成") { workbench = nil }
+                    .disabled(editor.isRecording)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("novacut-audio-close")
+            }
+        }
+        .padding(22)
+        .frame(width: 420)
+        .accessibilityIdentifier("novacut-audio-panel")
+    }
+
+    private func audioTrack(_ track: Pista, label: String, id: String) -> some View {
+        HStack(spacing: 12) {
+            Slider(value: Binding(get: { track.volumenDB }, set: { editor.fijarVolumenPista(track.id, $0) }),
+                   in: -48...12) { Text(label) }
+                .accessibilityIdentifier("novacut-volume-" + id)
+            Toggle("静音", isOn: Binding(get: { track.silenciada }, set: { _ in editor.alternarPista(track.id, .silencio) }))
+                .accessibilityIdentifier("novacut-mute-" + id)
+        }
+    }
+
+    private var exportPanel: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            Text("导出剪辑").font(.headline)
+            Picker("用途", selection: $exportPreset) {
+                ForEach(PresetExportacion.allCases) { Text($0.nombre).tag($0) }
+            }
+            .accessibilityIdentifier("novacut-export-preset")
+            HStack {
+                Button("取消") { workbench = nil }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("novacut-export-cancel")
+                Spacer()
+                Button("选择保存位置…") {
+                    pendingExportPreset = exportPreset
+                    workbench = nil
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("novacut-export-choose")
+            }
+        }
+        .padding(22)
+        .frame(width: 400)
+        .accessibilityIdentifier("novacut-export-panel")
+    }
+
+    private var commandPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("搜索命令", text: $commandQuery)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("novacut-command-query")
+            List {
+                command("导入视频、照片或音频", id: "import", editor.importMedia)
+                command("打开剪辑工程", id: "open", editor.openProject)
+                command("保存剪辑工程", id: "save", editor.saveProject)
+                command("在播放位置分割片段", id: "split", editor.splitAtPlayhead)
+                command("删除选中片段并拼合", id: "ripple-delete", editor.borrarConArrastre)
+                command("插入定格画面", id: "freeze", editor.freezeAtPlayhead)
+                command("调整到完整时间轴", id: "fit", editor.ajustarMontajeALaVentana)
+                command("在当前时间添加字幕", id: "subtitle", editor.agregarSubtitulo)
+                command("插入片头文字", id: "title", editor.anadirTitulo)
+                command("从文件夹重连素材", id: "relink", editor.revincularDesdeCarpeta)
+            }
+            .frame(height: 275)
+            Button("关闭") { editor.mostrarCentroDeComandos = false }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("novacut-command-close")
+        }
+        .padding(18)
+        .frame(width: 390)
+    }
+
+    @ViewBuilder
+    private func command(_ label: String, id: String, _ run: @escaping () -> Void) -> some View {
+        if commandQuery.isEmpty || label.localizedStandardContains(commandQuery) {
+            Button(label) {
+                editor.mostrarCentroDeComandos = false
+                Task { @MainActor in
+                    await Task.yield()
+                    run()
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("novacut-command-" + id)
+        }
+    }
+
+    private var mediaPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            panelTitle("素材箱", count: editor.media.count)
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("搜索素材", text: $editor.mediaSearch)
+                    .textFieldStyle(.plain)
+                    .accessibilityIdentifier("novacut-media-search")
+                Button { editor.anadirBin() } label: { Image(systemName: "folder.badge.plus") }
+                    .buttonStyle(.plain)
+                    .help("新建素材文件夹")
+                    .accessibilityLabel("新建素材文件夹")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(Color(nsColor: .controlBackgroundColor))
+            HStack(spacing: 5) {
+                Picker("类型", selection: $editor.filtroDeMedio) {
+                    ForEach(FiltroDeMedio.allCases) { filtro in
+                        Text(filtro.nombre).tag(filtro)
+                    }
+                }
+                .labelsHidden()
+                .help("按素材类型筛选")
+                Picker("代理", selection: $editor.filtroDeProxy) {
+                    ForEach(FiltroDeProxy.allCases) { filtro in
+                        Text(filtro.nombre).tag(filtro)
+                    }
+                }
+                .labelsHidden()
+                .help("按预览代理筛选")
+                Toggle("仅缺失素材", isOn: $editor.soloMediosOffline)
+                    .toggleStyle(.checkbox)
+                    .help("仅显示需要重连的素材")
+                Spacer(minLength: 0)
+                Picker("排序", selection: $editor.ordenarMedios) {
+                    ForEach(OrdenDeMedios.allCases) { orden in
+                        Text(orden.nombre).tag(orden)
+                    }
+                }
+                .labelsHidden()
+                .help("排序素材")
+                Button {
+                    editor.ordenDeMediosDescendente.toggle()
+                } label: {
+                    Image(systemName: editor.ordenDeMediosDescendente ? "arrow.down" : "arrow.up")
+                }
+                .buttonStyle(.borderless)
+                .help(editor.ordenDeMediosDescendente ? "降序" : "升序")
+            }
+            .controlSize(.small)
+            .padding(.horizontal, 8)
+            .padding(.bottom, 5)
+            Picker("素材文件夹", selection: $editor.selectedBin) {
+                ForEach(editor.nombresDeBins, id: \.self) { nombre in
+                    Text(nombre).tag(nombre)
+                }
+            }
+            .pickerStyle(.menu)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 4)
+            HStack {
+                Button("创建多机位组", systemImage: "square.grid.2x2") {
+                    editor.crearGrupoMulticamConMediosVisibles()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(editor.selectedMediaIDs.count < 2)
+                Menu {
+                    Button("普通文件夹") { editor.anadirBin() }
+                    Divider()
+                    Button("智能筛选 · 可变帧率") { editor.anadirBinInteligente(filtro: "VFR") }
+                    Button("智能筛选 · 音频") { editor.anadirBinInteligente(filtro: "Audio") }
+                    Button("智能筛选 · 4K") { editor.anadirBinInteligente(filtro: "4k") }
+                } label: {
+                    Image(systemName: "plus.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .help("新建素材文件夹或智能筛选")
+                .accessibilityLabel("新建素材文件夹")
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 5)
+            if !(editor.montaje.gruposMulticam?.isEmpty ?? true) {
+                Menu {
+                    ForEach(editor.montaje.gruposMulticam ?? []) { grupo in
+                        Button("\(grupo.nombre) · \(grupo.mediaIDs.count) 个机位") {
+                            editor.insertarClipMulticam(grupoID: grupo.id)
+                        }
+                    }
+                } label: {
+                    Label("插入多机位", systemImage: "square.grid.2x2.fill")
+                }
+                .menuStyle(.borderlessButton)
+                .controlSize(.small)
+                .fixedSize()
+                .help("在播放位置插入多机位片段")
+                .padding(.horizontal, 10)
+                .padding(.bottom, 5)
+            }
+            List(editor.mediosVisibles, selection: $editor.selectedMediaIDs) { item in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        if let miniatura = editor.miniatura(for: item) {
+                            Image(decorative: miniatura, scale: 1)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 52, height: 30)
+                                .clipped()
+                                .cornerRadius(3)
+                        } else {
+                            Image(systemName: item.size == .zero ? "waveform" : "film.fill")
+                                .foregroundStyle(.cyan)
+                                .frame(width: 52, height: 30)
+                        }
+                        Text(item.name)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(item.name)
+                    }
+                    Text("\(item.detail) · 已用 \(editor.usosDelMedio(item.id)) 次")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .padding(.vertical, 4)
+                .tag(item.id)
+                .accessibilityIdentifier("novacut-media-\(item.id.uuidString)")
+                .onTapGesture(count: 2) { editor.addToTimeline(item) }
+                .draggable("editorcito.media.\(item.id.uuidString)")
+                .help("拖到时间轴或双击添加")
+                .contextMenu {
+                    Menu("移到素材文件夹") {
+                        ForEach(editor.nombresDeBins.dropFirst(), id: \.self) { nombre in
+                            Button(nombre) { editor.moverMedio(item.id, aBin: nombre) }
+                        }
+                    }
+                    Button("从文件夹移出") { editor.moverMedio(item.id, aBin: "全部") }
+                    Divider()
+                    Button("选择全部引用") { editor.seleccionarUsosDelMedio(item.id) }
+                    Button("上一处引用") { editor.moverAlUso(item.id, haciaDelante: false) }
+                    Button("下一处引用") { editor.moverAlUso(item.id, haciaDelante: true) }
+                    Button("在素材预览中打开") { editor.cargarMedioEnOrigen(item.id) }
+                }
+            }
+            .listStyle(.sidebar)
+            .onChange(of: editor.selectedMediaIDs) { _, ids in
+                editor.timelineHasFocus = false
+                guard editor.selectedMediaID.map(ids.contains) != true,
+                      let item = editor.mediosVisibles.first(where: { ids.contains($0.id) }) else { return }
+                editor.selectedMediaID = item.id
+            }
+            .onChange(of: editor.selectedMediaID, initial: true) { _, id in
+                editor.cargarMedioEnOrigen(id)
+            }
+            if editor.media.isEmpty {
+                ContentUnavailableView("还没有素材", systemImage: "film.stack", description: Text("拖入本地视频、照片或音频，也可点按「导入」选择文件。"))
+            } else if editor.mediosVisibles.isEmpty {
+                ContentUnavailableView("没有匹配的素材", systemImage: "magnifyingglass", description: Text("试试其他名称或素材文件夹。"))
+            }
+            if !editor.media.isEmpty {
+                Button("添加到时间轴", systemImage: "plus.rectangle.on.rectangle", action: editor.addSelectedMedia)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(editor.selectedMedia == nil)
+                    .accessibilityIdentifier("novacut-media-add-to-timeline")
+                    .padding(8)
+            }
+        }
+    }
+
+    private var monitor: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(editor.monitorActual == .programa ? "成片预览" : "素材预览")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.8)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Text("预览")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    Picker("", selection: $editor.monitorActual) {
+                        ForEach(ModoDeMonitor.allCases) { modo in
+                            Text(modo.nombre).tag(modo)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .accessibilityLabel("预览")
+                    .frame(minWidth: 120, idealWidth: 150, maxWidth: 170)
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 34)
+                .background(Color(nsColor: .windowBackgroundColor))
+
+            if editor.monitorActual == .programa {
+                programaMonitor
+            } else {
+                origenMonitor
+            }
+        }
+    }
+
+    private var programaMonitor: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Color.black
+                PlayerView(player: editor.player)
+                    .scaleEffect(editor.zoomDeMonitor)
+                    .animation(.easeInOut(duration: 0.15), value: editor.zoomDeMonitor)
+                if editor.duracionEnFrames == 0 {
+                    VStack(spacing: 10) {
+                        Image(systemName: "play.rectangle").font(.system(size: 42)).foregroundStyle(.tertiary)
+                        Text(editor.media.isEmpty ? "把视频或照片拖到这里" : "把素材放到时间轴开始剪辑")
+                            .foregroundStyle(.secondary)
+                        if editor.media.isEmpty {
+                            Text("也可点按「导入」选择文件")
+                                .font(.system(size: 11, design: .monospaced)).foregroundStyle(.tertiary)
+                        } else {
+                            Text("从素材箱拖到时间轴")
+                                .font(.system(size: 11, design: .monospaced)).foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+            }
+    switch editor.instrumentoDeMonitor {
+    case .formaDeOnda:
+        VistaDeFormaDeOnda(distribucion: editor.formaDeOnda)
+            .padding(.horizontal, 8).padding(.top, 6)
+    case .vectorscopio:
+        VistaDeVectorscopio(densidad: editor.vectorscopio)
+            .padding(.horizontal, 8).padding(.top, 6)
+    case .paradeRGB:
+        VistaDeParadeRGB(distribucion: editor.paradeRGB)
+            .padding(.horizontal, 8).padding(.top, 6)
+    case .histograma:
+        VistaDeHistograma(distribucion: editor.histograma)
+            .padding(.horizontal, 8).padding(.top, 6)
+    case .ninguno:
+        EmptyView()
+    }
+            if let visor = editor.visorMulticam() {
+                multicamStrip(visor)
+            }
+            HStack(spacing: 16) {
+                Text(editor.timecodeDelCabezal).monospacedDigit().frame(width: 78)
+                Slider(
+                    value: Binding(get: { editor.playhead }, set: { editor.seek(to: $0) }),
+                    in: 0...max(0.01, editor.timelineDuration)
+                ) { arrastrando in
+                    editor.scrubbing = arrastrando
+                    if arrastrando && !editor.isPlaying {
+                        editor.reproducir(a: 0.5)
+                    } else if !arrastrando {
+                        editor.reproducir(a: 0)
+                    }
+                }
+                Button { editor.stepFrame(-1) } label: { Image(systemName: "backward.frame.fill") }
+                    .help("后退一帧（←）")
+                    .accessibilityLabel("后退一帧")
+                Button { editor.togglePlayback() } label: {
+                    Image(systemName: editor.isPlaying ? "pause.fill" : "play.fill").frame(width: 22)
+                }
+                .help(editor.isPlaying ? "暂停（空格）" : "播放（空格）")
+                .accessibilityLabel(editor.isPlaying ? "暂停预览" : "播放预览")
+                .accessibilityIdentifier("novacut-play")
+                Button { editor.stepFrame(1) } label: { Image(systemName: "forward.frame.fill") }
+                    .help("前进一帧（→）")
+                    .accessibilityLabel("前进一帧")
+                Text(editor.timebase.timecode(editor.duracionEnFrames)).monospacedDigit().frame(width: 78)
+                Spacer()
+                Menu {
+                    Picker("预览缩放", selection: $editor.zoomDeMonitor) {
+                        ForEach([1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { zoom in
+                            Text(zoom == 1.0 ? "适合窗口" : String(format: "%.0f %%", zoom * 100))
+                                .tag(zoom)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Text(String(format: "%.0f %%", editor.zoomDeMonitor * 100)).frame(width: 44)
+                }
+                .menuStyle(.borderlessButton)
+                .help("缩放预览画面")
+                .accessibilityLabel("预览缩放")
+                Button {
+                    NSApp.keyWindow?.toggleFullScreen(nil)
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11))
+                }
+                .help("全屏预览，按退出键返回")
+                .accessibilityLabel("全屏")
+            }
+            .font(.system(size: 11, design: .monospaced))
+            .buttonStyle(.plain).padding(10)
+        }
+    }
+
+    private func multicamStrip(_ visor: (clip: Clip, grupo: GrupoMulticam)) -> some View {
+        let activo = editor.anguloActivoDelVisor(visor)
+        return VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                ForEach(visor.grupo.mediaIDs, id: \.self) { id in
+                    let esActivo = activo == id
+                    let nombre = editor.media.first { $0.id == id }?.name ?? "机位"
+                    Button {
+                        editor.cambiarAnguloMulticam(clipID: visor.clip.id, a: id, en: editor.cabezal)
+                    } label: {
+                        VStack(spacing: 2) {
+                            ZStack {
+                                Rectangle().fill(.black)
+                                if let reproductor = editor.reproductorDelAngulo(id) {
+                                    PlayerView(player: reproductor)
+                                } else {
+                                    VStack(spacing: 4) {
+                                        Image(systemName: "video.slash").foregroundStyle(.tertiary)
+                                        Text("素材缺失").font(.system(size: 9)).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                            .frame(width: 110, height: 62)
+                            .clipShape(RoundedRectangle(cornerRadius: 3))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 3)
+                                    .stroke(esActivo ? Color.accentColor : Color(nsColor: .separatorColor), lineWidth: esActivo ? 2 : 1)
+                            )
+                            HStack(spacing: 3) {
+                                Text(nombre).font(.system(size: 9)).lineLimit(1)
+                                Spacer()
+                                let desfase = visor.grupo.desfases[id] ?? 0
+                                Text(editor.timebase.timecode(desfase))
+                                    .font(.system(size: 8, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(width: 110)
+                        }
+                        .padding(4)
+                        .background(esActivo ? Color.accentColor.opacity(0.15) : Color.clear)
+                        .cornerRadius(5)
+                    }
+                    .buttonStyle(.plain)
+                    .help("从播放位置切换到此机位")
+                    .accessibilityLabel("切换到机位「\(nombre)」")
+                }
+                Spacer()
+            }
+
+            HStack(spacing: 8) {
+                let grupoID = visor.grupo.id
+                let clipID = visor.clip.id
+                ForEach(visor.grupo.mediaIDs, id: \.self) { id in
+                    let nombre = editor.media.first { $0.id == id }?.name ?? "机位"
+                    HStack(spacing: 3) {
+                        Button {
+                            let paso: Int64 = NSEvent.modifierFlags.contains(.option) ? 10 : 1
+                            editor.ajustarDesfase(grupoID: grupoID, medioID: id, delta: -paso)
+                        } label: {
+                            Image(systemName: "minus.circle").font(.system(size: 11))
+                        }
+                        .buttonStyle(.plain)
+                        .help("将「\(nombre)」提前一帧，按住选择键可调十帧")
+                        .accessibilityLabel("将机位「\(nombre)」延后一帧")
+                        Text(nombre).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+                        Button {
+                            let paso: Int64 = NSEvent.modifierFlags.contains(.option) ? 10 : 1
+                            editor.ajustarDesfase(grupoID: grupoID, medioID: id, delta: paso)
+                        } label: {
+                            Image(systemName: "plus.circle").font(.system(size: 11))
+                        }
+                        .buttonStyle(.plain)
+                        .help("将「\(nombre)」延后一帧，按住选择键可调十帧")
+                        .accessibilityLabel("将机位「\(nombre)」提前一帧")
+                    }
+                }
+                Spacer()
+                Button {
+                    editor.resincronizarGrupo(grupoID: grupoID)
+                } label: {
+                    Label("按音频同步", systemImage: "waveform")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("根据波形起点重新同步")
+                .accessibilityLabel("重新按音频同步各机位")
+                Button {
+                    editor.aplanarMulticam(clipID: clipID)
+                } label: {
+                    Label("展开多机位片段", systemImage: "square.stack.3d.up.slash")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("将各机位的片段转成普通片段")
+                .accessibilityLabel("将多机位剪辑转为普通片段")
+            }
+            .font(.system(size: 9))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear {
+            editor.prepararVisorMultiAngulo(visor)
+        }
+        .onDisappear {
+            editor.liberarVisorMultiAngulo()
+        }
+        .onChange(of: visor.clip.id) {
+            editor.prepararVisorMultiAngulo(visor)
+        }
+        .onChange(of: visor.grupo.desfases) {
+            editor.sincronizarAngulosDelVisor()
+        }
+    }
+
+    private var origenMonitor: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Color.black
+                if editor.selectedMedia != nil {
+                    PlayerView(player: editor.sourcePlayer)
+                } else {
+                    VStack(spacing: 10) {
+                        Image(systemName: "film").font(.system(size: 42)).foregroundStyle(.tertiary)
+                        Text("选择素材后可标记起点和终点")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            HStack(spacing: 10) {
+                Text(editor.timecodeDeOrigen).monospacedDigit().frame(width: 78)
+                Slider(
+                    value: Binding(
+                        get: { Double(editor.cabezalDeOrigen) },
+                        set: { editor.seekOrigen(toFrame: Int64($0.rounded())) }
+                    ),
+                    in: 0...Double(max(1, editor.duracionDeOrigenEnFrames))
+                )
+                Button { editor.stepFrameOrigen(-1) } label: { Image(systemName: "backward.frame.fill") }
+                    .help("素材预览后退一帧")
+                    .accessibilityLabel("素材预览后退一帧")
+                Button { editor.togglePlaybackOrigen() } label: {
+                    Image(systemName: editor.isPlayingOrigen ? "pause.fill" : "play.fill").frame(width: 22)
+                }
+                .help(editor.isPlayingOrigen ? "暂停素材" : "播放素材")
+                .accessibilityLabel(editor.isPlayingOrigen ? "暂停素材" : "播放素材")
+                Button { editor.stepFrameOrigen(1) } label: { Image(systemName: "forward.frame.fill") }
+                    .help("素材预览前进一帧")
+                    .accessibilityLabel("素材预览前进一帧")
+                Text(editor.timebase.timecode(editor.duracionDeOrigenEnFrames)).monospacedDigit().frame(width: 78)
+            }
+            HStack(spacing: 8) {
+                Button("起点", systemImage: "arrow.down.to.line") { editor.marcarEntradaDeOrigen() }
+                Button("终点", systemImage: "arrow.up.to.line") { editor.marcarSalidaDeOrigen() }
+                if let id = editor.selectedMediaID, let rango = editor.rangoDeOrigen(id) {
+                    Text("选取范围 \(editor.timebase.timecode(rango.entrada)) 至 \(editor.timebase.timecode(rango.salida))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    Button("清除") { editor.limpiarEntradaYSalida() }
+                    Button("新建子片段") { editor.crearSubclip() }
+                        .help("将选取范围另存为素材箱中的子片段")
+                }
+                Spacer()
+                Button("插入", systemImage: "arrow.down.to.line.compact") { editor.insertarEnCabezal() }
+                    .disabled(editor.selectedMedia == nil)
+                Button("覆盖", systemImage: "square.stack.3d.up") { editor.sobrescribirEnCabezal() }
+                    .disabled(editor.selectedMedia == nil)
+            }
+            .controlSize(.small)
+            .buttonStyle(.bordered)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
+        }
+    }
+
+    private var inspector: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            panelTitle("属性", count: nil)
+            framingControls
+            if let subtitulo = editor.subtituloActivo {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("当前字幕").font(.system(size: 9, weight: .bold)).foregroundStyle(.cyan)
+                    TextEditor(text: Binding(
+                        get: { subtitulo.texto },
+                        set: { editor.editarSubtitulo(subtitulo.id, texto: $0) }
+                    ))
+                    .frame(minHeight: 42, maxHeight: 90)
+                    .font(.system(size: 11))
+                }
+                .padding(10)
+                Divider()
+            }
+            if editor.seleccionados().count > 1 {
+                inspectorDeLote()
+            } else if let clip = editor.selectedClip {
+                inspectorDeClip(clip)
+            } else {
+                ContentUnavailableView(
+                    "还未选中片段",
+                    systemImage: "slider.horizontal.3",
+                    description: Text("在时间轴选中片段进行调整")
+                )
+            }
+            Divider()
+            historiaDeEdicion
+        }
+    }
+
+    private var framingControls: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("画幅", selection: Binding(
+                get: { editor.montaje.encuadre ?? .horizontal }, set: editor.setFraming
+            )) {
+                ForEach(EncuadreDeProyecto.allCases, id: \.self) { Text($0.nombre).tag($0) }
+            }
+            .accessibilityIdentifier("novacut-framing")
+            Picker("填充", selection: Binding(
+                get: { editor.montaje.relleno ?? .desenfoque }, set: editor.setVideoFill
+            )) {
+                ForEach(RellenoDeEncuadre.allCases, id: \.self) { Text($0.nombre).tag($0) }
+            }
+            .accessibilityIdentifier("novacut-fill")
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 8)
+        .padding(.bottom, 6)
+    }
+
+    private func clipFilters(_ clip: Clip) -> some View {
+        Section("滤镜") {
+            Picker("滤镜预设", selection: Binding(
+                get: { clip.lutDeColor },
+                set: { selected in editor.modificarClip(clip.id) { $0.lutDeColor = selected } }
+            )) {
+                Text("恢复原色").tag(Optional<String>.none)
+                ForEach(filters) { option in
+                    Text(option.name).tag(Optional(option.id + ".cube"))
+                }
+            }
+            .accessibilityIdentifier("novacut-filter")
+            if clip.lutDeColor != nil {
+                deslizador("滤镜强度", (clip.intensidadDeLUT ?? 1) * 100, 0...100, "%") { value in
+                    editor.modificarClip(clip.id) { $0.intensidadDeLUT = value / 100 }
+                }
+                .accessibilityIdentifier("novacut-filter-intensity")
+            }
+        }
+    }
+
+    private func inspectorDeLote() -> some View {
+        let clips = editor.seleccionados().compactMap { editor.montaje.clip($0) }
+        let transformacionComun = transformacionLoteComun(clips)
+        let colorComun = colorLoteComun(clips)
+        let transformacionBase = transformacionComun ?? TransformacionLote(
+            posicionX: clips.first?.transformacion.posicionX ?? 0,
+            posicionY: clips.first?.transformacion.posicionY ?? 0,
+            escala: clips.first?.transformacion.escala ?? 100,
+            rotacion: clips.first?.transformacion.rotacion ?? 0,
+            opacidad: clips.first?.transformacion.opacidad ?? 100
+        )
+        let colorBase = colorComun ?? ColorLote(
+            exposicion: clips.first?.color.exposicion ?? 0,
+            contraste: clips.first?.color.contraste ?? 0,
+            saturacion: clips.first?.color.saturacion ?? 0,
+            vineta: clips.first?.color.vignette ?? 0,
+            desenfoque: clips.first?.color.desenfoque ?? 0
+        )
+        let audioCount = clips.filter { clip in
+            guard let pistaID = editor.montaje.pistaDe(clip: clip.id) else { return false }
+            return editor.montaje.pista(pistaID)?.tipo == .audio
+        }.count
+        let bloqueadas = clips.filter { clip in
+            guard let pistaID = editor.montaje.pistaDe(clip: clip.id) else { return true }
+            return editor.montaje.pista(pistaID)?.bloqueada == true
+        }.count
+        return Form {
+            Section("批量编辑") {
+                Label("选中了 \(clips.count) 个片段", systemImage: "square.stack.3d.up")
+                    .font(.system(size: 12, weight: .semibold))
+                Text("\(audioCount) 个音频 · \(bloqueadas) 个已锁定 · 一次应用全部改动")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+            }
+            Section("构图") {
+                if transformacionComun == nil {
+                    Text("多个片段的设置不同，改动后会应用统一数值")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+                deslizador("横向", (borradorLote.transformacion ?? transformacionBase).posicionX, -2000...2000, "像素") { value in
+                    var draft = borradorLote.transformacion ?? transformacionBase
+                    draft.posicionX = value
+                    borradorLote.transformacion = draft
+                }
+                deslizador("纵向", (borradorLote.transformacion ?? transformacionBase).posicionY, -2000...2000, "像素") { value in
+                    var draft = borradorLote.transformacion ?? transformacionBase
+                    draft.posicionY = value
+                    borradorLote.transformacion = draft
+                }
+                deslizador("缩放", (borradorLote.transformacion ?? transformacionBase).escala, 10...800, "%") { value in
+                    var draft = borradorLote.transformacion ?? transformacionBase
+                    draft.escala = value
+                    borradorLote.transformacion = draft
+                }
+                deslizador("旋转", (borradorLote.transformacion ?? transformacionBase).rotacion, -3600...3600, "°") { value in
+                    var draft = borradorLote.transformacion ?? transformacionBase
+                    draft.rotacion = value
+                    borradorLote.transformacion = draft
+                }
+                deslizador("不透明度", (borradorLote.transformacion ?? transformacionBase).opacidad, 0...100, "%") { value in
+                    var draft = borradorLote.transformacion ?? transformacionBase
+                    draft.opacidad = value
+                    borradorLote.transformacion = draft
+                }
+            }
+            Section("色彩") {
+                if colorComun == nil {
+                    Text("多个片段的设置不同，改动后会应用统一数值")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+                deslizador("曝光", (borradorLote.color ?? colorBase).exposicion, -100...100, "") { value in
+                    var draft = borradorLote.color ?? colorBase
+                    draft.exposicion = value
+                    borradorLote.color = draft
+                }
+                deslizador("对比度", (borradorLote.color ?? colorBase).contraste, -100...100, "") { value in
+                    var draft = borradorLote.color ?? colorBase
+                    draft.contraste = value
+                    borradorLote.color = draft
+                }
+                deslizador("饱和度", (borradorLote.color ?? colorBase).saturacion, -100...100, "") { value in
+                    var draft = borradorLote.color ?? colorBase
+                    draft.saturacion = value
+                    borradorLote.color = draft
+                }
+                deslizador("暗角", (borradorLote.color ?? colorBase).vineta, 0...100, "%") { value in
+                    var draft = borradorLote.color ?? colorBase
+                    draft.vineta = value / 100
+                    borradorLote.color = draft
+                }
+                deslizador("模糊", (borradorLote.color ?? colorBase).desenfoque, 0...50, "%") { value in
+                    var draft = borradorLote.color ?? colorBase
+                    draft.desenfoque = value / 100
+                    borradorLote.color = draft
+                }
+            }
+            Section("音量与淡化") {
+                deslizador("增益", clips.first?.ganancia ?? 0, -60...12, "分贝") { value in
+                    borradorLote.ganancia = value
+                }
+                deslizador("起点", Double(clips.first?.entradaFundido ?? 0) / editor.timebase.fps, 0...5, "秒") { value in
+                    borradorLote.entradaFundido = Int64(value * editor.timebase.fps)
+                }
+                deslizador("终点", Double(clips.first?.salidaFundido ?? 0) / editor.timebase.fps, 0...5, "秒") { value in
+                    borradorLote.salidaFundido = Int64(value * editor.timebase.fps)
+                }
+                Text("音量调整作用于 \(audioCount) 个音频片段，淡入淡出随片段时长调整。")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+            }
+            Section("整理") {
+                Picker("颜色标记", selection: Binding(
+                    get: { borradorLote.etiqueta ?? clips.first?.etiqueta ?? .ninguna },
+                    set: { borradorLote.etiqueta = $0 }
+                )) {
+                    ForEach(EtiquetaDeColor.allCases, id: \.self) { etiqueta in
+                        Text(etiqueta.nombre).tag(etiqueta)
+                    }
+                }
+                Toggle("启用片段", isOn: Binding(
+                    get: { borradorLote.habilitado ?? clips.allSatisfy(\.habilitado) },
+                    set: { borradorLote.habilitado = $0 }
+                ))
+            }
+            HStack {
+                Button("应用到选中的片段") { editor.aplicarEdicionLote(borradorLote) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!borradorLote.hayCambios)
+                Button("全部重置") {
+                    editor.aplicarEdicionLote(AjustesLote(
+                        transformacion: TransformacionLote(),
+                        color: ColorLote.neutro,
+                        ganancia: 0,
+                        entradaFundido: 0,
+                        salidaFundido: 0
+                    ))
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    private func inspectorDeClip(_ clip: Clip) -> some View {
+        let base = editor.timebase
+        let medio = editor.mediaItem(for: clip)
+        Form {
+            if clip.esTitulo, let titulo = clip.titulo {
+                Section("片头文字") {
+                    Picker("外观", selection: Binding(
+                        get: { titulo.forma },
+                        set: { nueva in editor.fijarTitulo(clip.id) { $0.forma = nueva } }
+                    )) {
+                        ForEach(FormaDeTitulo.allCases, id: \.self) { Text($0.nombre).tag($0) }
+                    }
+                    if titulo.forma == .texto {
+                        TextField("片头文字内容", text: Binding(
+                            get: { titulo.texto },
+                            set: { nuevo in editor.fijarTitulo(clip.id) { $0.texto = nuevo } }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        deslizador("大小", titulo.tamano, 16...300, "磅") { valor in
+                            editor.fijarTitulo(clip.id) { $0.tamano = valor }
+                        }
+                    } else {
+                        deslizador("宽度", titulo.ancho * 100, 1...100, "%") { valor in
+                            editor.fijarTitulo(clip.id) { $0.ancho = valor / 100 }
+                        }
+                        if titulo.forma != .linea {
+                            deslizador("高度", titulo.alto * 100, 1...100, "%") { valor in
+                                editor.fijarTitulo(clip.id) { $0.alto = valor / 100 }
+                            }
+                        }
+                    }
+                    deslizador("横向位置", titulo.posicionX * 100, 0...100, "%") { valor in
+                        editor.fijarTitulo(clip.id) { $0.posicionX = valor / 100 }
+                    }
+                    deslizador("纵向位置", titulo.posicionY * 100, 0...100, "%") { valor in
+                        editor.fijarTitulo(clip.id) { $0.posicionY = valor / 100 }
+                    }
+                    HStack {
+                        Text("色彩").font(.system(size: 11)).frame(width: 70, alignment: .leading)
+                        ColorPicker("", selection: Binding(
+                            get: { Color(red: titulo.rojo, green: titulo.verde, blue: titulo.azul) },
+                            set: { color in
+                                let ns = NSColor(color).usingColorSpace(.sRGB) ?? NSColor.white
+                                editor.fijarTitulo(clip.id) {
+                                    $0.rojo = Double(ns.redComponent)
+                                    $0.verde = Double(ns.greenComponent)
+                                    $0.azul = Double(ns.blueComponent)
+                                }
+                            }
+                        ))
+                        .labelsHidden()
+                    }
+                    deslizador("描边", titulo.contorno, 0...12, "磅") { valor in
+                        editor.fijarTitulo(clip.id) { $0.contorno = valor }
+                    }
+                    deslizador("淡入淡出", Double(titulo.fundido) / base.fps, 0...2, "秒") { valor in
+                        editor.fijarTitulo(clip.id) { $0.fundido = Int64(valor * base.fps) }
+                    }
+                }
+                Section("时间轴位置") {
+                    LabeledContent("起点", value: base.timecode(clip.inicio))
+                    LabeledContent("终点", value: base.timecode(clip.fin))
+                    LabeledContent("时长", value: base.timecode(clip.duracion))
+                }
+            } else {
+                Section("片段") {
+                Text(medio?.name ?? clip.nombre).lineLimit(2)
+                LabeledContent("起点", value: base.timecode(clip.inicio))
+                LabeledContent("终点", value: base.timecode(clip.fin))
+                LabeledContent("时长", value: base.timecode(clip.duracion))
+                LabeledContent("原素材起点", value: base.timecode(clip.entradaEnOrigen))
+                if editor.estaOffline(clip) {
+                    Button("重连素材…") { editor.revincular(clip.mediaID) }
+                        .tint(.orange)
+                }
+            }
+
+            Section("裁切") {
+                HStack {
+                    Button("将开头裁至播放位置") { editor.recortarHastaCabezal(borde: .entrada) }
+                    Button("将结尾裁至播放位置") { editor.recortarHastaCabezal(borde: .salida) }
+                }
+                .controlSize(.small)
+                Toggle("启用", isOn: Binding(
+                    get: { clip.habilitado },
+                    set: { _ in editor.alternarHabilitado(clip.id) }
+                ))
+            }
+
+            Section("画面") {
+                deslizador("不透明度", clip.transformacion.opacidad, 0...100, "%") { valor in
+                    editor.fijarOpacidad(clip.id, valor)
+                }
+                deslizador("缩放", clip.transformacion.escala, 10...400, "%") { valor in
+                    editor.fijarTransformacion(clip.id) { $0.escala = valor }
+                }
+                deslizador("旋转", clip.transformacion.rotacion, -180...180, "°") { valor in
+                    editor.fijarTransformacion(clip.id) { $0.rotacion = valor }
+                }
+                deslizador("横向位置", clip.transformacion.posicionX, -2000...2000, "像素") { valor in
+                    editor.fijarTransformacion(clip.id) { $0.posicionX = valor }
+                }
+                deslizador("纵向位置", clip.transformacion.posicionY, -2000...2000, "像素") { valor in
+                    editor.fijarTransformacion(clip.id) { $0.posicionY = valor }
+                }
+            }
+
+            Section("合成") {
+                Picker("混合模式", selection: Binding(
+                    get: { clip.modoDeFusion },
+                    set: { editor.fijarModoDeFusion(clip.id, $0) }
+                )) {
+                    ForEach(ModoDeFusion.allCases, id: \.self) { modo in
+                        Text(modo.nombre).tag(modo)
+                    }
+                }
+                if let mascara = clip.mascara {
+                    Toggle("蒙版", isOn: Binding(
+                        get: { mascara.activa },
+                        set: { activa in editor.fijarMascara(clip.id) {
+                            if activa {
+                                if $0 == nil { $0 = MascaraDeClip() }
+                            } else {
+                                $0 = nil
+                            }
+                        } }
+                    ))
+                    if mascara.activa {
+                        Picker("外观", selection: Binding(
+                            get: { mascara.forma },
+                            set: { nueva in editor.fijarMascara(clip.id) { $0?.forma = nueva } }
+                        )) {
+                            ForEach(MascaraDeClip.Forma.allCases, id: \.self) { Text($0.nombre).tag($0) }
+                        }
+                        deslizador("横向位置", mascara.posicionX * 100, 0...100, "%") { valor in
+                            editor.fijarMascara(clip.id) { $0?.posicionX = valor / 100 }
+                        }
+                        deslizador("纵向位置", mascara.posicionY * 100, 0...100, "%") { valor in
+                            editor.fijarMascara(clip.id) { $0?.posicionY = valor / 100 }
+                        }
+                        deslizador("横向大小", mascara.tamanoX * 100, 1...100, "%") { valor in
+                            editor.fijarMascara(clip.id) { $0?.tamanoX = valor / 100 }
+                        }
+                        deslizador("纵向大小", mascara.tamanoY * 100, 1...100, "%") { valor in
+                            editor.fijarMascara(clip.id) { $0?.tamanoY = valor / 100 }
+                        }
+                        deslizador("羽化", mascara.pluma * 100, 0...100, "%") { valor in
+                            editor.fijarMascara(clip.id) { $0?.pluma = valor / 100 }
+                        }
+                        Toggle("反转", isOn: Binding(
+                            get: { mascara.invertida },
+                            set: { invertida in editor.fijarMascara(clip.id) { $0?.invertida = invertida } }
+                        ))
+                    }
+                } else {
+                    Button("添加蒙版") { editor.fijarMascara(clip.id) { $0 = MascaraDeClip() } }
+                        .controlSize(.small)
+                }
+                if let croma = clip.croma {
+                    Toggle("色键抠像", isOn: Binding(
+                        get: { !croma.esNeutro },
+                        set: { activo in editor.fijarCroma(clip.id) {
+                            if activo {
+                                if $0 == nil { $0 = ChromaKeyDeClip() }
+                            } else {
+                                $0 = nil
+                            }
+                        } }
+                    ))
+                    if !croma.esNeutro {
+                        deslizador("容差", croma.tolerancia * 100, 1...99, "%") { valor in
+                            editor.fijarCroma(clip.id) { $0?.tolerancia = valor / 100 }
+                        }
+                        deslizador("边缘柔化", croma.suavizado * 100, 0...50, "%") { valor in
+                            editor.fijarCroma(clip.id) { $0?.suavizado = valor / 100 }
+                        }
+                        deslizador("去除溢色", croma.suprimirDerrame * 100, 0...100, "%") { valor in
+                            editor.fijarCroma(clip.id) { $0?.suprimirDerrame = valor / 100 }
+                        }
+                        HStack {
+                            Text("抠像颜色").font(.system(size: 11)).frame(width: 90, alignment: .leading)
+                            ColorPicker("", selection: Binding(
+                                get: { Color(red: croma.rojo, green: croma.verde, blue: croma.azul) },
+                                set: { color in
+                                    let ns = NSColor(color).usingColorSpace(.sRGB) ?? NSColor.green
+                                    editor.fijarCroma(clip.id) {
+                                        $0?.rojo = Double(ns.redComponent)
+                                        $0?.verde = Double(ns.greenComponent)
+                                        $0?.azul = Double(ns.blueComponent)
+                                    }
+                                }
+                            ))
+                            .labelsHidden()
+                        }
+                    }
+                } else {
+                    Button("添加色键抠像", systemImage: "camera.metering.center.weighted") {
+                        editor.fijarCroma(clip.id) { $0 = ChromaKeyDeClip() }
+                    }
+                    .controlSize(.small)
+                    .help("把选定的背景色变为透明，适用于绿幕或蓝幕")
+                }
+            }
+
+            Section("效果") {
+                deslizador("暗角", clip.color.vignette * 100, 0...100, "%") { valor in
+                    editor.fijarColorDeClip(clip.id) { $0.vignette = valor / 100 }
+                }
+                if clip.color.vignette > 0.001 {
+                    deslizador("暗角半径", clip.color.radioDeVignette * 100, 20...100, "%") { valor in
+                        editor.fijarColorDeClip(clip.id) { $0.radioDeVignette = valor / 100 }
+                    }
+                }
+                deslizador("模糊", clip.color.desenfoque * 100, 0...50, "%") { valor in
+                    editor.fijarColorDeClip(clip.id) { $0.desenfoque = valor / 100 }
+                }
+                if clip.color.curvas == nil {
+                    Button("曲线…") {
+                        editor.abrirEditorDeCurvas(clip.id)
+                    }
+                    .controlSize(.small)
+                    .help("调整亮度和红、绿、蓝通道曲线")
+                } else {
+                    Button("移除曲线") {
+                        editor.fijarColorDeClip(clip.id) { $0.curvas = nil }
+                    }
+                    .controlSize(.small)
+                }
+
+                DisclosureGroup {
+                    ruedasDeColor(clip)
+                } label: {
+                    Label("色轮", systemImage: "circle.hexagongrid.fill")
+                        .font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+                }
+            }
+
+            Section("动画") {
+                HStack {
+                    Button("添加关键帧", systemImage: "diamond.fill") {
+                        editor.anadirKeyframe(clip.id)
+                    }
+                    if let claves = clip.keyframes, !claves.isEmpty {
+                        Text("\(claves.count)").foregroundStyle(.secondary)
+                        Button("移除当前关键帧") {
+                            editor.eliminarKeyframeActual(clip.id)
+                        }
+                    }
+                }
+                .controlSize(.small)
+                Text("关键帧以当前播放位置为准")
+                    .font(.system(size: 9)).foregroundStyle(.tertiary)
+            }
+
+            Section("声音") {
+                deslizador("增益", clip.ganancia, -60...12, "分贝") { valor in
+                    editor.fijarGanancia(clip.id, valor)
+                }
+            }
+
+            if let pistaID = editor.montaje.pistaDe(clip: clip.id), let pista = editor.montaje.pista(pistaID) {
+                Section("混音轨道") {
+                    deslizador("音量", pista.volumenDB, -60...12, "分贝") { valor in
+                        editor.fijarVolumenPista(pista.id, valor)
+                    }
+                    if pista.tipo == .audio, pista.duckingActivo {
+                        Picker("人声信号轨", selection: Binding(
+                            get: { pista.fuenteDeDucking ?? editor.montaje.pistasDeAudio.first?.id ?? pista.id },
+                            set: { editor.fijarFuenteDeDucking(pista.id, $0) }
+                        )) {
+                            ForEach(editor.montaje.pistasDeAudio, id: \.id) { fuente in
+                                Text(fuente.nombre).tag(fuente.id)
+                            }
+                        }
+                        .help("此音轨发出声音时，自动降低配乐音量")
+                    }
+                    if pista.tipo == .audio {
+                        puertaDeRuido(pista)
+                        multibanda(pista)
+                        reverbYRetardo(pista)
+                    }
+                    if pista.tipo == .audio {
+                        MedidorEnVivoView(pistaID: pista.id)
+                    }
+                }
+            }
+
+            Section("淡入淡出") {
+                deslizador("起点", Double(clip.entradaFundido) / base.fps, 0...5, "秒") { valor in
+                    editor.fijarFundidos(clip.id, entrada: Int64(valor * base.fps))
+                }
+                deslizador("终点", Double(clip.salidaFundido) / base.fps, 0...5, "秒") { valor in
+                    editor.fijarFundidos(clip.id, salida: Int64(valor * base.fps))
+                }
+                Button("首尾各淡化一秒") { editor.fundidoRapido(clip.id) }
+                    .controlSize(.small)
+            }
+
+            Section("转场") {
+                Picker("类型", selection: Binding(
+                    get: { clip.transicionEntrada?.tipo ?? .disolucion },
+                    set: { editor.fijarTransicion(clip.id, tipo: $0) }
+                )) {
+                    ForEach(TipoDeTransicion.allCases, id: \.self) { Text($0.nombre).tag($0) }
+                }
+                deslizador("时长", Double(clip.transicionEntrada?.duracion ?? 0) / base.fps, 0...3, "秒") { valor in
+                    editor.fijarTransicion(clip.id, tipo: clip.transicionEntrada?.tipo ?? .disolucion, duracion: Int64(valor * base.fps))
+                }
+                HStack {
+                    Button("应用到拼接处") {
+                        editor.fijarTransicion(clip.id, tipo: clip.transicionEntrada?.tipo ?? .disolucion)
+                    }
+                    if clip.transicionEntrada != nil || clip.transicionSalida != nil {
+                        Button("移除") { editor.quitarTransiciones(clip.id) }
+                    }
+                }
+                .controlSize(.small)
+            }
+
+            clipFilters(clip)
+            Section("倍速") {
+                Menu("常用倍速") {
+                    ForEach([0.5, 1, 1.5, 2, 4], id: \.self) { rate in
+                        Button("\(rate, format: .number) 倍") { editor.fijarVelocidad(clip.id, rate) }
+                            .accessibilityIdentifier("novacut-speed-\(rate)")
+                    }
+                }
+                .accessibilityIdentifier("novacut-speed-menu")
+                Button("插入定格画面", action: editor.freezeAtPlayhead)
+                    .accessibilityIdentifier("novacut-freeze")
+                deslizador("倍速", clip.velocidad * 100, 25...400, "%") { valor in
+                    editor.fijarVelocidad(clip.id, valor / 100)
+                }
+                if let rampas = clip.rampasDeVelocidad, !rampas.isEmpty {
+                    ForEach(rampas, id: \.frame) { rampa in
+                        HStack {
+                            Text("\(base.timecode(clip.inicio + rampa.frame))").font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary)
+                            Text(String(format: "%.0f %%", rampa.velocidad * 100)).font(.system(size: 9))
+                            Spacer()
+                            Button(role: .destructive) {
+                                editor.quitarRampaDeVelocidad(clip.id, en: rampa.frame)
+                            } label: { Image(systemName: "xmark.circle").font(.system(size: 9)) }
+                            .buttonStyle(.plain)
+                            .help("移除这个变速关键帧")
+                        }
+                    }
+                    Button("移除全部变速关键帧") { editor.quitarRampasDeVelocidad(clip.id) }
+                        .controlSize(.small)
+                }
+                HStack {
+                    Button("从播放位置改变倍速") {
+                        editor.anadirRampaDeVelocidad(clip.id, en: editor.cabezal, velocidad: 0.5)
+                    }
+                    .help("在播放位置添加半速关键帧")
+                    Button("从播放位置定格") {
+                        editor.anadirRampaDeVelocidad(clip.id, en: editor.cabezal, velocidad: 0)
+                    }
+                    .help("选中的画面从播放位置起静止")
+                }
+                .controlSize(.small)
+            }
+
+            Section("整理") {
+                Picker("颜色标记", selection: Binding(
+                    get: { clip.etiqueta },
+                    set: { editor.etiquetar(clip.id, $0) }
+                )) {
+                    ForEach(EtiquetaDeColor.allCases, id: \.self) { Text($0.nombre).tag($0) }
+                }
+                Button("删除并保留空隙") { editor.removeSelectedClip() }
+                Button("删除并拼合", role: .destructive) { editor.borrarConArrastre() }
+            }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func puertaDeRuido(_ pista: Pista) -> some View {
+        DisclosureGroup("噪声门") {
+            Toggle("启用", isOn: Binding(
+                get: { pista.puertaDeRuido != nil },
+                set: { on in editor.fijarPuertaDeRuido(
+                    on ? (pista.puertaDeRuido ?? PuertaDeRuidoDePista()) : nil,
+                    enPista: pista.id
+                ) }
+            ))
+            if let puerta = pista.puertaDeRuido {
+                deslizador("阈值", puerta.umbralDB, -70...(-10), "分贝") { valor in
+                    var nueva = puerta; nueva.umbralDB = valor
+                    editor.fijarPuertaDeRuido(nueva, enPista: pista.id)
+                }
+                deslizador("降噪幅度", puerta.profundidad * 100, 0.1...10, "%") { valor in
+                    var nueva = puerta; nueva.profundidad = valor / 100
+                    editor.fijarPuertaDeRuido(nueva, enPista: pista.id)
+                }
+            }
+        }
+        .controlSize(.small)
+    }
+
+    private func multibanda(_ pista: Pista) -> some View {
+        DisclosureGroup("多频段压缩") {
+            Toggle("启用", isOn: Binding(
+                get: { pista.multibanda != nil },
+                set: { on in editor.fijarMultibanda(
+                    on ? (pista.multibanda ?? CompresorMultibandaDePista()) : nil,
+                    enPista: pista.id
+                ) }
+            ))
+            if let banda = pista.multibanda {
+                ForEach([("低频", banda.graves, { (b: BandaDeMultibanda) in
+                    var nueva = banda; nueva.graves = b; editor.fijarMultibanda(nueva, enPista: pista.id)
+                }), ("中频", banda.medios, { (b: BandaDeMultibanda) in
+                    var nueva = banda; nueva.medios = b; editor.fijarMultibanda(nueva, enPista: pista.id)
+                }), ("高频", banda.agudos, { (b: BandaDeMultibanda) in
+                    var nueva = banda; nueva.agudos = b; editor.fijarMultibanda(nueva, enPista: pista.id)
+                })], id: \.0) { nombre, banda, aplicar in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(nombre).font(.system(size: 10, weight: .medium))
+                        deslizador("阈值", banda.umbralDB, -60...0, "分贝") { valor in
+                            var nueva = banda; nueva.umbralDB = valor; aplicar(nueva)
+                        }
+                        deslizador("比例", banda.ratio, 1...20, ":1") { valor in
+                            var nueva = banda; nueva.ratio = valor; aplicar(nueva)
+                        }
+                    }
+                }
+            }
+        }
+        .controlSize(.small)
+    }
+
+    private func reverbYRetardo(_ pista: Pista) -> some View {
+        Group {
+            DisclosureGroup("混响") {
+                Toggle("启用", isOn: Binding(
+                    get: { pista.reverb != nil },
+                    set: { on in editor.fijarReverb(
+                        on ? (pista.reverb ?? ReverbDePista()) : nil, enPista: pista.id
+                    ) }
+                ))
+                if let reverb = pista.reverb {
+                    deslizador("大小", reverb.tamano * 100, 5...100, "%") { valor in
+                        var nueva = reverb; nueva.tamano = valor / 100
+                        editor.fijarReverb(nueva, enPista: pista.id)
+                    }
+                    deslizador("混合比例", reverb.mezcla * 100, 0...100, "%") { valor in
+                        var nueva = reverb; nueva.mezcla = valor / 100
+                        editor.fijarReverb(nueva, enPista: pista.id)
+                    }
+                }
+            }
+            .controlSize(.small)
+            DisclosureGroup("延迟") {
+                Toggle("启用", isOn: Binding(
+                    get: { pista.retardo != nil },
+                    set: { on in editor.fijarRetardo(
+                        on ? (pista.retardo ?? RetardoDePista()) : nil, enPista: pista.id
+                    ) }
+                ))
+                if let retardo = pista.retardo {
+                    deslizador("时间", retardo.tiempoEnSegundos * 1000, 10...2000, "毫秒") { valor in
+                        var nueva = retardo; nueva.tiempoEnSegundos = valor / 1000
+                        editor.fijarRetardo(nueva, enPista: pista.id)
+                    }
+                    deslizador("回授", retardo.realimentacion * 100, 0...90, "%") { valor in
+                        var nueva = retardo; nueva.realimentacion = valor / 100
+                        editor.fijarRetardo(nueva, enPista: pista.id)
+                    }
+                    deslizador("混合比例", retardo.mezcla * 100, 0...100, "%") { valor in
+                        var nueva = retardo; nueva.mezcla = valor / 100
+                        editor.fijarRetardo(nueva, enPista: pista.id)
+                    }
+                }
+            }
+            .controlSize(.small)
+        }
+    }
+
+    private func ruedasDeColor(_ clip: Clip) -> some View {        let ruedas = clip.color.ruedas ?? .neutras
+        return VStack(alignment: .leading, spacing: 6) {
+            ForEach([("阴影", ruedas.sombrasRojo, ruedas.sombrasVerde, ruedas.sombrasAzul,
+                      { (r: Double, v: Double, a: Double) in editor.fijarRueda(clip.id) { $0.sombrasRojo = r; $0.sombrasVerde = v; $0.sombrasAzul = a } }),
+                     ("中频", ruedas.mediosRojo, ruedas.mediosVerde, ruedas.mediosAzul,
+                      { (r: Double, v: Double, a: Double) in editor.fijarRueda(clip.id) { $0.mediosRojo = r; $0.mediosVerde = v; $0.mediosAzul = a } }),
+                     ("高光", ruedas.altasRojo, ruedas.altasVerde, ruedas.altasAzul,
+                      { (r: Double, v: Double, a: Double) in editor.fijarRueda(clip.id) { $0.altasRojo = r; $0.altasVerde = v; $0.altasAzul = a } })],
+                   id: \.0) { titulo, rojo, verde, azul, aplicar in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(titulo).font(.system(size: 10, weight: .medium))
+                    canalDeRueda("红", rojo, .red) { aplicar($0, verde, azul) }
+                    canalDeRueda("绿", verde, .green) { aplicar(rojo, $0, azul) }
+                    canalDeRueda("蓝", azul, .blue) { aplicar(rojo, verde, $0) }
+                }
+            }
+            Button("重置色轮") { editor.fijarRueda(clip.id) { $0 = .neutras } }
+                .controlSize(.small)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func canalDeRueda(_ inicial: String, _ valor: Double, _ color: Color, _ cambio: @escaping (Double) -> Void) -> some View {
+        HStack(spacing: 6) {
+            Text(inicial).font(.system(size: 9, design: .monospaced)).foregroundStyle(color).frame(width: 12)
+            Slider(value: Binding(get: { valor * 100 }, set: { cambio($0 / 100) }), in: -100...100)
+                .tint(color.opacity(0.7))
+            Text(String(format: "%+.0f", valor * 100))
+                .font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary).frame(width: 30, alignment: .trailing)
+        }
+    }
+
+    private func deslizador(
+        _ etiqueta: String,
+        _ valor: Double,
+        _ rango: ClosedRange<Double>,
+        _ unidad: String,
+        _ cambio: @escaping (Double) -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack {
+                Text(etiqueta).font(.system(size: 11))
+                Spacer()
+                Text(String(format: "%.0f %@", valor, unidad))
+                    .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+            }
+            Slider(
+                value: Binding(get: { min(max(valor, rango.lowerBound), rango.upperBound) }, set: cambio),
+                in: rango
+            ) { empezando in
+                if empezando { editor.beginTrim() } else { editor.endTrim() }
+            }
+        }
+    }
+
+    private var timeline: some View { VistaMontaje(editor: editor) }
+
+    private var historiaDeEdicion: some View {
+        DisclosureGroup(isExpanded: $historiaExpandida) {
+            if editor.historiaDeEdicion.isEmpty {
+                Text("还没有编辑记录").font(.system(size: 9)).foregroundStyle(.tertiary)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 1) {
+                        ForEach(Array(editor.historiaDeEdicion.enumerated()), id: \.offset) { posicion, descripcion in
+                            Button {
+                                editor.deshacerHasta(posicion + 1)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text("\(editor.historiaDeEdicion.count - posicion)").font(.system(size: 9, design: .monospaced))
+                                        .foregroundStyle(.secondary).frame(width: 18, alignment: .trailing)
+                                    Text(descripcion).font(.system(size: 10)).lineLimit(1)
+                                    Spacer()
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("撤销至此")
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .frame(maxHeight: 130)
+            }
+        } label: {
+            Label("编辑记录（\(editor.historiaDeEdicion.count)）", systemImage: "clock.arrow.circlepath")
+                .font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+        }
+        .padding(10)
+    }
+
+    private var statusBar: some View {
+        HStack(spacing: 8) {
+            if editor.isExporting {
+                ProgressView(value: editor.exportProgress)
+                    .controlSize(.mini).frame(width: 90)
+                Button("取消导出") { editor.cancelarExportacion() }
+                    .accessibilityIdentifier("novacut-cancel-export")
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 10, weight: .semibold))
+                    .help("取消本次导出并保留先前文件")
+                    .accessibilityLabel("取消导出")
+            }
+            Text(editor.status)
+                .accessibilityIdentifier("novacut-status")
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(editor.status)
+                .foregroundStyle(editor.status.contains("失败") || editor.status.contains("错误") ? .orange : .primary)
+            Spacer()
+            Text(editor.timebase.nombre)
+                .font(.system(size: 9, design: .monospaced)).foregroundStyle(.tertiary)
+            if let file = editor.exportReceipt {
+                Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                    .accessibilityIdentifier("novacut-show-export")
+                ShareLink(item: file) { Text("分享") }
+                    .accessibilityIdentifier("novacut-share-export")
+            }
+        }
+        .font(.system(size: 10)).padding(.horizontal, 12).frame(height: 26)
+    }
+
+    private func panelTitle(_ title: String, count: Int?) -> some View {
+        HStack {
+            Text(title).font(.system(size: 10, weight: .bold)).tracking(0.8).lineLimit(1).truncationMode(.tail)
+            if let count { Text("\(count)").foregroundStyle(.tertiary) }
+            Spacer()
+        }
+        .padding(.horizontal, 12).frame(height: 34)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+}
+
+extension Double {
+    var timecode: String {
+        guard isFinite && self >= 0 else { return "00:00:00" }
+        let total = Int(self.rounded(.down))
+        return String(format: "%02d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60)
+    }
+}
+private struct CurvasSheet: Identifiable {
+    let id: UUID
+}
+
+private struct MedidorEnVivoView: View {
+    let pistaID: UUID
+    @State private var nivel: Double? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text("电平").font(.system(size: 9)).foregroundStyle(.secondary)
+                Spacer()
+                Text(nivel.map { String(format: "%.1f 分贝", $0) } ?? "—")
+                    .font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary)
+            }
+            GeometryReader { geometria in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(.secondary.opacity(0.15))
+                    if let nivel {
+                        let fraccion = min(max((nivel + 60) / 60, 0), 1)
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(nivel > -6 ? Color.red : (nivel > -18 ? Color.yellow : Color.green))
+                            .frame(width: geometria.size.width * fraccion)
+                    }
+                }
+            }
+            .frame(height: 6)
+        }
+        .onReceive(Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()) { _ in
+            nivel = MedidorEnVivo.compartido.picoDe(pistaID.uuidString).map { 20 * log10($0) }
+        }
+    }
+}
+
+private struct CurvasEditorView: View {
+    @ObservedObject var editor: EditorState
+    let clipID: UUID
+    @State private var canal: CanalDeCurva = .luma
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text("红绿蓝曲线").font(.headline)
+            Text(editor.media.first { $0.id == clipID }?.name ?? "片段")
+                .font(.caption).foregroundStyle(.secondary)
+            Picker("通道", selection: $canal) {
+                ForEach(CanalDeCurva.allCases) { Text($0.nombre).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 320)
+
+            CurvaCanvas(
+                puntos: Binding(
+                    get: { editor.curvaEnEdicion(canal) },
+                    set: { editor.fijarPuntoDeCurva(canal, puntos: $0) }
+                ),
+                color: canal.color
+            )
+            .frame(width: 320, height: 220)
+
+            HStack {
+                Button("删除最后一个控制点") {
+                    let puntos = editor.curvaEnEdicion(canal)
+                    if let ultimo = puntos.indices.last, puntos.count > 2 {
+                        editor.eliminarPuntoDeCurva(canal, en: ultimo)
+                    }
+                }
+                .disabled(editor.curvaEnEdicion(canal).count <= 2)
+                Spacer()
+                Button("完成") { editor.cerrarEditorDeCurvas() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .frame(width: 320)
+        }
+        .padding(16)
+    }
+}
+
+private struct CurvaCanvas: View {
+    @Binding var puntos: [PuntoDeCurva]
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geometria in
+            let ancho = geometria.size.width
+            let alto = geometria.size.height
+            ZStack {
+                Path { p in
+                    for i in 1...3 {
+                        p.move(to: CGPoint(x: ancho * CGFloat(i) / 4, y: 0))
+                        p.addLine(to: CGPoint(x: ancho * CGFloat(i) / 4, y: alto))
+                        p.move(to: CGPoint(x: 0, y: alto * CGFloat(i) / 4))
+                        p.addLine(to: CGPoint(x: ancho, y: alto * CGFloat(i) / 4))
+                    }
+                }
+                .stroke(.white.opacity(0.15), lineWidth: 0.5)
+
+                let ordenados = puntos.sorted { $0.x < $1.x }
+                Path { p in
+                    guard !ordenados.isEmpty else { return }
+                    p.move(to: CGPoint(x: CGFloat(ordenados[0].x) * ancho, y: alto - CGFloat(ordenados[0].y) * alto))
+                    for punto in ordenados.dropFirst() {
+                        p.addLine(to: CGPoint(x: CGFloat(punto.x) * ancho, y: alto - CGFloat(punto.y) * alto))
+                    }
+                }
+                .stroke(color, lineWidth: 2)
+
+                ForEach(Array(puntos.enumerated()), id: \.offset) { indice, punto in
+                    Circle()
+                        .fill(color)
+                        .frame(width: 10, height: 10)
+                        .position(x: CGFloat(punto.x) * ancho, y: alto - CGFloat(punto.y) * alto)
+                        .gesture(DragGesture(minimumDistance: 0).onChanged { valor in
+                            var nuevos = puntos
+                            var movido = punto
+                            movido.x = min(max(Double(valor.location.x / ancho), 0), 1)
+                            movido.y = min(max(Double(1 - valor.location.y / alto), 0), 1)
+                            nuevos[indice] = movido
+                            puntos = nuevos
+                        })
+                }
+            }
+            .background(Color.black.opacity(0.9))
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .gesture(TapGesture(count: 2).onEnded {
+                let posicion = mouseLocation(geometria: geometria)
+                var nuevos = puntos
+                nuevos.append(PuntoDeCurva(x: posicion.x, y: posicion.y))
+                puntos = nuevos.sorted { $0.x < $1.x }
+            })
+        }
+    }
+
+    private func mouseLocation(geometria: GeometryProxy) -> (x: Double, y: Double) {
+        let evento = NSApp.currentEvent
+        let punto = evento?.locationInWindow ?? .zero
+        let local = geometria.frame(in: .global).origin
+        return (
+            min(max(Double((punto.x - local.x) / geometria.size.width), 0), 1),
+            min(max(Double(1 - (punto.y - local.y) / geometria.size.height), 0), 1)
+        )
+    }
+}
