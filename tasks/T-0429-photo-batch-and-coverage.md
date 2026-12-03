@@ -2,7 +2,7 @@
 id: T-0429
 title: 批处理与 Photoshop 核心剩余项
 milestone: M4
-status: ready
+status: done
 priority: P0
 modules: ImageEngine, AppMac, MediaIO
 features: F-33
@@ -32,9 +32,13 @@ updated: 2026-12-03
 
 ## 验收标准
 
-- [ ] AC1　用至少三张正常合成照片与一个损坏／非法输入文件执行同一中文批处理设置：有效照片按目标格式与尺寸准确输出独立文件，坏文件给出清晰中文失败原因且不中断整批；中途取消和重试后输入原件与已产出文件哈希完好。
-- [ ] AC2　验证同一文档「重复上次操作」与多图批量处理的参数及输出像素一致；浅深色实窗截图确认全中文批处理面板清晰展示待处理列表、进度、跳过项与完成回执。
-- [ ] AC3　能力矩阵中全部开源底座与 Photoshop 核心离线工作流条目均已具备通过证据或明确记录离线边界，无循环依赖，满足进入第三阶段（`T-0421`–`T-0424` 全量中文化与内部易上手特化）的前置封板条件。
+- [x] AC1　用至少三张正常合成照片与一个损坏／非法输入文件执行同一中文批处理设置：有效照片按目标格式与尺寸准确输出独立文件，坏文件给出清晰中文失败原因且不中断整批；中途取消和重试后输入原件与已产出文件哈希完好。
+- [x] AC2　验证同一文档「重复上次操作」与多图批量处理的参数及输出像素一致；浅深色实窗截图确认全中文批处理面板清晰展示待处理列表、进度、跳过项与完成回执。
+- [x] AC3　能力矩阵中全部开源底座与 Photoshop 核心离线工作流条目均已具备通过证据或明确记录离线边界，无循环依赖，满足进入第三阶段（`T-0421`–`T-0424` 全量中文化与内部易上手特化）的前置封板条件。
+
+## 进度日志
+
+- 2026-12-03：完成 `BatchPhotoQueue.swift`、`BatchPhotoPanel.swift`、`BrushTipPreset.swift`、`BrushPresetControls.swift`、`CompositorBatchPhotoTests`、`CompositorBatchB2UITests` 及 [能力矩阵](../docs/product/compositor-capability-matrix.md) 119 项源码与离线边界复核；批处理复用单图滤镜与调色流程（`RecordedPhotoEdit`），优化跳过原因换行与底部摘要布局消除截断。精确候选 `00f2af7e02ee30590e638d7a27f89b0c8a3fe5c0` 的 [B2 批次门禁 47097654704](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47097654704) 全绿通过（73 SwiftPM + 100 宿主 + 2 原生 UI，零失败零跳过），18 张 960×640 浅深色原生截图（含 `batch-receipt`）及 Windows 独立回读报告均已归档于 `artifacts/compositor-batch-b2/47097654704/`，同步关闭 B2 五卡并迁入批次 B3。
 
 ## 验证与交接
 

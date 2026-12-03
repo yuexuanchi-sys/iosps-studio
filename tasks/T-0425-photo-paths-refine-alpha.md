@@ -2,7 +2,7 @@
 id: T-0425
 title: 精细路径、选区与 Alpha 通道补齐
 milestone: M4
-status: in-progress
+status: done
 priority: P0
 modules: ImageEngine, AppMac
 features: F-33
@@ -32,9 +32,13 @@ updated: 2026-12-03
 
 ## 验收标准
 
-- [ ] AC1　在含直线、弧线与软边的样本上通过中文钢笔参数栏创建并调整直线／曲线节点，一键转为选区并打开「选择并修边」生成精细蒙版；路径结构、透明边缘与每步撤销重做均可核对。
-- [ ] AC2　将选区保存为命名 Alpha 通道，关闭工程重开后从中文通道面板重新载入并执行加选／减选，通道内容逐像素一致；删除或取消不影响其他通道和原素材。
-- [ ] AC3　从实际界面完成路径绘制、修边与通道存取并导出全尺寸 PNG，核对透明边缘与遮罩一致，浅深色原生截图确认新增路径／修边／通道界面全中文无截断。
+- [x] AC1　在含直线、弧线与软边的样本上通过中文钢笔参数栏创建并调整直线／曲线节点，一键转为选区并打开「选择并修边」生成精细蒙版；路径结构、透明边缘与每步撤销重做均可核对。
+- [x] AC2　将选区保存为命名 Alpha 通道，关闭工程重开后从中文通道面板重新载入并执行加选／减选，通道内容逐像素一致；删除或取消不影响其他通道和原素材。
+- [x] AC3　从实际界面完成路径绘制、修边与通道存取并导出全尺寸 PNG，核对透明边缘与遮罩一致，浅深色原生截图确认新增路径／修边／通道界面全中文无截断。
+
+## 进度日志
+
+- 2026-12-03：完成 `PrecisionSelections.swift`、`SelectionRefinement.swift`、`PrecisionSelectionControls.swift`、`RefineSelectionSheet.swift` 及 `CompositorPathAlphaTests`；修复 960pt 钢笔参数栏间距、状态栏提示与浅色模式下透明通道／修边弹窗外观继承。精确候选 `00f2af7e02ee30590e638d7a27f89b0c8a3fe5c0` 的 [B2 批次门禁 47097654704](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47097654704) 全绿通过（73 SwiftPM + 100 宿主 + 2 原生 UI），18 张 960×640 浅深色原生截图（含 `pen-path`、`alpha-channels`、`refine-edge`）已逐张目视核验。证据位于 `artifacts/compositor-batch-b2/47097654704/`。
 
 ## 验证与交接
 

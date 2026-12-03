@@ -235,7 +235,7 @@
 | PS-07 | `BatchPhotoQueue` 与 `CompositorBatchPhotoTests`。多图独立解码、调色、指定尺寸与格式、取消、跳过损坏件、重试，检查输入和成功文件的哈希。 | 动画和分层源用合成的静态画面，当前目标格式为 PNG、JPEG、TIFF。 |
 | PS-08 | B2 笔刷预设；B1 两张命名 PSD 画板拆到独立工程标签，以及 T-0412 跨标签复制分组和历史；B2 PDF 与 TIFF 印刷尺寸。 | 画板在此工作区以独立画布组织。Photoshop 同一文档的多画板布局与 ABR 资源保留在外部应用。 |
 
-历史对照运行包括 [工作区](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255)、[兼容性](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667)、[命令](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46640066978)、[图层](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46666318661)、[选区](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164)、[绘画](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149)与 [B1 门禁](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)。
+历史对照运行包括 [工作区](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255)、[兼容性](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667)、[命令](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46640066978)、[图层](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46666318661)、[选区](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164)、[绘画](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149)、[B1 门禁](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)与 [B2 门禁](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47097654704)（候选 `00f2af7e02ee30590e638d7a27f89b0c8a3fe5c0`）。
 
 ## 工程回归样本
 

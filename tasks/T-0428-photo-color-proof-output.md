@@ -2,7 +2,7 @@
 id: T-0428
 title: 专业色彩与输出
 milestone: M4
-status: ready
+status: done
 priority: P0
 modules: ImageEngine, AppMac, MediaIO
 features: F-33
@@ -32,9 +32,13 @@ updated: 2026-12-03
 
 ## 验收标准
 
-- [ ] AC1　对 sRGB、Display P3、HDR／16 位及按矩阵支持的灰度／CMYK 样本，核对导入、调整、保存重开和导出后的嵌入 ICC 配置及色卡误差；对比高位深 PNG／TIFF／EXR 的真实通道精度。
-- [ ] AC2　验证 16 位平滑渐变经编辑、保存重开后不会退化为 8 位色带；在同一文档内通过中文菜单切换 CMYK 软打样与超色域警告，关闭后精确回到原色彩状态。
-- [ ] AC3　带物理尺寸标记的样本同时核对像素、PPI 与 PDF／TIFF 纸面尺寸一致；不支持组合给出清晰中文转换提示且保留原工程，浅深色截图确认色彩菜单与导出配置全中文无截断。
+- [x] AC1　对 sRGB、Display P3、HDR／16 位及按矩阵支持的灰度／CMYK 样本，核对导入、调整、保存重开和导出后的嵌入 ICC 配置及色卡误差；对比高位深 PNG／TIFF／EXR 的真实通道精度。
+- [x] AC2　验证 16 位平滑渐变经编辑、保存重开后不会退化为 8 位色带；在同一文档内通过中文菜单切换 CMYK 软打样与超色域警告，关闭后精确回到原色彩状态。
+- [x] AC3　带物理尺寸标记的样本同时核对像素、PPI 与 PDF／TIFF 纸面尺寸一致；不支持组合给出清晰中文转换提示且保留原工程，浅深色截图确认色彩菜单与导出配置全中文无截断。
+
+## 进度日志
+
+- 2026-12-03：完成 `PhotoColor.swift`、`PhotoColorPanel.swift`、16 位 P3 渐变／半浮点 OpenEXR 高光保真、CMYK 软打样与超色域警告、灰度与印刷 PDF/TIFF 纸面尺寸校验及 `CompositorProfessionalColorTests`；将色彩与印刷面板提升至外层弹窗确保浅深色正常显示。精确候选 `00f2af7e02ee30590e638d7a27f89b0c8a3fe5c0` 的 [B2 批次门禁 47097654704](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47097654704) 全绿通过，`color-proof` 与 `color-export` 浅深色 960×640 截图已目视验收。证据位于 `artifacts/compositor-batch-b2/47097654704/`。
 
 ## 验证与交接
 

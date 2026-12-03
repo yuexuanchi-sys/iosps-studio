@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-03 · B2 五卡验收并迁入 B3
+
+- **基线**　B2 已验证代码 `00f2af7e02ee30590e638d7a27f89b0c8a3fe5c0`（分支 `codex/t-0425-photo-paths-refine-alpha`）。[批次门禁 47097654704](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47097654704)（`12m04s`）全绿通过 **73 SwiftPM + 100 `AppMacTests` + 2 `CompositorBatchB2UITests`**（零失败零跳过）。
+- **门禁期关键修复**　（1）`717c161`：多图文件夹导入取消 PSD 后切回已导入照片标签、暴露 `pen-path-canvas` 无障碍节点、缩短 960pt 钢笔状态栏提示、`BatchPhotoPanel` 改用 `NSOpenPanel`（`canChooseDirectories = true`）；（2）`00f2af7`：目视 `47094759810` 浅色原图发现 4 个弹窗因嵌套在 `editorChrome` 的 `.environment(\.colorScheme, .dark)` 内出现白底白字，统一将 `PhotoColorPanel`/`RefineSelectionSheet`/`SmartSourcePane` 升至 `ContentView.body` 单一 `.sheet(item:)`、引入 `hostColorScheme` 修复浅色 popover 外观，并改写 `BatchPhotoPanel` 摘要与跳过原因换行彻底消除截断。
+- **独立证据**　`artifacts/compositor-batch-b2/47097654704/` 保存 `run.json`、UTF-8 `ci.log`、`windows-readback.json`、`visual-verified.json`、18 张 960×640 浅深色原生截图（已逐张目视核验通过）及 6,162 B 导出 PSD（SHA-256 `b8d9e21a1e3456112f667c55cd109d80935a272056de911f9691fa7c152a03a8`，含全部 7 项调整层块 `levl/curv/hue2/expA/blnc/blwh/nvrt`）。同步更新 `docs/product/compositor-capability-matrix.md` 并将 `T-0425`–`T-0429` 标为 `done`。
+- **接续**　批次 B3 使用隔离工作树 `artifacts/worktrees/t-0421-compositor-chinese-quick-workspace` 与分支 `codex/t-0421-compositor-chinese-quick-workspace`。`T-0421` 在制，`T-0422`、`T-0423`、`T-0424`、`T-0430` 就绪。连续完成全量汉化清偿、内部易上手特化、礼物功能无损融合、默认修图切口与物理删旧后，集中运行 1 次精简 `ci_mode=release_gate` 收官 M4。
+
+---
+
 ## 2026-12-03 · B1 五卡验收并迁入 B2
 
 - **基线**　B1 已验证代码 `1366cbc6f347b5b51c0fece61caa6ce0657d5024`。[批次门禁 47061618444](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)通过全量宿主与 6 个原生界面用例。

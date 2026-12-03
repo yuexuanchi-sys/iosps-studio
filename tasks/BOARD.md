@@ -83,16 +83,16 @@ D-12 方案 A 以完整 Compositor 派生编辑器为修图工作区，macOS 26.
 | [T-0418](T-0418-compositor-volumetric-light-offline.md) | 体积光与离线深度模型（批次 B1） | done | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
 | [T-0419](T-0419-compositor-psd-upstream.md) | 上游 PSD／PSB 工作流及转换提示（批次 B1） | done | P0 | ImageEngine, AppMac, MediaIO | T-0411 | F-31, F-33 |
 | [T-0420](T-0420-compositor-formats-share.md) | 上游格式、全尺寸导出与分享（批次 B1 集中测试收口） | done | P0 | ImageEngine, AppMac, MediaIO | T-0411, T-0408 | F-13, F-31 |
-| [T-0425](T-0425-photo-paths-refine-alpha.md) | 精细路径、选区与 Alpha 通道补齐 | in-progress | P0 | ImageEngine, AppMac | T-0414, T-0420 | F-33 |
-| [T-0426](T-0426-photo-editable-source-filters.md) | 智能对象式非破坏工作流 | ready | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
-| [T-0427](T-0427-photo-psd-editable-roundtrip.md) | PSD 往返兼容补齐 | ready | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0419 | F-33 |
-| [T-0428](T-0428-photo-color-proof-output.md) | 专业色彩与输出 | ready | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
-| [T-0429](T-0429-photo-batch-and-coverage.md) | 批处理与 Photoshop 核心剩余项 | ready | P0 | ImageEngine, AppMac, MediaIO | T-0417, T-0418, T-0425, T-0426, T-0427, T-0428 | F-33 |
-| [T-0421](../docs/workflow/compositor-task-drafts/T-0421-compositor-chinese-quick-workspace.md) | 编辑器全量中文化、内部易上手改造与轻量引导 | backlog | P0 | AppMac, DesignSystem, ImageEngine | T-0417, T-0418, T-0420, T-0425, T-0426, T-0427, T-0428, T-0429 | F-32 |
-| [T-0422](../docs/workflow/compositor-task-drafts/T-0422-compositor-lut-type-stickers.md) | 迁移原创 LUT、中文文字与礼物贴纸 | backlog | P0 | ImageEngine, AppMac, Assets | T-0421, T-0404, T-0405, T-0406 | F-09, F-10, F-11, F-32 |
-| [T-0423](../docs/workflow/compositor-task-drafts/T-0423-compositor-background-beauty.md) | 迁移一键抠图换背景和美颜 | backlog | P1 | ImageEngine, AppMac | T-0421, T-0701, T-0703 | F-21, F-23, F-32 |
-| [T-0424](../docs/workflow/compositor-task-drafts/T-0424-compositor-templates-collage.md) | 迁移生日模板、贺卡和拼图 | backlog | P1 | TemplateKit, ImageEngine, AppMac, Assets | T-0422, T-0702 | F-22, F-24, F-32 |
-| [T-0430](../docs/workflow/compositor-task-drafts/T-0430-compositor-release-cutover.md) | 恢复版整体验收、全中文易用性终审及旧实现清理 | backlog | P0 | ImageEngine, AppMac, MediaIO, infra | T-0417, T-0418, T-0421, T-0423, T-0424, T-0425, T-0426, T-0427, T-0428, T-0429 | F-31, F-32, F-33 |
+| [T-0425](T-0425-photo-paths-refine-alpha.md) | 精细路径、选区与 Alpha 通道补齐 | done | P0 | ImageEngine, AppMac | T-0414, T-0420 | F-33 |
+| [T-0426](T-0426-photo-editable-source-filters.md) | 智能对象式非破坏工作流 | done | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
+| [T-0427](T-0427-photo-psd-editable-roundtrip.md) | PSD 往返兼容补齐 | done | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0419 | F-33 |
+| [T-0428](T-0428-photo-color-proof-output.md) | 专业色彩与输出 | done | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
+| [T-0429](T-0429-photo-batch-and-coverage.md) | 批处理与 Photoshop 核心剩余项 | done | P0 | ImageEngine, AppMac, MediaIO | T-0417, T-0418, T-0425, T-0426, T-0427, T-0428 | F-33 |
+| [T-0421](T-0421-compositor-chinese-quick-workspace.md) | 编辑器全量中文化、内部易上手改造与轻量引导 | in-progress | P0 | AppMac, DesignSystem, ImageEngine | T-0417, T-0418, T-0420, T-0425, T-0426, T-0427, T-0428, T-0429 | F-32 |
+| [T-0422](T-0422-compositor-lut-type-stickers.md) | 迁移原创 LUT、中文文字与礼物贴纸 | ready | P0 | ImageEngine, AppMac, Assets | T-0421, T-0404, T-0405, T-0406 | F-09, F-10, F-11, F-32 |
+| [T-0423](T-0423-compositor-background-beauty.md) | 迁移一键抠图换背景和美颜 | ready | P1 | ImageEngine, AppMac | T-0421, T-0701, T-0703 | F-21, F-23, F-32 |
+| [T-0424](T-0424-compositor-templates-collage.md) | 迁移生日模板、贺卡和拼图 | ready | P1 | TemplateKit, ImageEngine, AppMac, Assets | T-0422, T-0702 | F-22, F-24, F-32 |
+| [T-0430](T-0430-compositor-release-cutover.md) | 恢复版整体验收、全中文易用性终审及旧实现清理 | ready | P0 | ImageEngine, AppMac, MediaIO, infra | T-0417, T-0418, T-0421, T-0423, T-0424, T-0425, T-0426, T-0427, T-0428, T-0429 | F-31, F-32, F-33 |
 
 ## M5 一键回忆短片
 
