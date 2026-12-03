@@ -6,6 +6,7 @@ struct ImageLayer: Identifiable, Equatable {
         lhs.id == rhs.id && lhs.name == rhs.name && lhs.isVisible == rhs.isVisible && lhs.transform == rhs.transform
             && lhs.asset?.image === rhs.asset?.image && lhs.parentID == rhs.parentID && lhs.isGroup == rhs.isGroup && lhs.opacity == rhs.opacity && lhs.blendMode == rhs.blendMode && lhs.mask == rhs.mask && lhs.maskSourceID == rhs.maskSourceID && lhs.adjustment == rhs.adjustment && lhs.shape == rhs.shape && lhs.text == rhs.text && lhs.effects == rhs.effects
             && lhs.gradient == rhs.gradient && lhs.gifAnimation == rhs.gifAnimation && lhs.editableFilter == rhs.editableFilter
+            && lhs.smartSource == rhs.smartSource
     }
     let id: UUID
     var asset: ImportedImage?
@@ -29,6 +30,8 @@ struct ImageLayer: Identifiable, Equatable {
     var text: LayerText?
     var gradient: LayerGradient?
     var editableFilter: EditableRasterFilter? = nil
+    var smartSource: SmartSource? = nil
+    var retainedSource: ImportedImage? { smartSource?.source ?? editableFilter?.source }
     nonisolated var size: CGSize { transform.size }
 
     init(asset: ImportedImage, origin: CGPoint) {
@@ -1148,7 +1151,7 @@ final class EditorSession {
                 guard url.isFileURL else { throw ImageImportError.unsupported }
                 let usedPixels = document?.layers.reduce(0) { total, layer in
                     total + (layer.asset.map { $0.image.width * $0.image.height } ?? 0)
-                        + (layer.editableFilter.map { $0.source.image.width * $0.source.image.height } ?? 0)
+                        + (layer.retainedSource.map { $0.image.width * $0.image.height } ?? 0)
                         + (layer.gifAnimation?.framePixels.values.reduce(0) { $0 + $1.image.width * $1.image.height } ?? 0)
                 } ?? 0
                 if RawImporter.matches(url) {

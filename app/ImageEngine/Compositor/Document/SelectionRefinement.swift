@@ -186,7 +186,7 @@ extension EditorSession {
 
     var canDecontaminateSelection: Bool {
         guard let layer = activeLayer else { return false }
-        return layer.gifAnimation == nil && layer.adjustment == nil && !layer.isGroup && layer.liveShape == nil
+        return layer.gifAnimation == nil && layer.adjustment == nil && layer.smartSource == nil && !layer.isGroup && layer.liveShape == nil
             && layer.liveGradient == nil && layer.liveText == nil
     }
 
@@ -202,7 +202,7 @@ extension EditorSession {
             let original = layers[index]
             let usedPixels = layers.reduce(0) { used, layer in
                 used + (layer.asset.map { $0.image.width * $0.image.height } ?? 0)
-                     + (layer.editableFilter.map { $0.source.image.width * $0.source.image.height } ?? 0)
+                     + (layer.retainedSource.map { $0.image.width * $0.image.height } ?? 0)
             }
             guard asset.image.width * asset.image.height <= DocumentLimits.documentPixelBudget - usedPixels else { return false }
             var cleaned = ImageLayer(asset: asset, origin: original.origin)

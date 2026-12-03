@@ -457,7 +457,7 @@ extension EditorSession {
         guard levels == nil, filterEdit == nil, hueSaturation == nil, adjustmentEditingID == nil, effectsEditing == nil,
               textDraft == nil, document != nil, let layer = activeLayer, !isProjectBusy, !isImporting, brushStroke == nil,
               pixelMove == nil, renamingLayerID == nil, !showsNewDocument, !showsImporter,
-              selectedLayerIDs.count == 1, !layer.isGroup, !isMaskSelected, layer.asset != nil || allowingEmpty,
+              selectedLayerIDs.count == 1, !layer.isGroup, !isMaskSelected, layer.smartSource == nil, layer.asset != nil || allowingEmpty,
               document?.effectiveVisibleIDs.contains(layer.id) == true, selection?.isEmpty != true else { return false }
         return true
     }

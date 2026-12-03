@@ -64,6 +64,8 @@ nonisolated struct ProjectLayerRecord: Codable, Sendable {
     /// Editable IOSPS gradients also carry the rendered PNG for older readers.
     var gradient: LayerGradientStyle? = nil
     var editableFilter: EditableRasterFilterSettings? = nil
+    var smartSource: SmartSourceRecord? = nil
+    var retainedSourceFile: String? { smartSource?.sourceFile ?? editableFilter?.sourceFile }
     /// The embedded animation and masks scoped to individual frames. Missing before version 27.
     var gif: ProjectGIFRecord? = nil
 }
@@ -176,7 +178,7 @@ actor ProjectStore {
         try validate(snapshot.manifest)
         let animatedIDs = Set(snapshot.manifest.layers.filter { $0.gif != nil }.map(\.id))
         guard Set(snapshot.animations.keys) == animatedIDs else { throw ProjectError.invalid }
-        let editableIDs = Set(snapshot.manifest.layers.filter { $0.editableFilter != nil }.map(\.id))
+        let editableIDs = Set(snapshot.manifest.layers.filter { $0.retainedSourceFile != nil }.map(\.id))
         guard Set(snapshot.filterSources.keys) == editableIDs else { throw ProjectError.invalid }
         var images: [String: FileWrapper] = [:]
         var pixels = 0, maskPixels = 0
@@ -185,7 +187,7 @@ actor ProjectStore {
           for (filename, asset, isMask) in [
               (layer.imageFile, snapshot.images[layer.id], false),
               (layer.maskFile, snapshot.masks[layer.id], true),
-              (layer.editableFilter?.sourceFile, snapshot.filterSources[layer.id], false),
+              (layer.retainedSourceFile, snapshot.filterSources[layer.id], false),
           ] {
             guard let filename else { continue }
             guard let asset else { throw ProjectError.missingImage }
@@ -322,7 +324,7 @@ actor ProjectStore {
           for (filename, isMask, isFilterSource) in [
               (layer.imageFile, false, false),
               (layer.maskFile, true, false),
-              (layer.editableFilter?.sourceFile, false, true),
+              (layer.retainedSourceFile, false, true),
           ] {
             guard let filename else { continue }
             let file = url.appendingPathComponent("images").appendingPathComponent(filename)
@@ -474,6 +476,11 @@ actor ProjectStore {
                       text.colorRuns == nil || manifest.version >= 10,
                       text.fontRuns == nil || manifest.version >= 11,
                       layer.imageFile != nil, layer.isGroup != true, layer.adjustment == nil else { throw ProjectError.invalid }
+            }
+            if let stack = layer.smartSource {
+                guard layer.imageFile != nil, layer.editableFilter == nil, layer.adjustment == nil,
+                      layer.shape == nil, layer.text == nil, layer.gradient == nil, layer.gif == nil, layer.isGroup != true,
+                      stack.isValid(layerID: layer.id) else { throw ProjectError.invalid }
             }
             if let filter = layer.editableFilter {
                 guard layer.imageFile != nil, layer.isGroup != true, layer.gif == nil, layer.adjustment == nil,

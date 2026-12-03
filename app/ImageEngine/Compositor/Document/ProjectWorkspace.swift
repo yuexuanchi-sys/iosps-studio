@@ -409,6 +409,7 @@ final class ProjectWorkspace {
                 let layerID = copied[i].id
                 copied[i].asset = try await Task.detached(priority: .userInitiated) { try LiveMaskBaker.bake(snapshot, target: layerID) }.value
                 copied[i].editableFilter = nil
+                copied[i].smartSource = nil
                 if copied[i].gifAnimation != nil {
                     // An omitted live-mask source is baked into the displayed frame; keep that raster result
                     // and its current mask, rather than replacing it with an unclipped frame during playback.
@@ -448,6 +449,7 @@ final class ProjectWorkspace {
                     opacity: layer.opacity, blendMode: layer.blendMode, mask: mask, maskSourceID: layer.maskSourceID.flatMap { mapping[$0] }, adjustment: layer.adjustment, shape: layer.shape, effects: layer.effects, text: layer.text, gradient: layer.gradient,
                     gifAnimation: layer.gifAnimation)
                 copiedLayer.editableFilter = layer.editableFilter?.copied(to: newID)
+                copiedLayer.smartSource = layer.smartSource?.copied(to: newID)
                 return copiedLayer
             }
             target.session.isProjectBusy = false

@@ -22,9 +22,9 @@ extension EditorSession {
                     }, deletedFrameIndices: animation.deletedFrameIndices.sorted(), frameOrder: animation.frameOrder,
                     timing: animation.timing == GIFFrameTiming() ? nil : ProjectGIFTimingRecord(animation.timing))
             }
-            if let filter = layer.editableFilter { filterSources[layer.id] = filter.source }
+            if let source = layer.retainedSource { filterSources[layer.id] = source }
             return ProjectLayerRecord(id: layer.id, name: layer.name, isVisible: layer.isVisible,
-                transform: layer.transform, imageFile: asset?.file(for: layer.id), parentID: layer.parentID, isGroup: layer.isGroup, opacity: layer.opacity, blendMode: layer.blendMode, maskFile: layer.mask == nil ? nil : "\(layer.id.uuidString).mask.png", maskEnabled: layer.mask?.isEnabled, maskSourceID: layer.maskSourceID, adjustment: layer.adjustment, maskPlacement: layer.mask?.placement, maskLinked: layer.mask?.isLinked, maskOutline: layer.mask?.vectorOutline, shape: layer.liveShape?.style, effects: layer.effects, text: layer.liveText?.style, gradient: layer.liveGradient?.style, editableFilter: layer.editableFilter?.settings, gif: gif)
+                transform: layer.transform, imageFile: asset?.file(for: layer.id), parentID: layer.parentID, isGroup: layer.isGroup, opacity: layer.opacity, blendMode: layer.blendMode, maskFile: layer.mask == nil ? nil : "\(layer.id.uuidString).mask.png", maskEnabled: layer.mask?.isEnabled, maskSourceID: layer.maskSourceID, adjustment: layer.adjustment, maskPlacement: layer.mask?.placement, maskLinked: layer.mask?.isLinked, maskOutline: layer.mask?.vectorOutline, shape: layer.liveShape?.style, effects: layer.effects, text: layer.liveText?.style, gradient: layer.liveGradient?.style, editableFilter: layer.editableFilter?.settings, smartSource: layer.smartSource?.record, gif: gif)
         }
         return ProjectSnapshot(manifest: ProjectManifest(resolution: document.resolution, documentID: document.id, width: document.width,
             height: document.height, activeLayerID: activeLayerID, layers: layers,
@@ -122,8 +122,12 @@ extension ProjectSnapshot {
                        text: LayerText.loaded($0.text, image: images[$0.id]?.image),
                        gradient: LayerGradient.loaded($0.gradient, image: images[$0.id]?.image),
                        gifAnimation: animations[$0.id])
-            if let settings = $0.editableFilter, let source = filterSources[$0.id] {
-                layer.editableFilter = EditableRasterFilter(settings: settings, source: source)
+            if let source = filterSources[$0.id] {
+                if let settings = $0.editableFilter {
+                    layer.editableFilter = EditableRasterFilter(settings: settings, source: source)
+                } else if let record = $0.smartSource {
+                    layer.smartSource = SmartSource(record: record, source: source)
+                }
             }
             return layer
         }

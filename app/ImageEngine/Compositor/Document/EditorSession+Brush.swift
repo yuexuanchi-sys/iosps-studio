@@ -40,7 +40,7 @@ extension EditorSession {
         return canMosaic && canEditLayers && selectedLayerIDs.count == 1 && (activeLayer?.isGroup == false || isMaskSelected) && selection?.isEmpty != true
             && activeLayerID.map { document?.effectiveVisibleIDs.contains($0) == true } == true
             && (!isMaskSelected || targetMask?.isEnabled == true)
-            && (isMaskSelected || activeLayer?.adjustment == nil)
+            && (isMaskSelected || (activeLayer?.adjustment == nil && activeLayer?.smartSource == nil))
     }
     /// Why a stroke can't start on the target, for the alert, as Photoshop explains a brush it refuses. Nil when
     /// nothing about the target is in the way; while the editor is busy (a transform, a dialog) a press just waits.
@@ -55,6 +55,9 @@ extension EditorSession {
         }
         if isMaskSelected, selectedMask(for: layer)?.isEnabled != true {
             return "The layer mask is turned off. Shift-click its thumbnail to turn it on, then paint."
+        }
+        if !isMaskSelected, layer.smartSource != nil {
+            return "请在「智能滤镜」面板绘制滤镜蒙版，或新建像素图层后绘制。"
         }
         if !isMaskSelected, layer.adjustment != nil {
             return "“\(layer.name)” is an adjustment layer, with no pixels to paint. Paint on its mask instead."

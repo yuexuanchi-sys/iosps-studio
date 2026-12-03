@@ -19,6 +19,10 @@ struct LayersPanel: View {
                 // window's own drop briefly took the drag, showing it small with a "+". It's put in place as the row is
                 // picked up, rather than as the drag leaves the list, which came a frame late for a drag turned straight back.
                 .overlay { if session.layerDragIsOutside { LayerDropForwarder(session: session).padding(.bottom, -6) } }
+            if session.activeLayer?.smartSource != nil || session.canCreateSmartSource {
+                SmartSourceButton(session: session)
+                    .padding(.horizontal, 12).padding(.bottom, 8)
+            }
             Divider()
             if let layers = session.document?.layers, !layers.isEmpty {
                 if session.isFilteringLayers, session.filteredLayerRows.isEmpty {

@@ -273,6 +273,7 @@ extension EditorSession {
                 adjustment: original.adjustment, shape: original.shape, effects: original.effects, text: original.text,
                 gradient: original.liveGradient, gifAnimation: currentGIFAnimation(for: original))
             copy.editableFilter = original.editableFilter?.copied(to: newID)
+            copy.smartSource = original.smartSource?.copied(to: newID)
             return copy
         }
         document?.layers.insert(contentsOf: copies, at: index + 1)
@@ -285,10 +286,10 @@ extension EditorSession {
     /// Each animation layer embeds its source and rebuilds its thumbnails on opening, even when runtime data is shared.
     func canRetainGIFSources(in layers: [ImageLayer]) -> Bool {
         var bytes = 0, thumbnailPixels = 0
-        if layers.contains(where: { $0.gifAnimation?.framePixels.isEmpty == false || $0.editableFilter != nil }) {
+        if layers.contains(where: { $0.gifAnimation?.framePixels.isEmpty == false || $0.retainedSource != nil }) {
             let pixels = layers.reduce(0) { total, layer in
                 total + (layer.asset.map { $0.image.width * $0.image.height } ?? 0)
-                    + (layer.editableFilter.map { $0.source.image.width * $0.source.image.height } ?? 0)
+                    + (layer.retainedSource.map { $0.image.width * $0.image.height } ?? 0)
                     + (layer.gifAnimation?.framePixels.values.reduce(0) { $0 + $1.image.width * $1.image.height } ?? 0)
             }
             guard pixels <= DocumentLimits.documentPixelBudget else { return false }
