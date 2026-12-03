@@ -3,9 +3,9 @@ import SwiftUI
 /// How the tool rail lays out its tools: one column as it always has, or two for a rail about half as tall when one
 /// doesn't fit.
 enum ToolRailLayout {
-    static let buttonSize: CGFloat = 36
+    static let buttonSize: CGFloat = 34
     static let columnSpacing: CGFloat = 8
-    static let rowSpacing: CGFloat = 10
+    static let rowSpacing: CGFloat = 6
 
     /// 56 pt in one column; 92 in two (two buttons, the gap between them and 6 pt margins each side).
     static func width(columns: Int) -> CGFloat {
@@ -56,7 +56,7 @@ struct ToolRailStack: View {
             }
             ColorPaletteControls(session: session)
         }
-        .padding(.top, 16).padding(.bottom, 12)
+        .padding(.top, 10).padding(.bottom, 10)
         .frame(width: width)
     }
 

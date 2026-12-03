@@ -157,9 +157,9 @@ struct PhotoCollageSheet: View {
                         AppSlider(value: $gap, in: 0...48, step: 2)
                             .accessibilityLabel("拼图间距")
                             .accessibilityIdentifier("collage-gap-slider")
-                        Text("\(Int(gap.rounded())) px")
+                        Text(verbatim: "\(Int(gap.rounded())) 像素")
                             .font(.caption.monospacedDigit())
-                            .frame(width: 44, alignment: .trailing)
+                            .frame(width: 52, alignment: .trailing)
                     }
 
                     HStack(spacing: 8) {
@@ -188,6 +188,8 @@ struct PhotoCollageSheet: View {
                     // Schematic preview of the computed frames
                     ZStack {
                         let bg = PhotoLayoutLayers.components(backgroundRGB)
+                        let luma = 0.299 * bg.red + 0.587 * bg.green + 0.114 * bg.blue
+                        let inkColor = luma > 0.55 ? Color.black.opacity(0.68) : Color.white.opacity(0.84)
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(Color(.sRGB, red: bg.red, green: bg.green, blue: bg.blue))
                         if let layout = previewLayout {
@@ -204,7 +206,7 @@ struct PhotoCollageSheet: View {
                                         .overlay(
                                             Text("\(idx + 1)")
                                                 .font(.caption2.weight(.semibold))
-                                                .foregroundStyle(.primary)
+                                                .foregroundStyle(inkColor)
                                         )
                                         .frame(width: max(4, CGFloat(f.width) * scale),
                                                height: max(4, CGFloat(f.height) * scale))
@@ -215,7 +217,7 @@ struct PhotoCollageSheet: View {
                         } else {
                             Text("添加 2–9 张照片后预览版式")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(inkColor)
                         }
                     }
                     .frame(height: 104)

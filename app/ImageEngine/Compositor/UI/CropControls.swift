@@ -63,7 +63,7 @@ struct CropControls: View {
                     .environment(\.colorScheme, hostColorScheme)
                 }
             if let rect = session.cropRect {
-                Text("\(Int(rect.width)) × \(Int(rect.height)) px").monospacedDigit()
+                Text(verbatim: "\(Int(rect.width)) × \(Int(rect.height)) 像素").monospacedDigit()
                     .accessibilityIdentifier("cropDimensions")
             }
             Spacer()

@@ -406,7 +406,7 @@ struct ContentView: View {
             if let document = session.document {
                 Text(session.viewport.zoom, format: .percent.precision(.fractionLength(0...1)))
                     .frame(width: 62, alignment: .leading).accessibilityIdentifier("zoomStatus")
-                Text("\(document.width) × \(document.height) 像素").accessibilityIdentifier("canvasDimensions")
+                Text(verbatim: "\(document.width) × \(document.height) 像素").accessibilityIdentifier("canvasDimensions")
                 if let draft = session.shapeDraft, let size = session.dragOutSize {
                     Text("\(draft.kind == .line ? "直线" : "形状") \(size.text)").accessibilityIdentifier("shapeDimensions")
                 } else if let size = session.selectionSize {

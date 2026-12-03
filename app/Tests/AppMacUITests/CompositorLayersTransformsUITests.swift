@@ -137,8 +137,10 @@ final class CompositorLayersTransformsUITests: CompositorNavigationUITestCase {
                 item.click()
             }
             func preview(_ size: String) {
+                let localized = size.replacingOccurrences(of: " px", with: " 像素")
                 let text = window.staticTexts.matching(identifier: "cropDimensions")
-                    .matching(NSPredicate(format: "label == %@ OR value == %@", size, size)).firstMatch
+                    .matching(NSPredicate(format: "label == %@ OR value == %@ OR label == %@ OR value == %@",
+                                          size, size, localized, localized)).firstMatch
                 XCTAssertTrue(text.waitForExistence(timeout: 5), window.debugDescription)
             }
             choose("3:2")
