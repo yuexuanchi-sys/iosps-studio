@@ -17,11 +17,11 @@ actor ImageResizer {
         let old = snapshot.manifest
         var manifest = ProjectManifest(resolution: options.resolution, documentID: old.documentID,
             width: options.width, height: options.height, activeLayerID: old.activeLayerID, layers: [],
-            guides: old.guides)
+            guides: old.guides, precisionSelections: old.precisionSelections)
         if old.width == options.width && old.height == options.height {
             manifest.layers = old.layers
             return ProjectSnapshot(manifest: manifest, images: snapshot.images, masks: snapshot.masks,
-                                   animations: snapshot.animations)
+                                   animations: snapshot.animations, filterSources: snapshot.filterSources)
         }
         guard options.width * options.height <= DocumentLimits.maxSurfacePixels else { throw ProjectError.tooLarge }
         let sx = CGFloat(options.width) / CGFloat(old.width)
@@ -30,6 +30,8 @@ actor ImageResizer {
         // the two factors when the image is stretched. Live text and shapes are resampled into plain pixels.
         let effectScale = (sx * sy).squareRoot()
         manifest.guides = old.guides?.map { $0.scaled(x: sx, y: sy) }
+        manifest.precisionSelections = old.precisionSelections?.transformed(CGAffineTransform(scaleX: sx, y: sy),
+                                                                              featherScale: effectScale)
         var images: [UUID: ImportedImage] = [:]
         var masks: [UUID: ImportedImage] = [:]
         var animations = snapshot.animations
@@ -133,7 +135,8 @@ extension EditorSession {
         beginEdit(actionName)
         let m = snapshot.manifest
         document = CanvasDocument(id: m.documentID, width: m.width, height: m.height,
-            layers: snapshot.documentLayers, resolution: m.resolution ?? 72, guides: m.guides ?? [])
+            layers: snapshot.documentLayers, resolution: m.resolution ?? 72, guides: m.guides ?? [],
+            precisionSelections: m.precisionSelections ?? PrecisionSelections())
         endEdit()
         if keepingZoom { viewport.recenter() } else { viewport.fit(documentSize: document!.size) }
     }

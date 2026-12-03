@@ -34,6 +34,7 @@ nonisolated struct ProjectManifest: Codable, Sendable {
     var layers: [ProjectLayerRecord]
     /// Alignment guides. Missing on versions 1–7.
     var guides: [CanvasGuide]? = nil
+    var precisionSelections: PrecisionSelections? = nil
 }
 
 nonisolated struct ProjectLayerRecord: Codable, Sendable {
@@ -54,6 +55,7 @@ nonisolated struct ProjectLayerRecord: Codable, Sendable {
     var maskPlacement: LayerTransform? = nil
     /// Nil (older projects) is linked.
     var maskLinked: Bool? = nil
+    var maskOutline: SelectionOutline? = nil
     /// A shape layer's shape, drawn again when the layer is scaled. Older versions ignore it and keep the pixels.
     var shape: LayerShapeStyle? = nil
     /// The stroke and drop shadow drawn around the layer.
@@ -398,13 +400,16 @@ actor ProjectStore {
     private func validate(_ manifest: ProjectManifest) throws {
         guard manifest.format == "com.compositor.project" else { throw ProjectError.invalid }
         guard ProjectManifest.supported.contains(manifest.version) else { throw ProjectError.version(manifest.version) }
-        guard manifest.colorSpace == "sRGB" else { throw ProjectError.invalid }
+        guard manifest.colorSpace == "sRGB", manifest.precisionSelections?.isValid ?? true else {
+            throw ProjectError.invalid
+        }
         if let resolution = manifest.resolution {
             guard resolution.isFinite, (1...9600).contains(resolution) else { throw ProjectError.invalid }
         }
         guard (1...DocumentLimits.maxSide).contains(manifest.width), (1...DocumentLimits.maxSide).contains(manifest.height),
               manifest.layers.count <= 10_000 else { throw ProjectError.tooLarge }
         for layer in manifest.layers {
+            if let outline = layer.maskOutline, layer.maskFile == nil || !outline.isValid { throw ProjectError.invalid }
             if layer.shape?.smoothing == true {
                 guard manifest.version >= 14 else { throw ProjectError.invalid }
             }

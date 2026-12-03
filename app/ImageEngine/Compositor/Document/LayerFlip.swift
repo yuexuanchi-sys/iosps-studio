@@ -66,10 +66,11 @@ extension EditorSession {
                 self.document?.layers[index].mask?.placement = placement.mirrored(horizontally: horizontally, across: axis)
             }
         }
+        var mirror = horizontally
+            ? CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: document.size.width, ty: 0)
+            : CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: document.size.height)
+        self.document?.precisionSelections = document.precisionSelections.transformed(mirror)
         if let selection = document.selection {
-            var mirror = horizontally
-                ? CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: document.size.width, ty: 0)
-                : CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: document.size.height)
             if let path = selection.path.copy(using: &mirror) {
                 self.document?.selection = DocumentSelection(path: path, antialiased: selection.antialiased, feather: selection.feather)
             }

@@ -24,11 +24,12 @@ extension EditorSession {
             }
             if let filter = layer.editableFilter { filterSources[layer.id] = filter.source }
             return ProjectLayerRecord(id: layer.id, name: layer.name, isVisible: layer.isVisible,
-                transform: layer.transform, imageFile: asset?.file(for: layer.id), parentID: layer.parentID, isGroup: layer.isGroup, opacity: layer.opacity, blendMode: layer.blendMode, maskFile: layer.mask == nil ? nil : "\(layer.id.uuidString).mask.png", maskEnabled: layer.mask?.isEnabled, maskSourceID: layer.maskSourceID, adjustment: layer.adjustment, maskPlacement: layer.mask?.placement, maskLinked: layer.mask?.isLinked, shape: layer.liveShape?.style, effects: layer.effects, text: layer.liveText?.style, gradient: layer.liveGradient?.style, editableFilter: layer.editableFilter?.settings, gif: gif)
+                transform: layer.transform, imageFile: asset?.file(for: layer.id), parentID: layer.parentID, isGroup: layer.isGroup, opacity: layer.opacity, blendMode: layer.blendMode, maskFile: layer.mask == nil ? nil : "\(layer.id.uuidString).mask.png", maskEnabled: layer.mask?.isEnabled, maskSourceID: layer.maskSourceID, adjustment: layer.adjustment, maskPlacement: layer.mask?.placement, maskLinked: layer.mask?.isLinked, maskOutline: layer.mask?.vectorOutline, shape: layer.liveShape?.style, effects: layer.effects, text: layer.liveText?.style, gradient: layer.liveGradient?.style, editableFilter: layer.editableFilter?.settings, gif: gif)
         }
         return ProjectSnapshot(manifest: ProjectManifest(resolution: document.resolution, documentID: document.id, width: document.width,
             height: document.height, activeLayerID: activeLayerID, layers: layers,
-            guides: document.guides.isEmpty ? nil : document.guides), images: images, masks: masks,
+            guides: document.guides.isEmpty ? nil : document.guides,
+            precisionSelections: document.precisionSelections.isEmpty ? nil : document.precisionSelections), images: images, masks: masks,
             animations: animations, filterSources: filterSources)
     }
 
@@ -42,8 +43,11 @@ extension EditorSession {
         let manifest = snapshot.manifest
         transformEdit = nil
         document = CanvasDocument(id: manifest.documentID, width: manifest.width, height: manifest.height,
-            layers: snapshot.documentLayers, resolution: manifest.resolution ?? 72, guides: manifest.guides ?? [])
+            layers: snapshot.documentLayers, resolution: manifest.resolution ?? 72, guides: manifest.guides ?? [],
+            precisionSelections: manifest.precisionSelections ?? PrecisionSelections())
         activeLayerID = manifest.activeLayerID
+        penPathID = nil
+        selectedPenNode = nil
         projectURL = url
         conflictingProjectURL = nil
         sourceImageURL = nil
@@ -79,6 +83,8 @@ extension EditorSession {
         transformEdit = nil
         guideDrag = nil
         document = nil
+        penPathID = nil
+        selectedPenNode = nil
         activeLayerID = nil
         renamingLayerID = nil
         projectURL = nil

@@ -61,6 +61,7 @@ struct LassoControls: View {
                 }
             }
             .scrollIndicators(.never)
+            PrecisionSelectionButtons(session: session)
             Spacer(minLength: 0)
             EditTargetBadge(session: session)
             if let selection = session.selection {
