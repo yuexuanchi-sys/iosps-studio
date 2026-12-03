@@ -62,7 +62,7 @@ struct BatchPhotoPanel: View {
                             ForEach(queue.items) { item in row(item) }
                         }
                     }
-                    .frame(height: 104)
+                    .frame(height: 124)
                 }
             }
             .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 7))
@@ -84,11 +84,12 @@ struct BatchPhotoPanel: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.input.lastPathComponent).lineLimit(1)
                 Text(item.state.label).font(.caption).foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .help(item.state.label)
                     .accessibilityIdentifier("batch-photo-item-status")
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             if !item.state.isExported && task == nil {
                 Button { queue.remove(item.id) } label: { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)
@@ -160,31 +161,33 @@ struct BatchPhotoPanel: View {
     }
 
     private var footer: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                if queue.isRunning { ProgressView().controlSize(.small) }
-                if !queue.items.isEmpty {
-                    Text("共 \(queue.items.count) 张 · 已导出 \(queue.successCount) 张 · 跳过 \(queue.failureCount) 张")
-                        .accessibilityIdentifier("batch-photo-summary")
-                    if queue.wasCancelled {
-                        Text("已停止。已导出的照片已保留，可继续处理其余照片。")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("batch-photo-cancelled")
-                    }
+        VStack(alignment: .leading, spacing: 8) {
+            if !queue.items.isEmpty {
+                Text("共 \(queue.items.count) 张 · 已导出 \(queue.successCount) 张 · 跳过 \(queue.failureCount) 张")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("batch-photo-summary")
+                if queue.wasCancelled {
+                    Text("已停止。已导出的照片已保留，可继续处理其余照片。")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("batch-photo-cancelled")
                 }
             }
-            Spacer()
-            if let task {
-                Button("停止处理") { task.cancel() }
-                    .accessibilityIdentifier("batch-photo-stop")
-            } else {
-                Button("关闭", action: close)
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier("batch-photo-close")
-                Button(queue.attempted > 0 ? "重试未完成项" : "开始处理") { start() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!queue.canStart || requiresSize && dimensions == nil)
-                    .accessibilityIdentifier("batch-photo-start")
+            HStack {
+                if queue.isRunning { ProgressView().controlSize(.small) }
+                Spacer()
+                if let task {
+                    Button("停止处理") { task.cancel() }
+                        .accessibilityIdentifier("batch-photo-stop")
+                } else {
+                    Button("关闭", action: close)
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("batch-photo-close")
+                    Button(queue.attempted > 0 ? "重试未完成项" : "开始处理") { start() }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!queue.canStart || requiresSize && dimensions == nil)
+                        .accessibilityIdentifier("batch-photo-start")
+                }
             }
         }
     }

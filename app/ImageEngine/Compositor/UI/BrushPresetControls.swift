@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct BrushPresetControls: View {
+    @Environment(\.hostColorScheme) private var hostColorScheme
     @Bindable var session: EditorSession
     @AppStorage("compositor.brushTips") private var saved = Data()
     @State private var managing = false
@@ -57,6 +58,7 @@ struct BrushPresetControls: View {
                     .accessibilityIdentifier("brush-preset-close")
             }
             .padding(14).frame(width: 328)
+            .environment(\.colorScheme, hostColorScheme)
         }
     }
 

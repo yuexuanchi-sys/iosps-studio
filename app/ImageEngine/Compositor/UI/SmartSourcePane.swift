@@ -4,24 +4,22 @@ import UniformTypeIdentifiers
 
 struct SmartSourceButton: View {
     let session: EditorSession
-    @State private var showsControls = false
 
     var body: some View {
         Button(session.activeLayer?.smartSource == nil ? "转为非破坏源图层" : "智能滤镜…") {
-            showsControls = session.activeLayer?.smartSource != nil || session.useEmbeddedSmartSource()
-            if !showsControls { session.brushError = "无法保存源素材。请先缩小文件或减少图层。" }
+            let ready = session.activeLayer?.smartSource != nil || session.useEmbeddedSmartSource()
+            if ready {
+                session.showsSmartSource = true
+            } else {
+                session.brushError = "无法保存源素材。请先缩小文件或减少图层。"
+            }
         }
         .accessibilityIdentifier("smart-source-open")
         .disabled(!session.canEditLayers || (session.activeLayer?.smartSource == nil && !session.canCreateSmartSource))
-        .sheet(isPresented: $showsControls) {
-            if let source = session.activeLayer?.smartSource {
-                SmartSourcePane(session: session, initial: source) { showsControls = false }
-            }
-        }
     }
 }
 
-private struct SmartSourcePane: View {
+struct SmartSourcePane: View {
     let session: EditorSession
     let finish: () -> Void
     @State private var draft: SmartSource

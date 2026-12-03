@@ -59,24 +59,22 @@ struct PenToolControls: View {
 }
 
 struct PrecisionSelectionButtons: View {
+    @Environment(\.hostColorScheme) private var hostColorScheme
     @Bindable var session: EditorSession
     @State private var showsAlpha = false
-    @State private var showsRefinement = false
 
     var body: some View {
-        Button("修边…") { showsRefinement = true }
+        Button("修边…") { session.showsSelectionRefinement = true }
             .fixedSize()
             .disabled(session.selectionRefinementJob() == nil)
             .accessibilityIdentifier("selection-refinement-open")
-            .sheet(isPresented: $showsRefinement) {
-                RefineSelectionSheet(session: session) { showsRefinement = false }
-            }
         Button("透明通道") { showsAlpha.toggle() }
             .fixedSize()
             .disabled(!session.canEditSelection)
             .accessibilityIdentifier("alpha-channels-open")
             .popover(isPresented: $showsAlpha, arrowEdge: .bottom) {
                 AlphaChannelsPane(session: session)
+                    .environment(\.colorScheme, hostColorScheme)
             }
     }
 }

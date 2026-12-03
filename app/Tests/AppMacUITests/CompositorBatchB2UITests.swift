@@ -192,7 +192,8 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         assertEnabled(start)
         start.click()
         let completed = app.staticTexts.matching(identifier: "batch-photo-summary").matching(
-            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "已导出 3 张", "跳过 1 张")
+            NSPredicate(format: "(label CONTAINS %@ AND label CONTAINS %@) OR (value CONTAINS %@ AND value CONTAINS %@)",
+                        "已导出 3 张", "跳过 1 张", "已导出 3 张", "跳过 1 张")
         ).firstMatch
         XCTAssertTrue(completed.fastExists(timeout: 20), app.debugDescription)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outputs.path).count, 3)

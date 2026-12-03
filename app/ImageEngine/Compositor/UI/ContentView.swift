@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
+    @Environment(\.colorScheme) private var hostColorScheme
     /// The Layers panel's width, remembered across launches.
     @AppStorage("layersPanelWidth") private var layersPanelWidth = 261.0
     @AppStorage("navigator.visible") private var showsNavigator = false
@@ -193,13 +194,50 @@ struct ContentView: View {
             }
         }
         .environment(\.colorScheme, .dark)
+        .environment(\.hostColorScheme, hostColorScheme)
         .ignoresSafeArea(.container, edges: session.canvasOnly ? .top : [])
+    }
+
+    private enum WorkspaceSheet: Identifiable {
+        case batchPhotos, photoColor, selectionRefinement, smartSource
+        var id: Self { self }
+    }
+
+    private var activeSheet: Binding<WorkspaceSheet?> {
+        Binding(
+            get: {
+                if session.showsBatchPhotos { return .batchPhotos }
+                if session.showsPhotoColorPanel { return .photoColor }
+                if session.showsSelectionRefinement { return .selectionRefinement }
+                if session.showsSmartSource { return .smartSource }
+                return nil
+            },
+            set: { sheet in
+                if sheet == nil {
+                    session.showsBatchPhotos = false
+                    session.showsPhotoColorPanel = false
+                    session.showsSelectionRefinement = false
+                    session.showsSmartSource = false
+                }
+            }
+        )
     }
 
     var body: some View {
         editorChrome
-        .sheet(isPresented: $session.showsBatchPhotos) {
-            BatchPhotoPanel(recent: session.recordedPhotoEdit) { session.showsBatchPhotos = false }
+        .sheet(item: activeSheet) { sheet in
+            switch sheet {
+            case .batchPhotos:
+                BatchPhotoPanel(recent: session.recordedPhotoEdit) { session.showsBatchPhotos = false }
+            case .photoColor:
+                PhotoColorPanel(session: session)
+            case .selectionRefinement:
+                RefineSelectionSheet(session: session) { session.showsSelectionRefinement = false }
+            case .smartSource:
+                if let source = session.activeLayer?.smartSource {
+                    SmartSourcePane(session: session, initial: source) { session.showsSmartSource = false }
+                }
+            }
         }
         .onDisappear {
             session.finishEffectsEditing(commit: false)
@@ -309,9 +347,6 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("photo-color-status")
                 .help("查看色彩配置或预览印刷效果")
-                .sheet(isPresented: $session.showsPhotoColorPanel) {
-                    PhotoColorPanel(session: session)
-                }
             } else { Text("打开一张图片开始修图") }
             Spacer()
             if session.showsBusy {
@@ -383,5 +418,16 @@ private struct EditorDropDelegate: DropDelegate {
         targeted = false
         guard !isListDrag(info) else { return false }
         return perform(info.itemProviders(for: [UTType.fileURL.identifier, UTType.image.identifier, ProjectWorkspace.layerType]), info.location)
+    }
+}
+
+private nonisolated struct HostColorSchemeKey: EnvironmentKey {
+    static let defaultValue: ColorScheme = .light
+}
+
+extension EnvironmentValues {
+    nonisolated var hostColorScheme: ColorScheme {
+        get { self[HostColorSchemeKey.self] }
+        set { self[HostColorSchemeKey.self] = newValue }
     }
 }

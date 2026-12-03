@@ -446,6 +446,8 @@ final class EditorSession {
     var lastFilterSettings: FilterSettings?
     var lastFilterSeed: UInt32?
     var showsBatchPhotos = false
+    var showsSelectionRefinement = false
+    var showsSmartSource = false
     var recordedPhotoEdit: RecordedPhotoEdit?
     @ObservationIgnored var hueSaturationTask: Task<Void, Never>?
     /// The newest preview request while one is already rendering.
