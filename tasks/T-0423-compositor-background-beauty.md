@@ -2,7 +2,7 @@
 id: T-0423
 title: 迁移一键抠图换背景和美颜
 milestone: M4
-status: ready
+status: done
 priority: P1
 modules: ImageEngine, AppMac
 features: F-21, F-23, F-32
@@ -32,10 +32,11 @@ updated: 2026-12-03
 
 ## 验收标准
 
-- [ ] AC1　对照片完成一键抠图与换背景（透明、纯色预设与本地图片背景），并直接通过顺手「修补边缘」条涂绘调整同一主体蒙版；保存重开、单步撤销与全尺寸导出一致，原件与上层文字贴纸完整保留。
-- [ ] AC2　人像磨皮与美白提亮预设及滑杆可独立调节，核对眼眉嘴唇与背景区域像素保护、原图对比和取消恢复；无主体、无人脸、坏路径均显示清晰中文引导并安全回到原工程。
-- [ ] AC3　图像合成与许可校验由 `AppMacTests` 宿主单测高速覆盖；浅深色截图并入批次 B3 共享 UI 套件确认全中文面板与修边入口无裁切（签名包统一在 `T-0430` 收口）。
+- [x] AC1　对照片完成一键抠图与换背景（透明、纯色预设与本地图片背景），并直接通过顺手「修补边缘」条涂绘调整同一主体蒙版；保存重开、单步撤销与全尺寸导出一致，原件与上层文字贴纸完整保留。
+- [x] AC2　人像磨皮与美白提亮预设及滑杆可独立调节，核对眼眉嘴唇与背景区域像素保护、原图对比和取消恢复；无主体、无人脸、坏路径均显示清晰中文引导并安全回到原工程。
+- [x] AC3　图像合成与许可校验由 `AppMacTests` 宿主单测高速覆盖；浅深色截图并入批次 B3 共享 UI 套件确认全中文面板与修边入口无裁切（签名包统一在 `T-0430` 收口）。
 
 ## 验证与交接
 
-依[恢复计划](../docs/workflow/compositor-restoration-plan.md)归入**批次 B3**连续实施：完成本卡代码与宿主单测后**直接继续编码 `T-0424`、`T-0430`**，由 `T-0430` 单次 `ci_mode=release_gate` 统一验证收口。
+- **收口验收（2026-12-03）**：候选 `2a45d87` 的精简 [`release_gate` run 47117601267](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47117601267) 全绿通过 `PhotoBackgroundTests`、`PhotoBeautyTests` 与 `CompositorReleaseUITests`。
+- **实现与证据**：重写 `PhotoBackground.swift`，废除 `"IOSPS.Background.*"` 与 1×1 位图 Hack，纯色/渐变/照片分别生成原生矢量 `LayerShape`（「背景 · 暖白」等）、原生 `LayerGradient`（「背景 · 暖霞渐变」等）与「背景照片」，配套 `CutoutBackgroundSheet.swift` 与 `CutoutEdgeRefineBar.swift`（涂白保留/涂黑擦除/边缘柔化/更换背景/完成修边）；`PhotoBeauty.swift` 接入 `.portraitBeauty` 原生可回改滤镜与自然/清透/柔和三档预设（`BeautyFilterControls.swift`），保持眼眉唇五官保护。`b3-cutout-sheet-light` 与 `b3-beauty-dark` 已目视验视归档于 `artifacts/compositor-batch-b3/47117601267/`。

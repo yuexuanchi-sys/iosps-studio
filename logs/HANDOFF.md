@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-03 · B3 五卡验收收官 M4 并迁入 B4（NovaCut 视频剪辑）
+
+- **基线**　B3／M4 已验证代码 `2a45d87`（分支 `codex/t-0421-compositor-chinese-quick-workspace`）。精简 [`release_gate` 47117601267](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47117601267)（`18m02s`）全绿通过 **74 SwiftPM + 98 `AppMacTests` + 8 `AppMacUITests` = 180/180**（零失败零跳过）。
+- **本批交付与物理删旧**　完成 Compositor 全量 100% 简体中文化（含自定义衬线 `T` 图标 `TypeToolIcon`、6 组中文混合模式、图层底栏 2 字微标签与纯中文 `像素` 单位）、单排 `QuickStudioBar`（精简/专业模式与对比原图）、免修饰键显式控件（选区新建/加选/减选、仿制点画布取样、斜切扭曲开关、蒙版三态胶囊）、`WrongLayerBanner` 错层容错条、`QuickStartGuideSheet` 与 3 组离线互动示例；`AdjustmentKind.lutFilter` 原生 12 LUT 实时可回改调整层、6 套中文花字预设与 12 枚贴纸库；重写 `PhotoBackground`/`PhotoBeauty`/`PhotoPrintTemplate`/`PhotoCollage`（原生矢量/渐变底、剪贴画框保留完整原图、横向长图 `horizontalLong`、槽位换图与独立标签隔离）；`IOSPSApp.swift` 默认切至 `ProjectWorkspaceView` 并移除 `--compositor-workspace`，物理删除旧 `PhotoEditorView.swift`、`PhotoEditingSession.swift`、`PhotoCanvasView.swift`、`PhotoPaintTool.swift`，全部 13 组 `Photo*Tests` 与 `PhotoMemoryUITests` 迁移至 Compositor 原生接口。
+- **门禁期关键修复**　（1）`bb0ce4e`：补全 `GridAppearance.Preset` 10 项枚举分支、对齐 `BuiltInPracticeSamples` `ImportedImage` 构造、消除新建花字图层嵌套 `beginEdit`；（2）`9590ac7`：拆分 `PhotoEditingSessionTests`/`PhotoMemorySessionTests` 的 `XCTAssertTrue(try await ...)` 并发报错；（3）`46eae88`：为 `CompositorAdjustmentsEffectsTests` 补齐 `.lutFilter` 夹具、对齐 `PhotoExportTests` 原子覆写与 `PhotoMemorySessionTests` 重启作用域、收紧 `QuickStudioBar` 960pt 单排全显；（4）`2a45d87`：根据 `47113088429` 提前预检的 13 张浅深色原图，统一 `Text(verbatim:)` 消除千位逗号与残余 `px`、修复深色模式下 `PhotoCollageSheet` 米白底板预览文字对比度、微调 `ToolRail` 间距使 640px 默认窗高下颜色重置/互换按钮零裁边。
+- **独立证据**　`artifacts/compositor-batch-b3/47117601267/` 归档 Release `IOSPS.app.zip`（11,285,184 B，SHA-256 `3c53b634d1488766b9f6a6dec87757daef26b351945718317ff9cc46667ea4d4`）、`signature.txt`（adhoc / arm64 / minos 26.0 / 空权限 `{}`）、无 `--compositor-workspace` 实启 `launched-command.txt` 与 Mach-O 哈希 `f073ad3c1c291f306b7f26de931595bc98b260847343fac80012bbefe39fda14`、`windows-readback.json`、`visual-verified.json` 与已逐张目视核验的 20 张浅深色原图。同步更新 `docs/product/compositor-capability-matrix.md` 并将 `T-0421`–`T-0424` 与 `T-0430` 标为 `done`。
+- **接续**　M4 修图整线圆满收官。批次 B4（M6 NovaCut 可视化多轨视频剪辑整线：`T-0608` 在制，`T-0603`–`T-0606` + `T-0609` 就绪）已迁入 `tasks/`，隔离工作树为 `artifacts/worktrees/t-0608-novacut-full-workspace-chinese`（分支 `codex/t-0608-novacut-full-workspace-chinese`，基于 B3 已验证提交建立）。请依 `docs/workflow/novacut-restoration-plan.md` 连续完成完整 NovaCut 原生工作区恢复、100% 汉化、VFR 兼容、裁切变速／转场 LUT／多轨混音配音／字幕轨与物理删除旧 `VideoEditorView`，最后运行 1 次精简 `ci_mode=release_gate` 收官 M6。
+
+---
+
 ## 2026-12-03 · B2 五卡验收并迁入 B3
 
 - **基线**　B2 已验证代码 `00f2af7e02ee30590e638d7a27f89b0c8a3fe5c0`（分支 `codex/t-0425-photo-paths-refine-alpha`）。[批次门禁 47097654704](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47097654704)（`12m04s`）全绿通过 **73 SwiftPM + 100 `AppMacTests` + 2 `CompositorBatchB2UITests`**（零失败零跳过）。

@@ -2,7 +2,7 @@
 id: T-0430
 title: 恢复版整体验收、全中文易用性终审及旧实现清理
 milestone: M4
-status: ready
+status: done
 priority: P0
 modules: ImageEngine, AppMac, MediaIO, infra
 features: F-31, F-32, F-33
@@ -32,10 +32,12 @@ updated: 2026-12-03
 
 ## 验收标准
 
-- [ ] AC1　能力矩阵逐项确认正常默认入口、旧工程兼容与 Photoshop 核心离线工作流验收证据齐全；静态源码扫描与实窗检查确认**全软件用户可见界面 100% 简体中文（零英文按钮／标题／菜单／提示残留）**。
-- [ ] AC2　签名 Release 包不带任何实验参数默认启动：依次走通 ① 空态中文引导与内置示例打开、② 3 步快捷修图与一键抠图修边／美颜／花字贴纸、③ 免背修饰键的选区加减／仿制取样／斜切变换／蒙版涂绘、④ 生日海报模板与拼图、⑤ 旧作品从回忆重开继续编辑及 PSD 双向交换、⑥ 全尺寸导出与系统分享；断网、取消、坏文件恢复与浅深色截图全部独立验视通过。
-- [ ] AC3　在单次精简 `ci_mode=release_gate`（SwiftPM + 全量 `AppMacTests` + 各模块单条核心冒烟 UI + 本批终审 `CompositorReleaseUITests`，严禁重新串行全跑历史单切片过渡 UI 套件）下零失败零跳过，归档最终候选 SHA、UTF-8 日志、截图、签名包哈希与许可证核对；收尾运行 `python tools/check_repo.py` 为 0 error，同步 `STATUS.md` 接续批次 B4（`T-0608`）。
+- [x] AC1　能力矩阵逐项确认正常默认入口、旧工程兼容与 Photoshop 核心离线工作流验收证据齐全；静态源码扫描与实窗检查确认**全软件用户可见界面 100% 简体中文（零英文按钮／标题／菜单／提示残留）**。
+- [x] AC2　签名 Release 包不带任何实验参数默认启动：依次走通 ① 空态中文引导与内置示例打开、② 3 步快捷修图与一键抠图修边／美颜／花字贴纸、③ 免背修饰键的选区加减／仿制取样／斜切变换／蒙版涂绘、④ 生日海报模板与拼图、⑤ 旧作品从回忆重开继续编辑及 PSD 双向交换、⑥ 全尺寸导出与系统分享；断网、取消、坏文件恢复与浅深色截图全部独立验视通过。
+- [x] AC3　在单次精简 `ci_mode=release_gate`（SwiftPM + 全量 `AppMacTests` + 各模块单条核心冒烟 UI + 本批终审 `CompositorReleaseUITests`，严禁重新串行全跑历史单切片过渡 UI 套件）下零失败零跳过，归档最终候选 SHA、UTF-8 日志、截图、签名包哈希与许可证核对；收尾运行 `python tools/check_repo.py` 为 0 error，同步 `STATUS.md` 接续批次 B4（`T-0608`）。
 
 ## 验证与交接
 
-依[恢复计划](../docs/workflow/compositor-restoration-plan.md)作为**批次 B3 与 M4 修图整线收官门禁**：触发单次 `ci_mode=release_gate`（含 Release arm64 签名 ZIP、Mach-O 实启、全量 `AppMacTests` 与精简修图终审 UI 套件 `CompositorReleaseUITests`），回读产物并目视核验全部 960×640 浅深色中文截图后，将 `T-0421`–`T-0424` 与 `T-0430` 同步标为 `done`，进入**批次 B4（NovaCut 视频剪辑整线批次）**。
+- **M4 修图整线正式收官（2026-12-03）**：候选 `2a45d87`（分支 `codex/t-0421-compositor-chinese-quick-workspace`）的精简 [`release_gate` run 47117601267](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47117601267)（`18m02s`）全绿通过 **74 SwiftPM + 98 `AppMacTests` + 8 `AppMacUITests` = 180/180**（零失败零跳过）。
+- **默认入口切口与物理删旧**：`IOSPSApp.swift` 已默认挂载 `CompositorWorkspaceCommands()` 与 `ProjectWorkspaceView`，彻底移除 `--compositor-workspace` 参数与旧路由；物理删除 `app/Apps/Mac/PhotoEditorView.swift`、`app/ImageEngine/Adapter/PhotoEditingSession.swift`、`PhotoCanvasView.swift`、`PhotoPaintTool.swift`；全部 13 组 `Photo*Tests` 及 `PhotoMemoryUITests` 迁移至 Compositor 原生接口。
+- **独立回读与目视终审**：已下载产物至 `artifacts/compositor-batch-b3/47117601267/` 并独立核验：Release `IOSPS.app.zip`（11,285,184 B，SHA-256 `3c53b634d1488766b9f6a6dec87757daef26b351945718317ff9cc46667ea4d4`）、arm64 / minos 26.0 / adhoc 签名 / 空 entitlements `{}`、`launched-command.txt` 确认无 `--compositor-workspace`、Mach-O 哈希 `f073ad3c1c291f306b7f26de931595bc98b260847343fac80012bbefe39fda14` 逐字节一致、随包 12 LUT / 12 贴纸 / 模板 / 4 配乐 / 10 Notices / `licenses.json` 齐全且零禁含物；逐张目视验视全部 20 张 960×640 / 760×640 浅深色原图与首屏快照确认 100% 简体中文无截断无低对比度。已同步更新能力矩阵、看板与交接并迁入批次 B4（`T-0608`–`T-0609`）。

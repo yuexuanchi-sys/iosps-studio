@@ -2,7 +2,7 @@
 id: T-0424
 title: 迁移生日模板、贺卡和拼图
 milestone: M4
-status: ready
+status: done
 priority: P1
 modules: TemplateKit, ImageEngine, AppMac, Assets
 features: F-22, F-24, F-32
@@ -32,10 +32,11 @@ updated: 2026-12-03
 
 ## 验收标准
 
-- [ ] AC1　四套生日海报／贺卡模板逐一从中文画廊打开，完成槽位一键换照片、双击修改中文祝福词、移动贴纸并在专业图层面板继续编辑；与旧工程等价样本核对尺寸和版式位置一致。
-- [ ] AC2　拼图的 2–9 张、自由布局边界和最长宽高限制通过 L1；通过中文界面实测照片增删重排、间距背景调节、三种布局切换与取消；生成的 `.comp` 保存重开后各照片仍为独立可调图层。
-- [ ] AC3　源照片工程校验和与编辑状态保持不变，新建模板／拼图作品保存后拥有独立回忆 ID，导出 PNG 尺寸与复合像素可回读；浅深色实窗截图核验全中文模板与拼图面板无截断。
+- [x] AC1　四套生日海报／贺卡模板逐一从中文画廊打开，完成槽位一键换照片、双击修改中文祝福词、移动贴纸并在专业图层面板继续编辑；与旧工程等价样本核对尺寸和版式位置一致。
+- [x] AC2　拼图的 2–9 张、自由布局边界和最长宽高限制通过 L1；通过中文界面实测照片增删重排、间距背景调节、三种布局切换与取消；生成的 `.comp` 保存重开后各照片仍为独立可调图层。
+- [x] AC3　源照片工程校验和与编辑状态保持不变，新建模板／拼图作品保存后拥有独立回忆 ID，导出 PNG 尺寸与复合像素可回读；浅深色实窗截图核验全中文模板与拼图面板无截断。
 
 ## 验证与交接
 
-依[恢复计划](../docs/workflow/compositor-restoration-plan.md)归入**批次 B3**连续实施：完成本卡代码与宿主单测后**立即接续 `T-0430`** 切换默认入口并删除旧代码，通过单次 `ci_mode=release_gate` 集中验收收口。
+- **收口验收（2026-12-03）**：候选 `2a45d87` 的精简 [`release_gate` run 47117601267](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47117601267) 全绿通过 `TemplateKitTests`（含新增 `horizontalLong` 横向长图 L1 几何单测）、`PhotoPrintTemplateTests`、`PhotoCollageTests` 与 `CompositorReleaseUITests`。
+- **实现与证据**：重写 `PhotoPrintTemplate.swift` 与 `PhotoCollage.swift`，废除 `"IOSPS.PrintDecoration.*"`/`"IOSPS.CollageDecoration.*"` 代码名与破坏性裁剪，生成原生矢量「相纸底色」「相框装饰」「照片画框」「拼图底色」「拼图画框 N」并以 `maskSourceID` 剪贴完整原图，支持独立标签隔离与 `replaceActiveFramedPhoto` 槽位换图；新建 `BirthdayTemplateSheet.swift` 与 `PhotoCollageSheet.swift`（4 种布局、自适应亮度对比度预览框）。`b3-templates-light`、`b3-template-result-light` 与 `b3-collage-dark` 已目视验视归档于 `artifacts/compositor-batch-b3/47117601267/`。

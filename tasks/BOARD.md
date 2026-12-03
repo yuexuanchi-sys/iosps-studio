@@ -88,11 +88,11 @@ D-12 方案 A 以完整 Compositor 派生编辑器为修图工作区，macOS 26.
 | [T-0427](T-0427-photo-psd-editable-roundtrip.md) | PSD 往返兼容补齐 | done | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0419 | F-33 |
 | [T-0428](T-0428-photo-color-proof-output.md) | 专业色彩与输出 | done | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
 | [T-0429](T-0429-photo-batch-and-coverage.md) | 批处理与 Photoshop 核心剩余项 | done | P0 | ImageEngine, AppMac, MediaIO | T-0417, T-0418, T-0425, T-0426, T-0427, T-0428 | F-33 |
-| [T-0421](T-0421-compositor-chinese-quick-workspace.md) | 编辑器全量中文化、内部易上手改造与轻量引导 | in-progress | P0 | AppMac, DesignSystem, ImageEngine | T-0417, T-0418, T-0420, T-0425, T-0426, T-0427, T-0428, T-0429 | F-32 |
-| [T-0422](T-0422-compositor-lut-type-stickers.md) | 迁移原创 LUT、中文文字与礼物贴纸 | ready | P0 | ImageEngine, AppMac, Assets | T-0421, T-0404, T-0405, T-0406 | F-09, F-10, F-11, F-32 |
-| [T-0423](T-0423-compositor-background-beauty.md) | 迁移一键抠图换背景和美颜 | ready | P1 | ImageEngine, AppMac | T-0421, T-0701, T-0703 | F-21, F-23, F-32 |
-| [T-0424](T-0424-compositor-templates-collage.md) | 迁移生日模板、贺卡和拼图 | ready | P1 | TemplateKit, ImageEngine, AppMac, Assets | T-0422, T-0702 | F-22, F-24, F-32 |
-| [T-0430](T-0430-compositor-release-cutover.md) | 恢复版整体验收、全中文易用性终审及旧实现清理 | ready | P0 | ImageEngine, AppMac, MediaIO, infra | T-0417, T-0418, T-0421, T-0423, T-0424, T-0425, T-0426, T-0427, T-0428, T-0429 | F-31, F-32, F-33 |
+| [T-0421](T-0421-compositor-chinese-quick-workspace.md) | 编辑器全量中文化、内部易上手改造与轻量引导 | done | P0 | AppMac, DesignSystem, ImageEngine | T-0417, T-0418, T-0420, T-0425, T-0426, T-0427, T-0428, T-0429 | F-32 |
+| [T-0422](T-0422-compositor-lut-type-stickers.md) | 迁移原创 LUT、中文文字与礼物贴纸 | done | P0 | ImageEngine, AppMac, Assets | T-0421, T-0404, T-0405, T-0406 | F-09, F-10, F-11, F-32 |
+| [T-0423](T-0423-compositor-background-beauty.md) | 迁移一键抠图换背景和美颜 | done | P1 | ImageEngine, AppMac | T-0421, T-0701, T-0703 | F-21, F-23, F-32 |
+| [T-0424](T-0424-compositor-templates-collage.md) | 迁移生日模板、贺卡和拼图 | done | P1 | TemplateKit, ImageEngine, AppMac, Assets | T-0422, T-0702 | F-22, F-24, F-32 |
+| [T-0430](T-0430-compositor-release-cutover.md) | 恢复版整体验收、全中文易用性终审及旧实现清理 | done | P0 | ImageEngine, AppMac, MediaIO, infra | T-0417, T-0418, T-0421, T-0423, T-0424, T-0425, T-0426, T-0427, T-0428, T-0429 | F-31, F-32, F-33 |
 
 ## M5 一键回忆短片
 
@@ -116,12 +116,12 @@ D-13 确认优先直接采用开源视频剪辑底座改造。以下 6 张待办
 | [T-0607](T-0607-open-source-video-editor-spike.md) | 开源多段视频剪辑底座评估与隔离验收 | done | P0 | VideoEngine, TimelineKit, MediaIO, AppMac | T-0003, T-0202, T-0501 | F-16 |
 | [T-0601](T-0601-video-timeline-edit-commands.md) | 剪辑时间轴模型与命令（分割 / 删除 / 排序） | done | P0 | TimelineKit | T-0501 | F-16 |
 | [T-0602](T-0602-appmac-multi-clip-editor.md) | 接入底座与多段导入、裁切、预览、恢复及导出 | done | P0 | VideoEngine, AppMac | T-0205, T-0601, T-0607 | F-16 |
-| [T-0608](../docs/workflow/novacut-task-drafts/T-0608-novacut-full-workspace-chinese.md) | 恢复完整 NovaCut 原生剪辑工作区、手机 VFR 兼容与全中文化 | backlog | P0 | VideoEngine, AppMac, MediaIO | T-0430, T-0602, T-0607 | F-16 |
-| [T-0603](../docs/workflow/novacut-task-drafts/T-0603-video-timeline-trim-splice-speed.md) | 可视化时间轴直观裁切、多段拼接与变速定格 | backlog | P0 | VideoEngine, AppMac | T-0608 | F-16, F-17 |
-| [T-0604](../docs/workflow/novacut-task-drafts/T-0604-video-transitions-reframe-luts.md) | 拼接转场、横竖屏比例适配与原创 LUT 滤镜共享 | backlog | P1 | VideoEngine, ImageEngine, Assets, AppMac | T-0603, T-0404 | F-18 |
-| [T-0605](../docs/workflow/novacut-task-drafts/T-0605-video-audio-bgm-voiceover.md) | 多轨背景音乐、原声混音闪避与麦克风配音 | backlog | P1 | VideoEngine, Assets, AppMac | T-0603, T-0506 | F-19 |
-| [T-0606](../docs/workflow/novacut-task-drafts/T-0606-video-subtitles-titles.md) | 可视化字幕轨、中文花字标题与 SRT 导入导出 | backlog | P1 | VideoEngine, DesignSystem, AppMac | T-0603, T-0405 | F-20 |
-| [T-0609](../docs/workflow/novacut-task-drafts/T-0609-video-usability-cutover.md) | 剪辑内部易上手特化、快捷导出分享及旧手搓视图清理 | backlog | P0 | VideoEngine, AppMac, DesignSystem, MediaIO | T-0604, T-0605, T-0606 | F-16, F-17, F-18, F-19, F-20 |
+| [T-0608](T-0608-novacut-full-workspace-chinese.md) | 恢复完整 NovaCut 原生剪辑工作区、手机 VFR 兼容与全中文化 | in-progress | P0 | VideoEngine, AppMac, MediaIO | T-0430, T-0602, T-0607 | F-16 |
+| [T-0603](T-0603-video-timeline-trim-splice-speed.md) | 可视化时间轴直观裁切、多段拼接与变速定格 | ready | P0 | VideoEngine, AppMac | T-0608 | F-16, F-17 |
+| [T-0604](T-0604-video-transitions-reframe-luts.md) | 拼接转场、横竖屏比例适配与原创 LUT 滤镜共享 | ready | P1 | VideoEngine, ImageEngine, Assets, AppMac | T-0603, T-0404 | F-18 |
+| [T-0605](T-0605-video-audio-bgm-voiceover.md) | 多轨背景音乐、原声混音闪避与麦克风配音 | ready | P1 | VideoEngine, Assets, AppMac | T-0603, T-0506 | F-19 |
+| [T-0606](T-0606-video-subtitles-titles.md) | 可视化字幕轨、中文花字标题与 SRT 导入导出 | ready | P1 | VideoEngine, DesignSystem, AppMac | T-0603, T-0405 | F-20 |
+| [T-0609](T-0609-video-usability-cutover.md) | 剪辑内部易上手特化、快捷导出分享及旧手搓视图清理 | ready | P0 | VideoEngine, AppMac, DesignSystem, MediaIO | T-0604, T-0605, T-0606 | F-16, F-17, F-18, F-19, F-20 |
 
 ## M7 增强功能
 

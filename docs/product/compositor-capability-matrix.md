@@ -235,7 +235,20 @@
 | PS-07 | `BatchPhotoQueue` 与 `CompositorBatchPhotoTests`。多图独立解码、调色、指定尺寸与格式、取消、跳过损坏件、重试，检查输入和成功文件的哈希。 | 动画和分层源用合成的静态画面，当前目标格式为 PNG、JPEG、TIFF。 |
 | PS-08 | B2 笔刷预设；B1 两张命名 PSD 画板拆到独立工程标签，以及 T-0412 跨标签复制分组和历史；B2 PDF 与 TIFF 印刷尺寸。 | 画板在此工作区以独立画布组织。Photoshop 同一文档的多画板布局与 ABR 资源保留在外部应用。 |
 
-历史对照运行包括 [工作区](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255)、[兼容性](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667)、[命令](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46640066978)、[图层](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46666318661)、[选区](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164)、[绘画](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149)、[B1 门禁](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)与 [B2 门禁](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47097654704)（候选 `00f2af7e02ee30590e638d7a27f89b0c8a3fe5c0`）。
+历史对照运行包括 [工作区](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255)、[兼容性](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667)、[命令](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46640066978)、[图层](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46666318661)、[选区](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164)、[绘画](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149)、[B1 门禁](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)、[B2 门禁](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47097654704)（候选 `00f2af7e02ee30590e638d7a27f89b0c8a3fe5c0`）与 [B3／M4 收官终审](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47117601267)（候选 `2a45d87`）。
+
+## B3 与 M4 收官验收复核
+
+M4 修图整线已于 2026-12-03 通过精简 `release_gate` [run 47117601267](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47117601267)（候选 `2a45d87`，74 SwiftPM + 98 `AppMacTests` + 8 `AppMacUITests` = 180/180 零失败零跳过）正式收官，证据位于 `artifacts/compositor-batch-b3/47117601267/`：
+
+| 行 | 恢复工作区与证据 | 状态 |
+|---|---|---|
+| W-01、W-03、DBC-01、DBC-06、DBC-07 | `IOSPSApp.swift` 默认挂载 `CompositorWorkspaceCommands` 与 `ProjectWorkspaceView`，移除 `--compositor-workspace` 并物理删除旧 `PhotoEditorView`、`PhotoEditingSession`、`PhotoCanvasView`、`PhotoPaintTool`；签名 Release `IOSPS.app.zip`（SHA-256 `3c53b634d1488766b9f6a6dec87757daef26b351945718317ff9cc46667ea4d4`）无参数实启 Mach-O 哈希 `f073ad3c1c291f306b7f26de931595bc98b260847343fac80012bbefe39fda14` 匹配，空权限 `{}`、arm64 / minos 26.0 / adhoc、随包 10 份 Notices 与 `licenses.json`。 | 已验收（T-0430） |
+| W-17、I-05 | 全量 100% 简体中文界面（含自定义 `T` 文字图标 `TypeToolIcon`、6 组中文混合模式、图层底栏 2 字微标签与纯中文 `像素` 单位）、单排 `QuickStudioBar`（含精简/专业切换与对比原图）、免修饰键显式控件（选区新建/加选/减选、仿制点画布取样、斜切扭曲开关、蒙版三态胶囊）、`WrongLayerBanner` 错层容错条、`QuickStartGuideSheet` 与 3 组离线 Core Graphics 互动示例；960×640 与 760×640 浅深色实窗逐张目视通过。 | 已验收（T-0421） |
+| I-03、I-04 | `AdjustmentKind.lutFilter` 原生实时可回改调整层 + 12 套原创 17³ `.cube` 实时缩略图画廊与强度滑杆；6 套中文庆生花字预设 `PhotoTextStylePreset` 驱动原生 `LayerTextStyle` + `LayerEffects`；12 枚透明边原创贴纸库 `PhotoStickerSheet` 直接插入标准图层；`PhotoFilterPresetTests`、`PhotoTextToolTests`、`PhotoStickerTests`、`CompositorAdjustmentsEffectsTests` 与 `CompositorReleaseUITests` 全绿。 | 已验收（T-0422） |
+| CF-28、I-06 | 重写 `PhotoBackground.swift` 废除代码名与 1×1 Hack，纯色/渐变/照片生成原生矢量/渐变/照片层，配套 `CutoutBackgroundSheet` 与 `CutoutEdgeRefineBar`；`PhotoBeauty.swift` 接入 `.portraitBeauty` 可回改滤镜与自然/清透/柔和预设并保护眼眉唇；`PhotoBackgroundTests`、`PhotoBeautyTests` 与 `CompositorReleaseUITests` 全绿。 | 已验收（T-0423） |
+| I-07 | `PhotoCollageLayout` 新增 `horizontalLong` 横向长图（L1 单测覆盖）；重写 `PhotoPrintTemplate.swift` 与 `PhotoCollage.swift` 废除破坏性裁切，以原生矢量画框 + `maskSourceID` 剪贴完整原图，独立标签隔离并支持槽位换图；`BirthdayTemplateSheet` 与 `PhotoCollageSheet`（含自适应对比度预览框）经 `PhotoPrintTemplateTests`、`PhotoCollageTests` 与 `CompositorReleaseUITests` 全绿验视。 | 已验收（T-0424） |
+| PS-01、PS-08 | 全部 13 组历史 `Photo*Tests` 与 `PhotoMemoryUITests` 已完成至 Compositor 原生接口迁移并 100% 绿灯，M4 全部 25 张卡片清零关闭。 | 已验收（T-0430） |
 
 ## 工程回归样本
 

@@ -76,5 +76,5 @@
 仅在遇到以下真正阻塞时才允许停下交回用户：（1）需用户登录认证或推 `main` 授权；（2）需用户最终拍板无合理默认的主观事项；（3）触碰隐私/许可证红线；（4）上下文即将耗尽（须先按规范写好交接同步双端再停）。个人素材 T-0104/T-0304 固定排在最后批次 B6，不阻塞 B1–B5。
 </missing_context_gating>
 
-现在立即执行 <context_bootstrap>，读取 D:\IOSPS 根工作区最新状态，在工作树 artifacts\worktrees\t-0416-compositor-adjustments-effects 中直接从 T-0417 起连续完成批次 B1 剩余卡片（T-0417、T-0418、T-0419、T-0420；T-0416 代码已在 47fc6cd 就绪无需单独重测），写齐后集中跑 1 次 `ci_mode=batch_gate` 收口整个批次 B1，并继续推进后续批次。
+现在立即执行 `<context_bootstrap>`，读取 `D:\IOSPS` 根工作区最新状态，在工作树 `artifacts/worktrees/t-0608-novacut-full-workspace-chinese`（分支 `codex/t-0608-novacut-full-workspace-chinese`）中连续完成**批次 B4（NovaCut 可视化多轨视频剪辑整线：`T-0608` + `T-0603`–`T-0606` + `T-0609`）**全部生产代码、宿主单测、精简 `NovaCutWorkspaceUITests` 与旧 `VideoEditorView` 物理清理，写齐后集中跑 1 次精简 `ci_mode=release_gate` 收官 M6，并继续推进批次 B5。收口汇报前必须逐项自审 Diff 确认：（1）零 `TODO`/`FIXME`/`fatalError`/占位与弱化断言；（2）零跳过或缩水替代的 AC；（3）全部 960×640 浅深色截图均已亲眼验视无瑕疵；（4）双工作区 `python tools/check_repo.py` 均为 0 error。
 ````

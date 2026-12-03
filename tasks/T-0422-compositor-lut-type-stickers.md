@@ -2,7 +2,7 @@
 id: T-0422
 title: 迁移原创 LUT、中文文字与礼物贴纸
 milestone: M4
-status: ready
+status: done
 priority: P0
 modules: ImageEngine, AppMac, Assets
 features: F-09, F-10, F-11, F-32
@@ -32,10 +32,11 @@ updated: 2026-12-03
 
 ## 验收标准
 
-- [ ] AC1　在同一全中文工作区预览 12 套 LUT 缩略图，用代表色板核对强度滑杆、原图对比、取消和应用（支持作为可回改滤镜层再次调整），对照代理预览和全尺寸输出；回读每个随包资源哈希。
-- [ ] AC2　一键套用中文文字样式预设并在画布输入多行中文与表情，验证字体、描边、阴影及文本框移动；点选添加生日贴纸后直接在画布与图层面板完成缩放、旋转、混合与重排，全流程界面均为简体中文。
-- [ ] AC3　新旧文字与贴纸装饰层保存重开后仍可继续编辑；一次操作对应一项撤销历史，撤销／重做和全分辨率渲染通过原生交互及浅深色实窗截图验视。
+- [x] AC1　在同一全中文工作区预览 12 套 LUT 缩略图，用代表色板核对强度滑杆、原图对比、取消和应用（支持作为可回改滤镜层再次调整），对照代理预览和全尺寸输出；回读每个随包资源哈希。
+- [x] AC2　一键套用中文文字样式预设并在画布输入多行中文与表情，验证字体、描边、阴影及文本框移动；点选添加生日贴纸后直接在画布与图层面板完成缩放、旋转、混合与重排，全流程界面均为简体中文。
+- [x] AC3　新旧文字与贴纸装饰层保存重开后仍可继续编辑；一次操作对应一项撤销历史，撤销／重做和全分辨率渲染通过原生交互及浅深色实窗截图验视。
 
 ## 验证与交接
 
-依[恢复计划](../docs/workflow/compositor-restoration-plan.md)归入**批次 B3**连续实施：完成本卡代码与宿主单测后**直接继续编码 `T-0423`、`T-0424`、`T-0430`**，由 `T-0430` 单次 `ci_mode=release_gate` 统一验证收口。
+- **收口验收（2026-12-03）**：候选 `2a45d87` 的精简 [`release_gate` run 47117601267](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47117601267) 全绿通过 `PhotoFilterPresetTests`、`PhotoTextToolTests`、`PhotoStickerTests`、`CompositorAdjustmentsEffectsTests` 与 `CompositorReleaseUITests`。
+- **实现与证据**：`AdjustmentKind.lutFilter` 升格为原生实时可回改调整层（`LUTFilterControls.swift` 含 12 套实时缩略图画廊、强度滑杆、原图对比与恢复原图）；新增 6 套中文庆生花字预设 `PhotoTextStylePreset` 驱动原生 `LayerTextStyle` + `LayerEffects`；`PhotoStickerSheet.swift` 4×3 棋盘格贴纸库直接插入「贴纸 · <中文名>」原生图层。签名包已核对随包 12 份 `.cube` 与 12 枚透明 PNG，`b3-lut-panel-light`、`b3-stickers-light`、`b3-workspace-light-960x640` 已目视通过，归档于 `artifacts/compositor-batch-b3/47117601267/`。
