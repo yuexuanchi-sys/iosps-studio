@@ -4,8 +4,8 @@ struct PenToolControls: View {
     @Bindable var session: EditorSession
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text("钢笔路径").font(ToolHeaderStyle.titleFont)
+        HStack(spacing: 6) {
+            Text("钢笔路径").font(ToolHeaderStyle.titleFont).fixedSize()
             Menu(session.activePenPath?.name ?? "路径") {
                 Button("新建路径") { session.beginPenPath() }
                     .accessibilityIdentifier("pen-path-new")
@@ -30,25 +30,29 @@ struct PenToolControls: View {
             .accessibilityIdentifier("pen-node-kind")
 
             Button("删除节点") { session.deletePenNode() }
+                .fixedSize()
                 .accessibilityIdentifier("pen-node-delete")
                 .disabled(session.selectedPenNode == nil)
             Button("闭合路径") { session.closePenPath() }
+                .fixedSize()
                 .accessibilityIdentifier("pen-path-close")
                 .disabled(session.activePenPath.map { $0.isClosed || $0.nodes.count < 3 } ?? true)
             Button("转为选区") {
                 if let path = session.activePenPath { session.selectPenPath(path.id) }
             }
+            .fixedSize()
             .accessibilityIdentifier("pen-path-to-selection")
             .disabled(session.activePenPath?.isClosed != true)
             Button("生成蒙版") {
                 if let path = session.activePenPath { session.applyPenMask(path.id) }
             }
+            .fixedSize()
             .accessibilityIdentifier("pen-path-to-mask")
             .disabled(session.activePenPath?.isClosed != true || !session.canEditMask || session.activeLayer?.mask != nil)
             PrecisionSelectionButtons(session: session)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
         .toolHeaderBar()
         .disabled(!session.canEditSelection)
     }
@@ -61,12 +65,14 @@ struct PrecisionSelectionButtons: View {
 
     var body: some View {
         Button("修边…") { showsRefinement = true }
+            .fixedSize()
             .disabled(session.selectionRefinementJob() == nil)
             .accessibilityIdentifier("selection-refinement-open")
             .sheet(isPresented: $showsRefinement) {
                 RefineSelectionSheet(session: session) { showsRefinement = false }
             }
         Button("透明通道") { showsAlpha.toggle() }
+            .fixedSize()
             .disabled(!session.canEditSelection)
             .accessibilityIdentifier("alpha-channels-open")
             .popover(isPresented: $showsAlpha, arrowEdge: .bottom) {

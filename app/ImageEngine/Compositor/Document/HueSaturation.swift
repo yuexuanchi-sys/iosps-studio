@@ -563,6 +563,7 @@ extension EditorSession {
             beginEdit("色相／饱和度")
             document?.layers[index] = edited
             endEdit()
+            recordedPhotoEdit = .hueSaturation(settings)
         } catch { brushError = "无法应用色相／饱和度。请调整参数后重试。" }
     }
 

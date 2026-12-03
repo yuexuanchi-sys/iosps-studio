@@ -9,6 +9,49 @@ nonisolated struct RecordedPhotoFilter: Sendable {
     let seed: UInt32?
 }
 
+nonisolated enum RecordedPhotoEdit: Sendable {
+    case filter(RecordedPhotoFilter)
+    case levels(LevelsSettings)
+    case hueSaturation(HueSaturationSettings)
+    case adjustment(LayerAdjustment)
+
+    var title: String {
+        switch self {
+        case .filter(let filter): filter.kind.displayName
+        case .levels: AdjustmentKind.levels.displayName
+        case .hueSaturation: AdjustmentKind.hsv.displayName
+        case .adjustment(let value): value.kind.displayName
+        }
+    }
+
+    @MainActor
+    func apply(to editor: EditorSession) async throws {
+        switch self {
+        case .filter(let filter):
+            editor.lastFilter = filter.kind
+            editor.lastFilterSettings = filter.settings
+            editor.lastFilterSeed = filter.seed
+            guard editor.canRepeatLastFilter else { throw BatchPhotoFailure.adjust }
+            await editor.repeatLastFilter()
+        case .levels(let settings):
+            editor.beginLevels()
+            guard editor.levels != nil else { throw BatchPhotoFailure.adjust }
+            editor.updateLevels(settings, preview: false)
+            await editor.commitLevels()
+        case .hueSaturation(let settings):
+            editor.beginHueSaturation()
+            guard editor.hueSaturation != nil else { throw BatchPhotoFailure.adjust }
+            editor.updateHueSaturation(settings, preview: false)
+            await editor.commitHueSaturation()
+        case .adjustment(let value):
+            guard let size = editor.document?.size, value.isValid else { throw BatchPhotoFailure.adjust }
+            var layer = ImageLayer(name: value.kind.displayName, blankSize: size)
+            layer.adjustment = value
+            editor.document?.layers.append(layer)
+        }
+    }
+}
+
 nonisolated enum BatchPhotoFormat: String, CaseIterable, Sendable {
     case png, jpeg, tiff
 
@@ -20,7 +63,7 @@ nonisolated struct BatchPhotoOptions: Sendable {
     enum Operation: Sendable {
         case unchanged
         case preset(BasicAdjustmentPreset)
-        case repeatFilter(RecordedPhotoFilter)
+        case repeatEdit(RecordedPhotoEdit)
     }
 
     var operation: Operation = .unchanged
@@ -79,6 +122,7 @@ nonisolated struct BatchPhotoItem: Identifiable, Sendable {
 
     let id = UUID()
     let input: URL
+    var sourceFolder: URL? = nil
     var state: State = .pending
 }
 
@@ -98,7 +142,14 @@ final class BatchPhotoQueue {
         guard !isRunning else { return }
         var known = Set(items.map { $0.input.standardizedFileURL })
         for url in urls where url.isFileURL && items.count < 1_000 {
-            if known.insert(url.standardizedFileURL).inserted { items.append(BatchPhotoItem(input: url)) }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let isFolder = ImageFolder.matches(url)
+            let sources = isFolder ? ImageFolder.images(in: url) : [url]
+            for input in sources where items.count < 1_000 {
+                guard known.insert(input.standardizedFileURL).inserted else { continue }
+                items.append(BatchPhotoItem(input: input, sourceFolder: isFolder ? url : nil))
+            }
         }
     }
 
@@ -119,8 +170,7 @@ final class BatchPhotoQueue {
             items[index].state = .processing
             attempted += 1
             do {
-                let source = items[index].input
-                let output = try await process(source, options: options, outputFolder: outputFolder)
+                let output = try await process(items[index], options: options, outputFolder: outputFolder)
                 items[index].state = .exported(output)
             } catch is CancellationError {
                 items[index].state = .cancelled
@@ -140,10 +190,12 @@ final class BatchPhotoQueue {
         if Task.isCancelled { wasCancelled = true }
     }
 
-    private func process(_ input: URL, options: BatchPhotoOptions, outputFolder: URL) async throws -> URL {
+    private func process(_ item: BatchPhotoItem, options: BatchPhotoOptions, outputFolder: URL) async throws -> URL {
         guard options.size?.isValid ?? true else { throw ExportError.tooLarge }
-        let scoped = input.startAccessingSecurityScopedResource()
-        defer { if scoped { input.stopAccessingSecurityScopedResource() } }
+        let input = item.input
+        let access = item.sourceFolder ?? input
+        let scoped = access.startAccessingSecurityScopedResource()
+        defer { if scoped { access.stopAccessingSecurityScopedResource() } }
         let values = try input.resourceValues(forKeys: [.isRegularFileKey, .contentTypeKey])
         guard values.isRegularFile == true, let type = values.contentType else { throw BatchPhotoFailure.unsupported }
         let asset: ImportedImage
@@ -174,12 +226,8 @@ final class BatchPhotoQueue {
                 guard editor.filterEdit != nil else { throw BatchPhotoFailure.adjust }
                 await editor.commitFilter()
             }
-        case .repeatFilter(let filter):
-            editor.lastFilter = filter.kind
-            editor.lastFilterSettings = filter.settings
-            editor.lastFilterSeed = filter.seed
-            guard editor.canRepeatLastFilter else { throw BatchPhotoFailure.adjust }
-            await editor.repeatLastFilter()
+        case .repeatEdit(let edit):
+            try await edit.apply(to: editor)
         }
         try Task.checkCancellation()
         guard editor.brushError == nil, let snapshot = editor.projectSnapshot() else { throw BatchPhotoFailure.adjust }
@@ -222,12 +270,5 @@ final class BatchPhotoQueue {
             }
         }
         throw BatchPhotoFailure.full
-    }
-}
-
-extension EditorSession {
-    var recordedPhotoFilter: RecordedPhotoFilter? {
-        guard let kind = lastFilter, let settings = lastFilterSettings else { return nil }
-        return RecordedPhotoFilter(kind: kind, settings: settings, seed: lastFilterSeed)
     }
 }

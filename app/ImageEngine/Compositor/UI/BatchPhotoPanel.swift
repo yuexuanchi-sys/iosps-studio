@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct BatchPhotoPanel: View {
-    let recent: RecordedPhotoFilter?
+    let recent: RecordedPhotoEdit?
     let close: () -> Void
     @State private var queue = BatchPhotoQueue()
     @State private var pickPhotos = false
@@ -49,7 +49,7 @@ struct BatchPhotoPanel: View {
                 Button("选取照片…") { pickPhotos = true }
                     .accessibilityIdentifier("batch-photo-input")
                     .disabled(task != nil)
-                    .fileImporter(isPresented: $pickPhotos, allowedContentTypes: UTType.importableImages,
+                    .fileImporter(isPresented: $pickPhotos, allowedContentTypes: UTType.importableImages + [.folder],
                                   allowsMultipleSelection: true) { result in
                         switch result {
                         case .success(let urls):
@@ -123,7 +123,7 @@ struct BatchPhotoPanel: View {
                     ForEach([OperationChoice.clarity, .backlit, .portrait, .warmFilm], id: \.self) { option in
                         Text(option.preset?.displayName ?? "").tag(option)
                     }
-                    if let recent { Text("上次滤镜 · \(recent.kind.displayName)").tag(OperationChoice.recent) }
+                    if let recent { Text("上次操作 · \(recent.title)").tag(OperationChoice.recent) }
                 }
                 .accessibilityIdentifier("batch-photo-operation")
                 Picker("格式", selection: $format) {
@@ -219,7 +219,7 @@ struct BatchPhotoPanel: View {
 
     private func start() {
         let operation: BatchPhotoOptions.Operation
-        if choice == .recent, let recent { operation = .repeatFilter(recent) }
+        if choice == .recent, let recent { operation = .repeatEdit(recent) }
         else if let value = choice.preset, value != .original { operation = .preset(value) }
         else { operation = .unchanged }
         let options = BatchPhotoOptions(operation: operation, size: requiresSize ? dimensions : nil, format: format)

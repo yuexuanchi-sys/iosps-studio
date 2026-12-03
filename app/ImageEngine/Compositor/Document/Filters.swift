@@ -1241,6 +1241,9 @@ extension EditorSession {
             beginEdit(edit.kind.displayName)
             document?.layers[index] = edited
             endEdit()
+            if edit.kind != .contentAwareFill {
+                recordedPhotoEdit = .filter(.init(kind: edit.kind, settings: edit.settings, seed: edit.seed))
+            }
             if edit.kind.repeatsAsLastFilter {
                 lastFilterSettings = edit.settings
                 lastFilterSeed = edit.seed
@@ -1286,6 +1289,7 @@ extension EditorSession {
             lastFilterSettings = edit.settings
             lastFilterSeed = edit.seed
             lastFilter = edit.kind
+            recordedPhotoEdit = .filter(.init(kind: edit.kind, settings: edit.settings, seed: edit.seed))
         } catch { brushError = error.localizedDescription }
     }
 }

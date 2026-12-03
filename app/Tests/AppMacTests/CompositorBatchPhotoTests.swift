@@ -90,11 +90,29 @@ final class CompositorBatchPhotoTests: XCTestCase {
         let queue = BatchPhotoQueue()
         queue.outputFolder = folder
         queue.add([source])
-        await queue.run(BatchPhotoOptions(operation: .repeatFilter(filter)))
+        await queue.run(BatchPhotoOptions(operation: .repeatEdit(.filter(filter))))
         guard case .exported(let file)? = queue.items.first?.state else {
             return XCTFail(queue.items.first?.state.label ?? "照片未导出。")
         }
         XCTAssertEqual(try Data(contentsOf: file), expected)
+
+        let adjustmentEditor = EditorSession()
+        adjustmentEditor.insert(input)
+        adjustmentEditor.beginLevels()
+        var levels = LevelsSettings()
+        levels.ranges[0].gamma = 1.22
+        adjustmentEditor.updateLevels(levels, preview: false)
+        await adjustmentEditor.commitLevels()
+        let recent = try XCTUnwrap(adjustmentEditor.recordedPhotoEdit)
+        let adjusted = try await ImageExporter.shared.pngData(XCTUnwrap(adjustmentEditor.projectSnapshot()))
+        let adjustments = BatchPhotoQueue()
+        adjustments.outputFolder = folder
+        adjustments.add([source])
+        await adjustments.run(BatchPhotoOptions(operation: .repeatEdit(recent)))
+        guard case .exported(let adjustedURL)? = adjustments.items.first?.state else {
+            return XCTFail(adjustments.items.first?.state.label ?? "调色结果未导出。")
+        }
+        XCTAssertEqual(try Data(contentsOf: adjustedURL), adjusted)
         XCTAssertEqual(try Data(contentsOf: source), png)
     }
 

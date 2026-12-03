@@ -199,7 +199,7 @@ struct ContentView: View {
     var body: some View {
         editorChrome
         .sheet(isPresented: $session.showsBatchPhotos) {
-            BatchPhotoPanel(recent: session.recordedPhotoFilter) { session.showsBatchPhotos = false }
+            BatchPhotoPanel(recent: session.recordedPhotoEdit) { session.showsBatchPhotos = false }
         }
         .onDisappear {
             session.finishEffectsEditing(commit: false)

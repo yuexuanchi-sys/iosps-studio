@@ -311,6 +311,7 @@ extension EditorSession {
         endEdit()
         // Invert has nothing to set, so the new layer just applies rather than opening an editor.
         if kind.isEditable { adjustmentEditingID = layer.id }
+        else { recordedPhotoEdit = .adjustment(adjustment) }
     }
     func updateAdjustment(_ id: UUID, value: LayerAdjustment) {
         guard let index = document?.layers.firstIndex(where: { $0.id == id }), value.isValid else { return }

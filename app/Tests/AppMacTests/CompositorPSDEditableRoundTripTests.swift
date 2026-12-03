@@ -89,5 +89,19 @@ final class CompositorPSDEditableRoundTripTests: XCTestCase {
         XCTAssertEqual(editable[5].blackWhite.reds, 62)
         let imported = try PSDDocumentBuilder.makeImport(parsed, assets: PSDDocumentBuilder.assets(from: parsed))
         XCTAssertEqual(imported.layers.compactMap(\.adjustment).map(\.kind), adjustments.map(\.kind))
+        let reopened = EditorSession()
+        try reopened.insertPhotoshop(imported, named: "重新读取")
+        let restored = try await ImageExporter.shared.render(XCTUnwrap(reopened.projectSnapshot()))
+        let source = try BrushRaster.copy(composite.image)
+        let target = try BrushRaster.copy(restored.image)
+        let byteCount = source.bytesPerRow * source.height
+        let originalPixels = Data(bytes: try XCTUnwrap(source.data), count: byteCount)
+        let restoredPixels = Data(bytes: try XCTUnwrap(target.data), count: byteCount)
+        let maximumDifference = zip(originalPixels, restoredPixels).map { abs(Int($0.0) - Int($0.1)) }.max() ?? 256
+        XCTAssertLessThanOrEqual(maximumDifference, 1)
+        let artifact = XCTAttachment(data: bytes, uniformTypeIdentifier: "com.adobe.photoshop-image")
+        artifact.name = "batch-b2-editable-adjustment-roundtrip"
+        artifact.lifetime = .keepAlways
+        add(artifact)
     }
 }

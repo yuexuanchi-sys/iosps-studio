@@ -234,6 +234,7 @@ extension EditorSession {
             beginEdit("色阶")
             document?.layers[index] = edited
             endEdit()
+            recordedPhotoEdit = .levels(edit.settings)
         } catch { brushError = "无法应用色阶。请调整参数后重试。" }
     }
 }

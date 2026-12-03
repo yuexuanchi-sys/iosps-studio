@@ -135,6 +135,7 @@ extension EditorSession {
             activeLayerID = insertion.previousLayerID
         } else {
             updateAdjustment(id, value: commit ? value : original)
+            if commit, value != original, value.isValid { recordedPhotoEdit = .adjustment(value) }
         }
         basicAdjustmentInsertion = nil
         levels?.previewTask?.cancel()

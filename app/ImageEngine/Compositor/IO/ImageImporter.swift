@@ -168,7 +168,8 @@ actor ImageImporter {
             let orientation = (properties[kCGImagePropertyOrientation] as? Int32) ?? 1
             let dpi = properties[kCGImagePropertyDPIWidth] as? Double
             let printResolution = dpi.flatMap { (1...9600).contains($0) ? $0 : nil }
-            let colorSpace = PhotoColor.compatibleRGB(decoded.colorSpace)
+            let colorSpace = decoded.colorSpace?.isWideGamutRGB == true
+                ? PhotoColor.compatibleRGB(decoded.colorSpace) : sRGB
             let name = url.deletingPathExtension().lastPathComponent
             func withMetadata(_ asset: ImportedImage) -> ImportedImage {
                 var result = asset

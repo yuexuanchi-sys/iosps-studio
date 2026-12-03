@@ -200,6 +200,43 @@
 | PS-07 | Last Filter 支持重复参数，工程格式可供脚本操作。多文件批处理和取消待补。 | 同设定三图及坏输入，逐项结果、取消、重试与原件保护。T-0429。 |
 | PS-08 | 画笔、克隆、修复与画板转换有源码。笔刷库／预设和跨画板组织待细查。 | 汇总复验未覆盖项并分派，整体验收核对关闭状态。T-0429、T-0430。 |
 
+## B2 源码与验收复核
+
+这里记录恢复工作区的实际入口和证据。上方「原型／产品基线」保留当时的迁移记录。B2 新增用例以这批次的 macOS 门禁及回读为准。
+
+| 行 | 恢复工作区与证据 | 离线边界 |
+|---|---|---|
+| W-01、W-02、W-04、W-05、W-07 | `ProjectWorkspace`、`ProjectTabs`、`NewCanvasSheet`、`RecentProjects` 和命令路由。标签独立像素与历史、活动文档、焦点与恢复由 `CompositorWorkspaceTests` 和 `CompositorWorkspaceUITests` 覆盖。 | 礼物页的修图默认切换在 T-0430。 |
+| W-03 | App 的文档类型在 `AppMac-Info.plist` 声明，工作区可从自己的打开面板和拖放打开工程。 | Finder 冷启动与 Dock 打开的系统路由随 T-0430 的签名包验收。 |
+| W-06、W-08 | `ProjectController`、`ProjectStore`、草稿快照与文件监听。宿主用例覆盖原子替换、同尺寸外部变化、未保存冲突、只读恢复和另存身份。 | 工程位置由用户的本地文件权限决定。 |
+| W-09、W-10、W-11、W-12、W-13 | T-0412 原生菜单、命令搜索、快捷键、全屏画布、缩放导航、像素网格。命令和绑定双语别名由宿主测；交互由同一历史全量运行的原生用例测。 | 系统保留快捷键由 macOS 截获。 |
+| W-14、W-15、W-16、W-17、W-18 | `Guides` 和 `TransformInspector`。参考线、网格与吸附有 T-0412／T-0413 保存重开证据，B1 修正 960×640 数字字段裁切。系统窗口操作通过 `CompositorWorkspaceCommands`。 | 较窄窗与内部控件易用性的统一验收归 T-0421。 |
+| W-19、W-20 | `SelectionClipboard` 和 `CompositorWorkspaceTests.testCopyGroupAcrossTabsKeepsHierarchyPixelsAndSeparateUndo`。B1 对照复制合成与导出全画布像素。 | 剪贴板是用户主动触发的本机操作。 |
+| L-01、L-02、L-03、L-04、L-05、L-06 | `CompositorLayersTransformsTests` 校验嵌套组、合并、混合、不透明度、复制／删除和独立撤销。列表行、显示、重排与透明度在 T-0413 原生运行中覆盖。 | Photoshop 独有混合语义见 PS-04 的转换记录。 |
+| L-07、L-08、L-09、L-10、L-11、L-12 | `CompositorTransformGeometryTests` 测分数坐标、扭曲回读和源像素、画布翻转、对齐与分布；T-0413 另有裁剪、锚点、画布大小和实窗状态证据。 | 自由扭曲应用为像素历史，普通变换保留源。 |
+| L-13、E-05、E-12 | `DeepLayers`、`ImageImporter`、`ImageExporter`、`CompositorProfessionalColorTests`。P3 颜色斜坡、16 位 PNG／TIFF 与半浮点 OpenEXR 重开分别验证。 | OpenEXR 保存超白亮度；标准整数格式输出标准亮度范围。 |
+| S-01、S-02、S-03、S-04、S-05、S-06、S-07、S-08、S-09 | 选框、套索、魔棒、对象／主体、色彩范围与选区几何使用 `Selection` 和 `EditorCanvas`。T-0414 合成色块及细边样本核对增减、软化、浮动选区和取消。 | 物体识别使用系统 Vision，可用本地几何／色彩工具补选。 |
+| S-10、S-11、S-12、S-13、S-14 | `CompositorSelectionsMasksTests` 核对图层、文件夹、剪贴蒙版、画笔和撤销。 `CompositorChannelPackTests` 回读拆分与合并的像素。 | 选区和图层蒙版使用相同覆盖率语义。 |
+| P-01、P-02、P-03、P-04、P-05、P-06 | `BrushStroke`、`CloneStamp`、`ContentFill` 与 T-0415 宿主像素复核。B2 笔刷预设可在同一画笔工具保存和载入，宿主检查参数、去重与坏数据。 | 压感通过合成输入验证，实体笔手感依设备而异。Adobe ABR 笔头包未移植。 |
+| P-07、P-08、P-09、P-10、P-11 | `CompositorPaintRetouchTypeTests` 检验渐变、形状、画布内中文文字、离线字体回退和马赛克。原生实窗见 T-0415。 | 字型使用系统及已安装字体，特殊字符的等效外观取决于本机字库。 |
+| E-01、E-02、E-03、E-08、E-09、E-10、E-15、E-17 | B1 宿主产生 JPEG／PNG／TIFF／HEIC、读 WebP、SVG 与双页 PDF，同时验证方向、透明度、ICC 与原子写出。B1 原生导出验证定位、分享及真实 JPEG。B2 增补 CMYK TIFF 和 PDF 纸面尺寸。 | SVG、PDF 导入为像素图层；系统分享接续系统的用户选择。 |
+| E-04、E-11 | `CompositorBatchB1Tests.testAnimatedGIFEditingAndAtomicExport` 读帧、重排、延迟保存重开与导出。 | GIF 受 256 色和定时精度约束。 |
+| E-06、CF-27、PS-05 | B1 合成 DNG、相机滤镜按分区、十六位原始保留与撤销。使用本机 RAW 解码与源码内解析色彩路径。 | RAW 型号覆盖由 Apple 的本机解码器决定。未再分发来源不明的 Adobe 实测表。 |
+| E-07、E-14、PS-04 | `PSDReader`、`PSDWriter`、`PSDDocumentBuilder`，B1 解析 RGB PSD／PSB、分层及画板。B2 核对可编辑水平单样式文字、七种调整层、RGB 十六位与图层颜色标签。转换差异在导入／导出前显示。 | 商用 Photoshop 实机待独立读回。16 位 CMYK、32 位、混排或变形文字、Photoshop 图层效果与智能对象按中文报告处理。 |
+| E-13 | `ChannelPack` 和 `CompositorChannelPackTests` 逐像素核对 RGBA、空通道与尺寸；B1 原生选项截图。 | 输出单个 PNG。 |
+| E-16、PS-06 | `PhotoColorPanel`、`CMYK`、`ExportAsSheet`。可查看屏幕与印刷配置、警告和位深限制。切换打样的宿主用例核对工程像素不变。 | CMYK 为输出和软打样空间；图层继续用 RGB 编辑。灰度输出以白底填补透明区域。 |
+| CF-01、CF-02、CF-03、CF-04、CF-05、CF-06、CF-07、CF-08、CF-09 | B1 `CompositorAdjustmentsEffectsTests` 的调色值、局部应用与可编辑调整层重开，原生调色面板。 | PSD 映射到该格式可表示的数值范围。 |
+| CF-10、CF-11、CF-12、CF-13、CF-14、CF-15、CF-16、CF-17、CF-18、CF-19、CF-20、CF-21、CF-22、CF-23、CF-25、CF-26、CF-29、CF-30 | `Filters`、`LayerAdjustment`、`CompositorAdjustmentsEffectsTests`。B1 覆盖滤镜渲染、调整层、上次滤镜及撤销，B2 补同一随机种子在单图与批处理结果一致。 | 合成滤镜和开源实现可用范围以面板提供的参数为准。 |
+| CF-24 | B1 的 `VolumetricLight`、Vision 本地估计和 Metal 光照；对照原像素、位置变更与工程重开。 | 不下载外部权重，复杂遮挡使用本地估计。 |
+| CF-28 | `SubjectRemoval` 本机主体蒙版与 T-0414 等既有证据。 | 生日换背景界面重新接入在 T-0423。 |
+| CF-31、CF-32、CF-33、CF-34、CF-35、CF-36、PS-01 | `LayerEffects`、`LayerRenderer` 和 B1 层样式宿主／原生证据。 | PSD 无对应参数时保留当前渲染像素。 |
+| PS-02 | `PrecisionSelections`、`SelectionRefiner`、`CompositorPathAlphaTests`，验证贝塞尔、矢量蒙版、命名 Alpha、修边和重开。 | .comp 记录几何与覆盖率。PSD 导出当前图层蒙版像素。 |
+| PS-03 | `SmartSource`、`CompositorSmartSourceTests`，替换图像时保持形变和图层蒙版，智能滤镜顺序、显隐和蒙版可重开，断链保持缓存。 | 解析本机图片和链接。Photoshop 的嵌套智能文档格式不在往返范围。 |
+| PS-07 | `BatchPhotoQueue` 与 `CompositorBatchPhotoTests`。多图独立解码、调色、指定尺寸与格式、取消、跳过损坏件、重试，检查输入和成功文件的哈希。 | 动画和分层源用合成的静态画面，当前目标格式为 PNG、JPEG、TIFF。 |
+| PS-08 | B2 笔刷预设；B1 两张命名 PSD 画板拆到独立工程标签，以及 T-0412 跨标签复制分组和历史；B2 PDF 与 TIFF 印刷尺寸。 | 画板在此工作区以独立画布组织。Photoshop 同一文档的多画板布局与 ABR 资源保留在外部应用。 |
+
+历史对照运行包括 [工作区](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46457269255)、[兼容性](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46607793667)、[命令](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46640066978)、[图层](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46666318661)、[选区](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46714901164)、[绘画](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46816835149)与 [B1 门禁](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)。
+
 ## 工程回归样本
 
 `tools/compositor-baseline/MigrationBaselineTests.swift` 在两个候选的独立检出中复用原有编辑、保存、重开和导出。测试对照源字节、文档 ID、层序、文字、蒙版和输出像素。母样本在 `artifacts/compositor-baseline/46384347540/`，各组包含 `baseline.comp/`、`composite.png` 及含源 SHA、清单和各文件哈希的 `readback.json`。同目录 `ci.log` 和 `windows-readback.txt` 记录 macOS 成功及 Windows 逐文件回读。 [run 46384347540](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46384347540)

@@ -87,6 +87,7 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         window.buttons["selection-refinement-open"].click()
         let refine = control("selection-refinement-background", in: app)
         XCTAssertTrue(refine.fastExists(timeout: 10), app.debugDescription)
+        assertEnabled(app.buttons["selection-refinement-apply"])
         capture(window, name: "refine-edge", appearance: appearance)
         app.buttons["selection-refinement-cancel"].click()
         XCTAssertTrue(refine.fastGone(timeout: 10))
@@ -98,13 +99,13 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         XCTAssertNotNil(try projectFields(project)["precisionSelections"])
 
         let smart = window.buttons["smart-source-open"]
-        XCTAssertTrue(smart.fastExists(timeout: 10) && smart.isEnabled)
+        assertEnabled(smart)
         smart.click()
         let add = control("smart-stage-add", in: app)
         XCTAssertTrue(add.fastExists(timeout: 10))
         add.click()
-        let blur = control("smart-stage-add-blur", in: app)
-        XCTAssertTrue(blur.fastExists(timeout: 10))
+        let blur = menuOption("smart-stage-add-blur", title: "高斯模糊", in: app)
+        XCTAssertTrue(blur.fastExists(timeout: 10), app.debugDescription)
         blur.click()
         XCTAssertTrue(control("smart-stage-blur-radius", in: app).fastExists(timeout: 10))
         capture(window, name: "smart-filters", appearance: appearance)
@@ -118,12 +119,35 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         XCTAssertTrue(color.fastExists(timeout: 10))
         XCTAssertTrue(control("photo-output-color", in: app).exists)
         let proof = control("photo-proof-enabled", in: app)
-        XCTAssertTrue(proof.fastExists(timeout: 10) && proof.isEnabled)
+        assertEnabled(proof)
         proof.click()
-        control("photo-proof-warning", in: app).click()
+        let warning = control("photo-proof-warning", in: app)
+        assertEnabled(warning)
+        warning.click()
         capture(window, name: "color-proof", appearance: appearance)
         app.buttons["photo-color-close"].click()
         XCTAssertTrue(color.fastGone(timeout: 10))
+
+        app.menuBars.menuBarItems["compositor-menu-file"].click()
+        let export = app.menuItems["compositor-export-as"]
+        XCTAssertTrue(export.fastExists(timeout: 5))
+        export.click()
+        let colorExport = control("export-color-profile", in: app)
+        XCTAssertTrue(colorExport.fastExists(timeout: 15), app.debugDescription)
+        assertEnabled(app.buttons["exportAsConfirm"])
+        capture(window, name: "color-export", appearance: appearance)
+        let formats = control("exportMoreFormats", in: app)
+        XCTAssertTrue(formats.exists)
+        formats.click()
+        let psdFormat = menuOption("export-format-psd", title: "PSD", in: app)
+        XCTAssertTrue(psdFormat.fastExists(timeout: 10), app.debugDescription)
+        psdFormat.click()
+        let notes = control("psd-export-conversion-notes", in: app)
+        XCTAssertTrue(notes.fastExists(timeout: 15), app.debugDescription)
+        assertEnabled(app.buttons["exportAsConfirm"])
+        capture(window, name: "psd-export-report", appearance: appearance)
+        app.buttons["exportAsCancel"].click()
+        XCTAssertTrue(notes.fastGone(timeout: 10))
 
         app.menuBars.menuBarItems["compositor-menu-file"].click()
         let batch = app.menuItems["compositor-batch-photo"]
@@ -135,7 +159,6 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         let batchInput = app.sheets.containing(.button, identifier: "OKButton").firstMatch
         XCTAssertTrue(batchInput.fastExists(timeout: 10))
         UITestFastIO.goTo(inputs, in: app)
-        app.typeKey("a", modifierFlags: .command)
         UITestFastIO.confirmPanel(batchInput, in: app)
         XCTAssertTrue(batchInput.fastGone(timeout: 10))
         XCTAssertTrue(control("batch-photo-item", in: app).fastExists(timeout: 10), app.debugDescription)
@@ -145,8 +168,9 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         XCTAssertTrue(batchOutput.fastExists(timeout: 10))
         UITestFastIO.goTo(outputs, in: app)
         UITestFastIO.confirmPanel(batchOutput, in: app)
+        XCTAssertTrue(batchOutput.fastGone(timeout: 10))
         let start = app.buttons["batch-photo-start"]
-        XCTAssertTrue(start.fastExists(timeout: 10) && start.isEnabled)
+        assertEnabled(start)
         start.click()
         let completed = app.staticTexts.matching(identifier: "batch-photo-summary").matching(
             NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "已导出 3 张", "跳过 1 张")
@@ -156,6 +180,22 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         capture(window, name: "batch-receipt", appearance: appearance)
         app.buttons["batch-photo-close"].click()
         XCTAssertTrue(title.fastGone(timeout: 10))
+    }
+
+    @MainActor
+    private func assertEnabled(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        guard !element.exists || !element.isEnabled else { return }
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"),
+                                              object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, element.debugDescription,
+                       file: file, line: line)
+    }
+
+    @MainActor
+    private func menuOption(_ identifier: String, title: String, in app: XCUIApplication) -> XCUIElement {
+        let identified = control(identifier, in: app)
+        if identified.fastExists(timeout: 2) { return identified }
+        return app.menuItems[title]
     }
 
     @MainActor
