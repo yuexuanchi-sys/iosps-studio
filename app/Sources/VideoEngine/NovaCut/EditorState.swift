@@ -255,8 +255,6 @@ public final class EditorState: ObservableObject {
     private var sourceTimeObserver: Any?
     private var keyMonitor: Any?
     private var sourceMediaID: UUID?
-    private var exportTimer: Timer?
-    private var activeExportSession: AVAssetExportSession?
     private var exportQueue: [TrabajoDeExportacion] = []
     private var undoStack: [EditSnapshot] = []
     private var redoStack: [EditSnapshot] = []
@@ -305,7 +303,6 @@ public final class EditorState: ObservableObject {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         if let sourceTimeObserver { sourcePlayer.removeTimeObserver(sourceTimeObserver) }
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
-        exportTimer?.invalidate()
         autosaveTask?.cancel()
         tareaDeConformado?.cancel()
         tareaDeProxies?.cancel()
@@ -1653,6 +1650,11 @@ public final class EditorState: ObservableObject {
             status = "请先解锁要添加录音或配乐的音轨。"
             return
         }
+        guard montaje.duracion > 0 else {
+            status = "先添加视频或照片，再添加声音。"
+            return
+        }
+        let revision = documentRevision
         let insertion = voice ? min(cabezal, max(0, montaje.duracion - 1)) : 0
         do {
             let (file, resolved) = try await prepareSource(url)
@@ -1660,8 +1662,10 @@ public final class EditorState: ObservableObject {
             let item = MediaItem(id: file.id, url: file.url, duration: file.duration, size: .zero,
                                  fileSize: file.fileSize, displayName: label, sourceURL: file.sourceURL)
             let space = max(0, montaje.duracion - insertion)
-            guard space > 0, let index = montaje.indiceDePista(target.id) else {
-                status = "先添加视频或照片，再添加声音。"
+            guard revision == documentRevision, space > 0,
+                  let index = montaje.indiceDePista(target.id) else {
+                try? FileManager.default.removeItem(at: file.url)
+                status = "剪辑已发生变化，请重新添加音频。"
                 return
             }
             medios[resolved.id] = resolved
@@ -3895,17 +3899,14 @@ public final class EditorState: ObservableObject {
 
         exportTask = Task { [self] in
             let temporal = EscrituraAtomica.temporal(para: trabajo.url)
-            try? FileManager.default.removeItem(at: temporal)
             defer {
-                exportTimer?.invalidate()
-                exportTimer = nil
-                activeExportSession = nil
                 exportTask = nil
                 try? FileManager.default.removeItem(at: temporal)
                 isExporting = false
                 procesarSiguienteExportacion()
             }
             do {
+                try Task.checkCancellation()
                 var paraExportar = trabajo.montaje
                 if let ganancia = trabajo.ganancia, ganancia != 0 {
                     for i in paraExportar.pistas.indices where paraExportar.pistas[i].tipo == .audio {
@@ -3943,8 +3944,6 @@ public final class EditorState: ObservableObject {
                 guard let session = AVAssetExportSession(asset: render.composicion, presetName: trabajo.preset.presetAV) else {
                     throw EditorError.exportUnavailable
                 }
-                session.outputURL = temporal
-                session.outputFileType = trabajo.preset.tipoDeArchivo
                 if let entrada = trabajo.montaje.entradaDeTrabajo, let salida = trabajo.montaje.salidaDeTrabajo, salida > entrada {
                     session.timeRange = CMTimeRange(
                         start: trabajo.montaje.timebase.tiempo(entrada),
@@ -3954,29 +3953,25 @@ public final class EditorState: ObservableObject {
                 session.videoComposition = trabajo.preset.esSoloAudio ? nil : render.composicionDeVideo
                 session.audioMix = render.mezclaDeAudio
                 session.shouldOptimizeForNetworkUse = true
-                activeExportSession = session
-                exportTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        self.exportProgress = Double(self.activeExportSession?.progress ?? 0)
+                let progressStates = session.states(updateInterval: 0.1)
+                let progressMonitor = Task { [weak self] in
+                    for await state in progressStates {
+                        if let self, case .exporting(let progress) = state {
+                            self.exportProgress = progress.fractionCompleted
+                        }
                     }
                 }
+                defer { progressMonitor.cancel() }
+
                 try await session.export(to: temporal, as: trabajo.preset.tipoDeArchivo)
                 try Task.checkCancellation()
-                if session.status == .completed {
-                    try EscrituraAtomica.instalar(temporal, en: trabajo.url)
-                    exportProgress = 1
-                    let avisosDeAjuste = render.avisos.filter { !$0.critico }
-                    status = avisosDeAjuste.isEmpty
-                        ? "已导出「\(trabajo.url.lastPathComponent)」。"
-                        : "已导出「\(trabajo.url.lastPathComponent)」。有 \(avisosDeAjuste.count) 处素材因时间范围而缩短。"
-                    exportReceipt = trabajo.url
-                } else if session.status == .cancelled {
-                    status = "已取消导出，先前的文件仍保留。"
-                    exportProgress = 0
-                } else {
-                    throw session.error ?? EditorError.exportFailed
-                }
+                try EscrituraAtomica.instalar(temporal, en: trabajo.url)
+                exportProgress = 1
+                let adjustments = render.avisos.filter { !$0.critico }
+                status = adjustments.isEmpty
+                    ? "已导出「\(trabajo.url.lastPathComponent)」。"
+                    : "已导出「\(trabajo.url.lastPathComponent)」。有 \(adjustments.count) 处素材因时间范围而缩短。"
+                exportReceipt = trabajo.url
             } catch {
                 status = Task.isCancelled ? "已取消导出。先前的文件仍保留。" : "无法导出。请检查素材与保存位置。"
                 exportProgress = 0
@@ -3987,7 +3982,6 @@ public final class EditorState: ObservableObject {
     func cancelarExportacion() {
         guard isExporting else { return }
         exportTask?.cancel()
-        activeExportSession?.cancelExport()
         status = "正在取消导出…"
     }
 

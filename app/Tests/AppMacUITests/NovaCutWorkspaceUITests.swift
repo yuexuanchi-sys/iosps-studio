@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import UniformTypeIdentifiers
 import XCTest
@@ -13,32 +14,59 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let window = try openWorkspace(in: app)
         let fixtures = Bundle(for: Self.self)
 
-        for (name, ext) in [("source-a", "mov"), ("source-b", "mp4")] {
+        let inputFolder = root.appendingPathComponent("Inputs")
+        try FileManager.default.createDirectory(at: inputFolder, withIntermediateDirectories: false)
+        for (name, ext, title) in [("source-a", "mov", "晨光"), ("source-vfr", "mov", "手机竖拍")] {
             let source = try XCTUnwrap(fixtures.url(forResource: name, withExtension: ext,
                                                   subdirectory: "VideoEditorFixtures"))
-            let input = root.appendingPathComponent(source.lastPathComponent)
-            try FileManager.default.copyItem(at: source, to: input)
-            app.buttons["novacut-import"].click()
-            let panel = app.sheets.firstMatch
-            XCTAssertTrue(panel.fastExists(timeout: 10))
-            UITestFastIO.goTo(input, in: app)
-            UITestFastIO.confirmPanel(panel, in: app)
-            let clip = app.descendants(matching: .any).matching(NSPredicate(
-                format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "novacut-clip-", name
-            )).firstMatch
-            XCTAssertTrue(clip.fastExists(timeout: 12), app.debugDescription)
+            try FileManager.default.copyItem(at: source, to: inputFolder.appendingPathComponent(title + "." + ext))
         }
+        let photo = try XCTUnwrap(fixtures.url(forResource: "chelsea", withExtension: "png",
+                                              subdirectory: "PhotoBackgroundFixtures"))
+        try FileManager.default.copyItem(at: photo, to: inputFolder.appendingPathComponent("相册照片.png"))
+
+        app.buttons["novacut-import"].click()
+        let panel = app.sheets.firstMatch
+        XCTAssertTrue(panel.fastExists(timeout: 10))
+        UITestFastIO.goTo(inputFolder, in: app)
+        app.typeKey("a", modifierFlags: .command)
+        UITestFastIO.confirmPanel(panel, in: app)
+        for name in ["晨光", "手机竖拍", "相册照片"] {
+            XCTAssertTrue(clips(named: name, in: app).firstMatch.fastExists(timeout: 12), app.debugDescription)
+        }
+        app.buttons["novacut-timeline-fit"].click()
+        let morning = clips(named: "晨光", in: app).firstMatch
+        morning.click()
+        let scrubber = app.sliders["novacut-program-scrubber"]
+        XCTAssertTrue(scrubber.fastExists(timeout: 6))
+        let ruler = app.descendants(matching: .any)["novacut-timeline-ruler"]
+        let rulerX = (morning.frame.midX - ruler.frame.minX) / ruler.frame.width
+        XCTAssertTrue((0...1).contains(rulerX))
+        ruler.coordinate(withNormalizedOffset: CGVector(dx: rulerX, dy: 0.5)).click()
+        app.buttons["novacut-split"].click()
+        XCTAssertEqual(clips(named: "晨光", in: app).count, 2)
+        app.buttons["novacut-delete"].click()
+        XCTAssertEqual(clips(named: "晨光", in: app).count, 1)
+        app.buttons["novacut-undo"].click()
+        XCTAssertEqual(clips(named: "晨光", in: app).count, 2)
+        app.buttons["novacut-redo"].click()
+        XCTAssertEqual(clips(named: "晨光", in: app).count, 1)
 
         app.buttons["novacut-transitions"].click()
         let transitions = app.sheets.firstMatch
         XCTAssertTrue(transitions.buttons["novacut-transition-apply"].fastExists(timeout: 8))
         attach(window, as: "b4-transition-light-960x640")
-        transitions.buttons["novacut-transition-apply"].click()
+        transitions.buttons["novacut-transition-all"].click()
         XCTAssertTrue(transitions.fastGone(timeout: 6))
 
         app.buttons["novacut-audio"].click()
         let audio = app.sheets.firstMatch
         XCTAssertTrue(audio.sliders["novacut-volume-original"].fastExists(timeout: 8))
+        audio.descendants(matching: .any)["novacut-add-music"].click()
+        let music = app.descendants(matching: .any)["novacut-music-music-box"]
+        XCTAssertTrue(music.fastExists(timeout: 7))
+        music.click()
+        XCTAssertTrue(audio.staticTexts["novacut-audio-status"].fastExists(timeout: 8))
         attach(window, as: "b4-mix-light-960x640")
         audio.buttons["novacut-audio-close"].click()
         XCTAssertTrue(audio.fastGone(timeout: 6))
@@ -47,6 +75,13 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let subtitles = app.sheets.firstMatch
         XCTAssertTrue(subtitles.buttons["novacut-subtitle-add"].fastExists(timeout: 8))
         subtitles.buttons["novacut-subtitle-add"].click()
+        let editCue = subtitles.buttons["novacut-subtitle-edit"].firstMatch
+        XCTAssertTrue(editCue.fastExists(timeout: 8))
+        editCue.click()
+        let cueText = app.descendants(matching: .any)["novacut-subtitle-text"]
+        XCTAssertTrue(cueText.fastExists(timeout: 8))
+        UITestFastIO.replaceText(in: cueText, with: "把这一天留下来", app: app)
+        app.buttons["novacut-subtitle-save-text"].click()
         attach(window, as: "b4-subtitles-light-960x640")
         subtitles.buttons["novacut-subtitle-close"].click()
         XCTAssertTrue(subtitles.fastGone(timeout: 6))
@@ -62,6 +97,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         UITestFastIO.confirmPanel(save, in: app)
         XCTAssertTrue(app.buttons["novacut-show-export"].fastExists(timeout: 45))
         XCTAssertTrue(app.buttons["novacut-share-export"].exists)
+        attach(window, as: "b4-exported-light-960x640")
         let output = root.appendingPathComponent("verified.mp4")
         let exported = XCTAttachment(data: try Data(contentsOf: output),
                                      uniformTypeIdentifier: UTType.mpeg4Movie.identifier)
@@ -124,6 +160,14 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["novacut-import"].fastExists(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["novacut-timeline-ruler"].fastExists(timeout: 10))
         return window
+    }
+
+    @MainActor
+    private func clips(named name: String, in app: XCUIApplication) -> XCUIElementQuery {
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier MATCHES %@ AND label CONTAINS %@ AND label CONTAINS %@",
+            "novacut-clip-[0-9A-Fa-f-]{36}", name, "视频片段"
+        ))
     }
 
     @MainActor

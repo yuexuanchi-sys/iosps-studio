@@ -178,8 +178,10 @@ struct MedioResuelto {
     /// Lee los PTS sin decodificar imágenes. El resultado se ordena porque los
     /// samples comprimidos pueden entregarse en orden de decode y no de
     /// presentación.
-    @MainActor
-    static func marcasDePresentacion(pista: AVAssetTrack) async -> [Double]? {
+    static func marcasDePresentacion(
+        pista: AVAssetTrack,
+        isolation: isolated (any Actor)? = #isolation
+    ) async -> [Double]? {
         guard let asset = pista.asset,
               let lector = try? AVAssetReader(asset: asset) else { return nil }
         let salida = AVAssetReaderTrackOutput(track: pista, outputSettings: nil)

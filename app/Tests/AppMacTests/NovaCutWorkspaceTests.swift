@@ -89,6 +89,89 @@ final class NovaCutWorkspaceTests: XCTestCase {
         XCTAssertEqual(clips.map(\.inicio), [0, 30])
     }
 
+    @MainActor
+    func testMixedImportRetimeFreezeAndAtomicExportRecovery() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let videos = try videoFixtures()
+        let corrupt = root.appendingPathComponent("corrupt.mov")
+        try Data("unreadable".utf8).write(to: corrupt)
+        let absent = root.appendingPathComponent("missing.mp4")
+        let library = MediaLibrary(directory: root.appendingPathComponent("Media"))
+        let workspace = EditorState(library: library, draftDirectory: root.appendingPathComponent("Drafts"))
+        let pending = try XCTUnwrap(workspace.importURLs([videos[0], corrupt, absent, videos[1]]))
+        await pending.value
+        XCTAssertTrue(workspace.status.contains(corrupt.lastPathComponent))
+        XCTAssertTrue(workspace.status.contains(absent.lastPathComponent))
+        let videoTrack = try XCTUnwrap(workspace.montaje.pistasDeVideo.last)
+        XCTAssertEqual(videoTrack.clips.count, 2)
+        for (index, clip) in videoTrack.clips.enumerated() {
+            let media = try await library.load(id: MediaID(rawValue: clip.mediaID))
+            let url = try XCTUnwrap(media?.sourceURL)
+            XCTAssertNotEqual(url, videos[index])
+            XCTAssertEqual(try Data(contentsOf: url), try Data(contentsOf: videos[index]))
+        }
+
+        workspace.fijarVelocidad(videoTrack.clips[0].id, 0.5)
+        workspace.fijarVelocidad(videoTrack.clips[1].id, 2)
+        XCTAssertEqual(workspace.duracionEnFrames, 150)
+        let retimed = try XCTUnwrap(workspace.montaje.pista(videoTrack.id))
+        XCTAssertEqual(retimed.clips.map(\.duracion), [120, 30])
+        XCTAssertEqual(workspace.originalSoundTrack?.clips.map(\.duracion), [120, 30])
+        workspace.seleccionarClip(retimed.clips[0].id)
+        workspace.seek(toFrame: 30)
+        workspace.freezeAtPlayhead()
+        XCTAssertEqual(workspace.duracionEnFrames, 180)
+        let freeze = try XCTUnwrap(workspace.montaje.pista(videoTrack.id)?.clips.first { $0.velocidad == 0 })
+        XCTAssertEqual(freeze.inicio, 30)
+        XCTAssertEqual(freeze.duracion, 30)
+        XCTAssertEqual(freeze.entradaEnOrigen, 15)
+        workspace.undo()
+        XCTAssertEqual(workspace.montaje.pista(videoTrack.id), retimed)
+        workspace.redo()
+        XCTAssertEqual(workspace.duracionEnFrames, 180)
+
+        let outputs = root.appendingPathComponent("Outputs")
+        try FileManager.default.createDirectory(at: outputs, withIntermediateDirectories: false)
+        let project = outputs.appendingPathComponent("edit.editorcito")
+        let output = outputs.appendingPathComponent("edit.mp4")
+        try workspace.saveProject(at: project)
+        let saved = try Data(contentsOf: project)
+        workspace.exportMovie(preset: .mp4, to: output)
+        try await waitForExport(workspace)
+        let first = try Data(contentsOf: output)
+        let asset = AVURLAsset(url: output)
+        let duration = try await asset.load(.duration)
+        let video = try await asset.loadTracks(withMediaType: .video)
+        let audio = try await asset.loadTracks(withMediaType: .audio)
+        XCTAssertEqual(duration.seconds, 6, accuracy: 1.0 / 30)
+        XCTAssertEqual(video.count, 1)
+        XCTAssertEqual(audio.count, 1)
+
+        workspace.exportMovie(preset: .mp4, to: output)
+        workspace.cancelarExportacion()
+        try await waitForExport(workspace)
+        XCTAssertEqual(try Data(contentsOf: output), first)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: outputs.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: outputs.path) }
+        XCTAssertThrowsError(try workspace.saveProject(at: project))
+        workspace.exportMovie(preset: .mp4, to: output)
+        try await waitForExport(workspace)
+        XCTAssertEqual(try Data(contentsOf: project), saved)
+        XCTAssertEqual(try Data(contentsOf: output), first)
+        XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: outputs.path).contains { $0.hasSuffix(".part") })
+    }
+
+    @MainActor
+    private func waitForExport(_ workspace: EditorState) async throws {
+        let deadline = ContinuousClock.now + .seconds(25)
+        while workspace.isExporting, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        XCTAssertFalse(workspace.isExporting, workspace.status)
+    }
+
     private func temporaryDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)

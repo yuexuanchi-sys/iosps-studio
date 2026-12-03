@@ -1080,7 +1080,8 @@ private struct TimelineClipView: View {
             return "调色\n\(editor.timebase.timecode(clip.inicio)) → \(editor.timebase.timecode(clip.fin))"
         }
         let nombre = editor.mediaItem(for: clip)?.name ?? clip.nombre
-        return "\(nombre)\n\(editor.timebase.timecode(clip.inicio)) → \(editor.timebase.timecode(clip.fin))"
+        let track = pista.tipo == .video ? "视频片段" : "音频片段"
+        return "\(nombre) · \(track)\n\(editor.timebase.timecode(clip.inicio)) → \(editor.timebase.timecode(clip.fin))"
             + (offline ? "\n找不到素材" : "")
     }
 
