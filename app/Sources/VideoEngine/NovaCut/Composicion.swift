@@ -486,7 +486,9 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
         [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
     }
 
-    func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
+    func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {
+        contexto.clearCaches()
+    }
 
     func startRequest(_ request: AVAsynchronousVideoCompositionRequest) {
         guard let instruccion = request.videoCompositionInstruction as? AVMutableVideoCompositionInstruction else {
