@@ -111,22 +111,6 @@ enum OrdenDeMedios: String, CaseIterable, Identifiable {
     }
 }
 
-struct TimelineClip: Identifiable, Hashable {
-    let id: UUID
-    let mediaID: UUID
-    var sourceIn: Double
-    var sourceOut: Double
-
-    init(id: UUID = UUID(), mediaID: UUID, sourceIn: Double, sourceOut: Double) {
-        self.id = id
-        self.mediaID = mediaID
-        self.sourceIn = sourceIn
-        self.sourceOut = sourceOut
-    }
-
-    var duration: Double { max(0, sourceOut - sourceIn) }
-}
-
 enum CampoDePista { case silencio, solo, bloqueo, visible, ducking }
 
 enum InstrumentoDeMonitor: String, CaseIterable, Identifiable {

@@ -639,30 +639,15 @@ public struct NovaCutWorkspaceView: View {
 
     private var monitor: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(editor.monitorActual == .programa ? "成片预览" : "素材预览")
-                    .font(.system(size: 10, weight: .bold))
-                    .tracking(0.8)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Text("预览")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    Picker("", selection: $editor.monitorActual) {
-                        ForEach(ModoDeMonitor.allCases) { modo in
-                            Text(modo.nombre).tag(modo)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .accessibilityLabel("预览")
-                    .frame(minWidth: 120, idealWidth: 150, maxWidth: 170)
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 34)
-                .background(Color(nsColor: .windowBackgroundColor))
+            Picker("预览内容", selection: $editor.monitorActual) {
+                ForEach(ModoDeMonitor.allCases) { mode in Text(mode.nombre).tag(mode) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityIdentifier("novacut-monitor-mode")
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background(Color(nsColor: .windowBackgroundColor))
 
             if editor.monitorActual == .programa {
                 programaMonitor
@@ -680,91 +665,112 @@ public struct NovaCutWorkspaceView: View {
                     .scaleEffect(editor.zoomDeMonitor)
                     .animation(.easeInOut(duration: 0.15), value: editor.zoomDeMonitor)
                 if editor.duracionEnFrames == 0 {
-                    VStack(spacing: 10) {
-                        Image(systemName: "play.rectangle").font(.system(size: 42)).foregroundStyle(.tertiary)
-                        Text(editor.media.isEmpty ? "把视频或照片拖到这里" : "把素材放到时间轴开始剪辑")
-                            .foregroundStyle(.secondary)
-                        if editor.media.isEmpty {
-                            Text("也可点按「导入」选择文件")
-                                .font(.system(size: 11, design: .monospaced)).foregroundStyle(.tertiary)
-                        } else {
-                            Text("从素材箱拖到时间轴")
-                                .font(.system(size: 11, design: .monospaced)).foregroundStyle(.tertiary)
-                        }
-                    }
+                    monitorMessage(
+                        icon: "play.rectangle",
+                        title: editor.media.isEmpty ? "把视频或照片拖到这里" : "把素材放到时间轴开始剪辑",
+                        detail: editor.media.isEmpty ? "也可点按「导入」选择文件" : "从素材箱拖到时间轴"
+                    )
                 }
             }
-    switch editor.instrumentoDeMonitor {
-    case .formaDeOnda:
-        VistaDeFormaDeOnda(distribucion: editor.formaDeOnda)
-            .padding(.horizontal, 8).padding(.top, 6)
-    case .vectorscopio:
-        VistaDeVectorscopio(densidad: editor.vectorscopio)
-            .padding(.horizontal, 8).padding(.top, 6)
-    case .paradeRGB:
-        VistaDeParadeRGB(distribucion: editor.paradeRGB)
-            .padding(.horizontal, 8).padding(.top, 6)
-    case .histograma:
-        VistaDeHistograma(distribucion: editor.histograma)
-            .padding(.horizontal, 8).padding(.top, 6)
-    case .ninguno:
-        EmptyView()
-    }
-            if let visor = editor.visorMulticam() {
-                multicamStrip(visor)
+            .clipped()
+            .accessibilityIdentifier("novacut-program-monitor")
+
+            switch editor.instrumentoDeMonitor {
+            case .formaDeOnda:
+                VistaDeFormaDeOnda(distribucion: editor.formaDeOnda)
+            case .vectorscopio:
+                VistaDeVectorscopio(densidad: editor.vectorscopio)
+            case .paradeRGB:
+                VistaDeParadeRGB(distribucion: editor.paradeRGB)
+            case .histograma:
+                VistaDeHistograma(distribucion: editor.histograma)
+            case .ninguno:
+                EmptyView()
             }
-            HStack(spacing: 16) {
-                Text(editor.timecodeDelCabezal).monospacedDigit().frame(width: 78)
+
+            if let current = editor.visorMulticam() { multicamStrip(current) }
+            HStack(spacing: 6) {
+                Text(editor.timecodeDelCabezal)
+                    .monospacedDigit()
+                    .accessibilityIdentifier("novacut-program-time")
                 Slider(
                     value: Binding(get: { editor.playhead }, set: { editor.seek(to: $0) }),
                     in: 0...max(0.01, editor.timelineDuration)
-                ) { arrastrando in
-                    editor.scrubbing = arrastrando
-                    if arrastrando && !editor.isPlaying {
-                        editor.reproducir(a: 0.5)
-                    } else if !arrastrando {
-                        editor.reproducir(a: 0)
-                    }
+                ) { dragging in
+                    editor.scrubbing = dragging
+                    if dragging { editor.reproducir(a: 0) }
                 }
+                .accessibilityLabel("播放位置")
+                .accessibilityIdentifier("novacut-program-scrubber")
+                Text(editor.timebase.timecode(editor.duracionEnFrames)).monospacedDigit()
+                    .accessibilityIdentifier("novacut-program-duration")
+            }
+            .font(.system(size: 10, design: .monospaced))
+            .padding(.horizontal, 8)
+            .padding(.top, 5)
+
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
                 Button { editor.stepFrame(-1) } label: { Image(systemName: "backward.frame.fill") }
-                    .help("后退一帧（←）")
+                    .help("后退一帧")
                     .accessibilityLabel("后退一帧")
+                    .accessibilityIdentifier("novacut-program-step-back")
                 Button { editor.togglePlayback() } label: {
-                    Image(systemName: editor.isPlaying ? "pause.fill" : "play.fill").frame(width: 22)
+                    Image(systemName: editor.isPlaying ? "pause.fill" : "play.fill").frame(width: 24)
                 }
                 .help(editor.isPlaying ? "暂停（空格）" : "播放（空格）")
                 .accessibilityLabel(editor.isPlaying ? "暂停预览" : "播放预览")
                 .accessibilityIdentifier("novacut-play")
                 Button { editor.stepFrame(1) } label: { Image(systemName: "forward.frame.fill") }
-                    .help("前进一帧（→）")
+                    .help("前进一帧")
                     .accessibilityLabel("前进一帧")
-                Text(editor.timebase.timecode(editor.duracionEnFrames)).monospacedDigit().frame(width: 78)
-                Spacer()
+                    .accessibilityIdentifier("novacut-program-step-forward")
+                Spacer(minLength: 0)
                 Menu {
                     Picker("预览缩放", selection: $editor.zoomDeMonitor) {
                         ForEach([1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { zoom in
-                            Text(zoom == 1.0 ? "适合窗口" : String(format: "%.0f %%", zoom * 100))
+                            Text(zoom == 1.0 ? "适合窗口" : String(format: "%.0f%%", zoom * 100))
                                 .tag(zoom)
                         }
                     }
-                    .pickerStyle(.inline)
+                    .accessibilityIdentifier("novacut-program-zoom-choice")
+                    Divider()
+                    Picker("画面示波器", selection: Binding(
+                        get: { editor.instrumentoDeMonitor },
+                        set: {
+                            editor.instrumentoDeMonitor = $0
+                            editor.refrescarFormaDeOnda()
+                        }
+                    )) {
+                        ForEach(InstrumentoDeMonitor.allCases) { Text($0.nombre).tag($0) }
+                    }
+                    .accessibilityIdentifier("novacut-program-scope")
+                    Button("全屏") { NSApp.keyWindow?.toggleFullScreen(nil) }
+                        .accessibilityIdentifier("novacut-program-fullscreen")
                 } label: {
-                    Text(String(format: "%.0f %%", editor.zoomDeMonitor * 100)).frame(width: 44)
+                    Image(systemName: "ellipsis.circle").font(.system(size: 13))
                 }
                 .menuStyle(.borderlessButton)
-                .help("缩放预览画面")
-                .accessibilityLabel("预览缩放")
-                Button {
-                    NSApp.keyWindow?.toggleFullScreen(nil)
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11))
-                }
-                .help("全屏预览，按退出键返回")
-                .accessibilityLabel("全屏")
+                .help("预览选项")
+                .accessibilityLabel("预览选项")
+                .accessibilityIdentifier("novacut-program-options")
             }
-            .font(.system(size: 11, design: .monospaced))
-            .buttonStyle(.plain).padding(10)
+            .controlSize(.small)
+            .buttonStyle(.plain)
+            .padding(.horizontal, 8)
+            .frame(height: 27)
         }
+    }
+
+    private func monitorMessage(icon: String, title: String, detail: String? = nil) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon).font(.title2).accessibilityHidden(true)
+            Text(title).font(.callout.weight(.medium))
+            if let detail { Text(detail).font(.caption).foregroundStyle(.white.opacity(0.9)) }
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(.white)
+        .padding(10)
     }
 
     private func multicamStrip(_ visor: (clip: Clip, grupo: GrupoMulticam)) -> some View {
@@ -812,6 +818,7 @@ public struct NovaCutWorkspaceView: View {
                     .buttonStyle(.plain)
                     .help("从播放位置切换到此机位")
                     .accessibilityLabel("切换到机位「\(nombre)」")
+                        .accessibilityIdentifier("novacut-multicam-angle-\(id.uuidString)")
                 }
                 Spacer()
             }
@@ -831,6 +838,7 @@ public struct NovaCutWorkspaceView: View {
                         .buttonStyle(.plain)
                         .help("将「\(nombre)」提前一帧，按住选择键可调十帧")
                         .accessibilityLabel("将机位「\(nombre)」延后一帧")
+                            .accessibilityIdentifier("novacut-multicam-delay-\(id.uuidString)")
                         Text(nombre).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
                         Button {
                             let paso: Int64 = NSEvent.modifierFlags.contains(.option) ? 10 : 1
@@ -841,6 +849,7 @@ public struct NovaCutWorkspaceView: View {
                         .buttonStyle(.plain)
                         .help("将「\(nombre)」延后一帧，按住选择键可调十帧")
                         .accessibilityLabel("将机位「\(nombre)」提前一帧")
+                            .accessibilityIdentifier("novacut-multicam-advance-\(id.uuidString)")
                     }
                 }
                 Spacer()
@@ -853,6 +862,7 @@ public struct NovaCutWorkspaceView: View {
                 .controlSize(.small)
                 .help("根据波形起点重新同步")
                 .accessibilityLabel("重新按音频同步各机位")
+                    .accessibilityIdentifier("novacut-multicam-resync")
                 Button {
                     editor.aplanarMulticam(clipID: clipID)
                 } label: {
@@ -862,6 +872,7 @@ public struct NovaCutWorkspaceView: View {
                 .controlSize(.small)
                 .help("将各机位的片段转成普通片段")
                 .accessibilityLabel("将多机位剪辑转为普通片段")
+                    .accessibilityIdentifier("novacut-multicam-flatten")
             }
             .font(.system(size: 9))
         }
@@ -886,18 +897,21 @@ public struct NovaCutWorkspaceView: View {
         VStack(spacing: 0) {
             ZStack {
                 Color.black
-                if editor.selectedMedia != nil {
-                    PlayerView(player: editor.sourcePlayer)
-                } else {
-                    VStack(spacing: 10) {
-                        Image(systemName: "film").font(.system(size: 42)).foregroundStyle(.tertiary)
-                        Text("选择素材后可标记起点和终点")
-                            .foregroundStyle(.secondary)
+                if let item = editor.selectedMedia {
+                    if item.isPhoto, let photo = editor.miniatura(for: item) {
+                        Image(decorative: photo, scale: 1).resizable().scaledToFit()
+                    } else if item.size == .zero {
+                        monitorMessage(icon: "waveform", title: item.name)
+                    } else {
+                        PlayerView(player: editor.sourcePlayer)
                     }
+                } else {
+                    monitorMessage(icon: "film", title: "选择素材后可标记起点和终点")
                 }
             }
-            HStack(spacing: 10) {
-                Text(editor.timecodeDeOrigen).monospacedDigit().frame(width: 78)
+            .accessibilityIdentifier("novacut-source-monitor")
+            HStack(spacing: 6) {
+                Text(editor.timecodeDeOrigen).monospacedDigit()
                 Slider(
                     value: Binding(
                         get: { Double(editor.cabezalDeOrigen) },
@@ -905,40 +919,51 @@ public struct NovaCutWorkspaceView: View {
                     ),
                     in: 0...Double(max(1, editor.duracionDeOrigenEnFrames))
                 )
+                .accessibilityLabel("素材播放位置")
+                .accessibilityIdentifier("novacut-source-scrubber")
+                Text(editor.timebase.timecode(editor.duracionDeOrigenEnFrames)).monospacedDigit()
+            }
+            .font(.system(size: 10, design: .monospaced))
+            .padding(.horizontal, 8)
+            .padding(.top, 5)
+
+            HStack(spacing: 6) {
                 Button { editor.stepFrameOrigen(-1) } label: { Image(systemName: "backward.frame.fill") }
-                    .help("素材预览后退一帧")
                     .accessibilityLabel("素材预览后退一帧")
+                    .accessibilityIdentifier("novacut-source-step-back")
                 Button { editor.togglePlaybackOrigen() } label: {
                     Image(systemName: editor.isPlayingOrigen ? "pause.fill" : "play.fill").frame(width: 22)
                 }
-                .help(editor.isPlayingOrigen ? "暂停素材" : "播放素材")
                 .accessibilityLabel(editor.isPlayingOrigen ? "暂停素材" : "播放素材")
+                .accessibilityIdentifier("novacut-source-play")
                 Button { editor.stepFrameOrigen(1) } label: { Image(systemName: "forward.frame.fill") }
-                    .help("素材预览前进一帧")
                     .accessibilityLabel("素材预览前进一帧")
-                Text(editor.timebase.timecode(editor.duracionDeOrigenEnFrames)).monospacedDigit().frame(width: 78)
-            }
-            HStack(spacing: 8) {
-                Button("起点", systemImage: "arrow.down.to.line") { editor.marcarEntradaDeOrigen() }
-                Button("终点", systemImage: "arrow.up.to.line") { editor.marcarSalidaDeOrigen() }
-                if let id = editor.selectedMediaID, let rango = editor.rangoDeOrigen(id) {
-                    Text("选取范围 \(editor.timebase.timecode(rango.entrada)) 至 \(editor.timebase.timecode(rango.salida))")
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                    Button("清除") { editor.limpiarEntradaYSalida() }
-                    Button("新建子片段") { editor.crearSubclip() }
-                        .help("将选取范围另存为素材箱中的子片段")
+                    .accessibilityIdentifier("novacut-source-step-forward")
+                Spacer(minLength: 0)
+                Menu("选取范围") {
+                    Button("标记起点") { editor.marcarEntradaDeOrigen() }
+                        .accessibilityIdentifier("novacut-source-mark-start")
+                    Button("标记终点") { editor.marcarSalidaDeOrigen() }
+                        .accessibilityIdentifier("novacut-source-mark-end")
+                    if let id = editor.selectedMediaID, let range = editor.rangoDeOrigen(id) {
+                        Text("\(editor.timebase.timecode(range.entrada)) 至 \(editor.timebase.timecode(range.salida))")
+                        Button("清除范围") { editor.limpiarEntradaYSalida() }
+                            .accessibilityIdentifier("novacut-source-clear-range")
+                        Button("将范围另存为子片段") { editor.crearSubclip() }
+                            .accessibilityIdentifier("novacut-source-subclip")
+                    }
+                    Divider()
+                    Button("在播放位置插入") { editor.insertarEnCabezal() }
+                        .accessibilityIdentifier("novacut-source-insert")
+                    Button("从播放位置覆盖") { editor.sobrescribirEnCabezal() }
+                        .accessibilityIdentifier("novacut-source-overwrite")
                 }
-                Spacer()
-                Button("插入", systemImage: "arrow.down.to.line.compact") { editor.insertarEnCabezal() }
-                    .disabled(editor.selectedMedia == nil)
-                Button("覆盖", systemImage: "square.stack.3d.up") { editor.sobrescribirEnCabezal() }
-                    .disabled(editor.selectedMedia == nil)
+                .disabled(editor.selectedMedia == nil)
+                .accessibilityIdentifier("novacut-source-range")
             }
             .controlSize(.small)
-            .buttonStyle(.bordered)
-            .padding(.horizontal, 10)
-            .padding(.bottom, 10)
+            .padding(.horizontal, 8)
+            .frame(height: 29)
         }
     }
 
@@ -955,6 +980,8 @@ public struct NovaCutWorkspaceView: View {
                     ))
                     .frame(minHeight: 42, maxHeight: 90)
                     .font(.system(size: 11))
+                        .accessibilityLabel("当前字幕文字")
+                        .accessibilityIdentifier("novacut-active-subtitle-text")
                 }
                 .padding(10)
                 Divider()
@@ -1137,15 +1164,18 @@ public struct NovaCutWorkspaceView: View {
                         Text(etiqueta.nombre).tag(etiqueta)
                     }
                 }
+                    .accessibilityIdentifier("novacut-batch-color-tag")
                 Toggle("启用片段", isOn: Binding(
                     get: { borradorLote.habilitado ?? clips.allSatisfy(\.habilitado) },
                     set: { borradorLote.habilitado = $0 }
                 ))
+                    .accessibilityIdentifier("novacut-batch-enabled")
             }
             HStack {
                 Button("应用到选中的片段") { editor.aplicarEdicionLote(borradorLote) }
                     .buttonStyle(.borderedProminent)
                     .disabled(!borradorLote.hayCambios)
+                    .accessibilityIdentifier("novacut-batch-apply")
                 Button("全部重置") {
                     editor.aplicarEdicionLote(AjustesLote(
                         transformacion: TransformacionLote(),
@@ -1156,6 +1186,7 @@ public struct NovaCutWorkspaceView: View {
                     ))
                 }
                 .buttonStyle(.bordered)
+                    .accessibilityIdentifier("novacut-batch-reset")
             }
         }
         .formStyle(.grouped)
@@ -1174,12 +1205,14 @@ public struct NovaCutWorkspaceView: View {
                     )) {
                         ForEach(FormaDeTitulo.allCases, id: \.self) { Text($0.nombre).tag($0) }
                     }
+                        .accessibilityIdentifier("novacut-title-shape")
                     if titulo.forma == .texto {
                         TextField("片头文字内容", text: Binding(
                             get: { titulo.texto },
                             set: { nuevo in editor.fijarTitulo(clip.id) { $0.texto = nuevo } }
                         ))
                         .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier("novacut-title-text")
                         deslizador("大小", titulo.tamano, 16...300, "磅") { valor in
                             editor.fijarTitulo(clip.id) { $0.tamano = valor }
                         }
@@ -1213,6 +1246,8 @@ public struct NovaCutWorkspaceView: View {
                             }
                         ))
                         .labelsHidden()
+                            .accessibilityLabel("片头文字颜色")
+                            .accessibilityIdentifier("novacut-title-color")
                     }
                     deslizador("描边", titulo.contorno, 0...12, "磅") { valor in
                         editor.fijarTitulo(clip.id) { $0.contorno = valor }
@@ -1236,19 +1271,23 @@ public struct NovaCutWorkspaceView: View {
                 if editor.estaOffline(clip) {
                     Button("重连素材…") { editor.revincular(clip.mediaID) }
                         .tint(.orange)
+                        .accessibilityIdentifier("novacut-inspector-relink")
                 }
             }
 
             Section("裁切") {
                 HStack {
                     Button("将开头裁至播放位置") { editor.recortarHastaCabezal(borde: .entrada) }
+                        .accessibilityIdentifier("novacut-trim-start-to-playhead")
                     Button("将结尾裁至播放位置") { editor.recortarHastaCabezal(borde: .salida) }
+                        .accessibilityIdentifier("novacut-trim-end-to-playhead")
                 }
                 .controlSize(.small)
                 Toggle("启用", isOn: Binding(
                     get: { clip.habilitado },
                     set: { _ in editor.alternarHabilitado(clip.id) }
                 ))
+                    .accessibilityIdentifier("novacut-clip-enabled")
             }
 
             Section("画面") {
@@ -1278,6 +1317,7 @@ public struct NovaCutWorkspaceView: View {
                         Text(modo.nombre).tag(modo)
                     }
                 }
+                    .accessibilityIdentifier("novacut-clip-blend-mode")
                 if let mascara = clip.mascara {
                     Toggle("蒙版", isOn: Binding(
                         get: { mascara.activa },
@@ -1289,6 +1329,7 @@ public struct NovaCutWorkspaceView: View {
                             }
                         } }
                     ))
+                        .accessibilityIdentifier("novacut-mask-enabled")
                     if mascara.activa {
                         Picker("外观", selection: Binding(
                             get: { mascara.forma },
@@ -1296,6 +1337,7 @@ public struct NovaCutWorkspaceView: View {
                         )) {
                             ForEach(MascaraDeClip.Forma.allCases, id: \.self) { Text($0.nombre).tag($0) }
                         }
+                            .accessibilityIdentifier("novacut-mask-shape")
                         deslizador("横向位置", mascara.posicionX * 100, 0...100, "%") { valor in
                             editor.fijarMascara(clip.id) { $0?.posicionX = valor / 100 }
                         }
@@ -1315,10 +1357,12 @@ public struct NovaCutWorkspaceView: View {
                             get: { mascara.invertida },
                             set: { invertida in editor.fijarMascara(clip.id) { $0?.invertida = invertida } }
                         ))
+                            .accessibilityIdentifier("novacut-mask-invert")
                     }
                 } else {
                     Button("添加蒙版") { editor.fijarMascara(clip.id) { $0 = MascaraDeClip() } }
                         .controlSize(.small)
+                        .accessibilityIdentifier("novacut-mask-add")
                 }
                 if let croma = clip.croma {
                     Toggle("色键抠像", isOn: Binding(
@@ -1331,6 +1375,7 @@ public struct NovaCutWorkspaceView: View {
                             }
                         } }
                     ))
+                        .accessibilityIdentifier("novacut-chroma-enabled")
                     if !croma.esNeutro {
                         deslizador("容差", croma.tolerancia * 100, 1...99, "%") { valor in
                             editor.fijarCroma(clip.id) { $0?.tolerancia = valor / 100 }
@@ -1355,6 +1400,8 @@ public struct NovaCutWorkspaceView: View {
                                 }
                             ))
                             .labelsHidden()
+                                .accessibilityLabel("抠像颜色")
+                                .accessibilityIdentifier("novacut-chroma-color")
                         }
                     }
                 } else {
@@ -1363,6 +1410,7 @@ public struct NovaCutWorkspaceView: View {
                     }
                     .controlSize(.small)
                     .help("把选定的背景色变为透明，适用于绿幕或蓝幕")
+                        .accessibilityIdentifier("novacut-chroma-add")
                 }
             }
 
@@ -1384,11 +1432,13 @@ public struct NovaCutWorkspaceView: View {
                     }
                     .controlSize(.small)
                     .help("调整亮度和红、绿、蓝通道曲线")
+                        .accessibilityIdentifier("novacut-curves-open")
                 } else {
                     Button("移除曲线") {
                         editor.fijarColorDeClip(clip.id) { $0.curvas = nil }
                     }
                     .controlSize(.small)
+                        .accessibilityIdentifier("novacut-curves-reset")
                 }
 
                 DisclosureGroup {
@@ -1397,6 +1447,7 @@ public struct NovaCutWorkspaceView: View {
                     Label("色轮", systemImage: "circle.hexagongrid.fill")
                         .font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
                 }
+                    .accessibilityIdentifier("novacut-color-wheels")
             }
 
             Section("动画") {
@@ -1404,11 +1455,13 @@ public struct NovaCutWorkspaceView: View {
                     Button("添加关键帧", systemImage: "diamond.fill") {
                         editor.anadirKeyframe(clip.id)
                     }
+                        .accessibilityIdentifier("novacut-keyframe-add")
                     if let claves = clip.keyframes, !claves.isEmpty {
                         Text("\(claves.count)").foregroundStyle(.secondary)
                         Button("移除当前关键帧") {
                             editor.eliminarKeyframeActual(clip.id)
                         }
+                            .accessibilityIdentifier("novacut-keyframe-remove")
                     }
                 }
                 .controlSize(.small)
@@ -1437,6 +1490,7 @@ public struct NovaCutWorkspaceView: View {
                             }
                         }
                         .help("此音轨发出声音时，自动降低配乐音量")
+                            .accessibilityIdentifier("novacut-ducking-source")
                     }
                     if pista.tipo == .audio {
                         puertaDeRuido(pista)
@@ -1458,6 +1512,7 @@ public struct NovaCutWorkspaceView: View {
                 }
                 Button("首尾各淡化一秒") { editor.fundidoRapido(clip.id) }
                     .controlSize(.small)
+                    .accessibilityIdentifier("novacut-quick-fade")
             }
 
             Section("转场") {
@@ -1467,6 +1522,7 @@ public struct NovaCutWorkspaceView: View {
                 )) {
                     ForEach(TipoDeTransicion.allCases, id: \.self) { Text($0.nombre).tag($0) }
                 }
+                    .accessibilityIdentifier("novacut-clip-transition-type")
                 deslizador("时长", Double(clip.transicionEntrada?.duracion ?? 0) / base.fps, 0...3, "秒") { valor in
                     editor.fijarTransicion(clip.id, tipo: clip.transicionEntrada?.tipo ?? .disolucion, duracion: Int64(valor * base.fps))
                 }
@@ -1474,8 +1530,10 @@ public struct NovaCutWorkspaceView: View {
                     Button("应用到拼接处") {
                         editor.fijarTransicion(clip.id, tipo: clip.transicionEntrada?.tipo ?? .disolucion)
                     }
+                        .accessibilityIdentifier("novacut-clip-transition-apply")
                     if clip.transicionEntrada != nil || clip.transicionSalida != nil {
                         Button("移除") { editor.quitarTransiciones(clip.id) }
+                            .accessibilityIdentifier("novacut-clip-transition-remove")
                     }
                 }
                 .controlSize(.small)
@@ -1506,20 +1564,25 @@ public struct NovaCutWorkspaceView: View {
                             } label: { Image(systemName: "xmark.circle").font(.system(size: 9)) }
                             .buttonStyle(.plain)
                             .help("移除这个变速关键帧")
+                                .accessibilityLabel("移除这个变速关键帧")
+                                .accessibilityIdentifier("novacut-speed-ramp-remove-\(rampa.frame)")
                         }
                     }
                     Button("移除全部变速关键帧") { editor.quitarRampasDeVelocidad(clip.id) }
                         .controlSize(.small)
+                        .accessibilityIdentifier("novacut-speed-ramps-clear")
                 }
                 HStack {
                     Button("从播放位置改变倍速") {
                         editor.anadirRampaDeVelocidad(clip.id, en: editor.cabezal, velocidad: 0.5)
                     }
                     .help("在播放位置添加半速关键帧")
+                        .accessibilityIdentifier("novacut-speed-ramp-add")
                     Button("从播放位置定格") {
                         editor.anadirRampaDeVelocidad(clip.id, en: editor.cabezal, velocidad: 0)
                     }
                     .help("选中的画面从播放位置起静止")
+                        .accessibilityIdentifier("novacut-speed-ramp-freeze")
                 }
                 .controlSize(.small)
             }
@@ -1531,8 +1594,11 @@ public struct NovaCutWorkspaceView: View {
                 )) {
                     ForEach(EtiquetaDeColor.allCases, id: \.self) { Text($0.nombre).tag($0) }
                 }
+                    .accessibilityIdentifier("novacut-clip-color-tag")
                 Button("删除并保留空隙") { editor.removeSelectedClip() }
+                    .accessibilityIdentifier("novacut-clip-remove-with-gap")
                 Button("删除并拼合", role: .destructive) { editor.borrarConArrastre() }
+                    .accessibilityIdentifier("novacut-clip-remove-ripple")
             }
             }
         }
@@ -1548,6 +1614,7 @@ public struct NovaCutWorkspaceView: View {
                     enPista: pista.id
                 ) }
             ))
+                .accessibilityIdentifier("novacut-noise-gate-enabled")
             if let puerta = pista.puertaDeRuido {
                 deslizador("阈值", puerta.umbralDB, -70...(-10), "分贝") { valor in
                     var nueva = puerta; nueva.umbralDB = valor
@@ -1560,6 +1627,7 @@ public struct NovaCutWorkspaceView: View {
             }
         }
         .controlSize(.small)
+            .accessibilityIdentifier("novacut-noise-gate")
     }
 
     private func multibanda(_ pista: Pista) -> some View {
@@ -1571,6 +1639,7 @@ public struct NovaCutWorkspaceView: View {
                     enPista: pista.id
                 ) }
             ))
+                .accessibilityIdentifier("novacut-multiband-enabled")
             if let banda = pista.multibanda {
                 ForEach([("低频", banda.graves, { (b: BandaDeMultibanda) in
                     var nueva = banda; nueva.graves = b; editor.fijarMultibanda(nueva, enPista: pista.id)
@@ -1592,6 +1661,7 @@ public struct NovaCutWorkspaceView: View {
             }
         }
         .controlSize(.small)
+            .accessibilityIdentifier("novacut-multiband-compressor")
     }
 
     private func reverbYRetardo(_ pista: Pista) -> some View {
@@ -1603,6 +1673,7 @@ public struct NovaCutWorkspaceView: View {
                         on ? (pista.reverb ?? ReverbDePista()) : nil, enPista: pista.id
                     ) }
                 ))
+                    .accessibilityIdentifier("novacut-audio-reverb-enabled")
                 if let reverb = pista.reverb {
                     deslizador("大小", reverb.tamano * 100, 5...100, "%") { valor in
                         var nueva = reverb; nueva.tamano = valor / 100
@@ -1615,6 +1686,7 @@ public struct NovaCutWorkspaceView: View {
                 }
             }
             .controlSize(.small)
+                .accessibilityIdentifier("novacut-audio-reverb")
             DisclosureGroup("延迟") {
                 Toggle("启用", isOn: Binding(
                     get: { pista.retardo != nil },
@@ -1622,6 +1694,7 @@ public struct NovaCutWorkspaceView: View {
                         on ? (pista.retardo ?? RetardoDePista()) : nil, enPista: pista.id
                     ) }
                 ))
+                    .accessibilityIdentifier("novacut-audio-delay-enabled")
                 if let retardo = pista.retardo {
                     deslizador("时间", retardo.tiempoEnSegundos * 1000, 10...2000, "毫秒") { valor in
                         var nueva = retardo; nueva.tiempoEnSegundos = valor / 1000
@@ -1638,6 +1711,7 @@ public struct NovaCutWorkspaceView: View {
                 }
             }
             .controlSize(.small)
+                .accessibilityIdentifier("novacut-audio-delay")
         }
     }
 
@@ -1659,6 +1733,7 @@ public struct NovaCutWorkspaceView: View {
             }
             Button("重置色轮") { editor.fijarRueda(clip.id) { $0 = .neutras } }
                 .controlSize(.small)
+                .accessibilityIdentifier("novacut-color-wheels-reset")
         }
         .padding(.vertical, 2)
     }
@@ -1668,6 +1743,8 @@ public struct NovaCutWorkspaceView: View {
             Text(inicial).font(.system(size: 9, design: .monospaced)).foregroundStyle(color).frame(width: 12)
             Slider(value: Binding(get: { valor * 100 }, set: { cambio($0 / 100) }), in: -100...100)
                 .tint(color.opacity(0.7))
+                .accessibilityLabel("色轮\(inicial)")
+                .accessibilityIdentifier("novacut-color-wheel-\(inicial)")
             Text(String(format: "%+.0f", valor * 100))
                 .font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary).frame(width: 30, alignment: .trailing)
         }
@@ -1693,6 +1770,8 @@ public struct NovaCutWorkspaceView: View {
             ) { empezando in
                 if empezando { editor.beginTrim() } else { editor.endTrim() }
             }
+                .accessibilityLabel("\(etiqueta)")
+                .accessibilityIdentifier("novacut-parameter-\(etiqueta)")
         }
     }
 
@@ -1719,6 +1798,7 @@ public struct NovaCutWorkspaceView: View {
                             }
                             .buttonStyle(.plain)
                             .help("撤销至此")
+                                .accessibilityIdentifier("novacut-history-entry-\(posicion)")
                         }
                     }
                     .padding(.vertical, 2)
@@ -1730,6 +1810,7 @@ public struct NovaCutWorkspaceView: View {
                 .font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
         }
         .padding(10)
+            .accessibilityIdentifier("novacut-history")
     }
 
     private var statusBar: some View {
@@ -1832,6 +1913,7 @@ private struct CurvasEditorView: View {
             }
             .pickerStyle(.segmented)
             .frame(width: 320)
+                .accessibilityIdentifier("novacut-curves-channel")
 
             CurvaCanvas(
                 puntos: Binding(
@@ -1850,9 +1932,11 @@ private struct CurvasEditorView: View {
                     }
                 }
                 .disabled(editor.curvaEnEdicion(canal).count <= 2)
+                    .accessibilityIdentifier("novacut-curve-remove-point")
                 Spacer()
                 Button("完成") { editor.cerrarEditorDeCurvas() }
                     .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("novacut-curves-done")
             }
             .frame(width: 320)
         }

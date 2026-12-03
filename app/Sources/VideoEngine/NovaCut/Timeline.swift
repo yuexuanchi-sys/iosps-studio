@@ -1530,14 +1530,25 @@ struct LineaDeTiempo: Codable, Hashable, Sendable {
             objetivos = ampliados
         }
         var creados: [UUID] = []
+        var rightLinks: [UUID: UUID] = [:]
         for i in pistas.indices where !pistas[i].bloqueada {
             if let objetivo = objetivos, !objetivo.contains(pistas[i].id) { continue }
             guard let indiceClip = pistas[i].clips.firstIndex(where: { $0.contiene(frame) }) else { continue }
             // Cortar justo en el borde no crea nada: ya hay un corte ahí.
             let clip = pistas[i].clips[indiceClip]
             guard frame > clip.inicio, frame < clip.fin else { continue }
-            let (izquierda, derecha) = Self.partir(clip, en: frame)
-            pistas[i].clips[indiceClip] = izquierda
+            if let link = clip.enlace,
+               pistas.contains(where: { $0.bloqueada && $0.clips.contains { $0.enlace == link && $0.contiene(frame) } }) {
+                continue
+            }
+            let pieces = Self.partir(clip, en: frame)
+            var derecha = pieces.1
+            if let link = clip.enlace {
+                let rightLink = rightLinks[link] ?? UUID()
+                rightLinks[link] = rightLink
+                derecha.enlace = rightLink
+            }
+            pistas[i].clips[indiceClip] = pieces.0
             pistas[i].clips.insert(derecha, at: indiceClip + 1)
             creados.append(derecha.id)
         }
@@ -2008,7 +2019,7 @@ struct LineaDeTiempo: Codable, Hashable, Sendable {
         derecha.id = UUID()
         derecha.inicio = frame
         derecha.duracion = clip.fin - frame
-        derecha.entradaEnOrigen += Int64((Double(recorrido) * abs(clip.velocidad)).rounded())
+        derecha.entradaEnOrigen += clip.consumoDeOrigen(hasta: recorrido)
         derecha.entradaFundido = 0
         if let keyframes = clip.keyframes {
             izquierda.keyframes = keyframes.filter { $0.frame < recorrido }

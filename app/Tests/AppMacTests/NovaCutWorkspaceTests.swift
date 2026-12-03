@@ -34,10 +34,21 @@ final class NovaCutWorkspaceTests: XCTestCase {
         let split = try XCTUnwrap(workspace.montaje.pista(videoTrack.id)).clips
         XCTAssertEqual(split.map(\.inicio), [0, 30, 60])
         XCTAssertEqual(split.map(\.duracion), [30, 30, 60])
+        XCTAssertNotEqual(split[0].enlace, split[1].enlace)
+        XCTAssertEqual(workspace.montaje.grupoEnlazado(de: split[0].id).count, 2)
+        XCTAssertEqual(workspace.montaje.grupoEnlazado(de: split[1].id).count, 2)
 
         workspace.undo()
         XCTAssertEqual(workspace.montaje.pista(videoTrack.id), swapped)
         workspace.redo()
+        XCTAssertEqual(workspace.montaje.pista(videoTrack.id)?.clips, split)
+
+        workspace.seleccionarClip(split[1].id)
+        workspace.borrarConArrastre()
+        let withoutWaste = try XCTUnwrap(workspace.montaje.pista(videoTrack.id)).clips
+        XCTAssertEqual(withoutWaste.map(\.id), [split[0].id, split[2].id])
+        XCTAssertEqual(withoutWaste.map(\.inicio), [0, 30])
+        workspace.undo()
         XCTAssertEqual(workspace.montaje.pista(videoTrack.id)?.clips, split)
 
         workspace.flushDraft()
