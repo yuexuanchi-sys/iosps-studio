@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TransformInspector: View {
     @Bindable var session: EditorSession
+    @State private var showsOptions = false
     private var value: LayerTransform {
         session.transformEdit?.draft ?? session.activeLayer.map { session.editedTransform(for: $0) }
             ?? LayerTransform(origin: .zero, size: CGSize(width: 1, height: 1))
@@ -19,8 +20,8 @@ struct TransformInspector: View {
               .help("显示变换框和手柄（⌘H）。隐藏后可直接拖动图层。")
               .accessibilityIdentifier("transformShowControls")
           ScrollView(.horizontal) {
-            HStack(spacing: 12) {
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
+            HStack(spacing: 8) {
                 field("X", value: value.origin.x) { $0.origin.x = $1 }.fixedSize()
                 field("Y", value: value.origin.y) { $0.origin.y = $1 }.fixedSize()
                 TransformValueField(label: "宽", controlID: "W", fieldWidth: Self.longField, value: value.size.width, range: 1...30_000, finish: finish) { resize($0, width: true) }.fixedSize()
@@ -39,30 +40,16 @@ struct TransformInspector: View {
                 TransformValueField(label: "°", fieldWidth: Self.shortField, value: value.rotation, range: -360...360, finish: finish) { number in
                     change { $0.rotation = number.truncatingRemainder(dividingBy: 360) }
                 }.fixedSize()
-                Picker("重采样", selection: Binding(get: { value.sampling }, set: { sampling in
-                    change { $0.sampling = sampling }
-                })) {
-                    ForEach(LayerSampling.allCases, id: \.self) { Text($0.displayName).tag($0) }
-                }.frame(width: 156)
-                    .accessibilityIdentifier("transformSampling")
-                ToolHeaderPill(segmentWidth: 34) {
-                    Button { change { $0.flipX.toggle() } } label: {
-                        Image(systemName: "arrow.left.and.right.righttriangle.left.righttriangle.right")
-                    }
-                    .help("水平翻转").accessibilityLabel("水平翻转").accessibilityIdentifier("transformFlipHorizontal")
-                    Button { change { $0.flipY.toggle() } } label: {
-                        Image(systemName: "arrow.up.and.down.righttriangle.up.righttriangle.down")
-                    }
-                    .help("垂直翻转").accessibilityLabel("垂直翻转").accessibilityIdentifier("transformFlipVertical")
-                }
-                Divider().frame(height: 16)
+                Button("更多") { showsOptions.toggle() }
+                    .accessibilityIdentifier("transformOptions")
+                    .popover(isPresented: $showsOptions, arrowEdge: .bottom) { options }
 
             // Numbers describe an ordinary transform; while distorted, the handles are the controls.
             }.disabled((!session.canTransform && session.transformEdit == nil) || session.transformEdit?.corners != nil)
             // Outside the group the numbers are disabled with, so a move in progress leaves it alone.
             AlignButton(session: session)
             }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 8)
           }.scrollIndicators(.never)
             .accessibilityIdentifier("transformFieldsScroll")
           EditTargetBadge(session: session)
@@ -76,9 +63,29 @@ struct TransformInspector: View {
               Button("应用") { session.commitTransform() }.configuredNativeShortcut(.return)
                   .disabled(session.transformEdit == nil).accessibilityIdentifier("applyTransform")
           }
-          .opacity(pending ? 1 : 0).allowsHitTesting(pending).accessibilityHidden(!pending)
+          .frame(width: pending ? nil : 0)
+          .clipped().opacity(pending ? 1 : 0).allowsHitTesting(pending).accessibilityHidden(!pending)
           .animation(.easeOut(duration: 0.12), value: pending)
         }.padding(.trailing, 18).toolHeaderBar().releasesFocusOnCommit(session)
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("重采样", selection: Binding(get: { value.sampling }, set: { sampling in
+                change { $0.sampling = sampling }
+            })) {
+                ForEach(LayerSampling.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            .frame(width: 176)
+            .accessibilityIdentifier("transformSampling")
+            HStack(spacing: 8) {
+                Button("水平翻转") { change { $0.flipX.toggle() } }
+                    .accessibilityIdentifier("transformFlipHorizontal")
+                Button("垂直翻转") { change { $0.flipY.toggle() } }
+                    .accessibilityIdentifier("transformFlipVertical")
+            }
+        }
+        .padding(12)
     }
 
     /// 100% scale: the layer's pixels (a blank layer's size before this edit, so typing doesn't compound).

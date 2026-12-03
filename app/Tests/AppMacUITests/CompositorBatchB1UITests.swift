@@ -79,6 +79,7 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
         let backlit = app.buttons["volumetric-preset-backlit"]
         XCTAssertTrue(backlit.fastExists(timeout: 10), app.debugDescription)
         backlit.click()
+        assertEnabled(app.buttons["filter-apply"])
         capture(window, name: "volumetric-light", appearance: appearance)
         attach(app.descendants(matching: .dialog)["filterPanel"], name: "batch-b1-volumetric-light-panel-\(appearance)")
         app.buttons["filter-cancel"].click()

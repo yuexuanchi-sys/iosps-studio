@@ -449,8 +449,7 @@ struct FilterSheet: View {
 
     /// Lens Effects: which effect, then its own settings.
     /// Rim Light: Glow, then each light's color, angle, strength, width and choke, with room for up to three.
-    /// Volumetric Light's first preview, while it fetches the depth model or finds the subject: Extract Depth and OK
-    /// wait for it (the spinner says what for), and Cancel stays.
+    /// Extract Depth and Apply wait for the first local estimate, while Cancel stays available.
     private var volumetricWaiting: Bool {
         guard let edit, edit.kind == .volumetricLight else { return false }
         return edit.committing || (edit.preparing && edit.preparedPreview == nil)

@@ -238,11 +238,15 @@ actor ImageExporter {
             guard var flattened = context.makeImage() else { throw ExportError.render }
             if let cmyk { flattened = try CMYK.convert(flattened, to: cmyk, over: matte) }
             try Task.checkCancellation()
-            let data = try encode(flattened, type: .jpeg,
+            let encoded = try encode(flattened, type: .jpeg,
                 properties: [kCGImageDestinationLossyCompressionQuality: min(1, max(0, options.quality)),
                              kCGImagePropertyDPIWidth: raster.resolution,
                              kCGImagePropertyDPIHeight: raster.resolution] as CFDictionary)
             try Task.checkCancellation()
+            guard let profile = cmyk?.data ?? (flattened.colorSpace?.copyICCData() as Data?) else {
+                throw ExportError.encode
+            }
+            let data = try embeddingJPEGProfile(profile, in: encoded)
             guard let source = CGImageSourceCreateWithData(data as CFData, nil),
                   let preview = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -253,6 +257,49 @@ actor ImageExporter {
                   ] as CFDictionary) else { throw ExportError.encode }
             return JPEGResult(data: data, preview: preview)
         }
+    }
+
+    /// Image I/O can encode sRGB using Exif alone. Embed the profile for readers that use ICC.
+    /// The APP2 marker and numbered chunks follow ICC.1, Annex B.
+    private func embeddingJPEGProfile(_ profile: Data, in jpeg: Data) throws -> Data {
+        let signature = Data("ICC_PROFILE\0".utf8)
+        guard jpeg.starts(with: [0xff, 0xd8]), !profile.isEmpty else { throw ExportError.encode }
+        var cursor = 2
+        var insertion = cursor
+        while cursor + 4 <= jpeg.count, jpeg[cursor] == 0xff {
+            if jpeg[cursor + 1] == 0xff {
+                cursor += 1
+                continue
+            }
+            let marker = jpeg[cursor + 1]
+            if marker == 0xda || marker == 0xd9 { break }
+            let length = (Int(jpeg[cursor + 2]) << 8) | Int(jpeg[cursor + 3])
+            let end = cursor + 2 + length
+            guard length >= 2, end <= jpeg.count else { throw ExportError.encode }
+            // Leave any leading JFIF marker immediately after the start of the image.
+            if marker == 0xe0, cursor == 2 { insertion = end }
+            if marker == 0xe2, jpeg[cursor + 4..<end].starts(with: signature) { return jpeg }
+            cursor = end
+        }
+
+        let overhead = 2 + signature.count + 2
+        let capacity = Int(UInt16.max) - overhead
+        let chunks = (profile.count + capacity - 1) / capacity
+        guard chunks <= Int(UInt8.max) else { throw ExportError.encode }
+        var result = Data()
+        result.reserveCapacity(jpeg.count + profile.count + chunks * (2 + overhead))
+        result.append(jpeg.prefix(insertion))
+        for chunk in 0..<chunks {
+            let start = chunk * capacity
+            let end = min(profile.count, start + capacity)
+            let length = UInt16(end - start + overhead)
+            result.append(contentsOf: [0xff, 0xe2, UInt8(length >> 8), UInt8(truncatingIfNeeded: length)])
+            result.append(signature)
+            result.append(contentsOf: [UInt8(chunk + 1), UInt8(chunks)])
+            result.append(profile[start..<end])
+        }
+        result.append(jpeg.suffix(from: insertion))
+        return result
     }
 
     /// The picture over a solid color, as a page with that background shows it.
