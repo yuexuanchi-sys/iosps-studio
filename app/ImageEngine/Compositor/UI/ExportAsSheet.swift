@@ -46,6 +46,7 @@ struct ExportAsSheet: View {
             start.quality = min(1, max(0, saved))
         }
         _options = State(initialValue: start)
+        _outputColor = State(initialValue: snapshot?.manifest.outputColor ?? .sRGB)
         _gifOptions = State(initialValue: GIFExportOptions())
         _format = State(initialValue: (format == .exr && hdrRaster == nil) || ((format == .channelPack || format == .psd) && snapshot == nil) ? .png : format)
         _width = State(initialValue: raster.image.width)
@@ -62,6 +63,7 @@ struct ExportAsSheet: View {
         var sixteenBit: Bool
         /// In this CMYK profile's inks, for print (JPEG, TIFF and PDF); nil for RGB.
         var cmyk: CMYKProfile?
+        var outputColor: PhotoOutputColor
         /// Channel Pack's sources; empty for the other formats.
         var channels: [ChannelPack.Source] = []
     }
@@ -73,13 +75,21 @@ struct ExportAsSheet: View {
         var durations: [TimeInterval] = []
     }
     private var settings: Settings {
-        Settings(format: format, options: options, gifOptions: gifOptions, width: width, height: height, sixteenBit: sixteenBit && format == .png && deepRaster != nil,
-                 cmyk: cmyk && takesCMYK ? profile : nil, channels: format == .channelPack ? channels : [])
+        Settings(format: format, options: options, gifOptions: gifOptions, width: width, height: height, sixteenBit: sixteenBit && canChooseDepth,
+                 cmyk: cmyk && takesCMYK ? profile : nil, outputColor: effectiveOutputColor, channels: format == .channelPack ? channels : [])
     }
     /// The formats that can be written in a printer's inks.
     private var takesCMYK: Bool { format == .jpeg || format == .tiff || format == .pdf }
     /// CMYK for print: off each time, as most exports are for screens.
     @State private var cmyk = false
+    @State private var outputColor: PhotoOutputColor
+    private var takesProfile: Bool { format == .png || takesCMYK }
+    private var takesGray: Bool { format == .png || format == .tiff || format == .pdf }
+    private var canChooseDepth: Bool { deepRaster != nil && (format == .png || (format == .tiff && !cmyk)) }
+    private var effectiveOutputColor: PhotoOutputColor {
+        guard takesProfile else { return .sRGB }
+        return outputColor == .grayscale && !takesGray ? .sRGB : outputColor
+    }
     /// The CMYK profile, as View › CMYK › Profile sets it.
     private var profile: CMYKProfile? { session.proofProfile ?? CMYK.chosen }
     /// A PNG at 16 bits a channel: off by default, it's about twice the size.
@@ -188,6 +198,7 @@ struct ExportAsSheet: View {
                     GridRow {
                         Text("转换说明")
                         Text(notes).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("psd-export-conversion-notes")
                             .frame(maxWidth: 420, alignment: .leading)
                     }
                 }
@@ -202,14 +213,15 @@ struct ExportAsSheet: View {
                         }
                     }
                 }
-                if format == .png, deepRaster != nil {
+                if canChooseDepth {
                     GridRow {
                         Text("位深")
                         Toggle("每通道 16 位", isOn: $sixteenBit)
+                            .accessibilityIdentifier("export-sixteen-bit")
                             .help("保留 16 位图层的精度，文件约为 8 位版本的两倍大小。")
                     }
                 }
-                if takesCMYK {
+                if takesProfile {
                     GridRow {
                         Text("色彩")
                         HStack(spacing: 10) {
@@ -295,12 +307,19 @@ struct ExportAsSheet: View {
                     }
                 }
             }
+            if let notice = colorNotice {
+                Text(notice).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: JPEGPreview.frame.width, alignment: .leading)
+                    .accessibilityIdentifier("export-color-notice")
+            }
             HStack(spacing: 10) {
                 Text(format == .psd ? "保留可兼容的图层、编组和蒙版 · sRGB"
                      : format == .channelPack ? "图层亮度打包为通道 · PNG"
                      : format == .gif ? "最多 256 色 · sRGB" : format == .exr ? "保留超出标准白的亮度与透明度"
-                     : takesCMYK && cmyk ? "CMYK – \(profile?.name ?? "无色彩配置")"
-                     : format == .png || format == .tiff ? "保留透明度 · sRGB" : "sRGB")
+                     : takesCMYK && cmyk ? "CMYK · \(profile?.displayName ?? "无色彩配置")"
+                     : effectiveOutputColor == .grayscale ? "灰度 · 透明区域填白"
+                     : format == .png || format == .tiff ? "保留透明度 · \(effectiveOutputColor.title)" : effectiveOutputColor.title)
                     .font(format == .channelPack ? .callout : .body)
                     .lineLimit(1)
                     .foregroundStyle(.secondary)
@@ -373,8 +392,16 @@ struct ExportAsSheet: View {
                     result = Encoded(settings: requested, data: packed.data, preview: packed.preview)
                     return
                 }
-                let source = requested.format == .exr ? hdrRaster ?? raster : requested.sixteenBit ? deepRaster ?? raster : raster
-                let sized = try await ImageExporter.shared.resized(source, width: requested.width, height: requested.height)
+                var source = requested.format == .exr ? hdrRaster ?? raster : requested.sixteenBit ? deepRaster ?? raster : raster
+                if requested.format != .exr, let snapshot, source.image.colorSpace != requested.outputColor.rgbSpace {
+                    source = try await ImageExporter.shared.render(snapshot, sixteenBit: requested.sixteenBit,
+                                                                   rgbSpace: requested.outputColor.rgbSpace)
+                }
+                var sized = try await ImageExporter.shared.resized(source, width: requested.width, height: requested.height)
+                if requested.outputColor == .grayscale, requested.cmyk == nil {
+                    sized = try ExportRaster(image: PhotoColor.grayscale(sized.image, over: CGColor(gray: 1, alpha: 1)),
+                                             resolution: sized.resolution)
+                }
                 let data: Data, preview: CGImage
                 switch requested.format {
                 case .jpeg:
@@ -393,7 +420,8 @@ struct ExportAsSheet: View {
                     if let cmyk = requested.cmyk {
                         preview = try CMYK.convert(sized.image, to: cmyk, over: background)
                     } else {
-                        preview = try await ImageExporter.shared.flattened(sized, over: background)
+                        preview = requested.outputColor == .grayscale
+                            ? sized.image : try await ImageExporter.shared.flattened(sized, over: background)
                     }
                 case .gif, .psd: return
                 }
@@ -447,12 +475,36 @@ struct ExportAsSheet: View {
     /// RGB or CMYK: one small menu, as few need CMYK. The profile CMYK goes through is View › CMYK › Profile's, named in
     /// the line under the settings.
     private var colorMenu: some View {
-        Menu(cmyk ? "CMYK" : "RGB") {
-            Toggle("RGB", isOn: Binding(get: { !cmyk }, set: { if $0 { cmyk = false } }))
-            Toggle("CMYK", isOn: Binding(get: { cmyk }, set: { if $0 { cmyk = true } }))
+        Menu(takesCMYK && cmyk ? "印刷 CMYK" : effectiveOutputColor.title) {
+            ForEach(PhotoOutputColor.allCases.filter { takesGray || $0 != .grayscale }, id: \.self) { color in
+                Button(color.scenario) {
+                    outputColor = color
+                    cmyk = false
+                }
+                .accessibilityIdentifier("export-profile-" + color.rawValue)
+            }
+            if takesCMYK {
+                Button("印刷输出 · CMYK") { cmyk = true }
+                    .disabled(profile == nil)
+                    .accessibilityIdentifier("export-profile-cmyk")
+            }
         }
         .menuStyle(.button).buttonStyle(.bordered).fixedSize()
-        .help("使用所选 CMYK 色彩配置生成印刷文件。")
+        .help("为屏幕、灰度照片或印刷选择合适的色彩配置。")
+        .accessibilityIdentifier("export-color-profile")
+    }
+
+    private var colorNotice: String? {
+        if hdrRaster != nil, format != .exr && format != .channelPack {
+            return "此格式将超出标准白的部分转换为普通亮度。保留高光细节可选 OpenEXR。"
+        }
+        if deepRaster != nil, !settings.sixteenBit && !canChooseDepth, format != .psd && format != .exr {
+            return "当前选项输出每通道 8 位。保留更高精度可选 16 位 PNG 或 RGB TIFF。"
+        }
+        if takesProfile, !takesGray, outputColor == .grayscale && !cmyk {
+            return "灰度输出可选 PNG、TIFF 或 PDF。这次 JPEG 使用 sRGB。"
+        }
+        return nil
     }
 
     private func loadProfile() {
@@ -558,6 +610,7 @@ struct ExportAsSheet: View {
         options.quality = quality
         gifOptions = GIFExportOptions()
         cmyk = false
+        outputColor = chosen == .jpeg ? .sRGB : snapshot?.manifest.outputColor ?? .sRGB
         sixteenBit = keepsDepth && deepRaster != nil
         let side = max(raster.image.width, raster.image.height)
         setScale(maxSide.map { min(1, Double($0) / Double(side)) } ?? 1)

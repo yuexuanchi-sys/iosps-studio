@@ -196,6 +196,9 @@ struct CompositorWorkspaceCommands: Commands {
             Button("导出为…") { Task { [controller = workspace?.current.controller] in await controller?.exportAs() } }
                 .configuredKeyboardShortcut("s", modifiers: [.command, .option, .shift])
                 .disabled(!canSave)
+            Button("批量处理照片…") { session?.showsBatchPhotos = true }
+                .accessibilityIdentifier("compositor-batch-photo")
+                .disabled(workspace?.canSwitch != true)
             Divider()
             if let workspace {
                 Button("关闭工程") { Task { [tabID = workspace.selectedID] in await workspace.close(tabID) } }
@@ -283,6 +286,15 @@ struct CompositorWorkspaceCommands: Commands {
                 viewToggle("参考线", \.showsGuides).configuredKeyboardShortcut(";")
                 viewToggle("网格", \.showsGrid).configuredKeyboardShortcut("'")
                 viewToggle("图层距离", \.showsDistances)
+                Menu("色彩与印刷") {
+                    Button("查看色彩配置…") { session?.showsPhotoColorPanel = true }
+                        .accessibilityIdentifier("compositor-color-settings")
+                    viewToggle("CMYK 印刷打样预览", \.proofsColors)
+                        .accessibilityIdentifier("compositor-proof-colors")
+                    viewToggle("CMYK 超色域警告", \.showsGamutWarning)
+                        .accessibilityIdentifier("compositor-proof-gamut")
+                }
+                .disabled(session?.document == nil)
                 Button("网格设置…") { Task { await workspace?.current.controller.gridSettings() } }
                     .disabled(session?.document == nil)
                 Button(session?.canvasOnly == true ? "退出全屏画布" : "全屏画布") {

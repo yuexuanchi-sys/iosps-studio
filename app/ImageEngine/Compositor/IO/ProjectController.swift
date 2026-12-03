@@ -204,10 +204,10 @@ final class ProjectController {
         defer { session.isProjectBusy = false }
         guard let snapshot = session.projectSnapshot() else { return }
         do {
-            let raster = try await ImageExporter.shared.render(snapshot)
-            // With a 16-bit layer in it, a PNG can be written at 16 bits a channel too.
+            let space = (snapshot.manifest.outputColor ?? .sRGB).rgbSpace
+            let raster = try await ImageExporter.shared.render(snapshot, rgbSpace: space)
             let deepRaster = snapshot.images.values.contains { $0.deep != nil }
-                ? try await ImageExporter.shared.render(snapshot, sixteenBit: true) : nil
+                ? try await ImageExporter.shared.render(snapshot, sixteenBit: true, rgbSpace: space) : nil
             // With an HDR layer in it, it can go out as an EXR, light brighter than white kept.
             let hdrRaster = snapshot.images.values.contains { $0.isHDR }
                 ? try await ImageExporter.shared.render(snapshot, sixteenBit: true, hdr: true) : nil

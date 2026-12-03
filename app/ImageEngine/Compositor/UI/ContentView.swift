@@ -198,6 +198,9 @@ struct ContentView: View {
 
     var body: some View {
         editorChrome
+        .sheet(isPresented: $session.showsBatchPhotos) {
+            BatchPhotoPanel(recent: session.recordedPhotoFilter) { session.showsBatchPhotos = false }
+        }
         .onDisappear {
             session.finishEffectsEditing(commit: false)
             for panel in [levelsPanel, adjustmentPanel, selectionAmountPanel, colorRangePanel, filterPanel, effectsPanel] {
@@ -298,7 +301,17 @@ struct ContentView: View {
                     Text("选区 \(size.width) × \(size.height) 像素" + (session.selectionFeather.map { " · 羽化 \($0) 像素" } ?? ""))
                         .accessibilityIdentifier("selectionDimensions")
                 }
-                Text("sRGB · 透明背景")
+                Button {
+                    session.showsPhotoColorPanel = true
+                } label: {
+                    Text("导出色彩 · \(document.outputColor.title)")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("photo-color-status")
+                .help("查看色彩配置或预览印刷效果")
+                .sheet(isPresented: $session.showsPhotoColorPanel) {
+                    PhotoColorPanel(session: session)
+                }
             } else { Text("打开一张图片开始修图") }
             Spacer()
             if session.showsBusy {

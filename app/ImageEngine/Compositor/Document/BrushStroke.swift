@@ -54,10 +54,10 @@ nonisolated struct BrushPatch: @unchecked Sendable {
 
 /// Shared top-left raster drawing, including coverage without color conversion.
 nonisolated enum BrushRaster {
-    static func context(width: Int, height: Int, mask: Bool) throws -> CGContext {
+    static func context(width: Int, height: Int, mask: Bool, colorSpace: CGColorSpace? = nil) throws -> CGContext {
         guard let result = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
             bytesPerRow: width * (mask ? 1 : 4),
-            space: mask ? CGColorSpaceCreateDeviceGray() : CGColorSpace(name: CGColorSpace.sRGB)!,
+            space: mask ? CGColorSpaceCreateDeviceGray() : (colorSpace ?? PhotoOutputColor.sRGB.rgbSpace),
             bitmapInfo: mask ? CGImageAlphaInfo.none.rawValue : (CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)) else { throw ExportError.render }
         result.translateBy(x: 0, y: CGFloat(height))
         result.scaleBy(x: 1, y: -1)
@@ -65,8 +65,8 @@ nonisolated enum BrushRaster {
     }
     /// A color context holding `image`'s pixels. An image already in this layout (one made from such a context)
     /// is copied byte for byte, several times quicker than drawing it.
-    static func copy(_ image: CGImage) throws -> CGContext {
-        let context = try Self.context(width: image.width, height: image.height, mask: false)
+    static func copy(_ image: CGImage, colorSpace: CGColorSpace? = nil) throws -> CGContext {
+        let context = try Self.context(width: image.width, height: image.height, mask: false, colorSpace: colorSpace)
         guard image.bitsPerPixel == 32, image.bitsPerComponent == 8, image.bitmapInfo == context.bitmapInfo,
               image.colorSpace == context.colorSpace, let source = image.dataProvider?.data,
               let bytes = CFDataGetBytePtr(source), let target = context.data,

@@ -10,6 +10,8 @@ nonisolated struct ImportedImage: @unchecked Sendable {
     let thumbnail: CGImage
     let name: String
     var raster: RasterSnapshot? = nil
+    var sourceResolution: Double? = nil
+    var sourceOutputColor: PhotoOutputColor? = nil
     /// A 16-bit layer's pixels at 16 bits a channel (`DeepLayer`); `image` is then its dithered 8-bit copy. Once the
     /// layer's painted, these are its `raster`'s base, with the strokes' 8-bit patches over them: read the whole layer
     /// at 16 bits with `DeepLayer.flattened`.
@@ -164,24 +166,35 @@ actor ImageImporter {
                 throw ImageImportError.unreadable
             }
             let orientation = (properties[kCGImagePropertyOrientation] as? Int32) ?? 1
+            let dpi = properties[kCGImagePropertyDPIWidth] as? Double
+            let printResolution = dpi.flatMap { (1...9600).contains($0) ? $0 : nil }
+            let colorSpace = PhotoColor.compatibleRGB(decoded.colorSpace)
+            let name = url.deletingPathExtension().lastPathComponent
+            func withMetadata(_ asset: ImportedImage) -> ImportedImage {
+                var result = asset
+                result.sourceResolution = printResolution
+                if decoded.colorSpace?.model == .monochrome { result.sourceOutputColor = .grayscale }
+                else if colorSpace.isWideGamutRGB { result.sourceOutputColor = .displayP3 }
+                return result
+            }
             let oriented = CIImage(cgImage: decoded).oriented(forExifOrientation: orientation)
             // Floats (EXR, Radiance HDR, float TIFF): an HDR layer when they go brighter than white, kept so as half
             // floats in extended sRGB (`DeepLayer.wideAsset`); otherwise a 16-bit layer.
             if decoded.bitmapInfo.contains(.floatComponents) {
                 guard let pixels = wideContext.createCGImage(oriented, from: oriented.extent, format: .RGBAh,
                                                              colorSpace: DeepLayer.hdrSpace) else { throw ImageImportError.unreadable }
-                return try DeepLayer.wideAsset(pixels, name: url.deletingPathExtension().lastPathComponent)
+                return try withMetadata(DeepLayer.wideAsset(pixels, name: name))
             }
             // More than 8 bits a channel (16-bit PNG and TIFF, 10-bit HEIF): a 16-bit layer, which keeps them
             // (`DeepLayer`), shown and edited through a copy rounded to 8 with a fine noise, so gradients don't step.
             let wide = decoded.bitsPerComponent > 8
             if wide {
-                guard let deep = wideContext.createCGImage(oriented, from: oriented.extent, format: .RGBA16, colorSpace: sRGB) else {
+                guard let deep = wideContext.createCGImage(oriented, from: oriented.extent, format: .RGBA16, colorSpace: colorSpace) else {
                     throw ImageImportError.unreadable
                 }
-                return try DeepLayer.asset(deep, name: url.deletingPathExtension().lastPathComponent)
+                return try withMetadata(DeepLayer.asset(deep, name: name))
             }
-            guard let image = context.createCGImage(oriented, from: oriented.extent, format: .RGBA8, colorSpace: sRGB) else {
+            guard let image = context.createCGImage(oriented, from: oriented.extent, format: .RGBA8, colorSpace: colorSpace) else {
                 throw ImageImportError.unreadable
             }
             let scale = min(1, 96 / max(oriented.extent.width, oriented.extent.height))
@@ -189,7 +202,7 @@ actor ImageImporter {
             guard let thumbnail = context.createCGImage(preview, from: preview.extent.integral, format: .RGBA8, colorSpace: sRGB) else {
                 throw ImageImportError.unreadable
             }
-            return ImportedImage(image: image, thumbnail: thumbnail, name: url.deletingPathExtension().lastPathComponent)
+            return withMetadata(ImportedImage(image: image, thumbnail: thumbnail, name: name))
         }
     }
 

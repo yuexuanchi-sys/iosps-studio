@@ -8,12 +8,13 @@ nonisolated struct CMYKProfile: Hashable, Identifiable, @unchecked Sendable {
     let data: Data
     let space: CGColorSpace
     var id: String { name }
+    var displayName: String { name == "Generic CMYK Profile" ? "通用 CMYK" : name }
     static func == (a: CMYKProfile, b: CMYKProfile) -> Bool { a.name == b.name && a.data == b.data }
     func hash(into hasher: inout Hasher) { hasher.combine(name) }
 
     /// The profile in `data`, if it is a CMYK output profile.
     init?(name: String, data: Data) {
-        guard let space = CGColorSpace(iccData: data as CFData), space.model == .cmyk else { return nil }
+        guard (128...4_194_304).contains(data.count), let space = CGColorSpace(iccData: data as CFData), space.model == .cmyk else { return nil }
         self.name = name
         self.data = data
         self.space = space
@@ -51,6 +52,10 @@ nonisolated enum CMYK {
 
     /// Takes in a profile picked with Load Profile: kept as a copy, and chosen.
     static func load(_ url: URL) throws -> CMYKProfile {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              (128...4_194_304).contains(size) else { throw CMYKError.notCMYK }
         let data = try Data(contentsOf: url)
         guard let profile = CMYKProfile(name: url.deletingPathExtension().lastPathComponent, data: data) else {
             throw CMYKError.notCMYK
@@ -115,7 +120,7 @@ nonisolated enum CMYK {
         let width = image.width, height = image.height
         // Flattened over the matte in RGB first: the CMYK context takes no alpha.
         guard let flat = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+                                   space: PhotoColor.compatibleRGB(image.colorSpace), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
               let ink = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                   space: profile.space, bitmapInfo: CGImageAlphaInfo.none.rawValue) else { throw ExportError.render }
         let bounds = CGRect(x: 0, y: 0, width: width, height: height)
@@ -134,14 +139,14 @@ nonisolated enum CMYK {
     /// Points along each side of the proof's color lookups.
     static let dimension = 33
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var lookups: [String: ProofLookups] = [:]
+    nonisolated(unsafe) private static var lookups: [CMYKProfile: ProofLookups] = [:]
 
     /// Color lookups for the canvas, made once a profile: `proof` takes each RGB color to the one printing it through the
     /// profile gives back; `warning` is the same, but marks gray the colors it can't print as they are; `marked` leaves
     /// colors as they are and marks those gray (the gamut warning without the proof).
     struct ProofLookups { let proof: Data, warning: Data, marked: Data }
     static func proofLookups(_ profile: CMYKProfile) -> ProofLookups? {
-        if let known = lock.withLock({ lookups[profile.name] }) { return known }
+        if let known = lock.withLock({ lookups[profile] }) { return known }
         let n = dimension, count = n * n * n
         // Every lattice color, a pixel each, red fastest as the lookup reads them.
         var lattice = [UInt8](repeating: 255, count: count * 4)
@@ -179,12 +184,15 @@ nonisolated enum CMYK {
         }
         func packed(_ values: [Float]) -> Data { values.withUnsafeBufferPointer { Data(buffer: $0) } }
         let made = ProofLookups(proof: packed(proof), warning: packed(warning), marked: packed(marked))
-        lock.withLock { lookups[profile.name] = made }
+        lock.withLock {
+            if lookups.count >= 8 { lookups.removeAll() }
+            lookups[profile] = made
+        }
         return made
     }
 }
 
 nonisolated enum CMYKError: LocalizedError {
     case notCMYK
-    var errorDescription: String? { "That profile isn’t a CMYK output profile." }
+    var errorDescription: String? { "此文件不是可用的 CMYK 输出色彩配置。请选取印刷方提供的 ICC 文件。" }
 }

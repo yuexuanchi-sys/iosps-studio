@@ -16,7 +16,8 @@ actor CanvasResizer {
         var manifest = ProjectManifest(resolution: old.resolution, documentID: old.documentID,
             width: options.width, height: options.height, activeLayerID: old.activeLayerID, layers: [],
             guides: old.guides?.map { $0.offset(x: offset.x, y: offset.y) },
-            precisionSelections: old.precisionSelections?.transformed(CGAffineTransform(translationX: offset.x, y: offset.y)))
+            precisionSelections: old.precisionSelections?.transformed(CGAffineTransform(translationX: offset.x, y: offset.y)),
+            outputColor: old.outputColor)
         for layer in old.layers {
             var transform = layer.transform
             transform.origin.x += offset.x

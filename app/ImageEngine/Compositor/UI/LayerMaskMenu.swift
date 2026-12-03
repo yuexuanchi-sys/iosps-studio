@@ -40,14 +40,15 @@ struct ProofBadge: NSViewRepresentable {
     /// The gamut warning's pill rather than the proof's.
     var gamut = false
     func makeNSView(context: Context) -> CanvasPillView {
-        gamut ? CanvasPillView(symbol: "exclamationmark.triangle", closeLabel: "Hide the gamut warning",
-                               closeHelp: "Stop marking colors the profile can't print") { [session] in session.showsGamutWarning = false }
-              : CanvasPillView(symbol: "printer", closeLabel: "Stop proofing",
-                               closeHelp: "Show the document's own colors again") { [session] in session.proofsColors = false }
+        gamut ? CanvasPillView(symbol: "exclamationmark.triangle", closeLabel: "关闭超色域警告",
+                               closeHelp: "停止标记印不出的颜色") { [session] in session.showsGamutWarning = false }
+              : CanvasPillView(symbol: "printer", closeLabel: "关闭印刷打样",
+                               closeHelp: "恢复画布原有颜色") { [session] in session.proofsColors = false }
     }
     func updateNSView(_ view: CanvasPillView, context: Context) {
-        view.title = gamut ? "CMYK Gamut Warning" : "CMYK Proof"
-        view.detail = session.proofProfile?.name ?? ""
+        view.title = gamut ? "CMYK 超色域警告" : "CMYK 印刷打样"
+        view.detail = session.proofProfile?.displayName ?? ""
+        view.setAccessibilityIdentifier(gamut ? "photo-gamut-badge" : "photo-proof-badge")
     }
 }
 

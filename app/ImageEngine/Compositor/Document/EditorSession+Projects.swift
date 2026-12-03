@@ -29,7 +29,8 @@ extension EditorSession {
         return ProjectSnapshot(manifest: ProjectManifest(resolution: document.resolution, documentID: document.id, width: document.width,
             height: document.height, activeLayerID: activeLayerID, layers: layers,
             guides: document.guides.isEmpty ? nil : document.guides,
-            precisionSelections: document.precisionSelections.isEmpty ? nil : document.precisionSelections), images: images, masks: masks,
+            precisionSelections: document.precisionSelections.isEmpty ? nil : document.precisionSelections,
+            outputColor: document.outputColor == .sRGB ? nil : document.outputColor), images: images, masks: masks,
             animations: animations, filterSources: filterSources)
     }
 
@@ -44,7 +45,7 @@ extension EditorSession {
         transformEdit = nil
         document = CanvasDocument(id: manifest.documentID, width: manifest.width, height: manifest.height,
             layers: snapshot.documentLayers, resolution: manifest.resolution ?? 72, guides: manifest.guides ?? [],
-            precisionSelections: manifest.precisionSelections ?? PrecisionSelections())
+            precisionSelections: manifest.precisionSelections ?? PrecisionSelections(), outputColor: manifest.outputColor ?? .sRGB)
         activeLayerID = manifest.activeLayerID
         penPathID = nil
         selectedPenNode = nil

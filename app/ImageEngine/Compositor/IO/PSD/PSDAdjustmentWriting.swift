@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-extension PSDAdjustments {
+nonisolated extension PSDAdjustments {
     static var balanceComponents: [WritableKeyPath<ColorBalanceSettings, Double>] {
         [\.shadowCyanRed, \.shadowMagentaGreen, \.shadowYellowBlue,
          \.midCyanRed, \.midMagentaGreen, \.midYellowBlue,

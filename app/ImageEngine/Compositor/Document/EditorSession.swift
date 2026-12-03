@@ -79,11 +79,12 @@ struct CanvasDocument: Equatable {
     /// User-placed alignment lines. Saved with the project; undo covers them.
     var guides: [CanvasGuide] = []
     var precisionSelections = PrecisionSelections()
+    var outputColor: PhotoOutputColor = .sRGB
     /// Part of the document so undo/redo covers selection changes. Not saved to disk.
     var selection: DocumentSelection?
     var size: CGSize { CGSize(width: width, height: height) }
     init(id: UUID = UUID(), width: Int, height: Int, layers: [ImageLayer] = [], resolution: Double = 72, guides: [CanvasGuide] = [],
-         precisionSelections: PrecisionSelections = PrecisionSelections()) {
+         precisionSelections: PrecisionSelections = PrecisionSelections(), outputColor: PhotoOutputColor = .sRGB) {
         self.id = id
         self.width = width
         self.height = height
@@ -91,12 +92,13 @@ struct CanvasDocument: Equatable {
         self.resolution = resolution
         self.guides = guides
         self.precisionSelections = precisionSelections
+        self.outputColor = outputColor
     }
 
     /// Returns a copy of this canvas bound to a new stable project identifier.
     func withID(_ newID: UUID) -> CanvasDocument {
         var copy = CanvasDocument(id: newID, width: width, height: height, layers: layers,
-                                  resolution: resolution, guides: guides, precisionSelections: precisionSelections)
+                                  resolution: resolution, guides: guides, precisionSelections: precisionSelections, outputColor: outputColor)
         copy.selection = selection
         return copy
     }
@@ -442,6 +444,8 @@ final class EditorSession {
     /// What Filter › Last Filter runs again.
     var lastFilter: FilterKind?
     var lastFilterSettings: FilterSettings?
+    var lastFilterSeed: UInt32?
+    var showsBatchPhotos = false
     @ObservationIgnored var hueSaturationTask: Task<Void, Never>?
     /// The newest preview request while one is already rendering.
     @ObservationIgnored var hueSaturationPending: HueSaturationJob?
@@ -464,6 +468,7 @@ final class EditorSession {
     var objectSelectionSettings = ObjectSelectionSettings()
     var showsPixelGrid = ToolDefaults.bool("pixelGrid", true) { didSet { ToolDefaults.set(showsPixelGrid, "pixelGrid") } }
     /// View › CMYK › Proof Colors: the canvas as printing through `proofProfile` would show it, on white paper (`CMYK`).
+    var showsPhotoColorPanel = false
     var proofsColors = false { didSet { if proofsColors, proofProfile == nil { proofProfile = CMYK.chosen }; brushRevision += 1 } }
     /// View › CMYK › Gamut Warning: colors the profile can't print as they are show gray, over the proof or the document's
     /// own colors.
@@ -1255,7 +1260,10 @@ final class EditorSession {
         beginEdit("Import")
         defer { endEdit() }
         if document == nil {
-            document = CanvasDocument(width: asset.image.width, height: asset.image.height)
+            let profile = asset.sourceOutputColor
+                ?? (asset.image.colorSpace?.isWideGamutRGB == true ? .displayP3 : .sRGB)
+            document = CanvasDocument(width: asset.image.width, height: asset.image.height,
+                                      resolution: asset.sourceResolution ?? 72, outputColor: profile)
             viewport.fit(documentSize: document!.size)
         }
         guard let document else { return }

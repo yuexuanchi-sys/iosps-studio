@@ -35,6 +35,7 @@ nonisolated struct ProjectManifest: Codable, Sendable {
     /// Alignment guides. Missing on versions 1–7.
     var guides: [CanvasGuide]? = nil
     var precisionSelections: PrecisionSelections? = nil
+    var outputColor: PhotoOutputColor? = nil
 }
 
 nonisolated struct ProjectLayerRecord: Codable, Sendable {
@@ -363,7 +364,7 @@ actor ProjectStore {
                 // A PNG decodes with straight alpha, or none; the brush and the canvas work in premultiplied pixels, and
                 // converting each tile a stroke touched made painting on an opened project's layers chug. Converted
                 // once here, into the layout an imported image or a new layer has.
-                guard let standard = try BrushRaster.copy(image).makeImage() else { throw ProjectError.missingImage }
+                guard let standard = try BrushRaster.copy(image, colorSpace: PhotoColor.compatibleRGB(image.colorSpace)).makeImage() else { throw ProjectError.missingImage }
                 return ImportedImage(image: standard, thumbnail: thumbnail, name: layer.name)
             }
             if layer.gif != nil, !isMask, asset.deep != nil { throw ProjectError.invalid }

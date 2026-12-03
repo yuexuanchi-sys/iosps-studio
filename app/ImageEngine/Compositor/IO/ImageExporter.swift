@@ -22,14 +22,15 @@ actor ImageExporter {
     /// blend modes that need their own surface pass through 8 bits on the way.
     /// `hdr` (with `sixteenBit`): flattened in half floats instead, keeping HDR layers' light brighter than white, for an
     /// EXR.
-    func render(_ snapshot: ProjectSnapshot, sixteenBit: Bool = false, hdr: Bool = false) throws -> ExportRaster {
+    func render(_ snapshot: ProjectSnapshot, sixteenBit: Bool = false, hdr: Bool = false,
+                rgbSpace: CGColorSpace? = nil) throws -> ExportRaster {
         let width = snapshot.manifest.width, height = snapshot.manifest.height
         guard (1...DocumentLimits.maxSide).contains(width), (1...DocumentLimits.maxSide).contains(height),
               width * height <= DocumentLimits.maxSurfacePixels else { throw ExportError.tooLarge }
         return try autoreleasepool {
             let hdr = hdr && sixteenBit
-            guard let space = hdr ? DeepLayer.hdrSpace : CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(data: nil, width: width, height: height,
+            let space = hdr ? DeepLayer.hdrSpace : PhotoColor.compatibleRGB(rgbSpace)
+            guard let context = CGContext(data: nil, width: width, height: height,
                                           bitsPerComponent: sixteenBit ? 16 : 8, bytesPerRow: width * (sixteenBit ? 8 : 4), space: space,
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
                                               | (sixteenBit ? CGBitmapInfo.byteOrder16Little.rawValue : 0)
@@ -114,7 +115,9 @@ actor ImageExporter {
     }
 
     func pngData(_ snapshot: ProjectSnapshot) throws -> Data {
-        try pngData(render(snapshot))
+        let color = snapshot.manifest.outputColor ?? .sRGB
+        let raster = try render(snapshot, rgbSpace: color.rgbSpace)
+        return try pngData(raster, grayscale: color == .grayscale)
     }
 
     /// The document as a layered Photoshop file (see `PSDWriter`), and its flattened picture for the preview. 16 bits a
@@ -182,8 +185,9 @@ actor ImageExporter {
         ] as CFDictionary)
     }
 
-    func pngData(_ raster: ExportRaster) throws -> Data {
-        try encode(raster.image, type: .png, properties: [
+    func pngData(_ raster: ExportRaster, grayscale: Bool = false) throws -> Data {
+        let image = try grayscale ? PhotoColor.grayscale(raster.image, over: CGColor(gray: 1, alpha: 1)) : raster.image
+        return try encode(image, type: .png, properties: [
             kCGImagePropertyDPIWidth: raster.resolution, kCGImagePropertyDPIHeight: raster.resolution
         ] as CFDictionary)
     }
@@ -198,8 +202,8 @@ actor ImageExporter {
         return try autoreleasepool {
             // A 16-bit flattening stays 16-bit, an HDR one HDR.
             let deep = raster.image.bitsPerComponent > 8, hdr = DeepLayer.isHDR(raster.image)
-            guard let space = hdr ? DeepLayer.hdrSpace : CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: deep ? 16 : 8,
+            let space = hdr ? DeepLayer.hdrSpace : PhotoColor.compatibleRGB(raster.image.colorSpace)
+            guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: deep ? 16 : 8,
                                           bytesPerRow: width * (deep ? 8 : 4), space: space,
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
                                               | (deep ? CGBitmapInfo.byteOrder16Little.rawValue : 0)
@@ -228,7 +232,7 @@ actor ImageExporter {
             let image = raster.image
             guard let context = CGContext(data: nil, width: image.width, height: image.height,
                 bitsPerComponent: 8, bytesPerRow: image.width * 4,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                space: PhotoColor.compatibleRGB(image.colorSpace),
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { throw ExportError.render }
             let matte = CGColor(colorSpace: context.colorSpace!, components: [options.red, options.green, options.blue, 1])!
             context.setFillColor(matte)
@@ -306,7 +310,7 @@ actor ImageExporter {
     func flattened(_ raster: ExportRaster, over background: CGColor) throws -> CGImage {
         let image = raster.image
         guard let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
-                                      bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bytesPerRow: image.width * 4, space: PhotoColor.compatibleRGB(image.colorSpace),
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { throw ExportError.render }
         let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         context.setFillColor(background)
@@ -324,7 +328,12 @@ actor ImageExporter {
     /// One page the document's printed size (its pixels at its resolution), holding the flattened canvas at full
     /// resolution. Core Graphics keeps the pixels lossless, and transparency stays transparent, as in a PNG.
     func pdfData(_ snapshot: ProjectSnapshot) throws -> Data {
-        try pdfData(render(snapshot))
+        let color = snapshot.manifest.outputColor ?? .sRGB
+        let raster = try render(snapshot, rgbSpace: color.rgbSpace)
+        let output = try color == .grayscale
+            ? ExportRaster(image: PhotoColor.grayscale(raster.image, over: CGColor(gray: 1, alpha: 1)), resolution: raster.resolution)
+            : raster
+        return try pdfData(output)
     }
 
     /// `background` fills the page under the picture; nil leaves it clear, as a viewer then shows its own paper.

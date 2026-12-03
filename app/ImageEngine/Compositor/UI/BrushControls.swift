@@ -13,6 +13,7 @@ struct BrushControls: View {
                         }
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                         .help("Paint with the foreground color (B), or erase pixels away (E)")
+                        BrushPresetControls(session: session)
                     }
                     if session.isMaskSelected {
                         Picker("Paint", selection: Binding<Int>(

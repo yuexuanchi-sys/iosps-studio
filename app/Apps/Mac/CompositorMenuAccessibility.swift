@@ -7,6 +7,12 @@ enum CompositorMenuAccessibility {
         var result: [String: String] = [
             "文件": "compositor-menu-file",
             "文件 › 导出为…": "compositor-export-as",
+            "文件 › 批量处理照片…": "compositor-batch-photo",
+            "显示": "compositor-menu-view",
+            "显示 › 色彩与印刷": "compositor-color-menu",
+            "显示 › 色彩与印刷 › 查看色彩配置…": "compositor-color-settings",
+            "显示 › 色彩与印刷 › CMYK 印刷打样预览": "compositor-proof-colors",
+            "显示 › 色彩与印刷 › CMYK 超色域警告": "compositor-proof-gamut",
             "编辑": "compositor-menu-edit",
             "编辑 › 复制合并画面": "compositor-copy-merged",
             "图像": "compositor-menu-image",

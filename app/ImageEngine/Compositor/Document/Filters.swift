@@ -952,7 +952,7 @@ extension EditorSession {
             if fillsCanvas { edit.canvas = canvas }
             edit.startedEmpty = startedEmpty
             edit.replacesRenderedImage = replacesRenderedImage
-            if let savedSeed { edit.seed = savedSeed }
+            if let seed = savedSeed ?? (repeating && kind == lastFilter ? lastFilterSeed : nil) { edit.seed = seed }
             edit.repeating = repeating
             filterEdit = edit
             if kind == .cameraRaw, edit.previewSource.width * edit.previewSource.height >= MetalCameraRawLookup.minimumPixels {
@@ -1243,6 +1243,7 @@ extension EditorSession {
             endEdit()
             if edit.kind.repeatsAsLastFilter {
                 lastFilterSettings = edit.settings
+                lastFilterSeed = edit.seed
                 lastFilter = edit.kind
             }
         } catch { brushError = "无法应用\(edit.kind.displayName)。请调整参数或换一张照片后重试。" }
@@ -1283,6 +1284,7 @@ extension EditorSession {
             isMaskSelected = true
             endEdit()
             lastFilterSettings = edit.settings
+            lastFilterSeed = edit.seed
             lastFilter = edit.kind
         } catch { brushError = error.localizedDescription }
     }

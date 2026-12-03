@@ -53,7 +53,7 @@ extension EditorSession {
         } else {
             let flat = CanvasDocument(id: document.id, width: document.width, height: document.height,
                                       layers: subset, resolution: document.resolution)
-            guard let context = try? BrushRaster.context(width: document.width, height: document.height, mask: false) else { return }
+            guard let context = try? BrushRaster.context(width: document.width, height: document.height, mask: false, colorSpace: document.outputColor.rgbSpace) else { return }
             drawLiveComposite(flat, in: context)
             guard let full = context.makeImage(),
                   let trimmed = try? PixelFilter.trimmed(full, placed: canvas),
@@ -92,7 +92,7 @@ extension EditorSession {
                                   layers: deepLayers, resolution: document.resolution)
         // With an HDR layer among them, the merge keeps light brighter than white too.
         let hdr = subset.contains { $0.asset?.isHDR == true }
-        let context = try DeepLayer.context(width: document.width, height: document.height, hdr: hdr)
+        let context = try DeepLayer.context(width: document.width, height: document.height, hdr: hdr, colorSpace: document.outputColor.rgbSpace)
         drawLiveComposite(flat, in: context, sixteenBit: true, hdr: hdr)
         guard var full = context.makeImage() else { throw ExportError.render }
         var placed = canvas

@@ -9,11 +9,11 @@ nonisolated enum DeepLayer {
     /// The one layout 16-bit pixels are kept in: sRGB, premultiplied RGBA, native-endian 16-bit, rows packed
     /// (`width × 8` bytes), top-left origin like `BrushRaster`. `hdr`: an HDR layer's instead, the same but half floats
     /// in extended sRGB, keeping light brighter than white (see `hdrSpace`).
-    static func context(width: Int, height: Int, hdr: Bool = false) throws -> CGContext {
+    static func context(width: Int, height: Int, hdr: Bool = false, colorSpace: CGColorSpace? = nil) throws -> CGContext {
         let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue
             | (hdr ? CGBitmapInfo.floatComponents.rawValue : 0)
         guard let result = CGContext(data: nil, width: width, height: height, bitsPerComponent: 16, bytesPerRow: width * 8,
-            space: hdr ? hdrSpace : CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info) else {
+            space: hdr ? hdrSpace : PhotoColor.compatibleRGB(colorSpace), bitmapInfo: info) else {
             throw ExportError.render
         }
         result.translateBy(x: 0, y: CGFloat(height))
@@ -23,7 +23,7 @@ nonisolated enum DeepLayer {
 
     /// `image` drawn into the 16-bit layout, whatever it came in as.
     static func canonical(_ image: CGImage) throws -> CGContext {
-        let context = try context(width: image.width, height: image.height)
+        let context = try context(width: image.width, height: image.height, colorSpace: image.colorSpace)
         BrushRaster.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height), mask: false, context: context)
         return context
     }
@@ -37,7 +37,7 @@ nonisolated enum DeepLayer {
     /// The layer's 8-bit copy: rounded with a fine noise rather than straight down, so gradients don't step.
     static func dithered(_ deep: CGImage) throws -> CGImage {
         let wide = try canonical(deep)
-        let target = try BrushRaster.context(width: deep.width, height: deep.height, mask: false)
+        let target = try BrushRaster.context(width: deep.width, height: deep.height, mask: false, colorSpace: wide.colorSpace)
         guard let source = wide.data, let pixels = target.data else { throw ExportError.render }
         // Held to the end of the call: optimized, Swift may free a context right after its last use, its `data`.
         withExtendedLifetime(wide) {
@@ -55,11 +55,12 @@ nonisolated enum DeepLayer {
         guard let deep = asset.deep else { return nil }
         guard let raster = asset.raster, let base = raster.base else { return deep }
         let width = raster.width, height = raster.height, hdr = isHDR(deep)
-        let whole = try context(width: width, height: height, hdr: hdr)
+        let whole = try context(width: width, height: height, hdr: hdr, colorSpace: deep.colorSpace)
         BrushRaster.draw(deep, in: raster.baseRect, mask: false, context: whole)
         // Paint is wherever the layer's 8-bit pixels differ from its 8-bit base alone (`deep_take_painted`).
-        let painted = try BrushRaster.copy(asset.image)
-        let unpainted = try BrushRaster.context(width: width, height: height, mask: false)
+        let space = PhotoColor.compatibleRGB(deep.colorSpace)
+        let painted = try BrushRaster.copy(asset.image, colorSpace: space)
+        let unpainted = try BrushRaster.context(width: width, height: height, mask: false, colorSpace: space)
         BrushRaster.draw(base, in: raster.baseRect, mask: false, context: unpainted)
         guard painted.width == width, painted.height == height, let wholeData = whole.data, let paintedData = painted.data,
               let unpaintedData = unpainted.data else { throw ExportError.render }
@@ -198,9 +199,11 @@ nonisolated enum DeepLayer {
             return try asset(try image(result), name: name)
         }
         let hdr = isHDR(deep)
-        let whole = try context(width: width, height: height, hdr: hdr)
+        let whole = try context(width: width, height: height, hdr: hdr, colorSpace: deep.colorSpace)
         BrushRaster.draw(deep, in: CGRect(x: 0, y: 0, width: width, height: height), mask: false, context: whole)
-        let painted = try BrushRaster.copy(result), unpainted = try BrushRaster.copy(original.image)
+        let space = PhotoColor.compatibleRGB(deep.colorSpace)
+        let painted = try BrushRaster.copy(result, colorSpace: space)
+        let unpainted = try BrushRaster.copy(original.image, colorSpace: space)
         guard let wholeData = whole.data, let paintedData = painted.data, let unpaintedData = unpainted.data else { throw ExportError.render }
         withExtendedLifetime((painted, unpainted)) {
             let paintedBytes = paintedData.assumingMemoryBound(to: UInt8.self), unpaintedBytes = unpaintedData.assumingMemoryBound(to: UInt8.self)
@@ -242,7 +245,7 @@ nonisolated enum DeepLayer {
             guard result.width == width, result.height == height else { throw ExportError.render }
             return try BrushRaster.copy(result)
         }
-        let out = try context(width: width, height: height)
+        let out = try context(width: width, height: height, colorSpace: source.colorSpace)
         let buffers = results.compactMap { $0.data.map { UnsafePointer($0.assumingMemoryBound(to: UInt8.self)) } }
         guard buffers.count == results.count, let outData = out.data else { throw ExportError.render }
         // Each step's three runs, red, green and blue stepped alone; or its one run, read for all three.
@@ -282,9 +285,9 @@ nonisolated enum DeepLayer {
 
     /// A Core Image result rendered at 16 bits, as `PixelAdjust.render` renders one at 8.
     /// `hdr`: at an HDR layer's half floats, keeping light brighter than white.
-    static func render(_ image: CIImage, width: Int, height: Int, hdr: Bool = false) throws -> CGImage {
+    static func render(_ image: CIImage, width: Int, height: Int, hdr: Bool = false, colorSpace: CGColorSpace? = nil) throws -> CGImage {
         guard let result = ciContext.createCGImage(image, from: CGRect(x: 0, y: 0, width: width, height: height),
-                format: hdr ? .RGBAh : .RGBA16, colorSpace: hdr ? hdrSpace : CGColorSpace(name: CGColorSpace.sRGB)!) else {
+                format: hdr ? .RGBAh : .RGBA16, colorSpace: hdr ? hdrSpace : PhotoColor.compatibleRGB(colorSpace)) else {
             throw ExportError.render
         }
         return result
@@ -292,7 +295,7 @@ nonisolated enum DeepLayer {
 
     /// `deep` placed at `inside` on a clear 16-bit grid `size` large: a layer padded out for a blur to spread into.
     static func padded(_ deep: CGImage, to size: CGSize, inside: CGRect) throws -> CGImage {
-        let context = try context(width: Int(size.width), height: Int(size.height), hdr: isHDR(deep))
+        let context = try context(width: Int(size.width), height: Int(size.height), hdr: isHDR(deep), colorSpace: deep.colorSpace)
         BrushRaster.draw(deep, in: inside, mask: false, context: context)
         guard let result = context.makeImage() else { throw ExportError.render }
         return result

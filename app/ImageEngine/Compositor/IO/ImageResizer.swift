@@ -17,7 +17,7 @@ actor ImageResizer {
         let old = snapshot.manifest
         var manifest = ProjectManifest(resolution: options.resolution, documentID: old.documentID,
             width: options.width, height: options.height, activeLayerID: old.activeLayerID, layers: [],
-            guides: old.guides, precisionSelections: old.precisionSelections)
+            guides: old.guides, precisionSelections: old.precisionSelections, outputColor: old.outputColor)
         if old.width == options.width && old.height == options.height {
             manifest.layers = old.layers
             return ProjectSnapshot(manifest: manifest, images: snapshot.images, masks: snapshot.masks,
@@ -136,7 +136,7 @@ extension EditorSession {
         let m = snapshot.manifest
         document = CanvasDocument(id: m.documentID, width: m.width, height: m.height,
             layers: snapshot.documentLayers, resolution: m.resolution ?? 72, guides: m.guides ?? [],
-            precisionSelections: m.precisionSelections ?? PrecisionSelections())
+            precisionSelections: m.precisionSelections ?? PrecisionSelections(), outputColor: m.outputColor ?? .sRGB)
         endEdit()
         if keepingZoom { viewport.recenter() } else { viewport.fit(documentSize: document!.size) }
     }
