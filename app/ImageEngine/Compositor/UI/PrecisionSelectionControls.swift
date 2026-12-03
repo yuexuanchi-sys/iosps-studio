@@ -194,6 +194,7 @@ struct PenCanvasOverlay: View {
                 draft = nil
             })
         .allowsHitTesting(session.canEditSelection)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("钢笔路径画布")
         .accessibilityIdentifier("pen-path-canvas")
     }

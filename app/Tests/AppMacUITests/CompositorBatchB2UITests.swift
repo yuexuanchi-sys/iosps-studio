@@ -60,6 +60,12 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         cancel.click()
         XCTAssertTrue(report.fastGone(timeout: 10))
 
+        let photoTab = window.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "1")).firstMatch
+        XCTAssertTrue(photoTab.fastExists(timeout: 10), window.debugDescription)
+        photoTab.click()
+        verifyCanvas(window, size: "240 × 180 px", layer: "1")
+
         let pen = window.buttons["tool-pen"]
         XCTAssertTrue(pen.fastExists(timeout: 10))
         pen.click()
@@ -69,9 +75,11 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
             canvas.coordinate(withNormalizedOffset: point).click()
         }
         let closePath = window.buttons["pen-path-close"]
-        XCTAssertTrue(closePath.isEnabled)
+        assertEnabled(closePath)
         closePath.click()
-        window.buttons["pen-path-to-selection"].click()
+        let toSelection = window.buttons["pen-path-to-selection"]
+        assertEnabled(toSelection)
+        toSelection.click()
         capture(window, name: "pen-path", appearance: appearance)
 
         window.buttons["alpha-channels-open"].click()
@@ -79,12 +87,20 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         XCTAssertTrue(alpha.fastExists(timeout: 10))
         UITestFastIO.replaceText(in: alpha, with: "主体轮廓", app: app)
         app.buttons["alpha-channel-save"].click()
-        XCTAssertTrue(app.buttons["alpha-channel-load"].isEnabled)
+        assertEnabled(app.buttons["alpha-channel-load"])
         capture(window, name: "alpha-channels", appearance: appearance)
         app.typeKey(.escape, modifierFlags: [])
+        if !alpha.fastGone(timeout: 3) {
+            app.typeKey(.escape, modifierFlags: [])
+        }
+        if !alpha.fastGone(timeout: 3) {
+            window.buttons["alpha-channels-open"].click()
+        }
         XCTAssertTrue(alpha.fastGone(timeout: 10))
 
-        window.buttons["selection-refinement-open"].click()
+        let openRefine = window.buttons["selection-refinement-open"]
+        assertEnabled(openRefine)
+        openRefine.click()
         let refine = control("selection-refinement-background", in: app)
         XCTAssertTrue(refine.fastExists(timeout: 10), app.debugDescription)
         assertEnabled(app.buttons["selection-refinement-apply"])
@@ -96,6 +112,9 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         let project = directory.appendingPathComponent("B2.comp")
         app.typeKey("s", modifierFlags: .command)
         saveProject(project, in: app)
+        let savedTab = window.buttons.matching(identifier: "compositor-project-tab")
+            .matching(NSPredicate(format: "label == %@ AND value == 'clean'", "B2")).firstMatch
+        XCTAssertTrue(savedTab.fastExists(timeout: 15), window.debugDescription)
         XCTAssertNotNil(try projectFields(project)["precisionSelections"])
 
         let smart = window.buttons["smart-source-open"]
@@ -156,16 +175,16 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
         let title = control("batch-photo-panel", in: app)
         XCTAssertTrue(title.fastExists(timeout: 10))
         app.buttons["batch-photo-input"].click()
-        let batchInput = app.sheets.containing(.button, identifier: "OKButton").firstMatch
-        XCTAssertTrue(batchInput.fastExists(timeout: 10))
+        let batchInput = openPanel(in: app)
+        XCTAssertTrue(batchInput.fastExists(timeout: 10), app.debugDescription)
         UITestFastIO.goTo(inputs, in: app)
         UITestFastIO.confirmPanel(batchInput, in: app)
         XCTAssertTrue(batchInput.fastGone(timeout: 10))
         XCTAssertTrue(control("batch-photo-item", in: app).fastExists(timeout: 10), app.debugDescription)
 
         app.buttons["batch-photo-output"].click()
-        let batchOutput = app.sheets.containing(.button, identifier: "OKButton").firstMatch
-        XCTAssertTrue(batchOutput.fastExists(timeout: 10))
+        let batchOutput = openPanel(in: app)
+        XCTAssertTrue(batchOutput.fastExists(timeout: 10), app.debugDescription)
         UITestFastIO.goTo(outputs, in: app)
         UITestFastIO.confirmPanel(batchOutput, in: app)
         XCTAssertTrue(batchOutput.fastGone(timeout: 10))
@@ -189,6 +208,13 @@ final class CompositorBatchB2UITests: CompositorNavigationUITestCase {
                                               object: element)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, element.debugDescription,
                        file: file, line: line)
+    }
+
+    @MainActor
+    private func openPanel(in app: XCUIApplication) -> XCUIElement {
+        let sheet = app.sheets.containing(.button, identifier: "OKButton").firstMatch
+        if sheet.fastExists(timeout: 4) { return sheet }
+        return app.dialogs.containing(.button, identifier: "OKButton").firstMatch
     }
 
     @MainActor

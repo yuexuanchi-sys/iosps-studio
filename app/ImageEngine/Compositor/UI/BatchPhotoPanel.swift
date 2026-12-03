@@ -6,8 +6,6 @@ struct BatchPhotoPanel: View {
     let recent: RecordedPhotoEdit?
     let close: () -> Void
     @State private var queue = BatchPhotoQueue()
-    @State private var pickPhotos = false
-    @State private var pickFolder = false
     @State private var choice = OperationChoice.original
     @State private var requiresSize = false
     @State private var width = "1600"
@@ -46,19 +44,9 @@ struct BatchPhotoPanel: View {
             HStack {
                 Text("1  选取或拖入照片").font(.headline)
                 Spacer()
-                Button("选取照片…") { pickPhotos = true }
+                Button("选取照片…") { Task { await choosePhotos() } }
                     .accessibilityIdentifier("batch-photo-input")
                     .disabled(task != nil)
-                    .fileImporter(isPresented: $pickPhotos, allowedContentTypes: UTType.importableImages + [.folder],
-                                  allowsMultipleSelection: true) { result in
-                        switch result {
-                        case .success(let urls):
-                            queue.add(urls)
-                            selectionError = nil
-                        case .failure:
-                            selectionError = "无法选取照片，请检查文件权限。"
-                        }
-                    }
             }
             Group {
                 if queue.items.isEmpty {
@@ -158,18 +146,9 @@ struct BatchPhotoPanel: View {
             HStack {
                 Text("3  选取输出文件夹").font(.headline)
                 Spacer()
-                Button("选取文件夹…") { pickFolder = true }
+                Button("选取文件夹…") { Task { await chooseOutputFolder() } }
                     .accessibilityIdentifier("batch-photo-output")
                     .disabled(task != nil)
-                    .fileImporter(isPresented: $pickFolder, allowedContentTypes: [.folder]) { result in
-                        switch result {
-                        case .success(let url):
-                            queue.outputFolder = url
-                            selectionError = nil
-                        case .failure:
-                            selectionError = "无法选取输出文件夹，请检查访问权限。"
-                        }
-                    }
             }
             if let folder = queue.outputFolder {
                 Text(folder.lastPathComponent)
@@ -215,6 +194,44 @@ struct BatchPhotoPanel: View {
               let height = Int(height.trimmingCharacters(in: .whitespaces)) else { return nil }
         let size = BatchPhotoOptions.PixelSize(width: width, height: height)
         return size.isValid ? size : nil
+    }
+
+    private func choosePhotos() async {
+        guard task == nil else { return }
+        let panel = NSOpenPanel()
+        panel.title = "选取照片或文件夹"
+        panel.prompt = "选取"
+        panel.allowedContentTypes = UTType.importableImages + [.folder]
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        let response = if let host = NSApp.keyWindow ?? NSApp.mainWindow {
+            await panel.beginSheetModal(for: host)
+        } else {
+            await panel.begin()
+        }
+        guard response == .OK else { return }
+        queue.add(panel.urls)
+        selectionError = nil
+    }
+
+    private func chooseOutputFolder() async {
+        guard task == nil else { return }
+        let panel = NSOpenPanel()
+        panel.title = "选取输出文件夹"
+        panel.prompt = "选取"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        let response = if let host = NSApp.keyWindow ?? NSApp.mainWindow {
+            await panel.beginSheetModal(for: host)
+        } else {
+            await panel.begin()
+        }
+        guard response == .OK, let url = panel.url else { return }
+        queue.outputFolder = url
+        selectionError = nil
     }
 
     private func start() {
