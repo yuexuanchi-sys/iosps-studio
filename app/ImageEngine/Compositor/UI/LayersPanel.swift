@@ -22,19 +22,20 @@ struct LayersPanel: View {
             Divider()
             if let layers = session.document?.layers, !layers.isEmpty {
                 if session.isFilteringLayers, session.filteredLayerRows.isEmpty {
-                    LayersUnavailableView("No layers match the filter.", systemImage: "line.3.horizontal.decrease.circle.fill") {
-                        Button("Clear All") {
+                    LayersUnavailableView("没有符合筛选条件的图层", systemImage: "line.3.horizontal.decrease.circle.fill") {
+                        Button("清除筛选") {
                             session.clearLayerSearch()
                             session.clearLayerTypeFilter()
                         }
                         .controlSize(.large)
+                        .accessibilityIdentifier("clearLayerFilters")
                     }
                 } else {
                     NativeLayerList(session: session)
                 }
             } else {
-                LayersUnavailableView("No layers yet", systemImage: "square.3.layers.3d") {
-                    Text(session.document == nil ? "Create a canvas or import a file." : "Import a file or add a blank layer.")
+                LayersUnavailableView("还没有图层", systemImage: "square.3.layers.3d") {
+                    Text(session.document == nil ? "新建画布或导入照片。" : "导入照片或新建空白图层。")
                 }
             }
             Divider()
@@ -80,10 +81,11 @@ struct LayersFooter: View {
         // No spacing: each button's hit area supplies it (8 pt either side makes the 16 pt gap).
         HStack(spacing: 0) {
             Button { session.addBlankLayer() } label: { FooterIcon(systemName: "plus.square") }
-                .help("New blank layer (⇧⌘N)").accessibilityLabel("New blank layer")
+                .help("新建空白图层（⇧⌘N）").accessibilityLabel("新建空白图层")
                 .accessibilityIdentifier("addBlankLayer").disabled(!session.layersLookEditable)
             Button { session.groupSelectedLayers() } label: { FooterIcon(systemName: "folder.badge.plus") }
-                .help("Group selected layers (⌘G)").accessibilityLabel("New folder").disabled(!session.layersLookEditable)
+                .help("将选中图层编组（⌘G）").accessibilityLabel("编组图层")
+                .accessibilityIdentifier("groupSelectedLayers").disabled(!session.layersLookEditable)
             LayerMaskMenu(session: session)
             // Two menus, as the menu bar has: the Image menu's adjustments, then the Filter menu's filters.
             FooterMenu(systemName: "circle.lefthalf.filled", items: AdjustmentKind.imageAdjustments.map { kind in

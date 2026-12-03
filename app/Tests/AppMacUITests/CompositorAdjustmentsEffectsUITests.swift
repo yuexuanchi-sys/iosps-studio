@@ -8,7 +8,7 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         continueAfterFailure = false
         let directory = try UITestFastIO.makeShortDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let image = directory.appendingPathComponent("Adjustment Source.png")
+        let image = directory.appendingPathComponent("1.png")
         let color = CGColor(srgbRed: 0.28, green: 0.46, blue: 0.64, alpha: 1)
         try writePhoto(image, size: CGSize(width: 320, height: 220), color: color)
 
@@ -23,7 +23,7 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         let importer = window.buttons["compositor-workspace-import"]
         XCTAssertTrue(importer.fastExists(timeout: 10), window.debugDescription)
         importPhoto(image, app: app, importer: importer)
-        verifyCanvas(window, size: "320 × 220 px", layer: "Adjustment Source")
+        verifyCanvas(window, size: "320 × 220 px", layer: "1")
 
         let canvas = window.images["editorCanvas"]
         XCTAssertTrue(canvas.fastExists(timeout: 10), window.debugDescription)
@@ -87,7 +87,7 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         continueAfterFailure = false
         let directory = try UITestFastIO.makeShortDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let source = directory.appendingPathComponent("Filter Source.png")
+        let source = directory.appendingPathComponent("2.png")
         try writePhoto(source, size: CGSize(width: 320, height: 220),
                        color: CGColor(srgbRed: 0.25, green: 0.55, blue: 0.6, alpha: 0.8))
         let app = XCUIApplication()
@@ -95,7 +95,7 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         defer { if app.state != .notRunning { app.terminate() } }
         let (window, _) = enterWorkspace(app)
         importPhoto(source, app: app, importer: window.buttons["compositor-workspace-import"])
-        verifyCanvas(window, size: "320 × 220 px", layer: "Filter Source")
+        verifyCanvas(window, size: "320 × 220 px", layer: "2")
         let filter = dialog("filterPanel", in: app)
         let cases = [
             ("gaussian-blur", "filter-radius"), ("motion-blur", "filter-distance"),
@@ -153,17 +153,17 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         continueAfterFailure = false
         let directory = try UITestFastIO.makeShortDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let source = directory.appendingPathComponent("Tone Source.png")
+        let source = directory.appendingPathComponent("3.png")
         let size = CGSize(width: 320, height: 220)
         try writePhoto(source, size: size, color: CGColor(srgbRed: 0.36, green: 0.53, blue: 0.64, alpha: 1))
-        let project = directory.appendingPathComponent("Tone.comp")
+        let project = directory.appendingPathComponent("4.comp")
         let app = XCUIApplication()
         launch(app, directory: directory, appearance: "light")
         defer { if app.state != .notRunning { app.terminate() } }
 
         let (window, _) = enterWorkspace(app)
         importPhoto(source, app: app, importer: window.buttons["compositor-workspace-import"])
-        verifyCanvas(window, size: "320 × 220 px", layer: "Tone Source")
+        verifyCanvas(window, size: "320 × 220 px", layer: "3")
         openCommand("compositor-image-basic-adjustments", in: "compositor-menu-image", app: app)
         let filter = dialog("filterPanel", in: app)
         let backlit = filter.buttons["basic-preset-backlit"]
@@ -187,14 +187,14 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         app.typeKey("s", modifierFlags: .command)
         saveProject(project, in: app)
         let savedTab = window.buttons.matching(identifier: "compositor-project-tab")
-            .matching(NSPredicate(format: "label == %@ AND value == 'clean'", "Tone")).firstMatch
+            .matching(NSPredicate(format: "label == %@ AND value == 'clean'", "4")).firstMatch
         XCTAssertTrue(savedTab.fastExists(timeout: 15), window.debugDescription)
         app.terminate()
         launch(app, directory: directory.appendingPathComponent("DarkSession"), appearance: "dark")
         let (reopenedWindow, _) = enterWorkspace(app)
         openProject(project, in: app, window: reopenedWindow)
         let diskTab = reopenedWindow.buttons.matching(identifier: "compositor-project-tab")
-            .matching(NSPredicate(format: "label == %@ AND value == 'clean'", "Tone")).firstMatch
+            .matching(NSPredicate(format: "label == %@ AND value == 'clean'", "4")).firstMatch
         XCTAssertTrue(diskTab.fastExists(timeout: 15), reopenedWindow.debugDescription)
         let adjustment = reopenedWindow.tables["layersList"].buttons["adjustment-layer-basic-adjustments"]
         XCTAssertTrue(adjustment.fastExists(timeout: 10), reopenedWindow.debugDescription)
@@ -207,7 +207,7 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         XCTAssertEqual(filter.textFields["basic-temperature"].value as? String, "6")
         filter.buttons["filter-apply"].click()
         XCTAssertTrue(filter.fastGone(timeout: 10))
-        saveInPlace(cleanTitle: "Tone", app: app, window: reopenedWindow)
+        saveInPlace(cleanTitle: "4", app: app, window: reopenedWindow)
 
         let manifest = try projectFields(project)
         let layers = try XCTUnwrap(manifest["layers"] as? [[String: Any]])
@@ -217,7 +217,7 @@ final class CompositorAdjustmentsEffectsUITests: CompositorNavigationUITestCase 
         XCTAssertEqual(value["kind"] as? String, "Basic Adjustments")
         let settings = try XCTUnwrap(value["basicAdjustmentSettings"] as? [String: Any])
         XCTAssertEqual(settings["temperature"] as? Double, 6)
-        let png = directory.appendingPathComponent("Tone.png")
+        let png = directory.appendingPathComponent("5.png")
         app.typeKey("e", modifierFlags: [.command, .shift])
         saveProject(png, in: app)
         let exportedFile = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in

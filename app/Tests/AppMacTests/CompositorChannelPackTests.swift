@@ -118,16 +118,16 @@ final class CompositorChannelPackTests: XCTestCase {
         XCTAssertEqual(group.name, "PackedTexture")
         let children = splitLayers.filter { $0.parentID == group.id }
         // Stored bottom-to-top: Alpha, Blue, Green, Red (displayed top-to-bottom as Red, Green, Blue, Alpha).
-        XCTAssertEqual(children.map(\.name), ["Alpha", "Blue", "Green", "Red"])
+        XCTAssertEqual(children.map(\.name), ["透明通道", "蓝色通道", "绿色通道", "红色通道"])
 
         let expectedByName: [String: [UInt8]] = [
-            "Red": expectedRed, "Green": expectedGreen, "Blue": expectedBlue, "Alpha": roundTripAlpha,
+            "红色通道": expectedRed, "绿色通道": expectedGreen, "蓝色通道": expectedBlue, "透明通道": roundTripAlpha,
         ]
         for child in children {
             let expected = try XCTUnwrap(expectedByName[child.name])
             let actual = try ChannelPack.gray(try XCTUnwrap(child.asset?.image), width: width, height: height)
             for index in 0..<(width * height) {
-                let tolerance = child.name == "Alpha" || roundTripAlpha[index] == 255 ? 0 : 4
+                let tolerance = child.name == "透明通道" || roundTripAlpha[index] == 255 ? 0 : 4
                 XCTAssertLessThanOrEqual(abs(Int(actual[index]) - Int(expected[index])), tolerance,
                                          "Split channel \(child.name) mismatch at pixel \(index): got \(actual[index]), expected \(expected[index])")
             }

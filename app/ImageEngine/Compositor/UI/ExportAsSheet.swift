@@ -516,7 +516,7 @@ struct ExportAsSheet: View {
 
     /// A channel's source: one of the document's layers or groups, top first, or solid black or white.
     private func channelPicker(_ index: Int, channel: ChannelPack.Channel) -> some View {
-        return Picker(channel.rawValue, selection: $channels[index]) {
+        return Picker(channel.displayName, selection: $channels[index]) {
             Text("纯黑").tag(ChannelPack.Source.black)
             Text("纯白").tag(ChannelPack.Source.white)
             Divider()

@@ -8,49 +8,52 @@ struct TransformInspector: View {
     }
     var body: some View {
         HStack(spacing: 12) {
-          Text(session.transformTargetsMask ? "Transform Mask" : "Transform").font(ToolHeaderStyle.titleFont)
+          Text(session.transformTargetsMask ? "变换蒙版" : "变换").font(ToolHeaderStyle.titleFont)
               .padding(.leading, 18)
           // Command flips Auto Select while it's held, and the box shows it flipped (see HeldModifiers).
-          Toggle("Auto Select", isOn: Binding(get: { session.transformAutoSelect != held.contains(.command) },
+          Toggle("自动选层", isOn: Binding(get: { session.transformAutoSelect != held.contains(.command) },
                                               set: { session.transformAutoSelect = $0 != held.contains(.command) }))
-              .help("Select layers by clicking the canvas. Hold Command to turn it the other way while you click.")
+              .help("在画布上点选图层。按住 ⌘ 可临时切换自动选层。")
               .accessibilityIdentifier("transformAutoSelect")
-          Toggle("Show Controls", isOn: $session.showsTransformControls)
-              .help("Show the transform box and handles (⌘H). When hidden, drag anywhere to move the layer.")
+          Toggle("显示手柄", isOn: $session.showsTransformControls)
+              .help("显示变换框和手柄（⌘H）。隐藏后可直接拖动图层。")
+              .accessibilityIdentifier("transformShowControls")
           ScrollView(.horizontal) {
             HStack(spacing: 12) {
             HStack(spacing: 12) {
                 field("X", value: value.origin.x) { $0.origin.x = $1 }.fixedSize()
                 field("Y", value: value.origin.y) { $0.origin.y = $1 }.fixedSize()
-                TransformValueField(label: "W", fieldWidth: Self.longField, value: value.size.width, range: 1...30_000, finish: finish) { resize($0, width: true) }.fixedSize()
-                TransformValueField(label: "H", fieldWidth: Self.longField, value: value.size.height, range: 1...30_000, finish: finish) { resize($0, width: false) }.fixedSize()
+                TransformValueField(label: "宽", controlID: "W", fieldWidth: Self.longField, value: value.size.width, range: 1...30_000, finish: finish) { resize($0, width: true) }.fixedSize()
+                TransformValueField(label: "高", controlID: "H", fieldWidth: Self.longField, value: value.size.height, range: 1...30_000, finish: finish) { resize($0, width: false) }.fixedSize()
                 // Shift flips the lock while dragging a handle, and the button shows it flipped.
                 Toggle(isOn: Binding(get: { session.locksTransformRatio != held.contains(.shift) },
                                      set: { session.locksTransformRatio = $0 != held.contains(.shift) })) { Image(systemName: "link") }
-                    .toggleStyle(.button).help("Lock aspect ratio. Hold Shift while dragging a handle to turn it the other way.")
-                TransformValueField(label: "Scale", suffix: "%", fieldWidth: Self.shortField, value: value.scalePercent(pixelSize: pixelSize), range: 0.1...30_000, finish: finish) { number in
+                    .toggleStyle(.button).help("锁定宽高比。拖动时按住 Shift 可临时切换。")
+                    .accessibilityIdentifier("transformLockRatio")
+                TransformValueField(label: "缩放", controlID: "Scale", suffix: "%", fieldWidth: Self.shortField, value: value.scalePercent(pixelSize: pixelSize), range: 0.1...30_000, finish: finish) { number in
                     change { value in
                         guard number > 0 else { return }
                         value = value.scaled(toPercent: number, pixelSize: pixelSize)
                     }
-                }.fixedSize().help("Scale width and height together, about the center")
+                }.fixedSize().help("以中心为基准等比缩放宽高。")
                 TransformValueField(label: "°", fieldWidth: Self.shortField, value: value.rotation, range: -360...360, finish: finish) { number in
                     change { $0.rotation = number.truncatingRemainder(dividingBy: 360) }
                 }.fixedSize()
-                Picker("Sampling", selection: Binding(get: { value.sampling }, set: { sampling in
+                Picker("重采样", selection: Binding(get: { value.sampling }, set: { sampling in
                     change { $0.sampling = sampling }
                 })) {
-                    ForEach(LayerSampling.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.frame(width: 170)
+                    ForEach(LayerSampling.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }.frame(width: 156)
+                    .accessibilityIdentifier("transformSampling")
                 ToolHeaderPill(segmentWidth: 34) {
                     Button { change { $0.flipX.toggle() } } label: {
                         Image(systemName: "arrow.left.and.right.righttriangle.left.righttriangle.right")
                     }
-                    .help("Flip Horizontal").accessibilityLabel("Flip Horizontal")
+                    .help("水平翻转").accessibilityLabel("水平翻转").accessibilityIdentifier("transformFlipHorizontal")
                     Button { change { $0.flipY.toggle() } } label: {
                         Image(systemName: "arrow.up.and.down.righttriangle.up.righttriangle.down")
                     }
-                    .help("Flip Vertical").accessibilityLabel("Flip Vertical")
+                    .help("垂直翻转").accessibilityLabel("垂直翻转").accessibilityIdentifier("transformFlipVertical")
                 }
                 Divider().frame(height: 16)
 
@@ -68,9 +71,9 @@ struct TransformInspector: View {
           // which they never are. Left in place unseen, so Escape and Return still reach a drag in progress.
           let pending = session.transformEdit?.persistent == true
           HStack(spacing: 12) {
-              Button("Cancel") { session.cancelTransform() }.configuredNativeShortcut(.escape)
-                  .disabled(session.transformEdit == nil)
-              Button("Apply") { session.commitTransform() }.configuredNativeShortcut(.return)
+              Button("取消") { session.cancelTransform() }.configuredNativeShortcut(.escape)
+                  .disabled(session.transformEdit == nil).accessibilityIdentifier("cancelTransform")
+              Button("应用") { session.commitTransform() }.configuredNativeShortcut(.return)
                   .disabled(session.transformEdit == nil).accessibilityIdentifier("applyTransform")
           }
           .opacity(pending ? 1 : 0).allowsHitTesting(pending).accessibilityHidden(!pending)
@@ -124,6 +127,7 @@ struct TransformInspector: View {
 
 struct TransformValueField: View {
     let label: String
+    var controlID: String? = nil
     var suffix: String? = nil
     /// The text box's own width, when it's narrower than the space it's given: Scale and rotation take four digits.
     var fieldWidth: CGFloat? = nil
@@ -145,7 +149,7 @@ struct TransformValueField: View {
             TextField(label, text: $text)
                 .textFieldStyle(.roundedBorder).focused($focused)
                 .frame(width: fieldWidth)
-                .accessibilityIdentifier("transform\(label)")
+                .accessibilityIdentifier("transform\(controlID ?? label)")
                 .onAppear { sync() }
                 .onChange(of: value) { if !focused { sync() } }
                 .onChange(of: focused) { if !focused { finish(); sync() } }
@@ -177,10 +181,10 @@ private struct AlignButton: View {
     @State private var showing = false
 
     var body: some View {
-        Button("Align") { showing.toggle() }
+        Button("对齐") { showing.toggle() }
             .accessibilityIdentifier("alignLayersButton")
             .disabled(!session.canAlignLayers)
-            .help("Line layers up with each other, the selection, or the canvas when one is selected")
+            .help("对齐多个图层，或将当前图层对齐到选区或画布。")
             .popover(isPresented: $showing, arrowEdge: .bottom) {
                 // Horizontal on the top row, vertical below: align three ways, then distribute two.
                 VStack(alignment: .leading, spacing: 6) {
@@ -194,10 +198,10 @@ private struct AlignButton: View {
     private func row(_ alignments: [LayerAlignment], _ distributions: [LayerDistribution]) -> some View {
         HStack(spacing: 2) {
             ForEach(alignments, id: \.self) { alignment in
-                icon(alignment.symbol, "Align " + alignment.rawValue) { session.alignLayers(alignment) }
+                icon(alignment.symbol, alignment.displayName) { session.alignLayers(alignment) }
             }
             ForEach(distributions, id: \.self) { distribution in
-                icon(distribution.symbol, "Distribute " + distribution.rawValue + " (three or more layers)") {
+                icon(distribution.symbol, distribution.displayName) {
                     session.distributeLayers(distribution)
                 }
                 .disabled(!session.canDistributeLayers)
@@ -210,5 +214,6 @@ private struct AlignButton: View {
             Image(systemName: symbol).font(.system(size: 15)).frame(width: 30, height: 28).contentShape(Rectangle())
         }
         .buttonStyle(.borderless).help(title).accessibilityLabel(title)
+        .accessibilityIdentifier("transform-" + symbol)
     }
 }

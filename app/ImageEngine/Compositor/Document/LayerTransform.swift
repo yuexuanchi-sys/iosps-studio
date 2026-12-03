@@ -5,6 +5,14 @@ nonisolated enum LayerSampling: String, CaseIterable, Codable, Sendable {
     case nearest = "Nearest"
     case smooth = "Smooth"
     case high = "High quality"
+    var displayName: String {
+        switch self {
+        case .nearest: "最近邻"
+        case .smooth: "平滑"
+        case .high: "高质量"
+        }
+    }
+
     var quality: CGInterpolationQuality {
         switch self {
         case .nearest: return .none

@@ -9,11 +9,11 @@ struct LayerAppearanceControls: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack {
-                Text("Blend").font(.caption)
+                Text("混合模式").font(.caption)
                 BlendModePicker(session: session)
             }.disabled(!session.canEditAppearance)
             HStack(spacing: 6) {
-                Text("Opacity").font(.caption)
+                Text("不透明度").font(.caption)
                     .scrubbable(sensitivity: 1,
                                 value: Binding<Double>(get: { (session.activeLayer?.opacity ?? 1) * 100 }, set: step),
                                 range: 0...100,
@@ -22,8 +22,9 @@ struct LayerAppearanceControls: View {
                 AppSlider(value: Binding(get: { session.activeLayer?.opacity ?? 1 },
                                       set: { session.setLayerOpacity($0) }), in: 0...1,
                        onEditingChanged: { if $0 { session.beginOpacityEdit() } else { session.finishOpacityEdit() } })
+                    .accessibilityLabel("不透明度").accessibilityIdentifier("layerOpacitySlider")
                 HStack(spacing: 2) {
-                    TextField("Opacity percent", text: $percentage)
+                    TextField("不透明度百分比", text: $percentage)
                         .textFieldStyle(.roundedBorder).frame(width: 44).focused($focused)
                         .accessibilityIdentifier("layerOpacityField")
                         .onSubmit { releaseFocus() }

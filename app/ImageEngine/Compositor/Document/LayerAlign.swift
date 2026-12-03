@@ -17,6 +17,17 @@ nonisolated enum LayerAlignment: String, CaseIterable, Sendable {
         }
     }
 
+    var displayName: String {
+        switch self {
+        case .left: "左边缘对齐"
+        case .horizontalCenter: "水平居中对齐"
+        case .right: "右边缘对齐"
+        case .top: "上边缘对齐"
+        case .verticalCenter: "垂直居中对齐"
+        case .bottom: "下边缘对齐"
+        }
+    }
+
     /// How far `box` moves to line up with `target`.
     func offset(of box: CGRect, to target: CGRect) -> CGSize {
         switch self {
@@ -42,6 +53,15 @@ nonisolated enum LayerDistribution: String, CaseIterable, Sendable {
         case .verticalSpacing: return "distribute.vertical.fill"
         }
     }
+    var displayName: String {
+        switch self {
+        case .horizontalCenters: "均匀分布水平中心"
+        case .verticalCenters: "均匀分布垂直中心"
+        case .horizontalSpacing: "均匀分布水平间距"
+        case .verticalSpacing: "均匀分布垂直间距"
+        }
+    }
+
     var isHorizontal: Bool { self == .horizontalCenters || self == .horizontalSpacing }
 
     /// How far each of `boxes` moves, in their order. The outermost two stay put and the rest are spread evenly

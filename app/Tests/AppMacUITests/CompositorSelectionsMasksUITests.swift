@@ -135,9 +135,9 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
     func testChannelPackMappingPreviewCancelAndSplitChannels() throws {
         continueAfterFailure = false
         let directory = try UITestFastIO.makeShortDirectory()
-        let channelsPackage = directory.appendingPathComponent("ChannelSources.comp", isDirectory: true)
+        let channelsPackage = directory.appendingPathComponent("1.comp", isDirectory: true)
         try writeFourGrayscaleChannelsProject(to: channelsPackage)
-        let splitSource = directory.appendingPathComponent("RGBAQuad.png")
+        let splitSource = directory.appendingPathComponent("2.png")
         try writeRGBAQuad(to: splitSource)
         defer { try? FileManager.default.removeItem(at: directory) }
 
@@ -150,7 +150,7 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
 
         let (window, _) = enterWorkspace(app)
         openProject(channelsPackage, in: app, window: window)
-        verifyCanvas(window, size: "240 × 160 px", layer: "Red")
+        verifyCanvas(window, size: "240 × 160 px", layer: "红色通道")
         let list = window.tables["layersList"]
         XCTAssertEqual(list.tableRows.count, 4)
 
@@ -174,7 +174,7 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
             channelPackItem.click()
         }
         XCTAssertTrue(summary.waitForExistence(timeout: 10), sheet.debugDescription)
-        let expectedSummary = "红：Red · 绿：Green · 蓝：Blue · 透明：Alpha"
+        let expectedSummary = "红：红色通道 · 绿：绿色通道 · 蓝：蓝色通道 · 透明：透明通道"
         let summaryPredicate = NSPredicate(format: "label == %@ OR value == %@", expectedSummary, expectedSummary)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: summaryPredicate, object: summary)], timeout: 10),
                        .completed, sheet.debugDescription)
@@ -197,14 +197,14 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
         cancel.click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
         XCTAssertEqual(list.tableRows.count, 4)
-        verifyCanvas(window, size: "240 × 160 px", layer: "Red")
+        verifyCanvas(window, size: "240 × 160 px", layer: "红色通道")
 
         // Open a new tab with a single RGBA image and test Image › Split Channels + Undo.
         app.typeKey("n", modifierFlags: .command)
         let importer = window.buttons["compositor-workspace-import"]
         XCTAssertTrue(importer.waitForExistence(timeout: 10), window.debugDescription)
         importPhoto(splitSource, app: app, importer: importer)
-        verifyCanvas(window, size: "160 × 120 px", layer: "RGBAQuad")
+        verifyCanvas(window, size: "160 × 120 px", layer: "2")
         XCTAssertEqual(list.tableRows.count, 1)
 
         app.menuBars.menuBarItems["图像"].click()
@@ -217,10 +217,10 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
         XCTAssertEqual(list.tableRows.count, 5, list.debugDescription)
-        XCTAssertTrue(list.staticTexts["Red"].exists)
-        XCTAssertTrue(list.staticTexts["Green"].exists)
-        XCTAssertTrue(list.staticTexts["Blue"].exists)
-        XCTAssertTrue(list.staticTexts["Alpha"].exists)
+        XCTAssertTrue(list.staticTexts["红色通道"].exists)
+        XCTAssertTrue(list.staticTexts["绿色通道"].exists)
+        XCTAssertTrue(list.staticTexts["蓝色通道"].exists)
+        XCTAssertTrue(list.staticTexts["透明通道"].exists)
 
         app.typeKey("z", modifierFlags: .command)
         let undoDeadline = Date().addingTimeInterval(10)
@@ -297,10 +297,10 @@ final class CompositorSelectionsMasksUITests: CompositorNavigationUITestCase {
         try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
         let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let specs: [(String, CGFloat, CGRect)] = [
-            ("Alpha", 0.90, CGRect(x: 10, y: 10, width: 220, height: 140)),
-            ("Blue", 0.35, CGRect(x: 20, y: 80, width: 100, height: 60)),
-            ("Green", 0.55, CGRect(x: 120, y: 20, width: 100, height: 60)),
-            ("Red", 0.80, CGRect(x: 20, y: 20, width: 100, height: 60)),
+            ("透明通道", 0.90, CGRect(x: 10, y: 10, width: 220, height: 140)),
+            ("蓝色通道", 0.35, CGRect(x: 20, y: 80, width: 100, height: 60)),
+            ("绿色通道", 0.55, CGRect(x: 120, y: 20, width: 100, height: 60)),
+            ("红色通道", 0.80, CGRect(x: 20, y: 20, width: 100, height: 60)),
         ]
         var records: [[String: Any]] = []
         for (name, gray, rect) in specs {

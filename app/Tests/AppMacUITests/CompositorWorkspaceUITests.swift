@@ -261,7 +261,7 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
         app.typeKey("k", modifierFlags: [.command, .shift])
         XCTAssertTrue(reopenedRuler.waitForExistence(timeout: 10), reopened.debugDescription)
         let blank = reopened.buttons.matching(identifier: "compositor-project-tab")
-            .matching(NSPredicate(format: "label == %@", "Untitled")).firstMatch
+            .matching(NSPredicate(format: "label == %@", "未命名")).firstMatch
         app.typeKey("n", modifierFlags: [.command, .control])
         XCTAssertTrue(blank.waitForExistence(timeout: 10), reopened.debugDescription)
         app.typeKey("w", modifierFlags: [.command, .control])

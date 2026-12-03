@@ -288,7 +288,7 @@ struct ContentView: View {
                 if let draft = session.shapeDraft, let size = session.dragOutSize {
                     Text("\(draft.kind == .line ? "Line" : "Shape") \(size.text)").accessibilityIdentifier("shapeDimensions")
                 } else if let size = session.selectionSize {
-                    Text("Selection \(size.width) × \(size.height) px" + (session.selectionFeather.map { " · Feather \($0) px" } ?? ""))
+                    Text("选区 \(size.width) × \(size.height) 像素" + (session.selectionFeather.map { " · 羽化 \($0) 像素" } ?? ""))
                         .accessibilityIdentifier("selectionDimensions")
                 }
                 Text("sRGB · 透明背景")

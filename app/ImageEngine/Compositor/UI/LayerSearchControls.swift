@@ -112,7 +112,7 @@ struct LayersHeader: View {
                 LayerSearchField(text: $session.layerSearchText) { searching = false }
                     .padding(.trailing, 6)
             } else {
-                Text("Layers").font(.system(size: 12, weight: .semibold))
+                Text("图层").font(.system(size: 12, weight: .semibold))
                 Spacer()
             }
             Button {

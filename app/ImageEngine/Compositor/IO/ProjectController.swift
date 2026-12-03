@@ -436,7 +436,7 @@ final class ProjectController {
             // A document that began as an image is saved, by default, beside it and under its name.
             let source = session.projectURL == nil ? session.sourceImageURL : nil
             panel.nameFieldStringValue = session.projectURL?.lastPathComponent
-                ?? source.map { $0.deletingPathExtension().lastPathComponent + ".comp" } ?? "Untitled.comp"
+                ?? source.map { $0.deletingPathExtension().lastPathComponent + ".comp" } ?? "未命名.comp"
             if let source { panel.directoryURL = source.deletingLastPathComponent() }
             panel.title = asNew ? String(localized: "另存工程") : String(localized: "保存工程")
             let response: NSApplication.ModalResponse

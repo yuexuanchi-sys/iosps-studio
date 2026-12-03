@@ -12,6 +12,35 @@ nonisolated enum LayerBlendMode: String, Codable, CaseIterable, Sendable {
     case difference = "Difference", exclusion = "Exclusion", subtract = "Subtract", divide = "Divide"
     case hue = "Hue", saturation = "Saturation", color = "Color", luminosity = "Luminosity"
 
+    var displayName: String {
+        switch self {
+        case .normal: "正常"
+        case .darken: "变暗"
+        case .multiply: "正片叠底"
+        case .colorBurn: "颜色加深"
+        case .linearBurn: "线性加深"
+        case .lighten: "变亮"
+        case .screen: "滤色"
+        case .colorDodge: "颜色减淡"
+        case .linearDodge: "线性减淡（添加）"
+        case .overlay: "叠加"
+        case .softLight: "柔光"
+        case .hardLight: "强光"
+        case .vividLight: "亮光"
+        case .linearLight: "线性光"
+        case .pinLight: "点光"
+        case .hardMix: "实色混合"
+        case .difference: "差值"
+        case .exclusion: "排除"
+        case .subtract: "减去"
+        case .divide: "划分"
+        case .hue: "色相"
+        case .saturation: "饱和度"
+        case .color: "颜色"
+        case .luminosity: "明度"
+        }
+    }
+
     /// Photoshop's grouping: darkening modes together, then lightening, then contrast, then the
     /// comparative ones, then the component modes. The menu draws a line between each group.
     static let groups: [[LayerBlendMode]] = [

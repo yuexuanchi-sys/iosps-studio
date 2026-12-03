@@ -13,7 +13,7 @@ final class CompositorLayersTransformsUITests: CompositorNavigationUITestCase {
             sun.click()
             let blend = window.popUpButtons["blendModePicker"]
             blend.click()
-            let multiply = app.menuItems["Multiply"]
+            let multiply = app.menuItems["layer-blend-multiply"]
             XCTAssertTrue(multiply.waitForExistence(timeout: 5))
             multiply.click()
             app.typeKey("]", modifierFlags: .command)
@@ -50,7 +50,7 @@ final class CompositorLayersTransformsUITests: CompositorNavigationUITestCase {
             verifyCanvas(reopened, size: "320 × 200 px", layer: "Lake")
             let reopenedList = reopened.tables["layersList"]
             reopenedList.staticTexts["Sun"].click()
-            waitForValue("Multiply", on: reopened.popUpButtons["blendModePicker"], in: reopened)
+            waitForValue("正片叠底", on: reopened.popUpButtons["blendModePicker"], in: reopened)
             reopenedList.staticTexts["Folder 1"].click()
             waitForValue("70", on: reopened.textFields["layerOpacityField"], in: reopened)
             captureWorkspace(reopened, name: "compositor-layers-dark")
@@ -73,10 +73,10 @@ final class CompositorLayersTransformsUITests: CompositorNavigationUITestCase {
             let align = window.buttons["alignLayersButton"]
             reveal(align, in: window)
             align.click()
-            let alignTop = app.buttons["Align Top Edges"]
+            let alignTop = app.buttons["transform-align.vertical.top"]
             XCTAssertTrue(alignTop.waitForExistence(timeout: 5), window.debugDescription)
             alignTop.click()
-            let distribute = app.buttons["Distribute Horizontal Centers (three or more layers)"]
+            let distribute = app.buttons["transform-distribute.horizontal.center"]
             if !distribute.exists { align.click() }
             XCTAssertTrue(distribute.waitForExistence(timeout: 5))
             XCTAssertTrue(distribute.isEnabled)
