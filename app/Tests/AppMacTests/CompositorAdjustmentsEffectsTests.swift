@@ -44,6 +44,8 @@ final class CompositorAdjustmentsEffectsTests: XCTestCase {
                         settings.colorBalance.midMagentaGreen = -25
                         settings.colorBalance.highlightYellowBlue = 35
                         settings.colorBalance.preserveLuminosity = false
+                    case .lutFilter:
+                        settings.lutFilter = PhotoLUTFilterSettings(preset: .birthdayCandle, intensity: 0.8)
                     default: XCTFail("No adjustment fixture for \(kind)")
                     }
                     session.updateFilter(settings, preview: true)

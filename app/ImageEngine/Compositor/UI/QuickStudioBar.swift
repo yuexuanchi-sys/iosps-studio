@@ -9,9 +9,9 @@ struct QuickStudioBar: View {
     private var hasDocument: Bool { session.document != nil }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     quickButton("调色", systemImage: "slider.horizontal.3", id: "quick-bar-adjust",
                                 help: "打开基础调色层（曝光、对比度、饱和度等）") {
                         session.beginBasicAdjustmentLayer()
@@ -53,13 +53,13 @@ struct QuickStudioBar: View {
                     Button {
                         session.selectTool(.type)
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             TypeToolIcon()
                                 .frame(width: 11, height: 11)
                             Text("花字")
                         }
                         .font(.system(size: 11.5, weight: .medium))
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 6)
                         .padding(.vertical, 4)
                         .background(session.tool == .type ? Color.accentColor : Color.white.opacity(0.08),
                                     in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -98,14 +98,14 @@ struct QuickStudioBar: View {
                     }
                     .disabled(session.compareOriginalImage == nil)
 
-                    quickButton("撤销", systemImage: "arrow.uturn.backward", id: "quick-bar-undo",
-                                help: "撤销上一步操作（⌘Z）") {
+                    compactIconButton(systemImage: "arrow.uturn.backward", label: "撤销", id: "quick-bar-undo",
+                                      help: "撤销上一步操作（⌘Z）") {
                         session.undo()
                     }
                     .disabled(!session.canUndo)
 
-                    quickButton("重做", systemImage: "arrow.uturn.forward", id: "quick-bar-redo",
-                                help: "重做已撤销的操作（⇧⌘Z）") {
+                    compactIconButton(systemImage: "arrow.uturn.forward", label: "重做", id: "quick-bar-redo",
+                                      help: "重做已撤销的操作（⇧⌘Z）") {
                         session.redo()
                     }
                     .disabled(!session.canRedo)
@@ -150,13 +150,13 @@ struct QuickStudioBar: View {
     private func quickButton(_ title: String, systemImage: String, id: String, active: Bool = false,
                              help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 4) {
+            HStack(spacing: 3) {
                 Image(systemName: systemImage)
                     .font(.system(size: 11, weight: .medium))
                 Text(title)
             }
             .font(.system(size: 11.5, weight: .medium))
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 6)
             .padding(.vertical, 4)
             .background(active ? Color.accentColor : Color.white.opacity(0.08),
                         in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -164,6 +164,21 @@ struct QuickStudioBar: View {
         }
         .buttonStyle(.plain)
         .help(help)
+        .accessibilityIdentifier(id)
+    }
+
+    private func compactIconButton(systemImage: String, label: String, id: String,
+                                   help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 11.5, weight: .medium))
+                .frame(width: 24, height: 22)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .foregroundStyle(Color.primary)
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(label)
         .accessibilityIdentifier(id)
     }
 

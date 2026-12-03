@@ -86,14 +86,22 @@ final class PhotoExportTests: XCTestCase {
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lockedDir.path) }
 
         do {
-            try await ImageExporter.shared.writeNew(highEncoded.data, to: protectedFile)
+            try await ImageExporter.shared.write(highEncoded.data, to: protectedFile)
             XCTFail("Expected write failure into read-only directory")
         } catch {
             XCTAssertEqual(try Data(contentsOf: protectedFile), previousBytes)
         }
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lockedDir.path)
-        try await ImageExporter.shared.writeNew(highEncoded.data, to: protectedFile)
+        // writeNew refuses to overwrite an existing file without touching its contents.
+        do {
+            try await ImageExporter.shared.writeNew(highEncoded.data, to: protectedFile)
+            XCTFail("Expected writeNew to protect existing file")
+        } catch {
+            XCTAssertEqual(try Data(contentsOf: protectedFile), previousBytes)
+        }
+        // Atomic write replaces cleanly once directory is writable.
+        try await ImageExporter.shared.write(highEncoded.data, to: protectedFile)
         let retriedInfo = try inspectImageFile(at: protectedFile)
         XCTAssertEqual(retriedInfo.width, 1920)
         XCTAssertEqual(retriedInfo.height, 1080)

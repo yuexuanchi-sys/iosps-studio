@@ -32,42 +32,47 @@ final class PhotoMemorySessionTests: XCTestCase {
         try writePNG(to: photoB, width: 160, height: 120, color: (0.2, 0.35, 0.85))
 
         let clock = ControlledClock(Date(timeIntervalSince1970: 1_795_100_000))
-        let library = MediaLibrary(directory: mediaDir)
-        let store = PhotoMemoryStore(directory: memoriesDir, library: library)
-        let memories = PhotoMemorySession(store: store)
-        let workspace = ProjectWorkspace()
-        workspace.onSubstantiveProjectSaved = { event in _ = memories.handleProjectSaved(event) }
-
-        // Save Photo A (2:1 crop -> 160x80).
-        await workspace.receive([photoA])
-        let tabA = workspace.current
-        tabA.controller.clock = { clock.now() }
-        tabA.session.selectTool(.crop)
-        tabA.session.cropRatioChoice = "2:1"
-        tabA.session.changeCropRatio()
-        await tabA.session.commitCrop()
         let compA = projectsDir.appendingPathComponent("work-a.comp", isDirectory: true)
-        let savedCompA = try await tabA.controller.save(to: compA)
-        XCTAssertTrue(savedCompA)
-        await memories.waitForInFlightPublications()
-        let idA = ProjectID(rawValue: try XCTUnwrap(tabA.session.document?.id))
-
-        // Save Photo B later (1:1 crop -> 120x120) in a second tab.
-        clock.advance(by: 60)
-        await workspace.receive([photoB])
-        let tabB = workspace.current
-        tabB.controller.clock = { clock.now() }
-        tabB.session.selectTool(.crop)
-        tabB.session.cropRatioChoice = "1:1"
-        tabB.session.changeCropRatio()
-        await tabB.session.commitCrop()
         let compB = projectsDir.appendingPathComponent("work-b.comp", isDirectory: true)
-        let savedCompB = try await tabB.controller.save(to: compB)
-        XCTAssertTrue(savedCompB)
-        await memories.waitForInFlightPublications()
-        let idB = ProjectID(rawValue: try XCTUnwrap(tabB.session.document?.id))
+        let idA: ProjectID
+        let idB: ProjectID
 
-        XCTAssertEqual(memories.items.map(\.id), [idB, idA])
+        do {
+            let library = MediaLibrary(directory: mediaDir)
+            let store = PhotoMemoryStore(directory: memoriesDir, library: library)
+            let memories = PhotoMemorySession(store: store)
+            let workspace = ProjectWorkspace()
+            workspace.onSubstantiveProjectSaved = { event in _ = memories.handleProjectSaved(event) }
+
+            // Save Photo A (2:1 crop -> 160x80).
+            await workspace.receive([photoA])
+            let tabA = workspace.current
+            tabA.controller.clock = { clock.now() }
+            tabA.session.selectTool(.crop)
+            tabA.session.cropRatioChoice = "2:1"
+            tabA.session.changeCropRatio()
+            await tabA.session.commitCrop()
+            let savedCompA = try await tabA.controller.save(to: compA)
+            XCTAssertTrue(savedCompA)
+            await memories.waitForInFlightPublications()
+            idA = ProjectID(rawValue: try XCTUnwrap(tabA.session.document?.id))
+
+            // Save Photo B later (1:1 crop -> 120x120) in a second tab.
+            clock.advance(by: 60)
+            await workspace.receive([photoB])
+            let tabB = workspace.current
+            tabB.controller.clock = { clock.now() }
+            tabB.session.selectTool(.crop)
+            tabB.session.cropRatioChoice = "1:1"
+            tabB.session.changeCropRatio()
+            await tabB.session.commitCrop()
+            let savedCompB = try await tabB.controller.save(to: compB)
+            XCTAssertTrue(savedCompB)
+            await memories.waitForInFlightPublications()
+            idB = ProjectID(rawValue: try XCTUnwrap(tabB.session.document?.id))
+
+            XCTAssertEqual(memories.items.map(\.id), [idB, idA])
+        }
 
         // Simulate app restart -> order preserved and opening reopens exact project.
         let restartedMemories = PhotoMemorySession(store: PhotoMemoryStore(directory: memoriesDir, library: MediaLibrary(directory: mediaDir)))
