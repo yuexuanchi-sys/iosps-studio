@@ -1788,10 +1788,13 @@ public final class EditorState: ObservableObject {
     func openProject() {
         let panel = NSOpenPanel()
         panel.title = "打开剪辑工程"
+        panel.prompt = "打开"
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [UTType(filenameExtension: "editorcito") ?? .json, .json]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        Task { await cargarProyecto(desde: url) }
+        presentFilePanel(panel) {
+            guard let url = panel.url else { return }
+            Task { await self.cargarProyecto(desde: url) }
+        }
     }
 
     func exportarEDL() {

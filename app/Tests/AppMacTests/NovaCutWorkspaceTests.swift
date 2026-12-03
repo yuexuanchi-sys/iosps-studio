@@ -327,6 +327,11 @@ final class NovaCutWorkspaceTests: XCTestCase {
         let output = outputs.appendingPathComponent("edit.mp4")
         try workspace.saveProject(at: project)
         let saved = try Data(contentsOf: project)
+        let reopened = EditorState(library: library, draftDirectory: root.appendingPathComponent("Reopened"))
+        await reopened.cargarProyecto(desde: project)
+        XCTAssertEqual(reopened.montaje, workspace.montaje)
+        XCTAssertEqual(reopened.duracionEnFrames, 180)
+        XCTAssertEqual(reopened.montaje.clip(freeze.id), freeze)
         workspace.exportMovie(preset: .mp4, to: output)
         try await waitForExport(workspace)
         let first = try Data(contentsOf: output)
@@ -337,6 +342,41 @@ final class NovaCutWorkspaceTests: XCTestCase {
         XCTAssertEqual(duration.seconds, 6, accuracy: 1.0 / 30)
         XCTAssertEqual(video.count, 1)
         XCTAssertEqual(audio.count, 1)
+        let videoTrackOnDisk = try XCTUnwrap(video.first)
+        let audioTrackOnDisk = try XCTUnwrap(audio.first)
+        let reader = try AVAssetReader(asset: asset)
+        let samples = AVAssetReaderTrackOutput(track: videoTrackOnDisk, outputSettings: nil)
+        try reader.add(XCTUnwrap(reader.canAdd(samples) ? samples : nil))
+        _ = try XCTUnwrap(reader.startReading() ? true : nil, String(describing: reader.error))
+        var timecodes: [CMTime] = []
+        while let sample = samples.copyNextSampleBuffer() {
+            timecodes.append(CMSampleBufferGetPresentationTimeStamp(sample))
+        }
+        XCTAssertEqual(reader.status, .completed, String(describing: reader.error))
+        XCTAssertEqual(timecodes.count, 180)
+        timecodes.sort { CMTimeCompare($0, $1) < 0 }
+        for (index, timecode) in timecodes.enumerated() {
+            XCTAssertEqual(CMTimeCompare(timecode, workspace.timebase.tiempo(Int64(index))), 0, "frame \(index)")
+        }
+        let audioRange = try await audioTrackOnDisk.load(.timeRange)
+        XCTAssertEqual(audioRange.start.seconds, 0, accuracy: 1.0 / 30)
+        XCTAssertEqual(audioRange.duration.seconds, 6, accuracy: 1.0 / 30)
+
+        let outputFrames = AVAssetImageGenerator(asset: asset)
+        outputFrames.requestedTimeToleranceBefore = .zero
+        outputFrames.requestedTimeToleranceAfter = .zero
+        let boundaryFrames: [Int64] = [29, 30, 59, 60, 149, 150, 179]
+        for frameNumber in boundaryFrames {
+            let preview = try await sampleProgram(reopened, at: frameNumber)
+            let decoded = try await CapturadorDeFrames.generarImagen(
+                con: outputFrames, en: workspace.timebase.tiempo(frameNumber)
+            )
+            let expectedPixel = try centerPixel(preview)
+            let actualPixel = try centerPixel(decoded.image)
+            for channel in 0..<3 {
+                XCTAssertLessThan(abs(expectedPixel[channel] - actualPixel[channel]), 18, "frame \(frameNumber)")
+            }
+        }
 
         workspace.exportMovie(preset: .mp4, to: output)
         workspace.cancelarExportacion()

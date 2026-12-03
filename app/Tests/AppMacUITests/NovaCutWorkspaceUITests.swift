@@ -42,7 +42,9 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let ruler = app.descendants(matching: .any)["novacut-timeline-ruler"]
         let rulerX = (morning.frame.midX - ruler.frame.minX) / ruler.frame.width
         XCTAssertTrue((0...1).contains(rulerX))
-        ruler.coordinate(withNormalizedOffset: CGVector(dx: rulerX, dy: 0.5)).click()
+        let start = ruler.coordinate(withNormalizedOffset: CGVector(dx: rulerX / 2, dy: 0.5))
+        let middle = ruler.coordinate(withNormalizedOffset: CGVector(dx: rulerX, dy: 0.5))
+        start.click(forDuration: 0.15, thenDragTo: middle)
         app.buttons["novacut-split"].click()
         XCTAssertEqual(clips(named: "晨光", in: app).count, 2)
         app.buttons["novacut-delete"].click()
@@ -60,6 +62,20 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let trim = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         trim.click(forDuration: 0.15, thenDragTo: trim.withOffset(CGVector(dx: -32, dy: 0)))
         XCTAssertLessThan(still.frame.width, initialWidth)
+
+        let firstVideo = clips(named: "晨光", in: app).firstMatch
+        let phoneVideo = clips(named: "手机竖拍", in: app).firstMatch
+        let earlier = firstVideo.frame.midX < phoneVideo.frame.midX ? firstVideo : phoneVideo
+        let later = firstVideo.frame.midX < phoneVideo.frame.midX ? phoneVideo : firstVideo
+        let clipCenter = CGVector(dx: 0.5, dy: 0.5)
+        later.coordinate(withNormalizedOffset: clipCenter).click(
+            forDuration: 0.15, thenDragTo: earlier.coordinate(withNormalizedOffset: clipCenter)
+        )
+        XCTAssertLessThan(later.frame.midX, earlier.frame.midX)
+        app.buttons["novacut-undo"].click()
+        XCTAssertLessThan(earlier.frame.midX, later.frame.midX)
+        app.buttons["novacut-redo"].click()
+        XCTAssertLessThan(later.frame.midX, earlier.frame.midX)
 
         app.buttons["novacut-transitions"].click()
         let transitions = app.sheets.firstMatch
@@ -115,6 +131,19 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         add(exported)
         setWidth(760, of: window)
         attach(window, as: "b4-workspace-light-760x640")
+
+        let dropFolder = root.appendingPathComponent("Drop")
+        try FileManager.default.createDirectory(at: dropFolder, withIntermediateDirectories: false)
+        let thirdVideo = try XCTUnwrap(fixtures.url(forResource: "source-b", withExtension: "mp4",
+                                                   subdirectory: "VideoEditorFixtures"))
+        let title = "暮色"
+        let source = dropFolder.appendingPathComponent(title + ".mp4")
+        try FileManager.default.copyItem(at: thirdVideo, to: source)
+        setWidth(960, of: window)
+        try dropFromFinder(title, in: dropFolder, onto: window)
+        app.activate()
+        XCTAssertTrue(clips(named: title, in: app).firstMatch.fastExists(timeout: 12))
+        XCTAssertEqual(try Data(contentsOf: source), try Data(contentsOf: thirdVideo))
     }
 
     @MainActor
@@ -137,11 +166,44 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         XCTAssertTrue(clip.fastExists(timeout: 15))
         attach(window, as: "b4-workspace-dark-960x640")
 
+        let documents = root.appendingPathComponent("Projects")
+        try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: false)
+        let project = documents.appendingPathComponent("birthday.editorcito")
+        more.click()
+        app.descendants(matching: .any)["novacut-save"].click()
+        let save = app.sheets.containing(.button, identifier: "OKButton").firstMatch
+        XCTAssertTrue(save.fastExists(timeout: 10))
+        UITestFastIO.goTo(documents, in: app)
+        UITestFastIO.replaceText(in: save.textFields.firstMatch, with: project.lastPathComponent, app: app)
+        UITestFastIO.confirmPanel(save, in: app)
+        XCTAssertTrue(save.fastGone(timeout: 10))
+        let saved = try Data(contentsOf: project)
+        XCTAssertGreaterThan(saved.count, 0)
+
         app.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 12))
         app.launch()
         let reopened = try openWorkspace(in: app)
         XCTAssertTrue(clip.fastExists(timeout: 15))
+        more.click()
+        app.descendants(matching: .any)["novacut-open"].click()
+        let open = app.sheets.containing(.button, identifier: "OKButton").firstMatch
+        XCTAssertTrue(open.fastExists(timeout: 10))
+        UITestFastIO.goTo(documents, in: app)
+        let savedItem = open.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "birthday")).firstMatch
+        XCTAssertTrue(savedItem.fastExists(timeout: 8))
+        savedItem.click()
+        UITestFastIO.confirmPanel(open, in: app)
+        let status = app.staticTexts["novacut-status"]
+        XCTAssertTrue(status.fastExists(timeout: 8))
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "已打开工程"), object: status)
+        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 12), .completed, status.debugDescription)
+        XCTAssertTrue(clip.exists)
+        XCTAssertEqual(try Data(contentsOf: project), saved)
+        app.buttons["novacut-transitions"].click()
+        XCTAssertTrue(app.buttons["novacut-transition-close"].fastExists(timeout: 8))
+        attach(reopened, as: "b4-transition-dark-960x640")
+        app.buttons["novacut-transition-close"].click()
         setWidth(760, of: reopened)
         attach(reopened, as: "b4-workspace-dark-760x640")
         app.buttons["novacut-subtitles"].click()
@@ -180,6 +242,34 @@ final class NovaCutWorkspaceUITests: XCTestCase {
             format: "identifier MATCHES %@ AND label CONTAINS %@ AND label CONTAINS %@",
             "novacut-clip-[0-9A-Fa-f-]{36}", name, "视频片段"
         ))
+    }
+
+    @MainActor
+    private func dropFromFinder(_ title: String, in folder: URL, onto workspace: XCUIElement) throws {
+        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+        finder.activate()
+        finder.typeKey("n", modifierFlags: .command)
+        let browser = finder.windows.firstMatch
+        XCTAssertTrue(browser.fastExists(timeout: 8))
+        defer {
+            finder.activate()
+            finder.typeKey("w", modifierFlags: .command)
+        }
+        UITestFastIO.goTo(folder, in: finder)
+        finder.typeKey("2", modifierFlags: .command)
+        let file = browser.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(file.fastExists(timeout: 10), browser.debugDescription)
+
+        let destination = workspace.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.32))
+        let hiddenWidth = browser.frame.maxX - destination.screenPoint.x
+        if hiddenWidth >= -24 {
+            let titleBar = browser.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0))
+                .withOffset(CGVector(dx: 0, dy: 14))
+            titleBar.click(forDuration: 0.15, thenDragTo: titleBar.withOffset(CGVector(dx: -hiddenWidth - 45, dy: 0)))
+        }
+        XCTAssertFalse(browser.frame.contains(destination.screenPoint))
+        file.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .click(forDuration: 0.2, thenDragTo: destination)
     }
 
     @MainActor
