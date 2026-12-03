@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreGraphics
+import CoreMedia
 import Foundation
 import MediaIO
 import XCTest
@@ -192,7 +193,7 @@ final class NovaCutSubtitleTests: XCTestCase {
         generator.requestedTimeToleranceAfter = .zero
         for (frame, visible) in [(9, false), (10, true), (19, true), (20, false)] {
             let requested = Timebase.p30.tiempo(Int64(frame))
-            let result = try await generator.image(at: requested)
+            let result = try await CapturadorDeFrames.generarImagen(con: generator, en: requested)
             XCTAssertEqual(CMTimeCompare(result.actualTime, requested), 0)
             XCTAssertEqual(result.image.width, 1920)
             XCTAssertEqual(result.image.height, 1080)

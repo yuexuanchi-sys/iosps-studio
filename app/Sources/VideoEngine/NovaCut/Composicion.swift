@@ -3,6 +3,7 @@ import AVFoundation
 import CoreGraphics
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import CoreMedia
 import Foundation
 
 // Constantes de parámetros de Core Image que el módulo no reexporta.
@@ -341,8 +342,7 @@ private enum CompositorError: LocalizedError {
 /// render, así que el `asset` del item nunca es un `AVURLAsset`: la única vía
 /// de obtener el frame real —con su color, encuadre y capas aplicados— es
 /// regenerarlo desde la propia composición con su `videoComposition`, que
-/// activa el compositor custom igual que en la reproducción. El generador no
-/// renderiza el `animationTool` de los subtítulos; el resto del montaje sí.
+/// activa el compositor custom igual que en la reproducción.
 enum CapturadorDeFrames {
     static func capturarFrame(
         de composicion: AVComposition,
@@ -361,9 +361,28 @@ enum CapturadorDeFrames {
         // de onda mentiría sobre lo que está en pantalla.
         generador.requestedTimeToleranceBefore = .zero
         generador.requestedTimeToleranceAfter = .zero
-        return try? await generador.image(
-            at: CMTime(seconds: segundo, preferredTimescale: 600)
+        return try? await generarImagen(
+            con: generador, en: CMTime(seconds: segundo, preferredTimescale: 600), isolation: isolation
         ).image
+    }
+
+    static func generarImagen(
+        con generador: AVAssetImageGenerator,
+        en tiempo: CMTime,
+        isolation: isolated (any Actor)? = #isolation
+    ) async throws -> (image: CGImage, actualTime: CMTime) {
+        // El callback de AVFoundation sólo devuelve la imagen y su tiempo. La
+        // composición y su generador permanecen en el dominio del solicitante.
+        let resultado: Result<(CGImage, CMTime), any Error> = await withCheckedContinuation(isolation: isolation) { continuation in
+            generador.generateCGImageAsynchronously(for: tiempo) { imagen, tiempoReal, error in
+                if let imagen {
+                    continuation.resume(returning: .success((imagen, tiempoReal)))
+                } else {
+                    continuation.resume(returning: .failure(error ?? CompositorError.sinFrame))
+                }
+            }
+        }
+        return try withExtendedLifetime(generador) { try resultado.get() }
     }
 }
 

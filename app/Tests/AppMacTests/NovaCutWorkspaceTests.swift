@@ -116,8 +116,8 @@ final class NovaCutWorkspaceTests: XCTestCase {
         generator.videoComposition = item.videoComposition
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
-        let first = try await generator.image(at: CMTime(value: 15, timescale: 30)).image
-        let later = try await generator.image(at: CMTime(value: 75, timescale: 30)).image
+        let first = try await CapturadorDeFrames.generarImagen(con: generator, en: CMTime(value: 15, timescale: 30)).image
+        let later = try await CapturadorDeFrames.generarImagen(con: generator, en: CMTime(value: 75, timescale: 30)).image
         XCTAssertEqual(first.width, 1920)
         XCTAssertEqual(first.height, 1080)
         let originalSource = try XCTUnwrap(CGImageSourceCreateWithURL(fixture as CFURL, nil))
@@ -219,7 +219,7 @@ final class NovaCutWorkspaceTests: XCTestCase {
         generator.videoComposition = item.videoComposition
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
-        return try await generator.image(at: workspace.timebase.tiempo(frame)).image
+        return try await CapturadorDeFrames.generarImagen(con: generator, en: workspace.timebase.tiempo(frame)).image
     }
 
     private func centerPixel(_ image: CGImage, verticalFraction: Double = 0.5) throws -> [Int] {
