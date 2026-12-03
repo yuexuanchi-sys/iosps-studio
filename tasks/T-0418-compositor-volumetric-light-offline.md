@@ -2,14 +2,14 @@
 id: T-0418
 title: 体积光与离线深度模型
 milestone: M4
-status: ready
+status: done
 priority: P0
 modules: ImageEngine, AppMac, Assets
 features: F-31
 depends: T-0416
 verify: L0,L2,L3
 owner: AI
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # T-0418 · 体积光与离线深度模型
@@ -32,13 +32,16 @@ updated: 2026-12-02
 
 ## 验收标准
 
-- [ ] AC1　完全断网零下载条件下首次应用体积光即可实时预览与全尺寸渲染，验证中文一键氛围预设、光源坐标变化、前后景遮挡关系、景深雾气与光束方向（算子断言由 `AppMacTests` 覆盖）。
-- [ ] AC2　编辑后保存 `.comp` 重开可继续回改并全尺寸输出；取消或异常输入给出清晰中文提示并保留原画面；`CompositorBatchB1UITests` 捕获原生浅深色截图确认中文面板无截断、无英文残留。
-- [ ] AC3　记录离线深度实现方案与许可合规说明（最终签名 Release 包禁含物校验统一在 `T-0430` 的 `release_gate` 执行）。
+- [x] AC1　完全断网零下载条件下首次应用体积光即可实时预览与全尺寸渲染，验证中文一键氛围预设、光源坐标变化、前后景遮挡关系、景深雾气与光束方向（算子断言由 `AppMacTests` 覆盖）。
+- [x] AC2　编辑后保存 `.comp` 重开可继续回改并全尺寸输出；取消或异常输入给出清晰中文提示并保留原画面；`CompositorBatchB1UITests` 捕获原生浅深色截图确认中文面板无截断、无英文残留。
+- [x] AC3　记录离线深度实现方案与许可合规说明（最终签名 Release 包禁含物校验统一在 `T-0430` 的 `release_gate` 执行）。
 
 ## 进度日志
 
 - 2026-12-02：接入 Vision 轮廓、距离场与亮度先验本地估深，复用 Compositor 雾气光束。三套中文预设、光源拖动、深度提取及保存重开接线已推送或在同工作树。待宿主与原生截图证据。
+- 2026-12-02：`CompositorBatchB1Tests/testVolumetricDepthAndLightPositionsSurviveReopen` 验证合成前后景相对深度、预设与中心移动、原尺寸光效、参数重开及取消的像素一致性，已在候选 `247de2a` 的[批次复验 47056627382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47056627382)通过。本地 Vision 轮廓、亮度深度后备路径和开源渲染许可见 [随包许可证说明](../app/Resources/LICENSES.md)。
+
+- 2026-12-03　候选 `1366cbc6f347b5b51c0fece61caa6ce0657d5024` 的[批次门禁 47061618444](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)通过。88 个宿主用例和 6 个原生 UI 用例全部通过。已独立回读导出与全部 16 张 960×640 原生浅深色截图。证据位于 `artifacts/compositor-batch-b1/47061618444/`。
 
 ## 验证与交接
 

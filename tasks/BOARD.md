@@ -78,16 +78,16 @@ D-12 方案 A 以完整 Compositor 派生编辑器为修图工作区，macOS 26.
 | [T-0413](T-0413-compositor-layers-transforms.md) | 图层管理、非破坏变换与裁剪 | done | P0 | ImageEngine, AppMac | T-0412, T-0402 | F-07, F-31 |
 | [T-0414](T-0414-compositor-selections-masks.md) | 选区、蒙版与上游通道工具 | done | P0 | ImageEngine, AppMac | T-0413 | F-31 |
 | [T-0415](T-0415-compositor-paint-retouch-type.md) | 绘画、修复、形状与画布内排字 | done | P0 | ImageEngine, AppMac | T-0414, T-0405, T-0407 | F-10, F-12, F-31 |
-| [T-0416](T-0416-compositor-adjustments-effects.md) | 调色、滤镜与图层效果（批次 B1 首卡，代码已就绪） | in-progress | P0 | ImageEngine, AppMac | T-0415, T-0403, T-0404 | F-08, F-31 |
-| [T-0417](T-0417-compositor-raw-offline.md) | RAW 显影、相机调整及离线色表核对（批次 B1） | ready | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
-| [T-0418](T-0418-compositor-volumetric-light-offline.md) | 体积光与离线深度模型（批次 B1） | ready | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
-| [T-0419](T-0419-compositor-psd-upstream.md) | 上游 PSD／PSB 工作流及转换提示（批次 B1） | ready | P0 | ImageEngine, AppMac, MediaIO | T-0411 | F-31, F-33 |
-| [T-0420](T-0420-compositor-formats-share.md) | 上游格式、全尺寸导出与分享（批次 B1 集中测试收口） | ready | P0 | ImageEngine, AppMac, MediaIO | T-0411, T-0408 | F-13, F-31 |
-| [T-0425](../docs/workflow/compositor-task-drafts/T-0425-photo-paths-refine-alpha.md) | 精细路径、选区与 Alpha 通道补齐 | backlog | P0 | ImageEngine, AppMac | T-0414, T-0420 | F-33 |
-| [T-0426](../docs/workflow/compositor-task-drafts/T-0426-photo-editable-source-filters.md) | 智能对象式非破坏工作流 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
-| [T-0427](../docs/workflow/compositor-task-drafts/T-0427-photo-psd-editable-roundtrip.md) | PSD 往返兼容补齐 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0419 | F-33 |
-| [T-0428](../docs/workflow/compositor-task-drafts/T-0428-photo-color-proof-output.md) | 专业色彩与输出 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
-| [T-0429](../docs/workflow/compositor-task-drafts/T-0429-photo-batch-and-coverage.md) | 批处理与 Photoshop 核心剩余项 | backlog | P0 | ImageEngine, AppMac, MediaIO | T-0417, T-0418, T-0425, T-0426, T-0427, T-0428 | F-33 |
+| [T-0416](T-0416-compositor-adjustments-effects.md) | 调色、滤镜与图层效果（批次 B1 首卡，代码已就绪） | done | P0 | ImageEngine, AppMac | T-0415, T-0403, T-0404 | F-08, F-31 |
+| [T-0417](T-0417-compositor-raw-offline.md) | RAW 显影、相机调整及离线色表核对（批次 B1） | done | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
+| [T-0418](T-0418-compositor-volumetric-light-offline.md) | 体积光与离线深度模型（批次 B1） | done | P0 | ImageEngine, AppMac, Assets | T-0416 | F-31 |
+| [T-0419](T-0419-compositor-psd-upstream.md) | 上游 PSD／PSB 工作流及转换提示（批次 B1） | done | P0 | ImageEngine, AppMac, MediaIO | T-0411 | F-31, F-33 |
+| [T-0420](T-0420-compositor-formats-share.md) | 上游格式、全尺寸导出与分享（批次 B1 集中测试收口） | done | P0 | ImageEngine, AppMac, MediaIO | T-0411, T-0408 | F-13, F-31 |
+| [T-0425](T-0425-photo-paths-refine-alpha.md) | 精细路径、选区与 Alpha 通道补齐 | in-progress | P0 | ImageEngine, AppMac | T-0414, T-0420 | F-33 |
+| [T-0426](T-0426-photo-editable-source-filters.md) | 智能对象式非破坏工作流 | ready | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
+| [T-0427](T-0427-photo-psd-editable-roundtrip.md) | PSD 往返兼容补齐 | ready | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0419 | F-33 |
+| [T-0428](T-0428-photo-color-proof-output.md) | 专业色彩与输出 | ready | P0 | ImageEngine, AppMac, MediaIO | T-0416, T-0420 | F-33 |
+| [T-0429](T-0429-photo-batch-and-coverage.md) | 批处理与 Photoshop 核心剩余项 | ready | P0 | ImageEngine, AppMac, MediaIO | T-0417, T-0418, T-0425, T-0426, T-0427, T-0428 | F-33 |
 | [T-0421](../docs/workflow/compositor-task-drafts/T-0421-compositor-chinese-quick-workspace.md) | 编辑器全量中文化、内部易上手改造与轻量引导 | backlog | P0 | AppMac, DesignSystem, ImageEngine | T-0417, T-0418, T-0420, T-0425, T-0426, T-0427, T-0428, T-0429 | F-32 |
 | [T-0422](../docs/workflow/compositor-task-drafts/T-0422-compositor-lut-type-stickers.md) | 迁移原创 LUT、中文文字与礼物贴纸 | backlog | P0 | ImageEngine, AppMac, Assets | T-0421, T-0404, T-0405, T-0406 | F-09, F-10, F-11, F-32 |
 | [T-0423](../docs/workflow/compositor-task-drafts/T-0423-compositor-background-beauty.md) | 迁移一键抠图换背景和美颜 | backlog | P1 | ImageEngine, AppMac | T-0421, T-0701, T-0703 | F-21, F-23, F-32 |

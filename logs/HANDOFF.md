@@ -5,6 +5,55 @@
 
 ---
 
+## 2026-12-03 · B1 五卡验收并迁入 B2
+
+- **基线**　B1 已验证代码 `1366cbc6f347b5b51c0fece61caa6ce0657d5024`。[批次门禁 47061618444](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)通过全量宿主与 6 个原生界面用例。
+- **独立证据**　`artifacts/compositor-batch-b1/47061618444/` 内含完整日志、16 张 960×640 原生浅深色截图、JPEG 的 ICC 与尺寸回读、逐图验视记录。T-0416 至 T-0420 同步标为完成。
+- **接续**　批次 B2 使用 `artifacts/worktrees/t-0425-photo-paths-refine-alpha` 与 `codex/t-0425-photo-paths-refine-alpha`。T-0425 在制，T-0426 至 T-0429 就绪。按卡片顺序连续实现，集中运行批次门禁。
+
+---
+
+## 2026-12-02 · B1 门禁通过，附件回读发现两项交付缺陷
+
+- **代码基线**　`codex/t-0416-compositor-adjustments-effects` 的 `1366cbc6f347b5b51c0fece61caa6ce0657d5024` 已推送。
+- **门禁证据**　[整批门禁 47058902751](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47058902751)与 `8dd13b7eee145c4f8882c3ea7765514f8ec98121` 匹配，88 个 AppMac 宿主与全部 6 个 UI 用例通过，文件夹导入已走通。完整日志、原生截图与导出附件在 `artifacts/compositor-batch-b1/47058902751/`。
+- **回读与修正**　聊天 JPEG 为 16×16、72 DPI，Exif 标记为 sRGB，缺 APP2 ICC 段。GIF 的 960×640 浅深色工作区截图中，工具栏缩放值遭右边缘截断。已补标准 ICC 段、宿主 JPEG 尺寸与 DPI 断言、变换栏空闲宽度和「更多」选项；体积光截图等待当前预览可用。
+- **接续**　[整批复验 47061618444](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)运行中。回读最新 JPEG、逐张验视含变换栏和体积光的浅深色原图。满足门禁与独立验视后同步关闭 B1，再迁入 B2。五卡状态维持。
+
+---
+
+## 2026-12-02 · B1 第二次门禁回读与文件夹导入复验
+
+- **代码基线**　`codex/t-0416-compositor-adjustments-effects` 的 `8dd13b7eee145c4f8882c3ea7765514f8ec98121` 已推送。
+- **门禁证据**　[复验 47056627382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47056627382)对应 `247de2a`，88 个 AppMac 宿主、三个调色／滤镜用例与通道打包用例通过，两个 B1 端到端用例仍在原生文件面板因多选未建立而失败。全量日志及失败附件在 `artifacts/compositor-batch-b1/47056627382/`。
+- **更改**　新增一次选择目录就能按名称排序打开多种照片的原生入口，沿用本地文件夹导入枚举。导入期间继续锁定工作区，显影与 PSD 确认面板可操作。补齐截图可见的变换工具栏、图层混合、新建画布和通道名中文显示。扩充失败附件归档，保留失败时已捕获的实窗图。
+- **接续**　等待[整批复验 47058902751](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47058902751)。B1 五卡状态维持，待精确 SHA 门禁、真实截图与输出回读齐备后同步收口。
+
+---
+
+## 2026-12-02 · B1 回读界面失败证据并派发修正复验
+
+- **代码基线**　`codex/t-0416-compositor-adjustments-effects` 的 `247de2a2f4f09f88921b9f713a106d7c38e2b574`。
+- **门禁证据**　首次 [B1 批次门禁 46954983991](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46954983991)宿主全过，UI 因文件列表未获焦、容器辅助功能标识覆盖控件、原生保存面板被导出回执替代而失败。完整日志、运行信息、失败附件已保存在 `artifacts/compositor-batch-b1/46954983991/`。
+- **修正与接续**　保留各控件原始标识，聚焦目标文件列表后全选，按原生保存按钮定位面板，等待显影和转换就绪。[整批复验 47056627382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47056627382)执行中，仍待逐张验视 960×640 浅深色截图并回读导出。T-0416 保持在制，T-0417 至 T-0420 保持就绪。
+
+---
+
+## 2026-12-02 · B1 宿主复验通过，集中门禁已派发
+
+- **B1 实施进展**　候选 `e060157ff367d864cbaf88325b117d1a407df4b5` 的 [`host_only` 复验 46952808886](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46952808886)通过 88 个 AppMac 宿主用例。包含合成 DNG 原生方向与 16 位显影、相机滤镜与离线体积光重开、PSD／PSB 和画板、多格式导出与 GIF 撤销。[同 SHA 的 B1 批次门禁 46954983991](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46954983991)已派发，截图验视尚未完成。
+- **证据**　失败样本和完整日志在 `artifacts/compositor-batch-b1/46949992771/`。修正后的结果与日志位于 `artifacts/compositor-batch-b1/46952808886/`。
+- **接续**　监控 `46954983991`。下载该次 `iosps-macos-preflight`，逐张验视真实浅深色截图并核对导出产物，证据齐备后同步完成 B1 五卡并迁入 B2。
+
+---
+
+## 2026-12-02 · B1 回读 DNG 失败并提交修正候选
+
+- **B1 实施进展**　`8b02c82` 的[首次宿主验证 46947416585](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46947416585)通过。`420433d` 的[宿主验证 46949992771](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46949992771)通过 86 个宿主用例，唯一失败为原合成 DNG 在 Core Image 中无法生成输出。完整日志与失败附件位于 `artifacts/compositor-batch-b1/46949992771/`。候选 `e060157ff367d864cbaf88325b117d1a407df4b5` 将 DNG 改为 RGB 预览目录加独立 RAW 子目录，导入上限以 RAW 原生尺寸为准，同时补齐格式矩阵与紧凑 UI 套件。[复验 46952808886](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46952808886)待结果，批次门禁与截图验视尚未完成。
+- **接续**　继续监控该宿主复验。通过后按任务卡筛选运行 B1 的 `batch_gate`，依流程核对 Artifact 和 960×640 浅深截图。五卡保持原状态。
+
+---
+
 ## 2026-12-02 · B1 继续实现 RAW、离线体积光、PSD 与多格式导出
 
 - **B1 实施进展**　任务分支 `codex/t-0416-compositor-adjustments-effects` 的 `8b02c82` 已通过[本地调色算子的 macOS 宿主验证 46947416585](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46947416585)。`420433d` 接上可回改滤镜原图、PSD／PSB、GIF 与导出结果操作，[宿主验证 46949992771](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/46949992771)待回读。合并原生 UI 套件为 `CompositorBatchB1UITests`。批次门禁及浅深色验视尚未完成。

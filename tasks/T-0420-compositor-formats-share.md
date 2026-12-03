@@ -2,14 +2,14 @@
 id: T-0420
 title: 上游格式、全尺寸导出与分享
 milestone: M4
-status: ready
+status: done
 priority: P0
 modules: ImageEngine, AppMac, MediaIO
 features: F-13, F-31
 depends: T-0411, T-0408
 verify: L0,L2,L3
 owner: AI
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # T-0420 · 上游格式、全尺寸导出与分享
@@ -28,17 +28,20 @@ updated: 2026-12-02
 
 1. 按矩阵把上游静态图片（JPEG／PNG／HEIC／TIFF／WebP）、SVG、PDF（多页分层）和动画 GIF 入口交回原生导入，沿用原件只读权限；**将 `GIFTimeline` 帧播放、帧延迟、增删复制控件与导入提示全部改为简体中文**。
 2. 接回上游完整「导出为」、图层右键「导出所选图层为 PNG」、复制合并及支持的打印／GIF 参数；**将 `ExportAsSheet` 全部分页（含常规格式、GIF 动画、PDF 印刷尺寸、通道打包 `红/绿/蓝/透明通道` 及按钮）彻底改为简体中文**（测试统一用 `accessibilityIdentifier`，同步更新 `CompositorSelectionsMasksUITests` 中涉及导出弹窗的旧定位符以保持兼容）。在导出面板顶部提供直观中文快捷用途预设（「高清原图保存」「适合聊天发送（轻量 JPEG）」「透明底贴纸图（PNG）」「动图表情（GIF）」），一键配好推荐参数并联动下方专业控件，导出成功后支持一键在 Finder 显示与 `NSSharingServicePicker` 系统分享。
-3. 在 `AppMacTests` 宿主单测中完整覆盖方向、透明、多页 PDF、多帧带间隔 GIF、高位深、ICC、复制合并、分享回执及失败／取消保护用例；将 `T-0417`–`T-0420` 的原生界面与浅深色截图检查合并在紧凑的 `CompositorBatchB1UITests`（控制在 2–3 个测试方法内，复用 `UITestFastIO`）。
+3. 在 `AppMacTests` 宿主单测中完整覆盖方向、透明、多页 PDF、多帧带间隔 GIF、高位深、ICC、复制合并、分享回执及失败／取消保护用例；将 `T-0417`–`T-0420` 的原生界面与浅深色截图检查合并在紧凑的 `CompositorBatchB1UITests`（最多 2 个测试方法，复用 `UITestFastIO`）。
 
 ## 验收标准
 
-- [ ] AC1　支持的格式正常导入且方向正确；多页 PDF 的层序和中文 GIF 时间轴的帧选择、重排与时长修改经宿主与 UI 用例验证；异常输入沿用清晰中文提示。
-- [ ] AC2　通过中文快捷用途预设与完整「导出为」分别导出全像素 JPEG／PNG、图层 PNG、PDF／GIF，宿主单测回读尺寸、透明度、DPI、帧间隔和色彩配置，复制合并结果匹配复合画面；960×640 浅深色截图确认全中文 `ExportAsSheet` 与 `GIFTimeline` 无英文残留与裁切。
-- [ ] AC3　Finder 定位与系统分享使用本次成功写出的文件；取消、覆盖冲突或失败保持编辑和原文件完好，纯导出不单独触发回忆登记。
+- [x] AC1　支持的格式正常导入且方向正确；多页 PDF 的层序和中文 GIF 时间轴的帧选择、重排与时长修改经宿主与 UI 用例验证；异常输入沿用清晰中文提示。
+- [x] AC2　通过中文快捷用途预设与完整「导出为」分别导出全像素 JPEG／PNG、图层 PNG、PDF／GIF，宿主单测回读尺寸、透明度、DPI、帧间隔和色彩配置，复制合并结果匹配复合画面；960×640 浅深色截图确认全中文 `ExportAsSheet` 与 `GIFTimeline` 无英文残留与裁切。
+- [x] AC3　Finder 定位与系统分享使用本次成功写出的文件；取消、覆盖冲突或失败保持编辑和原文件完好，纯导出不单独触发回忆登记。
 
 ## 进度日志
 
 - 2026-12-02：接入中文导出用途、通道映射、GIF 帧排序和时长、导出结果中的访达与分享。写出完整文件后以禁止覆盖的方式发布。补充多格式、冲突、取消、只读和 GIF 撤销重做用例；待本批门禁。
+- 2026-12-02：`CompositorBatchB1Tests/testAnimatedGIFEditingAndAtomicExport` 与 `testStaticImportsOrientationTransparencyProfilesAndPrintPageOrder` 验证 GIF 排序、时间、撤销重做、导出冲突／取消／只读、静态多格式、ICC 和多页 PDF。两项及原生通道打包回归已在候选 `247de2a` 的[批次复验 47056627382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47056627382)通过。新候选的文件夹导入、导出回执与实窗图待整批复验。
+
+- 2026-12-03　候选 `1366cbc6f347b5b51c0fece61caa6ce0657d5024` 的[批次门禁 47061618444](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)通过。88 个宿主用例和 6 个原生 UI 用例全部通过。已独立回读导出与全部 16 张 960×640 原生浅深色截图。证据位于 `artifacts/compositor-batch-b1/47061618444/`。
 
 ## 验证与交接（批次 B1 集中验收门禁）
 

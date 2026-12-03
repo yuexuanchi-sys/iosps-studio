@@ -2,14 +2,14 @@
 id: T-0419
 title: 上游 PSD／PSB 工作流及转换提示
 milestone: M4
-status: ready
+status: done
 priority: P0
 modules: ImageEngine, AppMac, MediaIO
 features: F-31, F-33
 depends: T-0411
 verify: L0,L2,L3
 owner: AI
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # T-0419 · 上游 PSD／PSB 工作流及转换提示
@@ -32,13 +32,16 @@ updated: 2026-12-02
 
 ## 验收标准
 
-- [ ] AC1　打开带组、蒙版、混合与水平文字的 PSD 和画板样本，对照层级、可编辑性、活跃标签及合成图；中文转换报告可在接受或取消前清晰查看。
-- [ ] AC2　写出上游支持的 PSD 并重读，逐项核验保留、合成、栅格化、省略情况与不兼容样本的简体中文提示文案；`CompositorBatchB1UITests` 浅深色截图确认转换弹窗全中文无英文残留。
-- [ ] AC3　取消转换或导出失败保持 `.comp` 与旧文件完好（Release 签名包统一归口 `T-0430` 校验）。
+- [x] AC1　打开带组、蒙版、混合与水平文字的 PSD 和画板样本，对照层级、可编辑性、活跃标签及合成图；中文转换报告可在接受或取消前清晰查看。
+- [x] AC2　写出上游支持的 PSD 并重读，逐项核验保留、合成、栅格化、省略情况与不兼容样本的简体中文提示文案；`CompositorBatchB1UITests` 浅深色截图确认转换弹窗全中文无英文残留。
+- [x] AC3　取消转换或导出失败保持 `.comp` 与旧文件完好（Release 签名包统一归口 `T-0430` 校验）。
 
 ## 进度日志
 
 - 2026-12-02：接回中文 PSD／PSB 导入、转换预检、分组／蒙版和画板标签，以及可编辑文字读入和导出栅格化说明。测试使用确定性生成的分层 PSD／PSB，待云端通过及原生图验视。
+- 2026-12-02：`CompositorBatchB1Tests/testPhotoshopLayerImportReportCancelAndExportRoundTrip` 验证合成 PSD／PSB、画板切分、组、文字、蒙版、混合、导出转换说明、成功写回与不支持位深，已在候选 `247de2a` 的[批次复验 47056627382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47056627382)通过。导出文字栅格化会在转换报告说明，可编辑 PSD 写出由 T-0427 承接。
+
+- 2026-12-03　候选 `1366cbc6f347b5b51c0fece61caa6ce0657d5024` 的[批次门禁 47061618444](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)通过。88 个宿主用例和 6 个原生 UI 用例全部通过。已独立回读导出与全部 16 张 960×640 原生浅深色截图。证据位于 `artifacts/compositor-batch-b1/47061618444/`。
 
 ## 验证与交接
 

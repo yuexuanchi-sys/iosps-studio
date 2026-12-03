@@ -2,14 +2,14 @@
 id: T-0417
 title: RAW 显影、相机调整及离线色表核对
 milestone: M4
-status: ready
+status: done
 priority: P0
 modules: ImageEngine, AppMac, Assets
 features: F-31
 depends: T-0416
 verify: L0,L2,L3
 owner: AI
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # T-0417 · RAW 显影、相机调整及离线色表核对
@@ -32,13 +32,16 @@ updated: 2026-12-02
 
 ## 验收标准
 
-- [ ] AC1　离线状态下打开 RAW／在图层启用 Camera Raw 滤镜，验证全简体中文显影面板的起手预设、方向、位深、白平衡、曲线、饱和度、降噪和镜头修正；各分区可独立重置，坏文件有清晰中文提示且取消恢复原状（算子矩阵由 `AppMacTests` 宿主单测覆盖，面板交互并入 `CompositorBatchB1UITests`）。
-- [ ] AC2　另存 `.comp` 后重开，参数与中文面板显示一致，全尺寸导出与源素材色卡符合容差；960×640 浅深色原生截图确认中文显影面板无英文残留与文字截断。
-- [ ] AC3　静态与宿主单测确认无外部未授权 `.bin` 依赖、首次运行零网络取件（最终 Release 包体资源核验在批次 B3 收官卡 `T-0430` 的 `release_gate` 统一执行）。
+- [x] AC1　离线状态下打开 RAW／在图层启用 Camera Raw 滤镜，验证全简体中文显影面板的起手预设、方向、位深、白平衡、曲线、饱和度、降噪和镜头修正；各分区可独立重置，坏文件有清晰中文提示且取消恢复原状（算子矩阵由 `AppMacTests` 宿主单测覆盖，面板交互并入 `CompositorBatchB1UITests`）。
+- [x] AC2　另存 `.comp` 后重开，参数与中文面板显示一致，全尺寸导出与源素材色卡符合容差；960×640 浅深色原生截图确认中文显影面板无英文残留与文字截断。
+- [x] AC3　静态与宿主单测确认无外部未授权 `.bin` 依赖、首次运行零网络取件（最终 Release 包体资源核验在批次 B3 收官卡 `T-0430` 的 `release_gate` 统一执行）。
 
 ## 进度日志
 
 - 2026-12-02：接入中文 RAW 显影及十组相机滤镜、四种场景预设、内部生成色表和保留滤镜原像素的工程记录。首轮宿主验证通过本地色彩算子；实际 DNG 方向、16 位显影、工程回改及原生截图仍待本批验收。
+- 2026-12-02：`CompositorBatchB1Tests/testLocalCameraRawGradeChangesEachColorSectionAndKeepsAlpha` 验证各组有像素效果并保留透明度。`testRawDNGDevelopsWithOrientationAndEditableGradeSurvivesReopen` 验证合成 DNG 原生方向、16 位显影、预设、滤镜源及参数重开、独立重置、损坏提示与取消。两项已在候选 `247de2a` 的[批次复验 47056627382](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47056627382)通过。工程内可回改的是应用在显影结果上的相机滤镜。
+
+- 2026-12-03　候选 `1366cbc6f347b5b51c0fece61caa6ce0657d5024` 的[批次门禁 47061618444](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)通过。88 个宿主用例和 6 个原生 UI 用例全部通过。已独立回读导出与全部 16 张 960×640 原生浅深色截图。证据位于 `artifacts/compositor-batch-b1/47061618444/`。
 
 ## 验证与交接
 
