@@ -52,6 +52,15 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         app.buttons["novacut-redo"].click()
         XCTAssertEqual(clips(named: "晨光", in: app).count, 1)
 
+        let still = clips(named: "相册照片", in: app).firstMatch
+        still.click()
+        let initialWidth = still.frame.width
+        let edge = app.descendants(matching: .any)[still.identifier + "-end"]
+        XCTAssertTrue(edge.fastExists(timeout: 8))
+        let trim = edge.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        trim.click(forDuration: 0.15, thenDragTo: trim.withOffset(CGVector(dx: -32, dy: 0)))
+        XCTAssertLessThan(still.frame.width, initialWidth)
+
         app.buttons["novacut-transitions"].click()
         let transitions = app.sheets.firstMatch
         XCTAssertTrue(transitions.buttons["novacut-transition-apply"].fastExists(timeout: 8))
@@ -104,6 +113,8 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         exported.name = "b4-native-export"
         exported.lifetime = .keepAlways
         add(exported)
+        setWidth(760, of: window)
+        attach(window, as: "b4-workspace-light-760x640")
     }
 
     @MainActor
@@ -131,14 +142,15 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         app.launch()
         let reopened = try openWorkspace(in: app)
         XCTAssertTrue(clip.fastExists(timeout: 15))
-        let edge = reopened.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
-            .withOffset(CGVector(dx: -2, dy: 0))
-        edge.click(forDuration: 0.2, thenDragTo: edge.withOffset(CGVector(dx: 760 - reopened.frame.width, dy: 0)))
-        XCTAssertLessThanOrEqual(reopened.frame.width, 800, reopened.debugDescription)
+        setWidth(760, of: reopened)
         attach(reopened, as: "b4-workspace-dark-760x640")
         app.buttons["novacut-subtitles"].click()
         XCTAssertTrue(app.buttons["novacut-subtitle-close"].fastExists(timeout: 8))
         attach(reopened, as: "b4-subtitles-dark-760x640")
+        app.buttons["novacut-subtitle-close"].click()
+        app.buttons["novacut-audio"].click()
+        XCTAssertTrue(app.buttons["novacut-audio-close"].fastExists(timeout: 8))
+        attach(reopened, as: "b4-mix-dark-760x640")
     }
 
     @MainActor
@@ -168,6 +180,17 @@ final class NovaCutWorkspaceUITests: XCTestCase {
             format: "identifier MATCHES %@ AND label CONTAINS %@ AND label CONTAINS %@",
             "novacut-clip-[0-9A-Fa-f-]{36}", name, "视频片段"
         ))
+    }
+
+    @MainActor
+    private func setWidth(_ width: CGFloat, of window: XCUIElement) {
+        let delta = width - window.frame.width
+        if abs(delta) > 3 {
+            let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+                .withOffset(CGVector(dx: -2, dy: 0))
+            edge.click(forDuration: 0.2, thenDragTo: edge.withOffset(CGVector(dx: delta, dy: 0)))
+        }
+        XCTAssertEqual(window.frame.width, width, accuracy: 12, window.debugDescription)
     }
 
     @MainActor

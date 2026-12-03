@@ -66,6 +66,22 @@ final class NovaCutMediaSupportTests: XCTestCase {
         XCTAssertEqual(ConstructorDeMontaje.tamanoSugerido(decoded, medios: [:]), CGSize(width: 1080, height: 1920))
     }
 
+    func testNativeProjectRejectsInvalidClockAndOverlappingIdentities() throws {
+        var timeline = LineaDeTiempo.nueva(timebase: .p30)
+        timeline.timebase.denominador = 0
+        let badClock = ProyectoEditorcito(version: 2, nombre: "损坏工程", medios: [], montaje: timeline)
+        XCTAssertThrowsError(try ProyectoEditorcito.leer(JSONEncoder().encode(badClock)))
+
+        timeline.timebase = .p30
+        let id = UUID()
+        let medium = ProyectoEditorcito.MedioGuardado(
+            id: id, ruta: "/素材.mov", rutaRelativa: nil, duracion: 1, ancho: 64,
+            alto: 64, bytes: nil, fps: 30, vfr: false, nombre: "素材", bin: nil, subclip: nil
+        )
+        let repeated = ProyectoEditorcito(version: 2, nombre: "重复素材", medios: [medium, medium], montaje: timeline)
+        XCTAssertThrowsError(try ProyectoEditorcito.leer(JSONEncoder().encode(repeated)))
+    }
+
     func testDuckingMapsAudibleSourceThroughTrimAndSpeed() {
         var clip = Clip(mediaID: UUID(), nombre: "解说", inicio: 100, duracion: 20, entradaEnOrigen: 10)
         clip.velocidad = 2

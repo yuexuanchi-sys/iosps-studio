@@ -471,7 +471,9 @@ enum TipoDeTransicion: String, Codable, CaseIterable, Hashable, Sendable {
     case fundidoNegro
     case fundidoBlanco
     case empuje
+    case empujeDerecha
     case barrido
+    case barridoDerecha
 
     var nombre: String {
         switch self {
@@ -479,7 +481,9 @@ enum TipoDeTransicion: String, Codable, CaseIterable, Hashable, Sendable {
         case .fundidoNegro: "淡入淡出黑场"
         case .fundidoBlanco: "淡入淡出白场"
         case .empuje: "向左推移"
+        case .empujeDerecha: "向右推移"
         case .barrido: "从左擦入"
+        case .barridoDerecha: "从右擦入"
         }
     }
 }
@@ -1472,6 +1476,7 @@ struct LineaDeTiempo: Codable, Hashable, Sendable {
         let desplazamiento = clip.duracion
         guard desplazamiento > 0 else { return }
 
+        var rightLinks: [UUID: UUID] = [:]
         for i in pistas.indices where !pistas[i].bloqueada {
             if i != indice && !enTodasLasPistas { continue }
             pistas[i].clips = pistas[i].clips.flatMap { existente -> [Clip] in
@@ -1485,6 +1490,11 @@ struct LineaDeTiempo: Codable, Hashable, Sendable {
                     // derecha se va con el resto del material.
                     let (izquierda, derecha) = Self.partir(existente, en: frame)
                     var movida = derecha
+                    if let link = existente.enlace {
+                        let rightLink = rightLinks[link] ?? UUID()
+                        rightLinks[link] = rightLink
+                        movida.enlace = rightLink
+                    }
                     movida.inicio += desplazamiento
                     return [izquierda, movida]
                 }

@@ -15,7 +15,8 @@ enum ServicioDeNidos {
     static func renderizar(
         _ linea: LineaDeTiempo,
         medios: [UUID: MedioResuelto],
-        id: UUID
+        id: UUID,
+        isolation: isolated (any Actor)? = #isolation
     ) async throws -> URL {
         let preparados = await ConformadorVFR.preparar(medios: medios, para: linea.timebase)
         guard preparados.fallos.isEmpty else {

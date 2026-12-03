@@ -279,7 +279,7 @@ private struct MainWindow: View {
                     photoMemories.closeDetail()
                     Task {
                         await editor.restoreDraft()
-                        editor.appendPhoto(media, name: title)
+                        await editor.appendPhoto(media, name: title)
                         pageSelection = .video
                     }
                 }
@@ -295,7 +295,7 @@ private struct MainWindow: View {
             PhotoMovieView(session: photoMovie, onSendToEditor: {
                 Task {
                     await editor.restoreDraft()
-                    editor.appendPhotos(photoMovie.photos.map { ($0.id, $0.sourceURL, $0.name) })
+                    await editor.appendPhotos(photoMovie.photos.map { ($0.id, $0.sourceURL, $0.name) })
                     pageSelection = .video
                 }
             })

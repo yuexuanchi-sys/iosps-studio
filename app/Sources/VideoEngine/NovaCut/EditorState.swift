@@ -16,7 +16,7 @@ import TemplateKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct MediaItem: Identifiable, Hashable {
+struct MediaItem: Identifiable, Equatable {
     let id: UUID
     let url: URL
     let duration: Double
@@ -29,16 +29,9 @@ struct MediaItem: Identifiable, Hashable {
     let displayName: String?
     let sourceURL: URL
     let isPhoto: Bool
+    let fileName: String
 
-    static func == (lhs: MediaItem, rhs: MediaItem) -> Bool {
-        lhs.id == rhs.id
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-    }
-
-    init(id: UUID = UUID(), url: URL, duration: Double, size: CGSize, fileSize: Int64 = 0, frameRate: Double = 0, variableFrameRate: Bool = false, bin: String = "全部", subclipDe: SubclipOrigen? = nil, displayName: String? = nil, sourceURL: URL? = nil, isPhoto: Bool = false) {
+    init(id: UUID = UUID(), url: URL, duration: Double, size: CGSize, fileSize: Int64 = 0, frameRate: Double = 0, variableFrameRate: Bool = false, bin: String = "全部", subclipDe: SubclipOrigen? = nil, displayName: String? = nil, sourceURL: URL? = nil, isPhoto: Bool = false, fileName: String? = nil) {
         self.id = id
         self.url = url
         self.duration = duration
@@ -51,6 +44,7 @@ struct MediaItem: Identifiable, Hashable {
         self.displayName = displayName
         self.sourceURL = sourceURL ?? url
         self.isPhoto = isPhoto
+        self.fileName = fileName ?? self.sourceURL.lastPathComponent
     }
 
     var name: String { displayName ?? url.deletingPathExtension().lastPathComponent }
@@ -113,7 +107,7 @@ enum OrdenDeMedios: String, CaseIterable, Identifiable {
 
 enum CampoDePista { case silencio, solo, bloqueo, visible, ducking }
 
-enum InstrumentoDeMonitor: String, CaseIterable, Identifiable {
+enum InstrumentoDeMonitor: String, CaseIterable, Identifiable, Sendable {
     case ninguno
     case formaDeOnda
     case vectorscopio
@@ -357,7 +351,7 @@ public final class EditorState: ObservableObject {
             let coincideTexto = palabras.allSatisfy {
                 item.name.lowercased().contains($0) || item.url.path.lowercased().contains($0)
             }
-            let coincideOffline = !soloMediosOffline || medios[item.id] == nil
+            let coincideOffline = !soloMediosOffline || isOffline(item)
             let coincideProxy: Bool
             switch filtroDeProxy {
             case .todos: coincideProxy = true
@@ -469,14 +463,6 @@ public final class EditorState: ObservableObject {
 
     var timecodeDelCabezal: String { timebase.timecode(cabezal) }
     var timecodeDeOrigen: String { timebase.timecode(cabezalDeOrigen) }
-    var previewCanvas: CGSize {
-        ultimoRender?.tamano ?? montaje.encuadre?.tamano ?? CGSize(width: 1920, height: 1080)
-    }
-
-    var activeSubtitles: [Subtitulo] {
-        (montaje.subtitulos ?? []).filter { $0.inicio <= cabezal && cabezal < $0.fin }
-    }
-
     var subtituloActivo: Subtitulo? {
         montaje.subtitulos?.first { $0.inicio <= cabezal && cabezal < $0.fin }
     }
@@ -1036,9 +1022,8 @@ public final class EditorState: ObservableObject {
 
     func reproductorDelAngulo(_ medioID: UUID) -> AVPlayer? {
         if let existente = reproductoresDeAngulos[medioID] { return existente }
-        guard let item = media.first(where: { $0.id == medioID }) else { return nil }
-        let url = proxiesActivos ? (proxyURLs[medioID] ?? item.url) : item.url
-        let reproductor = AVPlayer(playerItem: AVPlayerItem(asset: AVURLAsset(url: url)))
+        guard let source = (proxiesActivos ? medios : mediosOriginales)[medioID] else { return nil }
+        let reproductor = AVPlayer(playerItem: AVPlayerItem(asset: source.asset))
         reproductor.isMuted = true
         reproductoresDeAngulos[medioID] = reproductor
         return reproductor
@@ -1161,7 +1146,10 @@ public final class EditorState: ObservableObject {
         return timebase.frames(segundos: item.duration)
     }
 
-    func duracionDelMedio(deClip clip: Clip) -> Int64 { clip.esTitulo ? max(clip.fin, timebase.frames(segundos: 600)) : duracionDelMedio(clip.mediaID) }
+    func duracionDelMedio(deClip clip: Clip) -> Int64 {
+        if clip.esTitulo || mediaItem(for: clip)?.isPhoto == true { return timebase.frames(segundos: 600) }
+        return duracionDelMedio(clip.mediaID)
+    }
 
     func cargarMedioEnOrigen(_ id: UUID?) {
         guard let id, let medio = medios[id], media.contains(where: { $0.id == id }) else {
@@ -1281,17 +1269,8 @@ public final class EditorState: ObservableObject {
         let waveforms = formasDeOnda
         Task {
             do {
-                let mediosDeTrabajo = mediosOriginales.isEmpty ? medios : mediosOriginales
-                let preparados = await ConformadorVFR.preparar(
-                    medios: mediosDeTrabajo,
-                    para: timeline.timebase
-                )
-                guard preparados.fallos.isEmpty else { throw ErrorDeConformadoVFR.incompleto(preparados.fallos) }
-                let sources = preparados.medios
-                let salida = try await Task.detached(priority: .userInitiated) {
-                    let render = ConstructorDeMontaje.construir(timeline, medios: sources, formasDeOnda: waveforms)
-                    return try SonoridadMedia.medirConCurva(render)
-                }.value
+                let sources = (mediosOriginales.isEmpty ? medios : mediosOriginales).mapValues(\.url)
+                let salida = try await SonoridadMedia.measureTimeline(timeline, sourceURLs: sources, waveforms: waveforms)
                 let tramos = DetectorDeSilencios.silencios(
                     curva: salida.curva,
                     pasoEnSegundos: MedidorDeSonoridad.pasoDeLaCurva,
@@ -1435,27 +1414,43 @@ public final class EditorState: ObservableObject {
         }
     }
 
-    public func appendPhotos(_ photos: [(MediaID, URL, String)]) {
-        let prepared: [(MediaItem, MedioResuelto?)] = photos.compactMap { id, url, name in
-            if let item = media.first(where: { $0.id == id.rawValue }) { return (item, nil) }
-            return (try? imageItem(id: id.rawValue, localURL: url, originalURL: url, name: name)).map { ($0, nil) }
-        }
-        guard !prepared.isEmpty else { return }
-        publishSources(prepared, appendToTimeline: true, audioTrack: nil)
-    }
-
-    public func appendPhoto(_ photo: ImportedMedia, name: String) {
-        guard photo.kind == .photo else { return }
-        if let item = media.first(where: { $0.id == photo.id.rawValue }) {
-            addToTimeline(item)
+    public func appendPhotos(_ photos: [(MediaID, URL, String)]) async {
+        guard !isImporting, !isOpening else {
+            status = "请等当前素材处理完成，再添加照片。"
             return
         }
-        do {
-            let item = try imageItem(id: photo.id.rawValue, localURL: photo.sourceURL, originalURL: photo.sourceURL, name: name)
-            publishSources([(item, nil)], appendToTimeline: true, audioTrack: nil)
-        } catch {
-            status = "无法读取这张照片。请检查原来的作品。"
+        let revision = documentRevision
+        isImporting = true
+        defer { isImporting = false }
+        var prepared: [(MediaItem, MedioResuelto?)] = []
+        for (id, url, name) in photos {
+            if let item = media.first(where: { $0.id == id.rawValue }), let source = medios[id.rawValue] {
+                prepared.append((item, source))
+            } else if let photo = try? await preparePhoto(id: id.rawValue, localURL: url, originalURL: url, name: name) {
+                prepared.append(photo)
+            }
         }
+        guard revision == documentRevision, !prepared.isEmpty else {
+            status = "无法将照片加入剪辑。请检查作品是否可读。"
+            return
+        }
+        publishSources(prepared, appendToTimeline: true, audioTrack: nil)
+        if prepared.count < photos.count {
+            status = "已添加 \(prepared.count) 张照片，其余照片暂时无法读取。"
+        }
+    }
+
+    public func appendPhoto(_ photo: ImportedMedia, name: String) async {
+        guard photo.kind == .photo else { return }
+        await appendPhotos([(photo.id, photo.sourceURL, name)])
+    }
+
+    private func preparePhoto(id: UUID, localURL: URL, originalURL: URL, name: String) async throws -> (MediaItem, MedioResuelto) {
+        let cache = draftDirectory.deletingLastPathComponent().appendingPathComponent("NovaCutStillFrames", isDirectory: true)
+        let file = try await StillPhotoVideo.prepare(from: localURL, in: cache)
+        let frame = try await MedioResuelto.cargar(id: id, url: file)
+        let item = try imageItem(id: id, localURL: localURL, originalURL: originalURL, name: name)
+        return (item, frame)
     }
 
     private func prepareSource(_ original: URL) async throws -> (MediaItem, MedioResuelto?) {
@@ -1471,7 +1466,8 @@ public final class EditorState: ObservableObject {
                 }
                 let local = try imported.get()
                 if local.kind == .photo {
-                    return (try imageItem(id: local.id.rawValue, localURL: local.sourceURL, originalURL: original, name: name), nil)
+                    let photo = try await preparePhoto(id: local.id.rawValue, localURL: local.sourceURL, originalURL: original, name: name)
+                    return (photo.0, photo.1)
                 }
                 return try await prepareAVSource(id: local.id.rawValue, url: local.sourceURL, original: original, name: name)
             }
@@ -1603,21 +1599,26 @@ public final class EditorState: ObservableObject {
             }
             return
         }
-        guard !isRequestingMicrophone else { return }
+        startVoiceRecording {
+            switch AVCaptureDevice.authorizationStatus(for: .audio) {
+            case .authorized: return true
+            case .notDetermined: return await AVCaptureDevice.requestAccess(for: .audio)
+            default: return false
+            }
+        }
+    }
+
+    @discardableResult
+    func startVoiceRecording(authorize: @escaping @MainActor () async -> Bool) -> Task<Void, Never>? {
+        guard !isRequestingMicrophone, !isRecording else { return nil }
         guard montaje.duracion > 0 else {
             status = "先添加视频或照片，再录制旁白。"
-            return
+            return nil
         }
         isRequestingMicrophone = true
-        Task {
+        return Task {
             defer { isRequestingMicrophone = false }
-            let allowed: Bool
-            switch AVCaptureDevice.authorizationStatus(for: .audio) {
-            case .authorized: allowed = true
-            case .notDetermined: allowed = await AVCaptureDevice.requestAccess(for: .audio)
-            default: allowed = false
-            }
-            guard allowed else {
+            guard await authorize() else {
                 status = "麦克风未获授权。可在系统设置中允许访问后重试。"
                 return
             }
@@ -1706,8 +1707,8 @@ public final class EditorState: ObservableObject {
             guard let source else { continue }
             mediosOriginales[source.id] = source
             medios[source.id] = source
-            prepararMiniatura(source)
-            prepararFormaDeOnda(source)
+            if miniaturas[source.id] == nil { prepararMiniatura(source) }
+            if source.tieneAudio { prepararFormaDeOnda(source) }
         }
         performEdit(keepPosition: true) {
             let incoming = items.map { $0.0 }
@@ -1937,11 +1938,16 @@ public final class EditorState: ObservableObject {
                     bin: guardado.bin == "Todos" ? "全部" : guardado.bin ?? "全部",
                     subclipDe: guardado.subclip,
                     displayName: guardado.nombre,
-                    isPhoto: ["jpg", "jpeg", "png", "heic"].contains(url.pathExtension.lowercased())
+                    isPhoto: ["jpg", "jpeg", "png", "heic"].contains(url.pathExtension.lowercased()),
+                    fileName: guardado.nombreDeArchivo
                 )
                 cargados.append(item)
                 if let item = cargados.last, item.isPhoto {
-                _ = try? imageItem(id: item.id, localURL: archivo, originalURL: archivo, name: item.name)
+                if let photo = try? await preparePhoto(id: item.id, localURL: archivo, originalURL: archivo, name: item.name) {
+                    resueltos[item.id] = photo.1
+                } else {
+                    perdidos.append(guardado.nombre)
+                }
                 continue
             }
             if let medio = try? await MedioResuelto.cargar(id: guardado.id, url: archivo) {
@@ -2125,7 +2131,7 @@ public final class EditorState: ObservableObject {
         let avisoMedios = perdidos.isEmpty
             ? ""
             : "。\(perdidos.count) 份素材离线（\(perdidos.prefix(3).joined(separator: "、"))）"
-                + "。请从「文件」菜单选择「从文件夹重连离线素材」。"
+                + "。请从「更多」选择「从文件夹重连素材」。"
         status = recuperado
             ? "已恢复剪辑，请保存工程\(avisoMedios)。"
             : "已打开工程\(avisoMedios)。"
@@ -2136,18 +2142,19 @@ public final class EditorState: ObservableObject {
         panel.title = "查找素材文件"
         panel.prompt = "重连"
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [.audiovisualContent]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        invalidarGeneracionDeProxies()
-        Task {
-            status = await aplicarRevinculacion(id, a: url) ? "素材已重连。" : "无法使用所选文件。"
+        panel.allowedContentTypes = [.audio, .movie, .image]
+        presentFilePanel(panel) {
+            guard let url = panel.url else { return }
+            self.invalidarGeneracionDeProxies()
+            Task {
+                self.status = await self.aplicarRevinculacion(id, a: url) ? "素材已重连。" : "无法使用所选文件。"
+            }
         }
     }
 
     func revincularDesdeCarpeta() {
-        let offline = media.filter { medios[$0.id] == nil }
-        guard !offline.isEmpty else {
-            status = "没有需要重连的离线素材。"
+        guard hayMediosOffline else {
+            status = "没有需要重连的素材。"
             return
         }
         let panel = NSOpenPanel()
@@ -2156,62 +2163,85 @@ public final class EditorState: ObservableObject {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let carpeta = panel.url else { return }
-        invalidarGeneracionDeProxies()
-        let pendientes = offline.map {
-            MedioPendiente(id: $0.id, nombre: $0.url.lastPathComponent, bytes: $0.fileSize)
-        }
-        status = "正在「\(carpeta.lastPathComponent)」中查找 \(pendientes.count) 份素材…"
-        Task {
-            let resultado = await Task.detached(priority: .userInitiated) {
-                Revinculacion.buscar(pendientes, en: carpeta)
-            }.value
-            var aplicados = 0
-            var rechazados: [String] = []
-            for pendiente in pendientes {
-                guard let url = resultado.encontrados[pendiente.id] else { continue }
-                if await aplicarRevinculacion(pendiente.id, a: url) {
-                    aplicados += 1
-                } else {
-                    rechazados.append(pendiente.nombre)
-                }
-            }
-            var texto = Revinculacion.resumen(resultado)
-            if !rechazados.isEmpty {
-                texto = texto.replacingOccurrences(
-                    of: "\(resultado.encontrados.count) medio",
-                    with: "\(aplicados) medio"
-                ) + "。另有 \(rechazados.count) 份素材无法打开（\(rechazados.prefix(3).joined(separator: "、"))）。"
-            }
-            status = texto
+        presentFilePanel(panel) {
+            guard let directory = panel.url else { return }
+            Task { await self.relinkMissingMedia(in: directory) }
         }
     }
 
-    private func aplicarRevinculacion(_ id: UUID, a url: URL) async -> Bool {
-        guard let medio = try? await MedioResuelto.cargar(id: id, url: url) else { return false }
-        medios[id] = medio
-        mediosOriginales[id] = medio
-        proxyURLs[id] = nil
-        if proxiesActivos { proxiesActivos = false }
-        miniaturas[id] = await MedioResuelto.miniatura(medio)
-        prepararFormaDeOnda(medio)
-        if let i = media.firstIndex(where: { $0.id == id }) {
-            let anterior = media[i]
-            let valores = try? url.resourceValues(forKeys: [.fileSizeKey])
-            let bytes = Int64(valores?.fileSize ?? Int(anterior.fileSize))
-            media[i] = MediaItem(
-                id: id, url: url,
-                duration: anterior.subclipDe.map { timebase.segundos($0.duracion) } ?? medio.duracion.seconds,
-                size: medio.tamanoVisible, fileSize: bytes, frameRate: medio.fps,
-                variableFrameRate: medio.esVFR, bin: anterior.bin,
-                subclipDe: anterior.subclipDe
-            )
+    @discardableResult
+    func relinkMissingMedia(in directory: URL) async -> Int {
+        let pending = media.filter(isOffline).map {
+            MedioPendiente(id: $0.id, nombre: $0.fileName, bytes: $0.fileSize)
         }
+        guard !pending.isEmpty else { return 0 }
+        invalidarGeneracionDeProxies()
+        status = "正在「\(directory.lastPathComponent)」中查找 \(pending.count) 份素材…"
+        let scoped = directory.startAccessingSecurityScopedResource()
+        defer { if scoped { directory.stopAccessingSecurityScopedResource() } }
+        let result = await Task.detached(priority: .userInitiated) {
+            Revinculacion.buscar(pending, en: directory)
+        }.value
+        var relinked = 0
+        for item in pending {
+            if let url = result.encontrados[item.id], await aplicarRevinculacion(item.id, a: url) {
+                relinked += 1
+            }
+        }
+        let remaining = pending.count - relinked
+        status = "已重连 \(relinked) 份素材。"
+            + (remaining > 0 ? "另有 \(remaining) 份素材缺失或无法打开。" : "")
+            + (result.truncado ? "文件夹中的文件过多，请缩小搜索范围。" : "")
+        return relinked
+    }
+
+    private func aplicarRevinculacion(_ id: UUID, a url: URL) async -> Bool {
+        guard let before = media.first(where: { $0.id == id }) else { return false }
+        let revision = documentRevision
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        if before.isPhoto {
+            guard let photo = try? await preparePhoto(id: id, localURL: url, originalURL: url, name: before.name),
+                  revision == documentRevision,
+                  let index = media.firstIndex(where: { $0.id == id }) else { return false }
+            media[index] = photo.0
+            medios[id] = photo.1
+            mediosOriginales[id] = photo.1
+            for p in montaje.pistas.indices {
+                for c in montaje.pistas[p].clips.indices where montaje.pistas[p].clips[c].mediaID == id {
+                    montaje.pistas[p].clips[c].titulo?.rutaDeImagen = url.path
+                }
+            }
+        } else {
+            guard let medium = try? await MedioResuelto.cargar(id: id, url: url),
+                  revision == documentRevision,
+                  let index = media.firstIndex(where: { $0.id == id }),
+                  (before.size != .zero) == medium.tieneVideo else { return false }
+            let bytes = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            media[index] = MediaItem(
+                id: id, url: url,
+                duration: before.subclipDe.map { timebase.segundos($0.duracion) } ?? medium.duracion.seconds,
+                size: medium.tamanoVisible, fileSize: Int64(bytes ?? Int(before.fileSize)),
+                frameRate: medium.fps, variableFrameRate: medium.esVFR,
+                bin: before.bin, subclipDe: before.subclipDe, displayName: before.name, fileName: url.lastPathComponent
+            )
+            medios[id] = medium
+            mediosOriginales[id] = medium
+            proxyURLs[id] = nil
+            prepararMiniatura(medium)
+            prepararFormaDeOnda(medium)
+        }
+        proxiesActivos = false
         if sourceMediaID == id { cargarMedioEnOrigen(id) }
         ultimoRender = nil
+        isDirty = true
         rebuildPreview(keepPosition: true)
         scheduleAutosave()
         return true
+    }
+
+    private func isOffline(_ item: MediaItem) -> Bool {
+        medios[item.id] == nil
     }
 
     func estaOffline(_ clip: Clip) -> Bool {
@@ -2219,7 +2249,7 @@ public final class EditorState: ObservableObject {
         return !clip.esTitulo && medios[clip.mediaID] == nil
     }
 
-    var hayMediosOffline: Bool { media.contains { item in item.isPhoto ? !FileManager.default.fileExists(atPath: item.url.path) : medios[item.id] == nil } }
+    var hayMediosOffline: Bool { media.contains(where: isOffline) }
 
     static func timebaseMasCercana(a fps: Double) -> Timebase {
         ProyectoEditorcito.timebaseMasCercana(a: fps)
@@ -2296,9 +2326,8 @@ public final class EditorState: ObservableObject {
             enlace: enlace
         )
         if item.isPhoto {
-            clip.esTitulo = true
-            clip.titulo = TituloDeClip(texto: "", posicionX: 0.5, posicionY: 0.5, forma: .imagen,
-                                      ancho: 1, alto: 1, rutaDeImagen: item.url.path)
+            clip.velocidad = 0
+            clip.entradaEnOrigen = 0
         }
         return clip
     }
@@ -2765,55 +2794,60 @@ public final class EditorState: ObservableObject {
             ultimoFrameDeOnda = -1
             return
         }
-        let frameActual = Int64(playhead * timebase.fps)
-        guard frameActual != ultimoFrameDeOnda,
-              let render = ultimoRender else { return }
-        ultimoFrameDeOnda = frameActual
-
-        let segundo = max(0, min(playhead, render.composicion.duration.seconds - 0.001))
-        guard segundo.isFinite else { return }
-
-        let composicion = render.composicion
-        let composicionDeVideo = render.composicionDeVideo
-        let instrumento = instrumentoDeMonitor
-        Task.detached(priority: .utility) {
-            guard let cg = await CapturadorDeFrames.capturarFrame(
-                de: composicion, videoComposition: composicionDeVideo,
-                en: segundo, maximo: CGSize(width: 960, height: 540)
+        let frame = cabezal
+        guard frame != ultimoFrameDeOnda, let render = ultimoRender else { return }
+        ultimoFrameDeOnda = frame
+        let seconds = max(0, min(playhead, render.composicion.duration.seconds - 0.001))
+        guard seconds.isFinite else { return }
+        let instrument = instrumentoDeMonitor
+        Task { [weak self] in
+            guard let image = await CapturadorDeFrames.capturarFrame(
+                de: render.composicion, videoComposition: render.composicionDeVideo,
+                en: seconds, maximo: CGSize(width: 960, height: 540)
             ) else { return }
-            var buffer: CVPixelBuffer?
-            let atributos: [String: Any] = [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey as String: cg.width,
-                kCVPixelBufferHeightKey as String: cg.height,
-            ]
-            guard CVPixelBufferCreate(kCFAllocatorDefault, cg.width, cg.height,
-                                      kCVPixelFormatType_32BGRA, atributos as CFDictionary,
-                                      &buffer) == kCVReturnSuccess,
-                  let pixelBuffer = buffer else { return }
-            CVPixelBufferLockBaseAddress(pixelBuffer, [])
-            defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, []) }
-            guard let contexto = CGContext(
-                data: CVPixelBufferGetBaseAddress(pixelBuffer),
-                width: cg.width, height: cg.height,
-                bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(pixelBuffer),
-                space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-            ) else { return }
-            contexto.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-
-            await MainActor.run {
-                switch instrumento {
-                case .vectorscopio:
-                    self.vectorscopio = Vectorscopio.calcular(del: pixelBuffer)
-                case .paradeRGB:
-                    self.paradeRGB = ParadeRGB.calcular(del: pixelBuffer)
-                case .histograma:
-                    self.histograma = HistogramaDeLuminancia.calcular(del: pixelBuffer)
-                default:
-                    self.formaDeOnda = FormaDeOnda.calcular(del: pixelBuffer)
-                }
+            let readings = await Task.detached(priority: .utility) {
+                Self.sampleMonitor(image, instrument: instrument)
+            }.value
+            guard let self, self.ultimoFrameDeOnda == frame,
+                  self.instrumentoDeMonitor == instrument, let readings else { return }
+            switch readings {
+            case .waveform(let values): self.formaDeOnda = values
+            case .vectorscope(let values): self.vectorscopio = values
+            case .parade(let values): self.paradeRGB = values
+            case .histogram(let values): self.histograma = values
             }
+        }
+    }
+
+    private enum MonitorReadings: Sendable {
+        case waveform([[Float]])
+        case vectorscope([[Float]])
+        case parade([[[Float]]])
+        case histogram([Float])
+    }
+
+    nonisolated private static func sampleMonitor(_ image: CGImage, instrument: InstrumentoDeMonitor) -> MonitorReadings? {
+        var storage: CVPixelBuffer?
+        let width = image.width
+        let height = image.height
+        guard CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA, nil, &storage) == kCVReturnSuccess,
+              let buffer = storage, CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess else { return nil }
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let context = CGContext(
+            data: CVPixelBufferGetBaseAddress(buffer), width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: space,
+            bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        )
+        context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        guard context != nil else { return nil }
+
+        switch instrument {
+        case .vectorscopio: return Vectorscopio.calcular(del: buffer).map(MonitorReadings.vectorscope)
+        case .paradeRGB: return ParadeRGB.calcular(del: buffer).map(MonitorReadings.parade)
+        case .histograma: return HistogramaDeLuminancia.calcular(del: buffer).map(MonitorReadings.histogram)
+        case .formaDeOnda: return FormaDeOnda.calcular(del: buffer).map(MonitorReadings.waveform)
+        case .ninguno: return nil
         }
     }
 
@@ -3018,9 +3052,11 @@ public final class EditorState: ObservableObject {
         let base = clip.transformacion
         let clipID = clip.id
         let baseDeTiempo = timebase
+        let sourceURL = resuelto.url
         Task.detached(priority: .userInitiated) {
+            guard let source = try? await MedioResuelto.cargar(id: clip.mediaID, url: sourceURL) else { return }
             let muestras = await DetectorDeSujeto.rastrear(
-                medio: resuelto,
+                medio: source,
                 duracionDelClip: clip.duracion,
                 entradaEnOrigen: clip.entradaEnOrigen,
                 timebase: baseDeTiempo
@@ -3823,29 +3859,20 @@ public final class EditorState: ObservableObject {
         status = "正在测量响度…"
         Task {
             do {
-                let preparados = await ConformadorVFR.preparar(
-                    medios: mediosDeTrabajo,
-                    para: montajeDeTrabajo.timebase
-                )
-                guard preparados.fallos.isEmpty else {
-                    status = ErrorDeConformadoVFR.incompleto(preparados.fallos).localizedDescription
-                    return
-                }
                 let rango: CMTimeRange?
                 if let entrada = montajeDeTrabajo.entradaDeTrabajo, let salida = montajeDeTrabajo.salidaDeTrabajo, salida > entrada {
                     rango = CMTimeRange(start: montajeDeTrabajo.timebase.tiempo(entrada), duration: montajeDeTrabajo.timebase.tiempo(salida - entrada))
                 } else {
                     rango = nil
                 }
-                let sources = preparados.medios
-                let waveforms = formasDeOnda
-                let medida = try await Task.detached(priority: .userInitiated) {
-                    let render = ConstructorDeMontaje.construir(
-                        montajeDeTrabajo, medios: sources, tamanoDeSalida: preset.tamano, formasDeOnda: waveforms
-                    )
-                    return try SonoridadMedia.medir(render, timeRange: rango)
-                }.value
-                presentarPlan(objetivo.plan(para: medida), preset: preset, url: outputURL, montaje: montajeDeTrabajo, medios: preparados.medios)
+                let analysis = try await SonoridadMedia.measureTimeline(
+                    montajeDeTrabajo, sourceURLs: mediosDeTrabajo.mapValues(\.url),
+                    waveforms: formasDeOnda, canvas: preset.tamano, timeRange: rango
+                )
+                presentarPlan(
+                    objetivo.plan(para: analysis.medida), preset: preset, url: outputURL,
+                    montaje: montajeDeTrabajo, medios: mediosDeTrabajo
+                )
             } catch {
                 status = "音频响度测量失败，将按原响度导出。\(error.localizedDescription)"
                 encolar(preset: preset, url: outputURL, montaje: montajeDeTrabajo, medios: mediosDeTrabajo, ganancia: nil)
@@ -3994,7 +4021,8 @@ public final class EditorState: ObservableObject {
     private func performEdit(keepPosition: Bool = false, _ mutation: () -> Void) {
         let before = snapshot()
         mutation()
-        commit(before: before)
+        guard before.media != media || before.montaje != montaje else { return }
+        if trimSnapshot == nil { commit(before: before) }
         rebuildPreview(keepPosition: keepPosition)
     }
 
@@ -4105,7 +4133,8 @@ public final class EditorState: ObservableObject {
                     bytes: $0.fileSize, fps: $0.frameRate, vfr: $0.variableFrameRate,
                     nombre: $0.name,
                     bin: $0.bin,
-                    subclip: $0.subclipDe
+                    subclip: $0.subclipDe,
+                    nombreDeArchivo: $0.fileName
                 )
             },
             montaje: montaje

@@ -62,7 +62,9 @@ enum ProxyService {
         return UUID(uuidString: String(nombre.prefix(while: { $0 != "~" })))
     }
 
-    static func crear(id: UUID, origen: URL, asset: AVAsset) async throws -> URL {
+    static func crear(
+        id: UUID, origen: URL, asset: AVAsset, isolation: isolated (any Actor)? = #isolation
+    ) async throws -> URL {
         try Task.checkCancellation()
         let esperado = nombre(id: id, huella: huella(de: origen))
         let destino = carpeta.appendingPathComponent(esperado)

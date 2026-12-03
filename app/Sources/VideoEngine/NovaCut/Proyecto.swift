@@ -16,6 +16,7 @@ struct ProyectoEditorcito: Codable {
         let nombre: String
         let bin: String?
         let subclip: SubclipOrigen?
+        var nombreDeArchivo: String? = nil
     }
 
     let version: Int
@@ -45,13 +46,37 @@ struct ProyectoEditorcito: Codable {
     }
 
     static func leer(_ datos: Data) throws -> ProyectoEditorcito {
-        if let v2 = try? JSONDecoder().decode(ProyectoEditorcito.self, from: datos), v2.version >= 2 {
-            return v2
+        if let v2 = try? JSONDecoder().decode(ProyectoEditorcito.self, from: datos) {
+            guard v2.version == 2 else { throw EditorError.invalidProject }
+            return try v2.validated()
         }
         guard let v1 = try? JSONDecoder().decode(ProyectoV1.self, from: datos), v1.version == 1 else {
             throw EditorError.invalidProject
         }
-        return try migrar(v1)
+        return try migrar(v1).validated()
+    }
+
+    private func validated() throws -> ProyectoEditorcito {
+        let clock = montaje.timebase
+        guard clock.numerador > 0, clock.denominador > 0, (1...120).contains(clock.fps),
+              !montaje.pistas.isEmpty,
+              Set(montaje.pistas.map(\.id)).count == montaje.pistas.count,
+              Set(medios.map(\.id)).count == medios.count else {
+            throw EditorError.invalidProject
+        }
+        let frameLimit = clock.frames(segundos: 600)
+        let clips = montaje.pistas.flatMap(\.clips)
+        guard Set(clips.map(\.id)).count == clips.count,
+              clips.allSatisfy({ clip in
+                  clip.inicio >= 0 && clip.inicio <= frameLimit &&
+                  clip.duracion > 0 && clip.duracion <= frameLimit - clip.inicio &&
+                  (0...frameLimit).contains(clip.entradaEnOrigen) &&
+                  clip.velocidad.isFinite && (-10...10).contains(clip.velocidad)
+              }),
+              medios.allSatisfy({ $0.duracion.isFinite && $0.duracion > 0 && $0.ancho >= 0 && $0.alto >= 0 }) else {
+            throw EditorError.invalidProject
+        }
+        return self
     }
 
     private static func migrar(_ v1: ProyectoV1) throws -> ProyectoEditorcito {
@@ -119,8 +144,9 @@ struct ProyectoEditorcito: Codable {
             let original = URL(fileURLWithPath: medio.ruta)
             if esArchivo(original) { return original }
         }
-        if let carpeta = carpetaDelProyecto, medio.nombre == (medio.nombre as NSString).lastPathComponent {
-            let vecino = carpeta.appendingPathComponent(medio.nombre)
+        let fileName = medio.nombreDeArchivo ?? medio.nombre
+        if let carpeta = carpetaDelProyecto, fileName == (fileName as NSString).lastPathComponent {
+            let vecino = carpeta.appendingPathComponent(fileName)
             if esArchivo(vecino) { return vecino }
         }
         return nil

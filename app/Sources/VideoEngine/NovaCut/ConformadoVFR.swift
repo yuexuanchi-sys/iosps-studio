@@ -38,7 +38,8 @@ enum ConformadorVFR {
 
     static func preparar(
         medios: [UUID: MedioResuelto],
-        para timebase: Timebase
+        para timebase: Timebase,
+        isolation: isolated (any Actor)? = #isolation
     ) async -> ResultadoDeConformadoVFR {
         var preparados = medios
         var conformados = 0
@@ -64,7 +65,9 @@ enum ConformadorVFR {
         return ResultadoDeConformadoVFR(medios: preparados, conformados: conformados, fallos: fallos)
     }
 
-    static func preparar(_ medio: MedioResuelto, para timebase: Timebase) async throws -> MedioResuelto {
+    static func preparar(
+        _ medio: MedioResuelto, para timebase: Timebase, isolation: isolated (any Actor)? = #isolation
+    ) async throws -> MedioResuelto {
         try Task.checkCancellation()
         guard medio.esVFR, medio.tieneVideo else { return medio }
         if medio.timebaseDeMontaje == timebase,
@@ -79,7 +82,7 @@ enum ConformadorVFR {
         }
 
         do {
-            try await generarCache(en: cache, para: medio, timebase: timebase)
+            try await generarCache(en: cache, origen: medio.url, id: medio.id, timebase: timebase)
         } catch {
             try Task.checkCancellation()
             if let existente = try? await cargarCache(cache, sobre: medio, timebase: timebase) {
@@ -93,7 +96,8 @@ enum ConformadorVFR {
     private static func cargarCache(
         _ url: URL,
         sobre medio: MedioResuelto,
-        timebase: Timebase
+        timebase: Timebase,
+        isolation: isolated (any Actor)? = #isolation
     ) async throws -> MedioResuelto {
         let asset = AVURLAsset(
             url: url,
@@ -148,11 +152,9 @@ enum ConformadorVFR {
         )
     }
 
-    private static func generarCache(
-        en url: URL,
-        para medio: MedioResuelto,
-        timebase: Timebase
-    ) async throws {
+    @concurrent
+    private static func generarCache(en url: URL, origen: URL, id: UUID, timebase: Timebase) async throws {
+        let medio = try await MedioResuelto.cargar(id: id, url: origen)
         guard let video = medio.pistaDeVideo else { throw ErrorDeConformadoVFR.sinVideo }
         guard medio.duracion.isNumeric, medio.duracion.seconds > 0,
               timebase.numerador > 0, timebase.denominador > 0 else {

@@ -18,6 +18,27 @@ enum ErrorDeSonoridadMedia: LocalizedError {
 
 enum SonoridadMedia {
 
+    @concurrent
+    static func measureTimeline(
+        _ timeline: LineaDeTiempo,
+        sourceURLs: [UUID: URL],
+        waveforms: [UUID: [Float]],
+        canvas: CGSize? = nil,
+        timeRange: CMTimeRange? = nil
+    ) async throws -> (medida: MedidaDeSonoridad, curva: [Double]) {
+        var sources: [UUID: MedioResuelto] = [:]
+        for (identity, url) in sourceURLs {
+            try Task.checkCancellation()
+            sources[identity] = try await MedioResuelto.cargar(id: identity, url: url)
+        }
+        let prepared = await ConformadorVFR.preparar(medios: sources, para: timeline.timebase)
+        guard prepared.fallos.isEmpty else { throw ErrorDeConformadoVFR.incompleto(prepared.fallos) }
+        let render = ConstructorDeMontaje.construir(
+            timeline, medios: prepared.medios, tamanoDeSalida: canvas, formasDeOnda: waveforms
+        )
+        return try medirConCurva(render, timeRange: timeRange)
+    }
+
     static func medir(_ render: MontajeRenderizable, timeRange: CMTimeRange? = nil) throws -> MedidaDeSonoridad {
         try medirConCurva(render, timeRange: timeRange).medida
     }

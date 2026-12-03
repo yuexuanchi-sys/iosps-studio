@@ -126,8 +126,9 @@ struct MedioResuelto {
         return CGSize(width: abs(t.width), height: abs(t.height))
     }
 
-    @MainActor
-    static func cargar(id: UUID, url: URL) async throws -> MedioResuelto {
+    static func cargar(
+        id: UUID, url: URL, isolation: isolated (any Actor)? = #isolation
+    ) async throws -> MedioResuelto {
         guard url.isFileURL, !url.hasDirectoryPath else { throw ErrorDeMedioLocal.archivoInvalido }
         let asset = AVURLAsset(url: url, options: [
             AVURLAssetPreferPreciseDurationAndTimingKey: true,
@@ -162,8 +163,9 @@ struct MedioResuelto {
     /// nadie nota nada). Se leen todos los tiempos de presentación —solo
     /// demultiplexa, no decodifica— para no perder un hueco que esté después de
     /// la ventana inicial.
-    @MainActor
-    static func esCadenciaVFR(pista: AVAssetTrack) async -> Bool {
+    static func esCadenciaVFR(
+        pista: AVAssetTrack, isolation: isolated (any Actor)? = #isolation
+    ) async -> Bool {
         guard let marcas = await marcasDePresentacion(pista: pista), !marcas.isEmpty else {
             // Si no se puede inspeccionar el reloj, no se debe convertir esa
             // falta de evidencia en una falsa garantía de sincronía.
@@ -244,7 +246,9 @@ struct MedioResuelto {
 
     /// Captura una imagen pequeña para identificar el medio sin decodificarlo en
     /// cada repintado de la biblioteca o del timeline.
-    static func miniatura(_ medio: MedioResuelto) async -> CGImage? {
+    static func miniatura(
+        _ medio: MedioResuelto, isolation: isolated (any Actor)? = #isolation
+    ) async -> CGImage? {
         guard medio.tieneVideo else { return nil }
         let generador = AVAssetImageGenerator(asset: medio.asset)
         generador.appliesPreferredTrackTransform = true
@@ -344,7 +348,8 @@ enum CapturadorDeFrames {
         de composicion: AVComposition,
         videoComposition: AVMutableVideoComposition?,
         en segundo: Double,
-        maximo: CGSize? = nil
+        maximo: CGSize? = nil,
+        isolation: isolated (any Actor)? = #isolation
     ) async -> CGImage? {
         guard segundo.isFinite, segundo >= 0 else { return nil }
         let generador = AVAssetImageGenerator(asset: composicion)
@@ -583,14 +588,17 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
                             .cropped(to: rectDeRender)
                     }
                     opacidad *= Float(transicion.entrante ? max(0, 2 * progreso - 1) : max(0, 1 - 2 * progreso))
-                case .empuje:
-                    let desplazamiento = tamanoDeRender.width * (transicion.entrante ? 1 - progreso : -progreso)
+                case .empuje, .empujeDerecha:
+                    let direction: CGFloat = transicion.tipo == .empuje ? 1 : -1
+                    let desplazamiento = direction * tamanoDeRender.width * (transicion.entrante ? 1 - progreso : -progreso)
                     imagen = imagen.transformed(by: CGAffineTransform(translationX: desplazamiento, y: 0))
-                case .barrido:
+                case .barrido, .barridoDerecha:
                     if transicion.entrante {
                         guard progreso > 0 else { continue }
+                        let width = tamanoDeRender.width * progreso
+                        let start = transicion.tipo == .barrido ? 0 : tamanoDeRender.width - width
                         imagen = imagen.cropped(to: CGRect(
-                            x: 0, y: 0, width: tamanoDeRender.width * progreso, height: tamanoDeRender.height
+                            x: start, y: 0, width: width, height: tamanoDeRender.height
                         ))
                     }
                 }

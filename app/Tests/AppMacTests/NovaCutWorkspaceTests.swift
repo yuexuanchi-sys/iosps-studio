@@ -1,6 +1,9 @@
 import AVFoundation
 import BirthdayCore
+import CoreGraphics
+import CoreMedia
 import Foundation
+import ImageIO
 import MediaIO
 import XCTest
 @testable import VideoEngine
@@ -90,6 +93,187 @@ final class NovaCutWorkspaceTests: XCTestCase {
     }
 
     @MainActor
+    func testPreparedPhotoProducesHeldFramesAndReopensByMediaIdentity() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(
+            forResource: "chelsea", withExtension: "png", subdirectory: "PhotoBackgroundFixtures"
+        ))
+        let expected = try Data(contentsOf: fixture)
+        let library = MediaLibrary(directory: root.appendingPathComponent("Media"))
+        let imported = await library.importFiles([fixture])
+        let photo = try XCTUnwrap(imported.first).get()
+        let draft = root.appendingPathComponent("Drafts")
+        let workspace = EditorState(library: library, draftDirectory: draft)
+        await workspace.appendPhoto(photo, name: "相册照片")
+        let clip = try XCTUnwrap(workspace.montaje.pistasDeVideo.last?.clips.first)
+        XCTAssertEqual(clip.mediaID, photo.id.rawValue)
+        XCTAssertEqual(clip.velocidad, 0)
+        XCTAssertEqual(clip.duracion, 90)
+        XCTAssertEqual(try Data(contentsOf: photo.sourceURL), expected)
+        let item = try XCTUnwrap(workspace.player.currentItem)
+        let generator = AVAssetImageGenerator(asset: item.asset)
+        generator.videoComposition = item.videoComposition
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let first = try await generator.image(at: CMTime(value: 15, timescale: 30)).image
+        let later = try await generator.image(at: CMTime(value: 75, timescale: 30)).image
+        XCTAssertEqual(first.width, 1920)
+        XCTAssertEqual(first.height, 1080)
+        let originalSource = try XCTUnwrap(CGImageSourceCreateWithURL(fixture as CFURL, nil))
+        let original = try XCTUnwrap(CGImageSourceCreateImageAtIndex(originalSource, 0, nil))
+        let sampledFirst = try centerPixel(first)
+        let sampledLater = try centerPixel(later)
+        let sampledOriginal = try centerPixel(original)
+        XCTAssertGreaterThan(sampledFirst.prefix(3).reduce(0, +), 60)
+        for index in 0..<3 {
+            XCTAssertEqual(sampledFirst[index], sampledLater[index])
+            XCTAssertLessThan(abs(sampledOriginal[index] - sampledFirst[index]), 34)
+        }
+        let project = root.appendingPathComponent("photo.editorcito")
+        try workspace.saveProject(at: project)
+        let reopened = EditorState(library: library, draftDirectory: root.appendingPathComponent("Reopen"))
+        await reopened.cargarProyecto(desde: project)
+        XCTAssertEqual(reopened.montaje, workspace.montaje)
+        XCTAssertNotNil(reopened.player.currentItem)
+    }
+
+    @MainActor
+    func testMixedOrientationTransitionsAndBundledLUTMatchVerticalExport() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = MediaLibrary(directory: root.appendingPathComponent("Media"))
+        let workspace = EditorState(library: library, draftDirectory: root.appendingPathComponent("Drafts"))
+        let vertical = try XCTUnwrap(Bundle(for: Self.self).url(
+            forResource: "source-vfr", withExtension: "mov", subdirectory: "VideoEditorFixtures"
+        ))
+        let horizontal = try XCTUnwrap(try videoFixtures().first)
+        let task = try XCTUnwrap(workspace.importURLs([horizontal, vertical]))
+        await task.value
+        let clips = try XCTUnwrap(workspace.montaje.pistasDeVideo.last).clips
+        XCTAssertEqual(clips.count, 2)
+        let verticalID = clips[1].mediaID
+        XCTAssertEqual(workspace.medioResuelto(verticalID)?.esVFR, true)
+        let conformDeadline = ContinuousClock.now + .seconds(20)
+        while workspace.medioResuelto(verticalID)?.estaConformado != true, ContinuousClock.now < conformDeadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(workspace.medioResuelto(verticalID)?.estaConformado, true, workspace.status)
+        workspace.setFraming(.vertical)
+        workspace.setVideoFill(.desenfoque)
+
+        let firstID = clips[0].id
+        let secondID = clips[1].id
+        let before = try await sampleProgram(workspace, at: 15)
+        XCTAssertEqual([before.width, before.height], [1080, 1920])
+        let background = try centerPixel(before, verticalFraction: 0.1)
+        XCTAssertGreaterThan(background.prefix(3).reduce(0, +), 50)
+
+        workspace.fijarTransicion(secondID, tipo: .fundidoNegro, duracion: 12)
+        let transitionFrame = clips[1].inicio + 6
+        let black = try await sampleProgram(workspace, at: transitionFrame)
+        XCTAssertLessThan(try centerPixel(black).prefix(3).reduce(0, +), 35)
+        workspace.fijarTransicion(secondID, tipo: .fundidoBlanco, duracion: 12)
+        let white = try await sampleProgram(workspace, at: transitionFrame)
+        XCTAssertGreaterThan(try centerPixel(white).prefix(3).reduce(0, +), 680)
+        workspace.undo()
+        XCTAssertEqual(workspace.montaje.clip(secondID)?.transicionEntrada?.tipo, .fundidoNegro)
+        workspace.redo()
+        XCTAssertEqual(workspace.montaje.clip(secondID)?.transicionEntrada?.tipo, .fundidoBlanco)
+        workspace.fijarTransicion(secondID, tipo: .disolucion, duracion: 1_000)
+        XCTAssertEqual(workspace.montaje.clip(secondID)?.transicionEntrada?.duracion, clips[1].duracion / 2)
+
+        workspace.modificarClip(firstID) {
+            $0.lutDeColor = "classic-bw.cube"
+            $0.intensidadDeLUT = 1
+        }
+        let preview = try await sampleProgram(workspace, at: 15)
+        let sampledPreview = try centerPixel(preview)
+        let channels = sampledPreview.prefix(3)
+        XCTAssertLessThan(abs((channels.max() ?? 0) - (channels.min() ?? 0)), 14)
+
+        let project = root.appendingPathComponent("vertical.editorcito")
+        try workspace.saveProject(at: project)
+        let reopened = EditorState(library: library, draftDirectory: root.appendingPathComponent("Reopen"))
+        await reopened.cargarProyecto(desde: project)
+        XCTAssertEqual(reopened.montaje.clip(firstID)?.lutDeColor, "classic-bw.cube")
+        XCTAssertEqual(reopened.montaje.clip(firstID)?.intensidadDeLUT, 1)
+        XCTAssertEqual(reopened.montaje.encuadre, .vertical)
+        XCTAssertEqual(reopened.montaje.relleno, .desenfoque)
+        let file = root.appendingPathComponent("vertical.mp4")
+        reopened.exportMovie(preset: .vertical, to: file)
+        try await waitForExport(reopened)
+        let exported = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+        exported.requestedTimeToleranceBefore = .zero
+        exported.requestedTimeToleranceAfter = .zero
+        let frame = try await exported.image(at: reopened.timebase.tiempo(15)).image
+        XCTAssertEqual([frame.width, frame.height], [1080, 1920])
+        let sampledExport = try centerPixel(frame)
+        for index in 0..<3 { XCTAssertLessThan(abs(sampledPreview[index] - sampledExport[index]), 15) }
+    }
+
+    @MainActor
+    private func sampleProgram(_ workspace: EditorState, at frame: Int64) async throws -> CGImage {
+        let item = try XCTUnwrap(workspace.player.currentItem)
+        let generator = AVAssetImageGenerator(asset: item.asset)
+        generator.videoComposition = item.videoComposition
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        return try await generator.image(at: workspace.timebase.tiempo(frame)).image
+    }
+
+    private func centerPixel(_ image: CGImage, verticalFraction: Double = 0.5) throws -> [Int] {
+        let y = Int(Double(image.height) * verticalFraction)
+        let sampled = try XCTUnwrap(image.cropping(to: CGRect(x: image.width / 2, y: y, width: 1, height: 1)))
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let copied = pixel.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(
+                data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.draw(sampled, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return true
+        }
+        XCTAssertTrue(copied)
+        return pixel.map(Int.init)
+    }
+
+    @MainActor
+    func testMissingLocalCopiesRelinkAndCorruptPrimaryDraftFallsBack() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent("Relocated")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let library = MediaLibrary(directory: root.appendingPathComponent("Media"))
+        let drafts = root.appendingPathComponent("Drafts")
+        let workspace = EditorState(library: library, draftDirectory: drafts)
+        let source = try videoFixtures()
+        let importing = try XCTUnwrap(workspace.importURLs(source))
+        await importing.value
+        XCTAssertEqual(workspace.media.count, 2)
+        let timeline = workspace.montaje
+        let project = root.appendingPathComponent("edits.editorcito")
+        try workspace.saveProject(at: project)
+        XCTAssertTrue(workspace.flushDraft())
+        for (local, original) in zip(workspace.media, source) {
+            let relocated = folder.appendingPathComponent(original.lastPathComponent)
+            try FileManager.default.moveItem(at: local.url, to: relocated)
+            XCTAssertEqual(try Data(contentsOf: relocated), try Data(contentsOf: original))
+        }
+        try Data("corrupted draft".utf8).write(to: drafts.appendingPathComponent("current.editorcito"))
+        let reopened = EditorState(library: library, draftDirectory: drafts)
+        await reopened.restoreDraft()
+        XCTAssertEqual(reopened.montaje, timeline)
+        XCTAssertTrue(reopened.hayMediosOffline)
+        let count = await reopened.relinkMissingMedia(in: folder)
+        XCTAssertEqual(count, 2)
+        XCTAssertFalse(reopened.hayMediosOffline)
+        XCTAssertEqual(reopened.media.map(\.id), workspace.media.map(\.id))
+        XCTAssertEqual(reopened.montaje, timeline)
+    }
+
+    @MainActor
     func testMixedImportRetimeFreezeAndAtomicExportRecovery() async throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -118,6 +302,12 @@ final class NovaCutWorkspaceTests: XCTestCase {
         let retimed = try XCTUnwrap(workspace.montaje.pista(videoTrack.id))
         XCTAssertEqual(retimed.clips.map(\.duracion), [120, 30])
         XCTAssertEqual(workspace.originalSoundTrack?.clips.map(\.duracion), [120, 30])
+        let beforeMicrophone = workspace.montaje
+        let permission = try XCTUnwrap(workspace.startVoiceRecording { false })
+        await permission.value
+        XCTAssertEqual(workspace.montaje, beforeMicrophone)
+        XCTAssertFalse(workspace.isRecording)
+        XCTAssertTrue(workspace.status.contains("未获授权"))
         workspace.seleccionarClip(retimed.clips[0].id)
         workspace.seek(toFrame: 30)
         workspace.freezeAtPlayhead()
