@@ -54,7 +54,6 @@ struct PSDConversionSheet: View {
         }
         .padding(24)
         .frame(minWidth: 520, minHeight: 360)
-        .accessibilityIdentifier("psd-conversion-sheet")
         .roundedControls()
     }
 }

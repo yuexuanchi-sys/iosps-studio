@@ -70,7 +70,6 @@ struct GIFTimeline: View {
         .task(id: Playback(isPlaying: isPlaying, frames: frames.map(\.index), timing: timing)) { await play() }
         .onChange(of: canPlay) { if !canPlay, isPlaying { onStopPlayback() } }
         .onDisappear { onStopPlayback() }
-        .accessibilityIdentifier("gif-timeline")
     }
 
     private struct Playback: Equatable {

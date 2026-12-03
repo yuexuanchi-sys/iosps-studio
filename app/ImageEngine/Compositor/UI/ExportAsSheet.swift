@@ -101,7 +101,7 @@ struct ExportAsSheet: View {
         zoom ?? JPEGPreview.fitZoom(width: width, height: height, in: previewFrame, displayScale: displayScale)
     }
 
-    var body: some View { sheet.roundedControls().accessibilityIdentifier("export-as-sheet") }
+    var body: some View { sheet.roundedControls() }
     @ViewBuilder private var sheet: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
@@ -142,7 +142,6 @@ struct ExportAsSheet: View {
                         .accessibilityIdentifier("export-preset-gif")
                 }
             }
-            .accessibilityIdentifier("export-presets")
             ZStack {
                 Color(white: 0.12)
                 if let result {

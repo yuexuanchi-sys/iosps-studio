@@ -360,7 +360,7 @@ class CompositorNavigationUITestCase: XCTestCase {
 
     @MainActor
     func saveProject(_ url: URL, in app: XCUIApplication) {
-        let sheet = app.sheets.firstMatch
+        let sheet = app.sheets.containing(.button, identifier: "OKButton").firstMatch
         XCTAssertTrue(sheet.fastExists(timeout: 15))
         UITestFastIO.goTo(url.deletingLastPathComponent(), in: app)
         let name = sheet.textFields.firstMatch

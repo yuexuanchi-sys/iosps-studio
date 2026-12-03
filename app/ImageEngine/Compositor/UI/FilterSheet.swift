@@ -467,7 +467,6 @@ struct FilterSheet: View {
                 .accessibilityIdentifier("volumetric-preset-\(preset.rawValue)")
             }
         }
-        .accessibilityIdentifier("volumetric-presets")
         HStack(spacing: 8) {
             Text("在画布上点击或拖动光源。")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

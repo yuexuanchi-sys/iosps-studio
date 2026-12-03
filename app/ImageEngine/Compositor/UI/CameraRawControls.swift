@@ -23,7 +23,6 @@ struct CameraRawControls: View {
                     presetButton(.lowLight)
                 }
             }
-            .accessibilityIdentifier("camera-raw-presets")
             histogram
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {

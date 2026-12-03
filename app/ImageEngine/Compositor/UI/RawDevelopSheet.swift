@@ -88,7 +88,6 @@ struct RawDevelopSheet: View {
         }
         .padding(20)
         .frame(width: 580)
-        .accessibilityIdentifier("raw-develop-sheet")
         .interactiveDismissDisabled(session.rawImporting)
         .task(id: settings) { await refreshPreview() }
     }

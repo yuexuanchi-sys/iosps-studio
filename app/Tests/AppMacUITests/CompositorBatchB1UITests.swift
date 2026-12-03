@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import XCTest
 
@@ -39,6 +40,9 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
         let open = app.sheets.containing(.button, identifier: "OKButton").firstMatch
         XCTAssertTrue(open.fastExists(timeout: 10))
         UITestFastIO.goTo(inputs, in: app)
+        let firstFile = open.textFields.matching(NSPredicate(format: "value == %@", "1.dng")).firstMatch
+        XCTAssertTrue(firstFile.fastExists(timeout: 10), open.debugDescription)
+        firstFile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         app.typeKey("a", modifierFlags: .command)
         UITestFastIO.confirmPanel(open, in: app)
 
@@ -47,13 +51,18 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
         let preset = app.buttons["raw-develop-preset-lowLight"]
         XCTAssertTrue(preset.exists)
         preset.click()
-        XCTAssertTrue(app.staticTexts["raw-develop-value-exposure"].label.contains("0.70"))
+        let exposure = app.staticTexts["raw-develop-value-exposure"]
+        XCTAssertTrue(exposure.exists)
+        XCTAssertTrue(exposure.label.contains("0.70") || (exposure.value as? String)?.contains("0.70") == true)
+        assertEnabled(develop)
         capture(window, name: "raw-develop", appearance: appearance)
         develop.click()
 
         let convert = app.buttons["psd-conversion-confirm"]
         XCTAssertTrue(convert.fastExists(timeout: 20), app.debugDescription)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "普通模式")).firstMatch.exists)
+        assertEnabled(convert)
+        let conversion = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "普通模式", "普通模式")
+        XCTAssertTrue(app.staticTexts.matching(conversion).firstMatch.fastExists(timeout: 10), app.debugDescription)
         capture(window, name: "psd-conversion", appearance: appearance)
         convert.click()
 
@@ -104,8 +113,7 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
             return
         }
         let confirm = sheet.buttons["exportAsConfirm"]
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: confirm)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, sheet.debugDescription)
+        assertEnabled(confirm)
         confirm.click()
         let save = app.sheets.containing(.button, identifier: "OKButton").firstMatch
         XCTAssertTrue(save.fastExists(timeout: 10), app.debugDescription)
@@ -122,6 +130,15 @@ final class CompositorBatchB1UITests: CompositorNavigationUITestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         done.click()
+    }
+
+    @MainActor
+    private func assertEnabled(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        guard !element.exists || !element.isEnabled else { return }
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"),
+                                              object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, element.debugDescription,
+                       file: file, line: line)
     }
 
     @MainActor
