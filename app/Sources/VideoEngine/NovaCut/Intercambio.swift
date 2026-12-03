@@ -66,15 +66,15 @@ enum EDLDeEditorcito {
                 if clip.velocidad != 1, clip.rampasDeVelocidad?.isEmpty != false {
                     lineas.append("* SPEED CHANGE RATE: \(Int(clip.velocidad * 100))")
                 } else if clip.velocidad != 1 {
-                    lineas.append("* RAMPA DE VELOCIDAD (1×…\(String(format: "%.2f", clip.velocidad))×): no representable en EDL — exportado sin retime")
+                    lineas.append("* 变速曲线（1×…\(String(format: "%.2f", clip.velocidad))×）：剪辑清单仅保留原速。")
                 }
                 if clip.transicionEntrada != nil || clip.transicionSalida != nil {
-                    lineas.append("* FUNDIDO/TRANSICIÓN en un corte: no representable en EDL")
+                    lineas.append("* 剪辑清单仅保留切点，省略转场。")
                 }
-                if clip.esTitulo { lineas.append("* TÍTULO (texto): no representable en EDL") }
-                if clip.nido != nil { lineas.append("* CLIP ANIDADO: no representable en EDL") }
-                if clip.multicam != nil { lineas.append("* MULTICÁMARA: solo viaja el montaje actual, sin ángulos") }
-                if pista.silenciada { lineas.append("* PISTA SILENCIADA: el medio suena, la mezcla no se exporta") }
+                if clip.esTitulo { lineas.append("* 剪辑清单省略文字标题。") }
+                if clip.nido != nil { lineas.append("* 剪辑清单省略嵌套片段。") }
+                if clip.multicam != nil { lineas.append("* 多机位片段仅保留当前剪辑。") }
+                if pista.silenciada { lineas.append("* 剪辑清单保留原声，省略轨道静音设置。") }
                 lineas.append("")
             }
         }
@@ -310,20 +310,20 @@ enum FCPXMLDeEditorcito {
                 guard clip.habilitado else { continue }
                 guard let medio = medios[clip.mediaID] else { continue }
                 if clip.esTitulo {
-                    notas.append("Título «\(clip.nombre)» omitido: FCPXML de títulos requiere plantillas")
+                    notas.append("「\(clip.nombre)」标题需要模板，已省略。")
                     continue
                 }
                 if clip.nido != nil {
-                    notas.append("Clip anidado omitido: FCPXML 1.11 no transporta secuencias internas")
+                    notas.append("当前交换格式不包含嵌套片段，已省略。")
                     continue
                 }
                 if clip.multicam != nil {
-                    notas.append("Multicámara exportada con el ángulo activo")
+                    notas.append("多机位片段按当前机位导出。")
                 }
 
                 var libres = tramosLibres(desde: clip.inicio, hasta: clip.fin, ocupados: ocupado)
                 if libres.isEmpty {
-                    notas.append("Capa apilada «\(clip.nombre)» en \(montaje.timebase.timecode(clip.inicio)): la superior la cubre entera, se aplana")
+                    notas.append("\(montaje.timebase.timecode(clip.inicio)) 的「\(clip.nombre)」被上层画面完全覆盖，已合并。")
                     if let enlace = clip.enlace, let audio = audioEnlazado(montaje: montaje, enlace: enlace, video: clip) {
                         audioSuelto.append(contenidoDeAudio(audio, medios: medios, montaje: montaje, refs: &refs))
                     }
@@ -332,7 +332,7 @@ enum FCPXMLDeEditorcito {
                 ocupado = fundir(ocupado, con: (desde: clip.inicio, hasta: clip.fin))
 
                 if libres.count > 1 || libres[0].0 > clip.inicio || libres[0].1 < clip.fin {
-                    notas.append("Capa apilada «\(clip.nombre)»: la superior cubre un tramo, se recorta")
+                    notas.append("已裁去「\(clip.nombre)」被上层画面覆盖的部分。")
                 }
                 for (desde, hasta) in libres {
                     var pieza = clip
@@ -396,7 +396,7 @@ enum FCPXMLDeEditorcito {
         xml += cuerpos.map { "      \($0)" }.joined(separator: "\n") + "\n"
         xml += "     </spine>\n"
         if !notas.isEmpty {
-            xml += "     <note>Exportado por Editorcito. Limitaciones: \(escape(notas.joined(separator: " · ")))</note>\n"
+            xml += "     <note>拾光簿剪辑导出说明：\(escape(notas.joined(separator: " · ")))</note>\n"
         }
         xml += "    </sequence>\n   </project>\n  </event>\n </library>\n"
         xml += "</fcpxml>\n"
@@ -447,7 +447,7 @@ enum FCPXMLDeEditorcito {
         if !audioXml.isEmpty { apertura += "\(audioXml)>" } else { apertura += "/>" }
 
         if clip.rampasDeVelocidad?.isEmpty == false {
-            notas.append("Rampa de velocidad en «\(clip.nombre)» exportada a velocidad constante media")
+            notas.append("「\(clip.nombre)」的变速曲线按平均速度导出。")
         }
         return apertura
     }

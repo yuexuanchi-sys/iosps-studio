@@ -164,15 +164,20 @@ public struct NovaCutWorkspaceView: View {
                 }
             }
             .pickerStyle(.inline)
+            .accessibilityIdentifier("novacut-interface-size-picker")
             Divider()
             Button("放大") { ajustarEscala(0.1) }
+                .accessibilityIdentifier("novacut-interface-enlarge")
             Button("缩小") { ajustarEscala(-0.1) }
+                .accessibilityIdentifier("novacut-interface-reduce")
         } label: {
             Label(String(format: "%.0f %%", escalaDeInterfaz * 100), systemImage: "textformat.size")
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
         .help("调整剪辑工作区的显示大小")
+        .accessibilityLabel("界面大小")
+        .accessibilityIdentifier("novacut-interface-size")
     }
 
     private func ajustarEscala(_ delta: Double) {
@@ -452,28 +457,29 @@ public struct NovaCutWorkspaceView: View {
                     .buttonStyle(.plain)
                     .help("新建素材文件夹")
                     .accessibilityLabel("新建素材文件夹")
+                    .accessibilityIdentifier("novacut-media-new-folder")
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(Color(nsColor: .controlBackgroundColor))
             HStack(spacing: 5) {
-                Picker("类型", selection: $editor.filtroDeMedio) {
-                    ForEach(FiltroDeMedio.allCases) { filtro in
-                        Text(filtro.nombre).tag(filtro)
+                Menu("筛选") {
+                    Picker("素材类型", selection: $editor.filtroDeMedio) {
+                        ForEach(FiltroDeMedio.allCases) { filtro in
+                            Text(filtro.nombre).tag(filtro)
+                        }
                     }
-                }
-                .labelsHidden()
-                .help("按素材类型筛选")
-                Picker("代理", selection: $editor.filtroDeProxy) {
-                    ForEach(FiltroDeProxy.allCases) { filtro in
-                        Text(filtro.nombre).tag(filtro)
+                    .accessibilityIdentifier("novacut-media-type-filter")
+                    Picker("预览代理", selection: $editor.filtroDeProxy) {
+                        ForEach(FiltroDeProxy.allCases) { filtro in
+                            Text(filtro.nombre).tag(filtro)
+                        }
                     }
+                    .accessibilityIdentifier("novacut-media-proxy-filter")
+                    Toggle("仅缺失素材", isOn: $editor.soloMediosOffline)
+                        .accessibilityIdentifier("novacut-media-only-missing")
                 }
-                .labelsHidden()
-                .help("按预览代理筛选")
-                Toggle("仅缺失素材", isOn: $editor.soloMediosOffline)
-                    .toggleStyle(.checkbox)
-                    .help("仅显示需要重连的素材")
+                .accessibilityIdentifier("novacut-media-filters")
                 Spacer(minLength: 0)
                 Picker("排序", selection: $editor.ordenarMedios) {
                     ForEach(OrdenDeMedios.allCases) { orden in
@@ -482,13 +488,17 @@ public struct NovaCutWorkspaceView: View {
                 }
                 .labelsHidden()
                 .help("排序素材")
+                .accessibilityLabel("排序素材")
+                .accessibilityIdentifier("novacut-media-sort")
                 Button {
                     editor.ordenDeMediosDescendente.toggle()
                 } label: {
                     Image(systemName: editor.ordenDeMediosDescendente ? "arrow.down" : "arrow.up")
                 }
                 .buttonStyle(.borderless)
-                .help(editor.ordenDeMediosDescendente ? "降序" : "升序")
+                .help(editor.ordenDeMediosDescendente ? "改为升序" : "改为降序")
+                .accessibilityLabel(editor.ordenDeMediosDescendente ? "改为升序" : "改为降序")
+                .accessibilityIdentifier("novacut-media-sort-direction")
             }
             .controlSize(.small)
             .padding(.horizontal, 8)
@@ -499,6 +509,7 @@ public struct NovaCutWorkspaceView: View {
                 }
             }
             .pickerStyle(.menu)
+            .accessibilityIdentifier("novacut-media-folder")
             .padding(.horizontal, 10)
             .padding(.bottom, 4)
             HStack {
@@ -508,18 +519,24 @@ public struct NovaCutWorkspaceView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .disabled(editor.selectedMediaIDs.count < 2)
+                .accessibilityIdentifier("novacut-media-create-multicam")
                 Menu {
                     Button("普通文件夹") { editor.anadirBin() }
+                        .accessibilityIdentifier("novacut-media-folder-standard")
                     Divider()
                     Button("智能筛选 · 可变帧率") { editor.anadirBinInteligente(filtro: "VFR") }
+                        .accessibilityIdentifier("novacut-media-folder-vfr")
                     Button("智能筛选 · 音频") { editor.anadirBinInteligente(filtro: "Audio") }
+                        .accessibilityIdentifier("novacut-media-folder-audio")
                     Button("智能筛选 · 4K") { editor.anadirBinInteligente(filtro: "4k") }
+                        .accessibilityIdentifier("novacut-media-folder-4k")
                 } label: {
                     Image(systemName: "plus.circle")
                 }
                 .menuStyle(.borderlessButton)
                 .help("新建素材文件夹或智能筛选")
-                .accessibilityLabel("新建素材文件夹")
+                .accessibilityLabel("新建素材文件夹或智能筛选")
+                .accessibilityIdentifier("novacut-media-new-smart-folder")
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 5)
@@ -529,6 +546,7 @@ public struct NovaCutWorkspaceView: View {
                         Button("\(grupo.nombre) · \(grupo.mediaIDs.count) 个机位") {
                             editor.insertarClipMulticam(grupoID: grupo.id)
                         }
+                        .accessibilityIdentifier("novacut-media-insert-multicam-\(grupo.id.uuidString)")
                     }
                 } label: {
                     Label("插入多机位", systemImage: "square.grid.2x2.fill")
@@ -537,6 +555,7 @@ public struct NovaCutWorkspaceView: View {
                 .controlSize(.small)
                 .fixedSize()
                 .help("在播放位置插入多机位片段")
+                .accessibilityIdentifier("novacut-media-insert-multicam")
                 .padding(.horizontal, 10)
                 .padding(.bottom, 5)
             }
@@ -575,14 +594,21 @@ public struct NovaCutWorkspaceView: View {
                     Menu("移到素材文件夹") {
                         ForEach(editor.nombresDeBins.dropFirst(), id: \.self) { nombre in
                             Button(nombre) { editor.moverMedio(item.id, aBin: nombre) }
+                                .accessibilityIdentifier("novacut-media-move-to-folder-\(nombre)")
                         }
                     }
+                    .accessibilityIdentifier("novacut-media-move-to-folder")
                     Button("从文件夹移出") { editor.moverMedio(item.id, aBin: "全部") }
+                        .accessibilityIdentifier("novacut-media-remove-from-folder")
                     Divider()
                     Button("选择全部引用") { editor.seleccionarUsosDelMedio(item.id) }
+                        .accessibilityIdentifier("novacut-media-select-usages")
                     Button("上一处引用") { editor.moverAlUso(item.id, haciaDelante: false) }
+                        .accessibilityIdentifier("novacut-media-previous-usage")
                     Button("下一处引用") { editor.moverAlUso(item.id, haciaDelante: true) }
+                        .accessibilityIdentifier("novacut-media-next-usage")
                     Button("在素材预览中打开") { editor.cargarMedioEnOrigen(item.id) }
+                        .accessibilityIdentifier("novacut-media-open-preview")
                 }
             }
             .listStyle(.sidebar)

@@ -1289,41 +1289,38 @@ public final class EditorState: ObservableObject {
         }
     }
 
-    private func enSegundoPlano<Resultado: Sendable>(
-        _ operacion: @escaping @Sendable () throws -> Resultado
-    ) async throws -> Resultado {
-        try await Task.detached(priority: .userInitiated) { try operacion() }.value
-    }
-
     func quitarSilencios() {
         guard !midiendoSilencios else { return }
         guard montaje.duracion > 0 else { status = "没有可裁切的片段。"; return }
 
         midiendoSilencios = true
         status = "正在检测音频中的静音段…"
+        let timeline = montaje
+        let revision = documentRevision
+        let waveforms = formasDeOnda
         Task {
             do {
                 let mediosDeTrabajo = mediosOriginales.isEmpty ? medios : mediosOriginales
                 let preparados = await ConformadorVFR.preparar(
                     medios: mediosDeTrabajo,
-                    para: montaje.timebase
+                    para: timeline.timebase
                 )
-                let render = ConstructorDeMontaje.construir(
-                    montaje,
-                    medios: preparados.medios,
-                    tamanoDeSalida: CGSize(width: 1920, height: 1080)
-                )
-                let composicion = render.composicion
-                let mezcla = render.mezclaDeAudio
-                let salida = try await enSegundoPlano {
-                    try SonoridadMedia.medirConCurva(composicion: composicion, mezcla: mezcla)
-                }
+                guard preparados.fallos.isEmpty else { throw ErrorDeConformadoVFR.incompleto(preparados.fallos) }
+                let sources = preparados.medios
+                let salida = try await Task.detached(priority: .userInitiated) {
+                    let render = ConstructorDeMontaje.construir(timeline, medios: sources, formasDeOnda: waveforms)
+                    return try SonoridadMedia.medirConCurva(render)
+                }.value
                 let tramos = DetectorDeSilencios.silencios(
                     curva: salida.curva,
                     pasoEnSegundos: MedidorDeSonoridad.pasoDeLaCurva,
                     integrada: salida.medida.integrada
                 )
-                await MainActor.run { aplicarSilencios(tramos) }
+                if revision == documentRevision {
+                    aplicarSilencios(tramos)
+                } else {
+                    status = "剪辑已更改，请重新检测静音段。"
+                }
             } catch {
                 status = "无法分析音频。\(error.localizedDescription)"
             }
@@ -3024,9 +3021,7 @@ public final class EditorState: ObservableObject {
     }
 
     func reframearVertical(_ id: UUID) {
-        guard let clip = montaje.clip(id),
-              let medio = media.first(where: { $0.id == clip.mediaID }),
-              let resuelto = medios[clip.mediaID] else { return }
+        guard let clip = montaje.clip(id), let resuelto = medios[clip.mediaID] else { return }
         guard resuelto.tieneVideo else {
             status = "「\(clip.nombre)」没有可重构画面的视频。"
             return
@@ -3363,7 +3358,6 @@ public final class EditorState: ObservableObject {
     }
 
     func anadirPistaDeAjuste() {
-        let cuantas = montaje.pistas.filter { $0.tipo == .video }.count + 1
         let duracion = max(montaje.duracion, Int64(timebase.fps * 2))
         performEdit(keepPosition: true) {
             var nueva = Pista(tipo: .video, nombre: "调整")
@@ -3849,22 +3843,20 @@ public final class EditorState: ObservableObject {
                     status = ErrorDeConformadoVFR.incompleto(preparados.fallos).localizedDescription
                     return
                 }
-                let render = ConstructorDeMontaje.construir(
-                    montajeDeTrabajo,
-                    medios: preparados.medios,
-                    tamanoDeSalida: preset.tamano, formasDeOnda: formasDeOnda
-                )
                 let rango: CMTimeRange?
                 if let entrada = montajeDeTrabajo.entradaDeTrabajo, let salida = montajeDeTrabajo.salidaDeTrabajo, salida > entrada {
                     rango = CMTimeRange(start: montajeDeTrabajo.timebase.tiempo(entrada), duration: montajeDeTrabajo.timebase.tiempo(salida - entrada))
                 } else {
                     rango = nil
                 }
-                let composicion = render.composicion
-                let mezcla = render.mezclaDeAudio
-                let medida = try await enSegundoPlano {
-                    try SonoridadMedia.medir(composicion: composicion, mezcla: mezcla, timeRange: rango)
-                }
+                let sources = preparados.medios
+                let waveforms = formasDeOnda
+                let medida = try await Task.detached(priority: .userInitiated) {
+                    let render = ConstructorDeMontaje.construir(
+                        montajeDeTrabajo, medios: sources, tamanoDeSalida: preset.tamano, formasDeOnda: waveforms
+                    )
+                    return try SonoridadMedia.medir(render, timeRange: rango)
+                }.value
                 presentarPlan(objetivo.plan(para: medida), preset: preset, url: outputURL, montaje: montajeDeTrabajo, medios: preparados.medios)
             } catch {
                 status = "音频响度测量失败，将按原响度导出。\(error.localizedDescription)"
@@ -3917,7 +3909,7 @@ public final class EditorState: ObservableObject {
         exportProgress = 0
         status = "正在准备导出…"
 
-        exportTask = Task {
+        exportTask = Task { [self] in
             let temporal = EscrituraAtomica.temporal(para: trabajo.url)
             try? FileManager.default.removeItem(at: temporal)
             defer {

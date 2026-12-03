@@ -1358,7 +1358,8 @@ enum ConstructorDeMontaje {
                 guard let medio = medios[clip.mediaID], medio.tieneAudio else { continue }
                 let destino: AVMutableCompositionTrack
                 let render = clipParaRenderizar(clip, en: clips, indice: indice)
-                if let existente = incremental?.tracksDeAudio[clip.id] {
+                if let incremental {
+                    guard let existente = incremental.tracksDeAudio[clip.id] else { continue }
                     destino = existente
                 } else {
                     guard let creada = composicion.addMutableTrack(
