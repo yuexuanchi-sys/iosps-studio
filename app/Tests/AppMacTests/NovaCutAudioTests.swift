@@ -1,6 +1,5 @@
 import AudioToolbox
 import AVFoundation
-import CoreGraphics
 import CoreMedia
 import CryptoKit
 import Foundation
@@ -73,18 +72,11 @@ final class NovaCutAudioTests: XCTestCase {
         await reopened.cargarProyecto(desde: project)
         XCTAssertEqual(reopened.montaje, mixed)
 
-        var resolved: [UUID: MedioResuelto] = [:]
-        for item in media { resolved[item.id] = try await MedioResuelto.cargar(id: item.id, url: item.url) }
-        let size = CGSize(width: 320, height: 180)
-        let render = ConstructorDeMontaje.construir(mixed, medios: resolved, tamanoDeSalida: size)
         let output = root.appendingPathComponent("实际混音.mp4")
-        let export = try XCTUnwrap(AVAssetExportSession(asset: render.composicion, presetName: AVAssetExportPresetHighestQuality))
-        export.videoComposition = render.composicionDeVideo
-        export.audioMix = try XCTUnwrap(render.mezclaDeAudio)
-        try await export.export(to: output, as: .mp4)
+        try await exportMP4(reopened, to: output)
 
         let windows = [0.06..<0.12, 0.4..<0.5, 0.99..<1.09, 1.45..<1.55, 1.90..<1.96]
-        let levels = try await measureTones(in: AVURLAsset(url: output), windows: windows)
+        let levels = try await Self.measureTones(in: output, windows: windows)
         let full = levels[1].music
         XCTAssertGreaterThan(full, 0.045)
         XCTAssertLessThan(full, 0.23)
@@ -96,8 +88,9 @@ final class NovaCutAudioTests: XCTestCase {
         XCTAssertLessThan(levels[4].music, full * 0.65)
 
         reopened.alternarPista(musicTrack.id, .silencio)
-        let muted = ConstructorDeMontaje.construir(reopened.montaje, medios: resolved, tamanoDeSalida: size)
-        let mutedLevels = try await measureTones(in: muted.composicion, mix: muted.mezclaDeAudio, windows: windows)
+        let muted = root.appendingPathComponent("配乐静音.mp4")
+        try await exportMP4(reopened, to: muted)
+        let mutedLevels = try await Self.measureTones(in: muted, windows: windows)
         XCTAssertLessThan(mutedLevels[1].music, full * 0.15)
         XCTAssertGreaterThan(mutedLevels[2].voice, 0.06)
         reopened.seleccionarClip(music.id)
@@ -106,6 +99,17 @@ final class NovaCutAudioTests: XCTestCase {
         reopened.undo()
         XCTAssertEqual(reopened.musicTrack?.clips.map(\.id), [music.id])
         XCTAssertEqual(reopened.musicTrack?.silenciada, true)
+    }
+
+    @MainActor
+    private func exportMP4(_ editor: EditorState, to url: URL) async throws {
+        editor.exportMovie(preset: .mp4, to: url)
+        let deadline = ContinuousClock.now + .seconds(30)
+        while editor.isExporting, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        if editor.isExporting { editor.cancelarExportacion() }
+        _ = try XCTUnwrap(editor.exportReceipt == url ? url : nil, editor.status)
     }
 
     func testMicrophoneUsageAndLicensedMusicAreBundled() throws {
@@ -165,22 +169,20 @@ final class NovaCutAudioTests: XCTestCase {
         }
     }
 
-    @MainActor
-    private func measureTones(
-        in asset: AVAsset,
-        mix: AVAudioMix? = nil,
+    @concurrent
+    private static func measureTones(
+        in file: URL,
         windows: [Range<Double>]
     ) async throws -> [(music: Double, voice: Double)] {
-        let tracks = try await asset.loadTracks(withMediaType: .audio)
-        XCTAssertFalse(tracks.isEmpty)
+        let asset = AVURLAsset(url: file)
+        let track = try await asset.loadTracks(withMediaType: .audio).first
         let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
+        let output = AVAssetReaderTrackOutput(track: try XCTUnwrap(track), outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM,
             AVLinearPCMIsFloatKey: true,
             AVLinearPCMBitDepthKey: 32,
             AVLinearPCMIsNonInterleaved: false,
         ])
-        output.audioMix = mix
         try reader.add(XCTUnwrap(reader.canAdd(output) ? output : nil))
         _ = try XCTUnwrap(reader.startReading() ? true : nil, String(describing: reader.error))
         var probes = Array(repeating: Probe(), count: windows.count)

@@ -9,7 +9,7 @@ Included original assets (no third-party audio samples or copyrighted melodies):
 - app/Sources/TemplateKit/Resources/MemoryTemplates/01-warm-keepsake.json through 08-years-together.json
 Generated deterministically via tools/generate_bgm.py.
 
-License: Dual-licensed under CC0 1.0 Universal (Public Domain Dedication) and the MIT License below.
+License: Dual-licensed under CC0 1.0 Universal (CC0-1.0, Public Domain Dedication) and the MIT License below.
 
 MIT License
 

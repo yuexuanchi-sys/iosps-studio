@@ -154,11 +154,19 @@ final class NovaCutWorkspaceTests: XCTestCase {
         XCTAssertEqual(clips.count, 2)
         let verticalID = clips[1].mediaID
         XCTAssertEqual(workspace.medioResuelto(verticalID)?.esVFR, true)
+        XCTAssertEqual(workspace.medioResuelto(verticalID)?.tieneAudio, true)
         let conformDeadline = ContinuousClock.now + .seconds(20)
         while workspace.medioResuelto(verticalID)?.estaConformado != true, ContinuousClock.now < conformDeadline {
             try await Task.sleep(for: .milliseconds(20))
         }
         XCTAssertEqual(workspace.medioResuelto(verticalID)?.estaConformado, true, workspace.status)
+        let conformed = try XCTUnwrap(workspace.medioResuelto(verticalID))
+        let originalAudio = try XCTUnwrap(conformed.pistaDeAudio)
+        let cachedAudio = try XCTUnwrap(conformed.pistaDeAudioParaMontaje)
+        let originalRange = try await originalAudio.load(.timeRange)
+        let cachedRange = try await cachedAudio.load(.timeRange)
+        XCTAssertEqual(cachedRange.start.seconds, originalRange.start.seconds, accuracy: 1.0 / 30)
+        XCTAssertEqual(cachedRange.end.seconds, originalRange.end.seconds, accuracy: 1.0 / 30)
         workspace.setFraming(.vertical)
         workspace.setVideoFill(.desenfoque)
 
