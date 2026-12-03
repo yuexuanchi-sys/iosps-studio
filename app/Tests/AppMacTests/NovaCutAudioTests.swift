@@ -99,6 +99,16 @@ final class NovaCutAudioTests: XCTestCase {
         reopened.undo()
         XCTAssertEqual(reopened.musicTrack?.clips.map(\.id), [music.id])
         XCTAssertEqual(reopened.musicTrack?.silenciada, true)
+
+        reopened.alternarPista(musicTrack.id, .silencio)
+        reopened.fijarEcualizacion([BandaDeEQ(frecuencia: 990, gananciaDB: -6, calidad: 0.8, tipo: .pico)],
+                                    enPista: musicTrack.id)
+        let equalized = root.appendingPathComponent("配乐均衡.mp4")
+        try await exportMP4(reopened, to: equalized)
+        let equalizedLevels = try await Self.measureTones(in: equalized, windows: windows)
+        XCTAssertGreaterThan(equalizedLevels[1].music, full * 0.3)
+        XCTAssertLessThan(equalizedLevels[1].music, full * 0.7)
+        XCTAssertEqual(equalizedLevels[2].voice, levels[2].voice, accuracy: 0.018)
     }
 
     @MainActor

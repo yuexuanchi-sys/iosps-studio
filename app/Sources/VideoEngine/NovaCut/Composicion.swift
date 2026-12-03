@@ -1058,142 +1058,6 @@ struct MontajeRenderizable {
     var estaVacio: Bool { composicion.tracks.isEmpty }
 }
 
-/// Paneo de una pista, aplicado con un tap de audio.
-///
-/// `AVMutableAudioMixInputParameters` solo sabe de volumen y rampas: no tiene
-/// paneo. La vía correcta es un `MTAudioProcessingTap` enganchado al parámetro de
-/// la pista, que multiplica cada canal por la ganancia de su lado. Como el tap
-/// viaja dentro de `mezclaDeAudio`, **el mismo código suena en la reproducción y
-/// se aplica igual en la exportación** —la regla que ya costó un fallo de
-/// fundidos—, y el paneo deja de ser una función muerta.
-///
-/// Es una ley de balance, no de potencia constante: al extremo, el canal contrario
-/// se anula del todo, que es lo que se espera al girar una perilla.
-final class TapDePaneo {
-#if compiler(>=6.3)
-    private typealias TapOut = MTAudioProcessingTap?
-#else
-    private typealias TapOut = Unmanaged<MTAudioProcessingTap>?
-#endif
-
-
-    /// La ganancia de cada canal sale del paneo: −1 es todo a la izquierda y +1
-    /// todo a la derecha, con interpolación lineal entre medias.
-    static func ganancias(paneo: Double) -> (izquierda: Float, derecha: Float) {
-        LeyDeBalance.ganancias(paneo: paneo)
-    }
-
-    private let izquierda: Float
-    private let derecha: Float
-
-    init(paneo: Double) {
-        let g = Self.ganancias(paneo: paneo)
-        izquierda = g.izquierda
-        derecha = g.derecha
-    }
-
-    /// El registro de taps vivos. El callback de proceso no recibe estado propio
-    /// en este SDK, así que el puntero del tap es la clave con la que se recupera
-    /// el objeto —y la finalización lo libera y lo borra.
-    // All registry access uses cerrojo, including AVFoundation callbacks.
-    private nonisolated(unsafe) static var registro: [MTAudioProcessingTap: TapDePaneo] = [:]
-    private static let cerrojo = NSLock()
-
-    var tap: MTAudioProcessingTap? {
-        var callbacks = MTAudioProcessingTapCallbacks(
-            version: kMTAudioProcessingTapCallbacksVersion_0,
-            clientInfo: nil,
-            init: nil,
-            // El registro se limpia cuando AVFoundation libera el tap —cada
-            // `rebuildPreview` reemplaza el item y con él el `audioMix`—, así que
-            // no puede crecer sin límite.
-            finalize: { tap in
-                TapDePaneo.cerrojo.lock()
-                TapDePaneo.registro[tap] = nil
-                TapDePaneo.cerrojo.unlock()
-            },
-            prepare: nil,
-            unprepare: nil,
-            process: { tap, numberOfFrames, flags, bufferListInOut, _, _ in
-                // La última llamada trae el flag de fin de flujo y no hay muestras
-                // que tocar; además, después viene la liberación.
-                if flags & UInt32(kMTAudioProcessingTapFlag_EndOfStream) != 0 { return }
-                let bufferList = bufferListInOut.pointee
-
-                TapDePaneo.cerrojo.lock()
-                guard let paneo = TapDePaneo.registro[tap] else {
-                    TapDePaneo.cerrojo.unlock()
-                    return
-                }
-                TapDePaneo.cerrojo.unlock()
-
-                let abuf = bufferList.mBuffers
-                guard let datos = abuf.mData else { return }
-                let canales = Int(abuf.mNumberChannels)
-                guard canales >= 2 else { return }
-                let frames = Int(numberOfFrames)
-                let floats = datos.assumingMemoryBound(to: Float.self)
-                for frame in 0..<frames {
-                    let base = frame * canales
-                    floats[base] *= paneo.izquierda
-                    floats[base + 1] *= paneo.derecha
-                }
-            }
-        )
-        var tapOut: TapOut = nil
-        let status = MTAudioProcessingTapCreate(
-            kCFAllocatorDefault,
-            &callbacks,
-            kMTAudioProcessingTapCreationFlag_PostEffects,
-            &tapOut
-        )
-#if compiler(>=6.3)
-        let tap = tapOut
-#else
-        let tap = tapOut?.takeRetainedValue()
-#endif
-        guard status == noErr, let tap else {
-            // Sin tap no hay paneo, pero el audio suena: el fallo no puede dejar
-            // la pista muda, así que se degrada a centro.
-            return TapDePaneo(paneo: 0).tapDeGradacion
-        }
-        TapDePaneo.cerrojo.lock()
-        TapDePaneo.registro[tap] = self
-        TapDePaneo.cerrojo.unlock()
-        return tap
-    }
-
-    /// Un tap de identidad para cuando la creación falla: el audio sigue sonando
-    /// al centro, que es el comportamiento de una pista sin paneo.
-    private var tapDeGradacion: MTAudioProcessingTap? {
-        var callbacks = MTAudioProcessingTapCallbacks(
-            version: kMTAudioProcessingTapCallbacksVersion_0,
-            clientInfo: nil,
-            init: nil,
-            finalize: nil,
-            prepare: nil,
-            unprepare: nil,
-            process: { _, _, _, _, _, _ in }
-        )
-        var tapOut: TapOut = nil
-        let status = MTAudioProcessingTapCreate(
-            kCFAllocatorDefault,
-            &callbacks,
-            kMTAudioProcessingTapCreationFlag_PostEffects,
-            &tapOut
-        )
-#if compiler(>=6.3)
-        let tap = tapOut
-#else
-        let tap = tapOut?.takeRetainedValue()
-#endif
-        guard status == noErr, let tap else {
-            return nil
-        }
-        return tap
-    }
-}
-
 struct ClipRenderizado {
     let original: Clip
     let render: Clip
@@ -1421,35 +1285,14 @@ enum ConstructorDeMontaje {
                         nivelDePista: nivelDePista,
                         ducking: tramosParaDucking
                     )
-                    // El procesamiento de la pista viaja en el mismo parámetro
-                    // de mezcla que el volumen, así que la reproducción y la
-                    // exportación aplican el mismo código (la regla de la casa).
-                    // Puerta → EQ → multibanda → compresor → limiter → reverb →
-                    // retardo → paneo en una sola cadena; sin procesamiento, el
-                    // tap de paneo de siempre.
-                    let cadena = pista.tieneProcesamientoDeAudio
                     let paneoActivo = pista.paneo.map { abs($0) > 0.01 } ?? false
-                    if cadena {
-                        parametros.audioTapProcessor = TapDeMezcla(cadena: CadenaDeMezcla(
-                            frecuencia: Self.frecuenciaDeMuestreo(de: destino),
-                            canales: Self.numeroDeCanales(de: destino),
-                            bandas: pista.ecualizacion ?? [],
-                            compresor: pista.compresor,
-                            limitador: pista.limitador,
-                            paneo: pista.paneo,
-                            claveDeMedidor: pista.id.uuidString,
-                            puerta: pista.puertaDeRuido,
-                            multibanda: pista.multibanda,
-                            reverb: pista.reverb,
-                            retardo: pista.retardo
-                        )).tap
-                    } else if paneoActivo, let paneo = pista.paneo {
-                        parametros.audioTapProcessor = TapDePaneo(paneo: paneo).tap
+                    if pista.tieneProcesamientoDeAudio || paneoActivo {
+                        if let tap = TapDeMezcla(pista: pista).tap {
+                            parametros.audioTapProcessor = tap
+                        } else {
+                            avisos.append(AvisoDeMontaje("无法为「\(pista.nombre)」启用音轨处理。", critico: true))
+                        }
                     }
-                    // Sin procesamiento ni paneo no hay tap: un tap de identidad
-                    // añadido a todas las pistas silenciaba la exportación
-                    // (verificado sobre archivos reales). El medidor en vivo de
-                    // esas pistas queda vacío, que es honesto.
                 }
                 parametrosDeAudio.append(parametros)
             }
@@ -1487,26 +1330,6 @@ enum ConstructorDeMontaje {
             pistasCompuestas: pistasDeVideoCompuestas,
             tracksDeAudio: tracksDeAudio
         )
-    }
-
-    /// La cadencia de muestreo real de la pista de composición: los coeficientes
-    /// del EQ dependen de ella, y usar 48 k cuando el material es de 44,1 k
-    /// desplazaría las frecuencias.
-    private static func frecuenciaDeMuestreo(de pista: AVAssetTrack) -> Double {
-        if !pista.formatDescriptions.isEmpty,
-           let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(pista.formatDescriptions[0] as! CMAudioFormatDescription) {
-            return asbd.pointee.mSampleRate > 0 ? asbd.pointee.mSampleRate : 48_000
-        }
-        return 48_000
-    }
-
-    private static func numeroDeCanales(de pista: AVAssetTrack) -> Int {
-        for descripcion in pista.formatDescriptions {
-            let audio = descripcion as! CMAudioFormatDescription
-            guard let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(audio) else { continue }
-            return max(1, Int(asbd.pointee.mChannelsPerFrame))
-        }
-        return 2
     }
 
     // MARK: - Inserción

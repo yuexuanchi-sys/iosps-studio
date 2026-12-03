@@ -1,5 +1,7 @@
+import AudioToolbox
 import AVFoundation
 import Foundation
+import MediaToolbox
 
 /// La ley de balance del paneo, compartida por el tap de paneo y la cadena de
 /// mezcla: −1 es todo a la izquierda, +1 todo a la derecha, y el centro a
@@ -203,10 +205,13 @@ final class CadenaDeMezcla: @unchecked Sendable {
         puerta: PuertaDeRuidoDePista? = nil,
         multibanda: CompresorMultibandaDePista? = nil,
         reverb: ReverbDePista? = nil,
-        retardo: RetardoDePista? = nil
+        retardo: RetardoDePista? = nil,
+        framesPorBloque: Int = 0
     ) {
+        let numeroDeCanales = max(canales, 1)
         self.frecuencia = frecuencia
-        self.canales = max(canales, 1)
+        self.canales = numeroDeCanales
+        self.bufferIntercalado = [Float](repeating: 0, count: max(0, framesPorBloque) * numeroDeCanales)
         self.bandas = bandas
         self.compresor = compresor
         self.limitador = limitador
@@ -363,7 +368,7 @@ final class CadenaDeMezcla: @unchecked Sendable {
 
         if esIntercalado {
             guard let datos = lista[0].mData,
-                  lista[0].mDataByteSize >= bytesNecesarios else { return }
+                  lista[0].mDataByteSize >= bytesNecesarios * UInt32(numeroDeCanales) else { return }
             procesar(entrelazado: datos.assumingMemoryBound(to: Float.self), frames: frames)
             return
         }
@@ -635,12 +640,8 @@ final class MedidorEnVivo: @unchecked Sendable {
     }
 }
 
-/// El tap que cuelga la cadena de mezcla de una pista en el `audioMix`.
-///
-/// El mismo patrón que `TapDePaneo`: el puntero del tap es la clave del
-/// registro (el callback de proceso no recibe estado propio), y la
-/// finalización lo libera. Como el tap viaja dentro de `mezclaDeAudio`, la
-/// reproducción y la exportación aplican exactamente el mismo código.
+/// Un procesador por pista de composición. AVFoundation prepara el formato
+/// PCM efectivo y conserva el estado hasta la finalización del tap.
 final class TapDeMezcla {
 #if compiler(>=6.3)
     private typealias TapOut = MTAudioProcessingTap?
@@ -648,88 +649,74 @@ final class TapDeMezcla {
     private typealias TapOut = Unmanaged<MTAudioProcessingTap>?
 #endif
 
-    private let cadena: CadenaDeMezcla
+    private let pista: Pista
+    private var cadena: CadenaDeMezcla?
 
-    init(cadena: CadenaDeMezcla) {
-        self.cadena = cadena
+    init(pista: Pista) {
+        self.pista = pista
     }
-
-    // Every registry access uses cerrojo.
-    private nonisolated(unsafe) static var registro: [MTAudioProcessingTap: TapDeMezcla] = [:]
-    private static let cerrojo = NSLock()
 
     var tap: MTAudioProcessingTap? {
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
-            clientInfo: nil,
-            init: nil,
-            finalize: { tap in
-                TapDeMezcla.cerrojo.lock()
-                TapDeMezcla.registro[tap] = nil
-                TapDeMezcla.cerrojo.unlock()
+            clientInfo: Unmanaged.passUnretained(self).toOpaque(),
+            init: { _, info, storage in
+                if let info {
+                    storage.pointee = Unmanaged<TapDeMezcla>.fromOpaque(info).retain().toOpaque()
+                }
             },
-            prepare: nil,
-            unprepare: nil,
-            process: { tap, numberOfFrames, flags, bufferListInOut, _, _ in
-                if flags & UInt32(kMTAudioProcessingTapFlag_EndOfStream) != 0 { return }
-                TapDeMezcla.cerrojo.lock()
-                guard let mezcla = TapDeMezcla.registro[tap] else {
-                    TapDeMezcla.cerrojo.unlock()
+            finalize: { tap in
+                Unmanaged<TapDeMezcla>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).release()
+            },
+            prepare: { tap, frames, format in
+                let mezcla = Unmanaged<TapDeMezcla>.fromOpaque(MTAudioProcessingTapGetStorage(tap))
+                    .takeUnretainedValue()
+                mezcla.preparar(format.pointee, frames: Int(frames))
+            },
+            unprepare: { tap in
+                Unmanaged<TapDeMezcla>.fromOpaque(MTAudioProcessingTapGetStorage(tap))
+                    .takeUnretainedValue().cadena = nil
+            },
+            process: { tap, requested, _, buffers, frames, flags in
+                let status = MTAudioProcessingTapGetSourceAudio(tap, requested, buffers, flags, nil, frames)
+                guard status == noErr else {
+                    frames.pointee = 0
+                    flags.pointee = kMTAudioProcessingTapFlag_EndOfStream
                     return
                 }
-                TapDeMezcla.cerrojo.unlock()
-
-                mezcla.cadena.procesar(bufferList: bufferListInOut, frames: Int(numberOfFrames))
+                let mezcla = Unmanaged<TapDeMezcla>.fromOpaque(MTAudioProcessingTapGetStorage(tap))
+                    .takeUnretainedValue()
+                mezcla.cadena?.procesar(bufferList: buffers, frames: Int(frames.pointee))
             }
         )
         var tapOut: TapOut = nil
-        let status = MTAudioProcessingTapCreate(
-            kCFAllocatorDefault,
-            &callbacks,
-            kMTAudioProcessingTapCreationFlag_PostEffects,
-            &tapOut
-        )
-#if compiler(>=6.3)
-        let tap = tapOut
-#else
-        let tap = tapOut?.takeRetainedValue()
-#endif
-        guard status == noErr, let tap else {
-            // Sin tap no hay procesamiento, pero el audio suena: se degrada a
-            // un tap de identidad, como el paneo.
-            return Self.tapDeGradacion
+        let status = withExtendedLifetime(self) {
+            MTAudioProcessingTapCreate(
+                kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &tapOut
+            )
         }
-        TapDeMezcla.cerrojo.lock()
-        TapDeMezcla.registro[tap] = self
-        TapDeMezcla.cerrojo.unlock()
-        return tap
+        guard status == noErr else { return nil }
+#if compiler(>=6.3)
+        return tapOut
+#else
+        return tapOut?.takeRetainedValue()
+#endif
     }
 
-    private static var tapDeGradacion: MTAudioProcessingTap? {
-        var callbacks = MTAudioProcessingTapCallbacks(
-            version: kMTAudioProcessingTapCallbacksVersion_0,
-            clientInfo: nil,
-            init: nil,
-            finalize: nil,
-            prepare: nil,
-            unprepare: nil,
-            process: { _, _, _, _, _, _ in }
-        )
-        var tapOut: TapOut = nil
-        let status = MTAudioProcessingTapCreate(
-            kCFAllocatorDefault,
-            &callbacks,
-            kMTAudioProcessingTapCreationFlag_PostEffects,
-            &tapOut
-        )
-#if compiler(>=6.3)
-        let tap = tapOut
-#else
-        let tap = tapOut?.takeRetainedValue()
-#endif
-        guard status == noErr, let tap else {
-            return nil
+    private func preparar(_ format: AudioStreamBasicDescription, frames: Int) {
+        guard format.mFormatID == kAudioFormatLinearPCM,
+              format.mFormatFlags & kAudioFormatFlagIsFloat != 0,
+              format.mBitsPerChannel == 32, format.mSampleRate > 0,
+              format.mChannelsPerFrame > 0 else {
+            cadena = nil
+            return
         }
-        return tap
+        cadena = CadenaDeMezcla(
+            frecuencia: format.mSampleRate, canales: Int(format.mChannelsPerFrame),
+            bandas: pista.ecualizacion ?? [], compresor: pista.compresor, limitador: pista.limitador,
+            paneo: pista.paneo, claveDeMedidor: pista.id.uuidString, puerta: pista.puertaDeRuido,
+            multibanda: pista.multibanda, reverb: pista.reverb, retardo: pista.retardo,
+            framesPorBloque: frames
+        )
     }
 }
