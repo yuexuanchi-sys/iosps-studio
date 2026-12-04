@@ -401,26 +401,54 @@ enum CapturadorDeFrames {
     }
 }
 
-/// La instrucción de composición con el color y la LUT que hay que aplicar al tramo.
-///
-/// `AVMutableVideoCompositionInstruction` no lleva ni color ni LUT; el compositor
-/// custom necesita saber qué corrección aplica cada tramo, y esa información viaja
-/// en esta subclase. Sin color ni LUT, se comporta exactamente como la instrucción
-/// normal.
-final class InstruccionConColor: AVMutableVideoCompositionInstruction {
-    /// Corrección del clip que manda en el tramo, o `nil` para neutro.
-    var colorDeClip: ColorDeClip?
-    /// Ruta al archivo `.cube` del clip que manda en el tramo, o `nil`.
-    var lutDeClip: String?
-    var intensidadDeLUT: Double = 1
-    var sobreposiciones: [SobreposicionDeVideo] = []
-    /// Efectos por capa, indexados por el trackID de su pista de composición:
-    /// máscara, modo de fusión, viñeta y desenfoque de cada clip del tramo.
-    var efectosPorCapa: [Int32: EfectosDeCapa] = [:]
+/// Carries the same immutable effects through player item copies, frame generation and export.
+final class InstruccionConColor: NSObject, AVVideoCompositionInstructionProtocol {
+    let timeRange: CMTimeRange
+    let layerInstructions: [AVVideoCompositionLayerInstruction]
+    let backgroundColor = CGColor(gray: 0, alpha: 1)
+    var requiredSourceTrackIDs: [NSValue]? { layerInstructions.map { NSNumber(value: $0.trackID) } }
+    var requiredSourceSampleDataTrackIDs: [NSNumber] { [] }
+    let passthroughTrackID = kCMPersistentTrackID_Invalid
+    let containsTweening = true
+    let enablePostProcessing = false
+    let colorDeClip: ColorDeClip?
+    let lutDeClip: String?
+    let intensidadDeLUT: Double
+    let sobreposiciones: [SobreposicionDeVideo]
+    let efectosPorCapa: [Int32: EfectosDeCapa]
+
+    init(
+        timeRange: CMTimeRange,
+        layers: [AVVideoCompositionLayerInstruction],
+        adjustment: Clip? = nil,
+        overlays: [SobreposicionDeVideo],
+        effects: [Int32: EfectosDeCapa] = [:]
+    ) {
+        self.timeRange = timeRange
+        layerInstructions = layers
+        colorDeClip = adjustment?.color
+        lutDeClip = adjustment?.lutDeColor
+        intensidadDeLUT = adjustment?.intensidadDeLUT ?? 1
+        sobreposiciones = overlays
+        efectosPorCapa = effects
+    }
+
+    var tieneEfectos: Bool {
+        colorDeClip?.esNeutro == false || colorDeClip?.tieneAjustes == true || lutDeClip != nil
+            || !sobreposiciones.isEmpty || efectosPorCapa.values.contains(where: \.tieneEfectos)
+    }
+
+    var instruccionNativa: AVMutableVideoCompositionInstruction {
+        let instruction = AVMutableVideoCompositionInstruction()
+        instruction.timeRange = timeRange
+        instruction.layerInstructions = layerInstructions
+        instruction.backgroundColor = backgroundColor
+        return instruction
+    }
 }
 
 /// Efectos de una capa dentro de un tramo de instrucción.
-struct EfectosDeCapa {
+struct EfectosDeCapa: Sendable {
     var modoDeFusion: ModoDeFusion = .normal
     var mascara: MascaraDeClip? = nil
     var croma: ChromaKeyDeClip? = nil
@@ -440,7 +468,7 @@ struct EfectosDeCapa {
     }
 }
 
-struct TransicionDeCapa {
+struct TransicionDeCapa: Sendable {
     let tipo: TipoDeTransicion
     let rango: CMTimeRange
     let entrante: Bool
@@ -450,7 +478,7 @@ struct TransicionDeCapa {
     }
 }
 
-struct SobreposicionDeVideo {
+struct SobreposicionDeVideo: Sendable {
     let imagen: CIImage
     let rango: CMTimeRange
     let fundido: Double
@@ -506,7 +534,7 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
     }
 
     func startRequest(_ request: AVAsynchronousVideoCompositionRequest) {
-        guard let instruccion = request.videoCompositionInstruction as? AVMutableVideoCompositionInstruction else {
+        guard let instruccion = request.videoCompositionInstruction as? InstruccionConColor else {
             // Una instrucción que no podemos leer: se entrega el primer frame o
             // se falla con error — nunca en silencio.
             if let trackID = request.sourceTrackIDs.first?.int32Value,
@@ -517,13 +545,11 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
             }
             return
         }
-        // El color viaja en la subclase de la casa; una instrucción plana se
-        // compone igual, solo sin cadena de color.
-        let color = (instruccion as? InstruccionConColor)?.colorDeClip
-        let lut = (instruccion as? InstruccionConColor)?.lutDeClip
-        let intensidad = (instruccion as? InstruccionConColor)?.intensidadDeLUT ?? 1
-        let sobreposiciones = (instruccion as? InstruccionConColor)?.sobreposiciones ?? []
-        let efectosPorCapa = (instruccion as? InstruccionConColor)?.efectosPorCapa ?? [:]
+        let color = instruccion.colorDeClip
+        let lut = instruccion.lutDeClip
+        let intensidad = instruccion.intensidadDeLUT
+        let sobreposiciones = instruccion.sobreposiciones
+        let efectosPorCapa = instruccion.efectosPorCapa
 
         // El contrato de `AVVideoCompositing` exige terminar con `finish(...)` en
         // **cada** petición: un solo `return` sin finish deja la exportación
@@ -551,11 +577,7 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
 
         // Fondo de la instrucción, como hace el compositor nativo.
         let rectDeRender = CGRect(origin: .zero, size: request.renderContext.size)
-        let fondo: CIImage = {
-            let cg = instruccion.backgroundColor ?? CGColor(red: 0, green: 0, blue: 0, alpha: 1)
-            return CIImage(color: CIColor(cgColor: cg))
-                .cropped(to: rectDeRender)
-        }()
+        let fondo = CIImage(color: CIColor(cgColor: instruccion.backgroundColor)).cropped(to: rectDeRender)
 
         // Las capas van de arriba abajo en la lista de la instrucción; se
         // componen de abajo arriba.
@@ -1839,7 +1861,7 @@ enum ConstructorDeMontaje {
             }
         }
         let cortes = fronteras.sorted()
-        var instrucciones: [AVMutableVideoCompositionInstruction] = []
+        var instrucciones: [InstruccionConColor] = []
 
         for i in 0..<max(0, cortes.count - 1) {
             let desde = cortes[i]
@@ -1910,24 +1932,17 @@ enum ConstructorDeMontaje {
                 }
             }
 
-            let instruccion = InstruccionConColor()
-            instruccion.timeRange = CMTimeRange(
+            let rango = CMTimeRange(
                 start: timebase.tiempo(desde),
                 duration: timebase.tiempo(hasta - desde)
             )
-            // Las capas van de arriba abajo en la lista, así que se invierte: la
-            // pista superior del montaje tiene que quedar la primera.
-            instruccion.layerInstructions = capas.reversed()
-            instruccion.backgroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
-            instruccion.colorDeClip = ajuste?.color
-            instruccion.lutDeClip = ajuste?.lutDeColor
-            instruccion.intensidadDeLUT = ajuste?.intensidadDeLUT ?? 1
-            instruccion.efectosPorCapa = efectosPorCapa
-            instruccion.sobreposiciones = capasSuperpuestas.filter {
-                CMTimeCompare($0.rango.start, instruccion.timeRange.end) < 0
-                    && CMTimeCompare($0.rango.end, instruccion.timeRange.start) > 0
+            let overlays = capasSuperpuestas.filter {
+                CMTimeCompare($0.rango.start, rango.end) < 0 && CMTimeCompare($0.rango.end, rango.start) > 0
             }
-            instrucciones.append(instruccion)
+            instrucciones.append(InstruccionConColor(
+                timeRange: rango, layers: Array(capas.reversed()), adjustment: ajuste,
+                overlays: overlays, effects: efectosPorCapa
+            ))
         }
 
         let composicion = AVMutableVideoComposition()
@@ -1937,30 +1952,20 @@ enum ConstructorDeMontaje {
         if instrucciones.isEmpty {
             // Solo títulos (o subtítulos) y ninguna capa de vídeo: AVFoundation
             // exige al menos una instrucción para pintar el fondo.
-            let sola = InstruccionConColor()
-            sola.timeRange = CMTimeRange(
+            let rango = CMTimeRange(
                 start: .zero,
                 duration: CMTime(seconds: max(0.01, linea.duracion > 0 ? timebase.segundos(linea.duracion) : 1), preferredTimescale: 600)
             )
-            sola.layerInstructions = []
-            sola.backgroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
-            sola.sobreposiciones = capasSuperpuestas
-            instrucciones.append(sola)
+            instrucciones.append(InstruccionConColor(timeRange: rango, layers: [], overlays: capasSuperpuestas))
         }
-        composicion.instructions = instrucciones
         // El compositor custom se activa con color, LUT o efectos de capa
         // (máscara, modo de fusión, viñeta, desenfoque): sin nada de eso,
         // AVFoundation usa su mezcla nativa y no hay coste.
-        if instrucciones.contains(where: {
-            let conColor = $0 as? InstruccionConColor
-            let conEfectos = conColor?.efectosPorCapa.values.contains(where: \.tieneEfectos) ?? false
-            return conColor?.colorDeClip?.esNeutro == false
-                || conColor?.colorDeClip?.tieneAjustes == true
-                || conColor?.lutDeClip != nil
-                || conColor?.sobreposiciones.isEmpty == false
-                || conEfectos
-        }) {
+        if instrucciones.contains(where: \.tieneEfectos) {
             composicion.customVideoCompositorClass = CompositorDeColor.self
+            composicion.instructions = instrucciones
+        } else {
+            composicion.instructions = instrucciones.map(\.instruccionNativa)
         }
         return composicion
     }

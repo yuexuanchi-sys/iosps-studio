@@ -180,6 +180,10 @@ final class NovaCutWorkspaceTests: XCTestCase {
 
         workspace.fijarTransicion(secondID, tipo: .fundidoNegro, duracion: 12)
         let transitionFrame = clips[1].inicio + 6
+        let transitionInstruction = try programInstruction(workspace, at: transitionFrame)
+        XCTAssertEqual(transitionInstruction.layerInstructions.count, 2)
+        XCTAssertEqual(transitionInstruction.efectosPorCapa.values.compactMap { $0.transicion?.tipo },
+                       [.fundidoNegro, .fundidoNegro])
         let black = try await sampleProgram(workspace, at: transitionFrame)
         XCTAssertLessThan(try centerPixel(black).prefix(3).reduce(0, +), 35)
         workspace.fijarTransicion(secondID, tipo: .fundidoBlanco, duracion: 12)
@@ -196,6 +200,9 @@ final class NovaCutWorkspaceTests: XCTestCase {
             $0.lutDeColor = "classic-bw.cube"
             $0.intensidadDeLUT = 1
         }
+        XCTAssertTrue(try programInstruction(workspace, at: 15).efectosPorCapa.values.contains {
+            $0.lut == "classic-bw.cube" && $0.intensidadDeLUT == 1
+        })
         let preview = try await sampleProgram(workspace, at: 15)
         let sampledPreview = try centerPixel(preview)
         let channels = sampledPreview.prefix(3)
@@ -219,6 +226,14 @@ final class NovaCutWorkspaceTests: XCTestCase {
         XCTAssertEqual([frame.width, frame.height], [1080, 1920])
         let sampledExport = try centerPixel(frame)
         for index in 0..<3 { XCTAssertLessThan(abs(sampledPreview[index] - sampledExport[index]), 15) }
+    }
+
+    @MainActor
+    private func programInstruction(_ workspace: EditorState, at frame: Int64) throws -> InstruccionConColor {
+        let videoComposition = try XCTUnwrap(workspace.player.currentItem?.videoComposition)
+        let time = workspace.timebase.tiempo(frame)
+        let instruction = videoComposition.instructions.first { CMTimeRangeContainsTime($0.timeRange, time: time) }
+        return try XCTUnwrap(instruction as? InstruccionConColor)
     }
 
     @MainActor
