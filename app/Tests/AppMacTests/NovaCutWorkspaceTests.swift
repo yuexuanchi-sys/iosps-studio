@@ -1,6 +1,7 @@
 import AVFoundation
 import BirthdayCore
 import CoreGraphics
+import CoreImage
 import CoreMedia
 import CoreVideo
 import Foundation
@@ -219,15 +220,17 @@ final class NovaCutWorkspaceTests: XCTestCase {
         let file = root.appendingPathComponent("vertical.mp4")
         reopened.exportMovie(preset: .vertical, to: file)
         try await waitForExport(reopened)
-        let exported = AVAssetImageGenerator(asset: AVURLAsset(url: file))
-        exported.requestedTimeToleranceBefore = .zero
-        exported.requestedTimeToleranceAfter = .zero
-        let frame = try await exported.image(at: reopened.timebase.tiempo(15)).image
+        let currentItem = try XCTUnwrap(reopened.player.currentItem)
+        let expectedFrame = try await readDisplayFrame(
+            in: currentItem.asset, composition: currentItem.videoComposition, frame: 15, timebase: reopened.timebase
+        )
+        let frame = try await readDisplayFrame(in: AVURLAsset(url: file), frame: 15, timebase: reopened.timebase)
         XCTAssertEqual([frame.width, frame.height], [1080, 1920])
+        let expectedDisplay = try centerPixel(expectedFrame)
         let sampledExport = try centerPixel(frame)
         for index in 0..<3 {
-            XCTAssertLessThan(abs(sampledPreview[index] - sampledExport[index]), 15,
-                              "preview \(sampledPreview), export \(sampledExport)")
+            XCTAssertLessThan(abs(expectedDisplay[index] - sampledExport[index]), 15,
+                              "preview \(expectedDisplay), export \(sampledExport)")
         }
     }
 
@@ -247,6 +250,40 @@ final class NovaCutWorkspaceTests: XCTestCase {
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
         return try await CapturadorDeFrames.generarImagen(con: generator, en: workspace.timebase.tiempo(frame)).image
+    }
+
+    @MainActor
+    private func readDisplayFrame(
+        in asset: AVAsset, composition: AVVideoComposition? = nil, frame: Int64, timebase: Timebase
+    ) async throws -> CGImage {
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let reader = try AVAssetReader(asset: asset)
+        let requested = timebase.tiempo(frame)
+        reader.timeRange = CMTimeRange(start: requested, duration: timebase.tiempo(1))
+        let settings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        let output: AVAssetReaderOutput
+        if let composition {
+            let composed = AVAssetReaderVideoCompositionOutput(videoTracks: tracks, videoSettings: settings)
+            composed.videoComposition = composition
+            output = composed
+        } else {
+            output = AVAssetReaderTrackOutput(track: try XCTUnwrap(tracks.first), outputSettings: settings)
+        }
+        _ = try XCTUnwrap(reader.canAdd(output) ? true : nil)
+        let provider = reader.outputProvider(for: output)
+        try reader.start()
+        defer { if reader.status == .reading { reader.cancelReading() } }
+        let next = try await provider.next()
+        let sample = try XCTUnwrap(next, String(describing: reader.error))
+        XCTAssertEqual(CMTimeCompare(sample.outputPresentationTimeStamp, requested), 0)
+
+        // Decode both paths through the same color-managed conversion from the native pixel buffers.
+        let srgb = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        return try sample.withUnsafeSampleBuffer { buffer in
+            let pixels = try XCTUnwrap(CMSampleBufferGetImageBuffer(buffer))
+            let image = CIImage(cvPixelBuffer: pixels)
+            return try XCTUnwrap(CIContext().createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: srgb))
+        }
     }
 
     private func centerPixel(_ image: CGImage, verticalFraction: Double = 0.5) throws -> [Int] {
@@ -347,6 +384,7 @@ final class NovaCutWorkspaceTests: XCTestCase {
         XCTAssertEqual(workspace.montaje.pista(videoTrack.id), retimed)
         workspace.redo()
         XCTAssertEqual(workspace.duracionEnFrames, 180)
+        workspace.setFraming(.horizontal)
 
         let outputs = root.appendingPathComponent("Outputs")
         try FileManager.default.createDirectory(at: outputs, withIntermediateDirectories: false)
@@ -400,17 +438,15 @@ final class NovaCutWorkspaceTests: XCTestCase {
         XCTAssertEqual(audioRange.start.seconds, 0, accuracy: 1.0 / 30)
         XCTAssertEqual(audioRange.duration.seconds, 6, accuracy: 1.0 / 30)
 
-        let outputFrames = AVAssetImageGenerator(asset: asset)
-        outputFrames.requestedTimeToleranceBefore = .zero
-        outputFrames.requestedTimeToleranceAfter = .zero
+        let currentItem = try XCTUnwrap(reopened.player.currentItem)
         let boundaryFrames: [Int64] = [29, 30, 59, 60, 149, 150, 179]
         for frameNumber in boundaryFrames {
-            let preview = try await sampleProgram(reopened, at: frameNumber)
-            let decoded = try await CapturadorDeFrames.generarImagen(
-                con: outputFrames, en: workspace.timebase.tiempo(frameNumber)
+            let preview = try await readDisplayFrame(
+                in: currentItem.asset, composition: currentItem.videoComposition, frame: frameNumber, timebase: workspace.timebase
             )
+            let decoded = try await readDisplayFrame(in: asset, frame: frameNumber, timebase: workspace.timebase)
             let expectedPixel = try centerPixel(preview)
-            let actualPixel = try centerPixel(decoded.image)
+            let actualPixel = try centerPixel(decoded)
             for channel in 0..<3 {
                 XCTAssertLessThan(abs(expectedPixel[channel] - actualPixel[channel]), 18,
                                   "frame \(frameNumber), preview \(expectedPixel), export \(actualPixel)")
