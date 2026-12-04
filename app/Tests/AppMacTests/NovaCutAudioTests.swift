@@ -26,6 +26,10 @@ final class NovaCutAudioTests: XCTestCase {
         let importJob = try XCTUnwrap(editor.importURLs([fixture]))
         await importJob.value
         NSLog("NovaCut mix: source imported")
+        let peaks = await MedioResuelto.formaDeOnda(url: fixture, puntos: 24)
+        let waveform = try XCTUnwrap(peaks)
+        XCTAssertEqual(waveform.count, 24)
+        XCTAssertGreaterThan(waveform.max() ?? 0, 0.02)
         let originalAudio = try XCTUnwrap(editor.originalSoundTrack)
         XCTAssertFalse(originalAudio.clips.isEmpty)
         XCTAssertEqual(editor.montaje.duracion, 60)

@@ -1126,10 +1126,7 @@ public final class EditorState: ObservableObject {
         let url = medio.url
         let id = medio.id
         Task { [weak self] in
-            let forma = await Task.detached(priority: .utility) {
-                await MedioResuelto.formaDeOnda(url: url)
-            }.value
-            guard let self, let forma else { return }
+            guard let forma = await MedioResuelto.formaDeOnda(url: url), let self else { return }
             self.formasDeOnda[id] = forma
             if self.montaje.pistasDeAudio.contains(where: \.duckingActivo), let current = self.player.currentItem {
                 let render = ConstructorDeMontaje.construir(

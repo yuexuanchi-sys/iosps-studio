@@ -4,6 +4,7 @@ import CoreGraphics
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import CoreMedia
+import Dispatch
 import Foundation
 
 // Constantes de parámetros de Core Image que el módulo no reexporta.
@@ -271,60 +272,64 @@ struct MedioResuelto {
         ).image
     }
 
-    /// Reduce el audio a picos PCM mono para dibujar una forma de onda ligera.
-    /// Lee a 8 kHz y por bloques, por lo que no carga el archivo entero en memoria.
+    // AVAssetReader may block while the audio decoder waits on the system mixer.
+    // Keep that work out of Swift's cooperative executors and admit one waveform reader at a time.
+    private static let waveformQueue = DispatchQueue(label: "org.iosps.novacut.waveform", qos: .utility)
+
     static func formaDeOnda(url: URL, puntos: Int = 160) async -> [Float]? {
-        guard url.isFileURL, puntos > 0 else { return nil }
+        guard url.isFileURL, puntos > 0, !Task.isCancelled else { return nil }
+        return await withCheckedContinuation { continuation in
+            waveformQueue.async {
+                continuation.resume(returning: leerFormaDeOnda(url: url, puntos: puntos))
+            }
+        }
+    }
+
+    private static func leerFormaDeOnda(url: URL, puntos: Int) -> [Float]? {
         let asset = AVURLAsset(url: url, options: [
             AVURLAssetReferenceRestrictionsKey: NSNumber(value: AVAssetReferenceRestrictions.forbidAll.rawValue),
         ])
-        guard let pista = (try? await asset.loadTracks(withMediaType: .audio))?.first,
+        guard let pista = asset.tracks(withMediaType: .audio).first,
               let lector = try? AVAssetReader(asset: asset) else { return nil }
 
-        let frecuencia = 8_000.0
-        guard let duracion = (try? await asset.load(.duration))?.seconds else { return nil }
+        let duracion = asset.duration.seconds
         guard duracion.isFinite, duracion > 0 else { return nil }
 
         let ajustes: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM,
-            AVLinearPCMBitDepthKey: 16,
-            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
             AVLinearPCMIsBigEndianKey: false,
             AVLinearPCMIsNonInterleaved: false,
-            AVNumberOfChannelsKey: 1,
-            AVSampleRateKey: frecuencia,
         ]
         let salida = AVAssetReaderTrackOutput(track: pista, outputSettings: ajustes)
         guard lector.canAdd(salida) else { return nil }
-        let muestras = lector.outputProvider(for: salida)
-        do { try lector.start() } catch { return nil }
+        lector.add(salida)
+        guard lector.startReading() else { return nil }
+        defer { if lector.status == .reading { lector.cancelReading() } }
 
         var picos = [Float](repeating: 0, count: puntos)
-        defer { lector.cancelReading() }
-        while let muestra = try? await muestras.next() {
-            guard !Task.isCancelled else { return nil }
+        while let muestra = salida.copyNextSampleBuffer() {
             let inicio = muestra.outputPresentationTimeStamp.seconds
-            guard inicio.isFinite else { continue }
-            let datos: [UInt8]? = muestra.withUnsafeSampleBuffer { buffer in
-                guard let bloque = CMSampleBufferGetDataBuffer(buffer) else { return nil }
-                let bytes = CMBlockBufferGetDataLength(bloque)
-                guard bytes >= 2 else { return nil }
-                var datos = [UInt8](repeating: 0, count: bytes)
-                let copiado = datos.withUnsafeMutableBytes { destino in
-                    guard let base = destino.baseAddress else { return false }
-                    return CMBlockBufferCopyDataBytes(bloque, atOffset: 0, dataLength: bytes, destination: base) == kCMBlockBufferNoErr
-                }
-                return copiado ? datos : nil
+            guard inicio.isFinite, let bloque = CMSampleBufferGetDataBuffer(muestra),
+                  let descripcion = CMSampleBufferGetFormatDescription(muestra),
+                  let formato = CMAudioFormatDescriptionGetStreamBasicDescription(descripcion)?.pointee,
+                  formato.mSampleRate > 0, formato.mChannelsPerFrame > 0 else { continue }
+            let canales = Int(formato.mChannelsPerFrame)
+            let bytes = CMBlockBufferGetDataLength(bloque)
+            guard bytes >= MemoryLayout<Float>.size, bytes.isMultiple(of: MemoryLayout<Float>.size) else { continue }
+            var datos = [Float](repeating: 0, count: bytes / MemoryLayout<Float>.size)
+            let copiado = datos.withUnsafeMutableBytes { destino in
+                guard let base = destino.baseAddress else { return false }
+                return CMBlockBufferCopyDataBytes(bloque, atOffset: 0, dataLength: bytes, destination: base) == kCMBlockBufferNoErr
             }
-            guard let datos else { continue }
+            guard copiado else { return nil }
 
-            for offset in stride(from: 0, to: datos.count - 1, by: 2) {
-                let bits = UInt16(datos[offset]) | (UInt16(datos[offset + 1]) << 8)
-                let muestra = abs(Float(Int16(bitPattern: bits))) / 32_768
-                let tiempo = inicio + Double(offset / 2) / frecuencia
+            for (index, dato) in datos.enumerated() where dato.isFinite {
+                let tiempo = inicio + Double(index / canales) / formato.mSampleRate
                 let fraccion = max(0, min(1, tiempo / duracion))
                 let punto = min(puntos - 1, Int(fraccion * Double(puntos)))
-                picos[punto] = max(picos[punto], muestra)
+                picos[punto] = max(picos[punto], abs(dato))
             }
         }
 
