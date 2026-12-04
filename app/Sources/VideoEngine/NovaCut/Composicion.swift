@@ -510,13 +510,13 @@ struct SobreposicionDeVideo: Sendable {
 /// cadena de color sobre el compuesto.
 final class CompositorDeColor: NSObject, AVVideoCompositing {
 
-    private static let rec709 = CGColorSpace(name: CGColorSpace.itur_709) ?? CGColorSpaceCreateDeviceRGB()
-    // The shared LUTs are authored in sRGB. Convert the composite to the same
-    // tagged SDR color space for both the preview and the encoded movie.
+    private static let srgb = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    // The shared LUTs are authored in sRGB. Keep their transfer function on
+    // both the display frames and the input to the movie encoder.
     private let contexto = CIContext(options: [
         .cacheIntermediates: false,
-        .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-        .outputColorSpace: CompositorDeColor.rec709,
+        .workingColorSpace: CompositorDeColor.srgb,
+        .outputColorSpace: CompositorDeColor.srgb,
     ])
 
     // MARK: AVVideoCompositing
@@ -688,10 +688,10 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
             request.finish(with: CompositorError.sinBuffer)
             return
         }
-        contexto.render(compuesta, to: buffer, bounds: rectDeRender, colorSpace: Self.rec709)
-        CVBufferSetAttachment(buffer, kCVImageBufferCGColorSpaceKey, Self.rec709, .shouldPropagate)
+        contexto.render(compuesta, to: buffer, bounds: rectDeRender, colorSpace: Self.srgb)
+        CVBufferSetAttachment(buffer, kCVImageBufferCGColorSpaceKey, Self.srgb, .shouldPropagate)
         CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
-        CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB, .shouldPropagate)
         CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
         request.finish(withComposedVideoFrame: buffer)
     }
@@ -1936,7 +1936,7 @@ enum ConstructorDeMontaje {
         composicion.frameDuration = timebase.tiempo(1)
         composicion.sourceTrackIDForFrameTiming = kCMPersistentTrackID_Invalid
         composicion.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
-        composicion.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+        composicion.colorTransferFunction = AVVideoTransferFunction_IEC_sRGB
         composicion.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         if instrucciones.isEmpty {
             // Solo títulos (o subtítulos) y ninguna capa de vídeo: AVFoundation

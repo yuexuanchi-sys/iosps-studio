@@ -225,6 +225,8 @@ final class NovaCutWorkspaceTests: XCTestCase {
             in: currentItem.asset, composition: currentItem.videoComposition, frame: 15, timebase: reopened.timebase
         )
         let frame = try await readDisplayFrame(in: AVURLAsset(url: file), frame: 15, timebase: reopened.timebase)
+        try attachFrame(expectedFrame, named: "novacut-vertical-preview")
+        try attachFrame(frame, named: "novacut-vertical-decoded")
         XCTAssertEqual([frame.width, frame.height], [1080, 1920])
         let expectedDisplay = try centerPixel(expectedFrame)
         let sampledExport = try centerPixel(frame)
@@ -282,8 +284,22 @@ final class NovaCutWorkspaceTests: XCTestCase {
         return try sample.withUnsafeSampleBuffer { buffer in
             let pixels = try XCTUnwrap(CMSampleBufferGetImageBuffer(buffer))
             let image = CIImage(cvPixelBuffer: pixels)
+            let transfer = CVBufferCopyAttachment(pixels, kCVImageBufferTransferFunctionKey, nil)
+            NSLog("NovaCut display %@ frame %lld, transfer %@", composition == nil ? "movie" : "program", frame,
+                  String(describing: transfer))
             return try XCTUnwrap(CIContext().createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: srgb))
         }
+    }
+
+    private func attachFrame(_ image: CGImage, named name: String) throws {
+        let data = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        let evidence = XCTAttachment(data: data as Data, uniformTypeIdentifier: "public.png")
+        evidence.name = name
+        evidence.lifetime = .deleteOnSuccess
+        add(evidence)
     }
 
     private func centerPixel(_ image: CGImage, verticalFraction: Double = 0.5) throws -> [Int] {
