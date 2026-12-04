@@ -3958,19 +3958,13 @@ public final class EditorState: ObservableObject {
                 )
                 let criticos = render.avisos.filter(\.critico)
                 if !criticos.isEmpty {
-                    let alerta = NSAlert()
-                    alerta.messageText = "导出结果可能不完整"
-                    alerta.informativeText = "剪辑中有以下问题会影响导出结果。\n\n"
-                        + criticos.map(\.mensaje).joined(separator: "\n")
-                        + "\n\n仍要导出吗？"
-                    alerta.addButton(withTitle: "仍然导出")
-                    alerta.addButton(withTitle: "取消本次导出")
-                    guard alerta.runModal() == .alertFirstButtonReturn else {
-                        status = "已取消导出「\(trabajo.url.lastPathComponent)」。"
+                    let detalles = criticos.map(\.mensaje).joined(separator: "\n")
+                    guard await confirmarExportacion(detalles: detalles) else {
                         exportProgress = 0
                         return
                     }
                 }
+                try Task.checkCancellation()
                 guard let session = AVAssetExportSession(asset: render.composicion, presetName: trabajo.preset.presetAV) else {
                     throw EditorError.exportUnavailable
                 }
@@ -4007,6 +4001,36 @@ public final class EditorState: ObservableObject {
                 exportProgress = 0
             }
         }
+    }
+
+    private func confirmarExportacion(detalles: String) async -> Bool {
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow,
+              window.attachedSheet == nil else {
+            status = "导出已暂停。\(detalles)"
+            return false
+        }
+        let alerta = NSAlert()
+        alerta.messageText = "导出结果可能不完整"
+        alerta.informativeText = "剪辑中有以下问题会影响导出结果。\n\n\(detalles)\n\n仍要导出吗？"
+        alerta.addButton(withTitle: "仍然导出")
+        alerta.addButton(withTitle: "取消本次导出")
+        status = "等待确认导出。\(detalles)"
+        let aceptada = await withTaskCancellationHandler {
+            guard !Task.isCancelled else { return false }
+            return await withCheckedContinuation { continuation in
+                alerta.beginSheetModal(for: window) { response in
+                    continuation.resume(returning: response == .alertFirstButtonReturn)
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in
+                if alerta.window.sheetParent === window {
+                    window.endSheet(alerta.window, returnCode: .abort)
+                }
+            }
+        }
+        if !aceptada { status = "已取消导出。\(detalles)" }
+        return aceptada
     }
 
     func cancelarExportacion() {

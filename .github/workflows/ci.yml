@@ -195,11 +195,16 @@ jobs:
               done
             fi
           fi
+          test_timeouts=()
+          if [[ "$CI_MODE" == "host_only" ]]; then
+            # A stalled host test should produce a diagnostic and let the suite continue.
+            test_timeouts=(-test-timeouts-enabled YES -default-test-execution-time-allowance 120)
+          fi
           echo "Running xcodebuild test with selection: ${selection[*]}"
           time xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Debug \
             -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA_PATH" \
             -resultBundlePath "$RUNNER_TEMP/iosps-tests.xcresult" \
-            -parallel-testing-enabled NO "${selection[@]}" test
+            -parallel-testing-enabled NO "${test_timeouts[@]}" "${selection[@]}" test
 
       - name: Save Xcode DerivedData cache
         if: always() && steps.cache-derived.outputs.cache-hit != 'true'

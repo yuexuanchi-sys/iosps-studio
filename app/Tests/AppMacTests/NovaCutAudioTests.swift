@@ -25,6 +25,7 @@ final class NovaCutAudioTests: XCTestCase {
         let editor = EditorState(library: library, draftDirectory: root.appendingPathComponent("Drafts"))
         let importJob = try XCTUnwrap(editor.importURLs([fixture]))
         await importJob.value
+        NSLog("NovaCut mix: source imported")
         let originalAudio = try XCTUnwrap(editor.originalSoundTrack)
         XCTAssertFalse(originalAudio.clips.isEmpty)
         XCTAssertEqual(editor.montaje.duracion, 60)
@@ -46,6 +47,7 @@ final class NovaCutAudioTests: XCTestCase {
         editor.setVoiceClarity(true)
         editor.seek(toFrame: 24)
         await editor.placeAudio(at: voiceURL, label: "合成旁白", voice: true)
+        NSLog("NovaCut mix: media placed")
         let voiceTrack = try XCTUnwrap(editor.montaje.pistasDeAudio.dropFirst(2).first)
         let voice = try XCTUnwrap(voiceTrack.clips.first)
         XCTAssertEqual(voice.inicio, 24)
@@ -70,6 +72,7 @@ final class NovaCutAudioTests: XCTestCase {
         try editor.saveProject(at: project)
         let reopened = EditorState(library: library, draftDirectory: root.appendingPathComponent("Reopened"))
         await reopened.cargarProyecto(desde: project)
+        NSLog("NovaCut mix: project reopened")
         XCTAssertEqual(reopened.montaje, mixed)
 
         let output = root.appendingPathComponent("实际混音.mp4")
@@ -113,13 +116,16 @@ final class NovaCutAudioTests: XCTestCase {
 
     @MainActor
     private func exportMP4(_ editor: EditorState, to url: URL) async throws {
+        NSLog("NovaCut mix: export enqueued %@", url.lastPathComponent)
         editor.exportMovie(preset: .mp4, to: url)
         let deadline = ContinuousClock.now + .seconds(30)
         while editor.isExporting, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(25))
         }
+        let status = editor.status
         if editor.isExporting { editor.cancelarExportacion() }
-        _ = try XCTUnwrap(editor.exportReceipt == url ? url : nil, editor.status)
+        _ = try XCTUnwrap(editor.exportReceipt == url ? url : nil, status)
+        NSLog("NovaCut mix: export completed %@", url.lastPathComponent)
     }
 
     func testMicrophoneUsageAndLicensedMusicAreBundled() throws {
@@ -184,6 +190,7 @@ final class NovaCutAudioTests: XCTestCase {
         in file: URL,
         windows: [Range<Double>]
     ) async throws -> [(music: Double, voice: Double)] {
+        NSLog("NovaCut mix: AAC decode began %@", file.lastPathComponent)
         let asset = AVURLAsset(url: file)
         let track = try await asset.loadTracks(withMediaType: .audio).first
         let reader = try AVAssetReader(asset: asset)
@@ -219,6 +226,7 @@ final class NovaCutAudioTests: XCTestCase {
         }
         XCTAssertEqual(reader.status, .completed, String(describing: reader.error))
         XCTAssertTrue(probes.allSatisfy { $0.count > 1000 })
+        NSLog("NovaCut mix: AAC decode completed %@", file.lastPathComponent)
         return probes.map(\.amplitudes)
     }
 }
