@@ -546,7 +546,7 @@ public enum PhotoMovieRenderer {
         let maxTextWidth = canvas.width - (horizontalMargin + paddingX) * 2
         let maxTextHeight: CGFloat = 240
 
-        let font = CTFontCreateWithName("PingFangSC-Semibold" as CFString, fontSize, nil)
+        let font = SubtitleOverlay.fuenteLocal("PingFangSC-Semibold", tamano: fontSize)
         let alignment = CTTextAlignment.center
         let lineSpacing: CGFloat = 10
         let lineBreak = CTLineBreakMode.byWordWrapping

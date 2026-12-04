@@ -185,28 +185,38 @@ struct MedioResuelto {
         pista: AVAssetTrack,
         isolation: isolated (any Actor)? = #isolation
     ) async -> [Double]? {
+        if let cursor = pista.makeSampleCursorAtFirstSampleInDecodeOrder() {
+            var pts = [Double]()
+            var muestras = 0
+            repeat {
+                let tiempo = cursor.presentationTimeStamp.seconds
+                if tiempo.isFinite { pts.append(tiempo) }
+                muestras += 1
+                if muestras.isMultiple(of: 256) {
+                    guard !Task.isCancelled else { return nil }
+                    await Task.yield()
+                }
+            } while cursor.stepInDecodeOrder(byCount: 1) == 1
+            return pts
+        }
         guard let asset = pista.asset,
               let lector = try? AVAssetReader(asset: asset) else { return nil }
         let salida = AVAssetReaderTrackOutput(track: pista, outputSettings: nil)
         guard lector.canAdd(salida) else { return nil }
-        lector.add(salida)
-        guard lector.startReading() else { return nil }
-
+        let muestras = lector.outputProvider(for: salida)
+        defer { lector.cancelReading() }
         var pts = [Double]()
-        while lector.status == .reading, let buffer = salida.copyNextSampleBuffer() {
-            let tiempo = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(buffer))
-            if tiempo.isFinite { pts.append(tiempo) }
-            if pts.count.isMultiple(of: 256) {
-                if Task.isCancelled {
-                    lector.cancelReading()
-                    return nil
-                }
-                await Task.yield()
+        do {
+            try lector.start()
+            while let buffer = try await muestras.next() {
+                try Task.checkCancellation()
+                let tiempo = buffer.outputPresentationTimeStamp.seconds
+                if tiempo.isFinite { pts.append(tiempo) }
             }
+            return pts
+        } catch {
+            return nil
         }
-        let lecturaCompleta = lector.status == .completed
-        lector.cancelReading()
-        return lecturaCompleta ? pts : nil
     }
 
     /// Resume una lista de PTS para que la detección y la validación del
@@ -286,29 +296,29 @@ struct MedioResuelto {
         ]
         let salida = AVAssetReaderTrackOutput(track: pista, outputSettings: ajustes)
         guard lector.canAdd(salida) else { return nil }
-        lector.add(salida)
-        guard lector.startReading() else { return nil }
+        let muestras = lector.outputProvider(for: salida)
+        do { try lector.start() } catch { return nil }
 
         var picos = [Float](repeating: 0, count: puntos)
         defer { lector.cancelReading() }
-        while let buffer = salida.copyNextSampleBuffer() {
+        while let muestra = try? await muestras.next() {
             guard !Task.isCancelled else { return nil }
-            let inicio = CMSampleBufferGetPresentationTimeStamp(buffer).seconds
-            guard inicio.isFinite, let bloque = CMSampleBufferGetDataBuffer(buffer) else { continue }
-            let bytes = CMBlockBufferGetDataLength(bloque)
-            guard bytes >= 2 else { continue }
-            var datos = [UInt8](repeating: 0, count: bytes)
-            let estado = datos.withUnsafeMutableBytes { destino in
-                CMBlockBufferCopyDataBytes(
-                    bloque,
-                    atOffset: 0,
-                    dataLength: bytes,
-                    destination: destino.baseAddress!
-                )
+            let inicio = muestra.outputPresentationTimeStamp.seconds
+            guard inicio.isFinite else { continue }
+            let datos: [UInt8]? = muestra.withUnsafeSampleBuffer { buffer in
+                guard let bloque = CMSampleBufferGetDataBuffer(buffer) else { return nil }
+                let bytes = CMBlockBufferGetDataLength(bloque)
+                guard bytes >= 2 else { return nil }
+                var datos = [UInt8](repeating: 0, count: bytes)
+                let copiado = datos.withUnsafeMutableBytes { destino in
+                    guard let base = destino.baseAddress else { return false }
+                    return CMBlockBufferCopyDataBytes(bloque, atOffset: 0, dataLength: bytes, destination: base) == kCMBlockBufferNoErr
+                }
+                return copiado ? datos : nil
             }
-            guard estado == kCMBlockBufferNoErr else { continue }
+            guard let datos else { continue }
 
-            for offset in stride(from: 0, to: bytes - 1, by: 2) {
+            for offset in stride(from: 0, to: datos.count - 1, by: 2) {
                 let bits = UInt16(datos[offset]) | (UInt16(datos[offset + 1]) << 8)
                 let muestra = abs(Float(Int16(bitPattern: bits))) / 32_768
                 let tiempo = inicio + Double(offset / 2) / frecuencia
@@ -1918,6 +1928,7 @@ enum ConstructorDeMontaje {
         let composicion = AVMutableVideoComposition()
         composicion.renderSize = tamano
         composicion.frameDuration = timebase.tiempo(1)
+        composicion.sourceTrackIDForFrameTiming = kCMPersistentTrackID_Invalid
         if instrucciones.isEmpty {
             // Solo títulos (o subtítulos) y ninguna capa de vídeo: AVFoundation
             // exige al menos una instrucción para pintar el fondo.

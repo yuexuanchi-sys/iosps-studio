@@ -2079,16 +2079,26 @@ public final class EditorState: ObservableObject {
         for guardado in proyecto.medios {
             let archivo = proyecto.localizar(guardado, carpetaDelProyecto: carpeta)
             let url = archivo ?? URL(fileURLWithPath: guardado.ruta)
-            cargados.append(
-                MediaItem(
-                    id: guardado.id, url: url, duration: guardado.duracion,
-                    size: CGSize(width: guardado.ancho, height: guardado.alto),
-                    fileSize: guardado.bytes ?? 0, frameRate: guardado.fps ?? 0,
-                    variableFrameRate: guardado.vfr ?? false,
-                    bin: guardado.bin ?? "全部",
-                    subclipDe: guardado.subclip
-                )
+            let esFoto = guardado.esFoto ?? (UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true)
+            let item = MediaItem(
+                id: guardado.id, url: url, duration: guardado.duracion,
+                size: CGSize(width: guardado.ancho, height: guardado.alto),
+                fileSize: guardado.bytes ?? 0, frameRate: guardado.fps ?? 0,
+                variableFrameRate: guardado.vfr ?? false,
+                bin: guardado.bin == "Todos" ? "全部" : guardado.bin ?? "全部",
+                subclipDe: guardado.subclip, displayName: guardado.nombre,
+                isPhoto: esFoto, fileName: guardado.nombreDeArchivo
             )
+            cargados.append(item)
+            if let archivo, esFoto {
+                if let (_, frame) = try? await preparePhoto(id: item.id, localURL: archivo, originalURL: archivo, name: item.name) {
+                    resueltos[item.id] = frame
+                    prepararMiniatura(frame)
+                } else {
+                    perdidos.append(item.name)
+                }
+                continue
+            }
             guard let archivo else {
                 perdidos.append(guardado.nombre)
                 continue
@@ -3973,6 +3983,8 @@ public final class EditorState: ObservableObject {
                         start: trabajo.montaje.timebase.tiempo(entrada),
                         duration: trabajo.montaje.timebase.tiempo(salida - entrada)
                     )
+                } else {
+                    session.timeRange = CMTimeRange(start: .zero, duration: trabajo.montaje.timebase.tiempo(trabajo.montaje.duracion))
                 }
                 session.videoComposition = trabajo.preset.esSoloAudio ? nil : render.composicionDeVideo
                 session.audioMix = render.mezclaDeAudio
@@ -4161,7 +4173,8 @@ public final class EditorState: ObservableObject {
                     nombre: $0.name,
                     bin: $0.bin,
                     subclip: $0.subclipDe,
-                    nombreDeArchivo: $0.fileName
+                    nombreDeArchivo: $0.fileName,
+                    esFoto: $0.isPhoto
                 )
             },
             montaje: montaje

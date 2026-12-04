@@ -17,6 +17,7 @@ struct ProyectoEditorcito: Codable {
         let bin: String?
         let subclip: SubclipOrigen?
         var nombreDeArchivo: String? = nil
+        var esFoto: Bool? = nil
     }
 
     let version: Int

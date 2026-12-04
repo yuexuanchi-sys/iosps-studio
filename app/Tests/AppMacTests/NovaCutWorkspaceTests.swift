@@ -2,6 +2,7 @@ import AVFoundation
 import BirthdayCore
 import CoreGraphics
 import CoreMedia
+import CoreVideo
 import Foundation
 import ImageIO
 import MediaIO
@@ -343,6 +344,10 @@ final class NovaCutWorkspaceTests: XCTestCase {
         workspace.exportMovie(preset: .mp4, to: output)
         try await waitForExport(workspace)
         let first = try Data(contentsOf: output)
+        let evidence = XCTAttachment(data: first, uniformTypeIdentifier: "public.mpeg-4")
+        evidence.name = "novacut-retime-frame-clock"
+        evidence.lifetime = .deleteOnSuccess
+        add(evidence)
         let asset = AVURLAsset(url: output)
         let duration = try await asset.load(.duration)
         let video = try await asset.loadTracks(withMediaType: .video)
@@ -353,19 +358,26 @@ final class NovaCutWorkspaceTests: XCTestCase {
         let videoTrackOnDisk = try XCTUnwrap(video.first)
         let audioTrackOnDisk = try XCTUnwrap(audio.first)
         let reader = try AVAssetReader(asset: asset)
-        let samples = AVAssetReaderTrackOutput(track: videoTrackOnDisk, outputSettings: nil)
-        try reader.add(XCTUnwrap(reader.canAdd(samples) ? samples : nil))
-        _ = try XCTUnwrap(reader.startReading() ? true : nil, String(describing: reader.error))
+        let samples = AVAssetReaderTrackOutput(track: videoTrackOnDisk, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        ])
+        _ = try XCTUnwrap(reader.canAdd(samples) ? true : nil)
+        let decodedFrames = reader.outputProvider(for: samples)
+        try reader.start()
         var timecodes: [CMTime] = []
-        while let sample = samples.copyNextSampleBuffer() {
-            timecodes.append(CMSampleBufferGetPresentationTimeStamp(sample))
+        while let sample = try await decodedFrames.next() {
+            timecodes.append(sample.outputPresentationTimeStamp)
         }
         XCTAssertEqual(reader.status, .completed, String(describing: reader.error))
         XCTAssertEqual(timecodes.count, 180)
-        timecodes.sort { CMTimeCompare($0, $1) < 0 }
+        var mismatched: [String] = []
         for (index, timecode) in timecodes.enumerated() {
-            XCTAssertEqual(CMTimeCompare(timecode, workspace.timebase.tiempo(Int64(index))), 0, "frame \(index)")
+            let expected = workspace.timebase.tiempo(Int64(index))
+            if CMTimeCompare(timecode, expected) != 0 {
+                mismatched.append("\(index): \(timecode.value)/\(timecode.timescale) instead of \(expected.value)/\(expected.timescale)")
+            }
         }
+        XCTAssertTrue(mismatched.isEmpty, mismatched.prefix(12).joined(separator: "\n"))
         let audioRange = try await audioTrackOnDisk.load(.timeRange)
         XCTAssertEqual(audioRange.start.seconds, 0, accuracy: 1.0 / 30)
         XCTAssertEqual(audioRange.duration.seconds, 6, accuracy: 1.0 / 30)

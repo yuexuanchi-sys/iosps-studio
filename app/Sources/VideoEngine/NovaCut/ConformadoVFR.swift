@@ -170,34 +170,23 @@ enum ConformadorVFR {
               rangoDeVideo.duration.seconds > 0 else {
             throw ErrorDeConformadoVFR.exportacion("视频轨道时长无效")
         }
-        // Use the source raster, with orientation applied only in the edit.
-        let videoComposition = AVMutableVideoComposition()
-        videoComposition.renderSize = tamano
-        videoComposition.frameDuration = timebase.tiempo(1)
-        let instruccion = AVMutableVideoCompositionInstruction()
-        instruccion.timeRange = rangoDeVideo
-        let capa = AVMutableVideoCompositionLayerInstruction(assetTrack: video)
-        capa.setTransform(.identity, at: .zero)
-        instruccion.layerInstructions = [capa]
-        videoComposition.instructions = [instruccion]
-
         let temporal = EscrituraAtomica.temporal(para: url)
         defer { try? FileManager.default.removeItem(at: temporal) }
 
         let lector = try AVAssetReader(asset: medio.asset)
-        let salidaDeVideo = AVAssetReaderVideoCompositionOutput(
-            videoTracks: [video],
-            videoSettings: [
+        // Read the original raster and presentation clock. Orientation is applied in the edit.
+        let salidaDeVideo = AVAssetReaderTrackOutput(
+            track: video,
+            outputSettings: [
                 kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
             ]
         )
-        salidaDeVideo.videoComposition = videoComposition
         guard lector.canAdd(salidaDeVideo) else {
             throw ErrorDeConformadoVFR.exportacion("无法读取用于转换帧率的视频轨道")
         }
-        lector.add(salidaDeVideo)
+        let muestrasDeVideo = lector.outputProvider(for: salidaDeVideo)
 
-        let salidaDeAudio: AVAssetReaderTrackOutput?
+        let muestrasDeAudio: AVAssetReaderOutput.Provider<CMReadySampleBuffer<CMSampleBuffer.DynamicContent>>?
         let formatoDeAudio: CMFormatDescription?
         if let audio = medio.pistaDeAudio {
             let salida = AVAssetReaderTrackOutput(track: audio, outputSettings: nil)
@@ -205,15 +194,15 @@ enum ConformadorVFR {
                   let formato = try await audio.load(.formatDescriptions).first else {
                 throw ErrorDeConformadoVFR.exportacion("无法读取原始音频轨道")
             }
-            lector.add(salida)
-            salidaDeAudio = salida
+            muestrasDeAudio = lector.outputProvider(for: salida)
             formatoDeAudio = formato
         } else {
-            salidaDeAudio = nil
+            muestrasDeAudio = nil
             formatoDeAudio = nil
         }
 
         let escritor = try AVAssetWriter(outputURL: temporal, fileType: .mov)
+        escritor.movieTimeScale = timebase.numerador
         let ancho = Int(tamano.width.rounded())
         let alto = Int(tamano.height.rounded())
         let entradaDeVideo = AVAssetWriterInput(
@@ -259,22 +248,16 @@ enum ConformadorVFR {
             )
         }
         escritor.startSession(atSourceTime: .zero)
-        guard lector.startReading() else {
-            escritor.cancelWriting()
-            throw ErrorDeConformadoVFR.exportacion(
-                lector.error?.localizedDescription ?? "无法开始读取素材"
-            )
-        }
-
         defer {
             if lector.status == .reading { lector.cancelReading() }
             if escritor.status == .writing { escritor.cancelWriting() }
         }
+        try lector.start()
 
         // Keep buffer ownership and writer state on one executor. Feed audio and
         // video together because the writer may apply backpressure to either one.
-        var siguienteDeVideo: CMSampleBuffer? = salidaDeVideo.copyNextSampleBuffer()
-        var ultimoBuffer = siguienteDeVideo.flatMap(CMSampleBufferGetImageBuffer)
+        var siguienteDeVideo = try await muestrasDeVideo.next()
+        var ultimoBuffer = siguienteDeVideo
         var indiceDeFrame: Int64 = 0
         var videoTerminado = false
         var audioTerminado = entradaDeAudio == nil
@@ -295,15 +278,18 @@ enum ConformadorVFR {
                 } else {
                     // A gap in source timestamps repeats the most recent image.
                     while let muestra = siguienteDeVideo {
-                        let pts = CMSampleBufferGetPresentationTimeStamp(muestra)
+                        let pts = muestra.outputPresentationTimeStamp
                         if pts.isNumeric {
                             guard pts.seconds <= tiempoDeSalida.seconds + 1e-6 else { break }
-                            ultimoBuffer = CMSampleBufferGetImageBuffer(muestra) ?? ultimoBuffer
+                            ultimoBuffer = muestra
                         }
-                        siguienteDeVideo = salidaDeVideo.copyNextSampleBuffer()
+                        siguienteDeVideo = try await muestrasDeVideo.next()
                     }
-                    guard let buffer = ultimoBuffer,
-                          adaptador.append(buffer, withPresentationTime: tiempoDeSalida) else {
+                    let escrito = ultimoBuffer?.withUnsafeSampleBuffer { muestra in
+                        guard let buffer = CMSampleBufferGetImageBuffer(muestra) else { return false }
+                        return adaptador.append(buffer, withPresentationTime: tiempoDeSalida)
+                    }
+                    guard escrito == true else {
                         throw ErrorDeConformadoVFR.exportacion(
                             escritor.error?.localizedDescription ?? "无法写入恒定帧率画面"
                         )
@@ -311,11 +297,11 @@ enum ConformadorVFR {
                     indiceDeFrame += 1
                 }
             }
-            if !audioTerminado, let salidaDeAudio, let entradaDeAudio,
+            if !audioTerminado, let muestrasDeAudio, let entradaDeAudio,
                entradaDeAudio.isReadyForMoreMediaData {
                 avanzo = true
-                if let muestra = salidaDeAudio.copyNextSampleBuffer() {
-                    guard entradaDeAudio.append(muestra) else {
+                if let muestra = try await muestrasDeAudio.next() {
+                    guard muestra.withUnsafeSampleBuffer({ entradaDeAudio.append($0) }) else {
                         throw ErrorDeConformadoVFR.exportacion(
                             escritor.error?.localizedDescription ?? "无法写入原始音频"
                         )

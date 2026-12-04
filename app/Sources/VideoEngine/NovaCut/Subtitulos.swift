@@ -185,9 +185,17 @@ enum SubtitleOverlay {
         Fuente(id: "STSongti-SC-Regular", nombre: "宋体"),
     ]
 
+    // Checking the installed catalog avoids letting Core Text request a system font download.
+    private static let fuentesInstaladas = Set((CTFontManagerCopyAvailablePostScriptNames() as? [String]) ?? [])
+
     static func fuenteDisponible(_ nombre: String) -> Bool {
-        let font = CTFontCreateWithName(nombre as CFString, 12, nil)
-        return (CTFontCopyPostScriptName(font) as String) == nombre
+        fuentesInstaladas.contains(nombre)
+    }
+
+    static func fuenteLocal(_ preferida: String, tamano: CGFloat) -> CTFont {
+        let candidates = [preferida, "PingFangSC-Regular", "PingFangTC-Regular", "HiraginoSansGB-W3", "STHeitiSC-Medium"]
+        let fontName = candidates.first(where: fuenteDisponible) ?? NSFont.systemFont(ofSize: tamano, weight: .semibold).fontName
+        return CTFontCreateWithName(fontName as CFString, tamano, nil)
     }
 
     static func render(
@@ -209,10 +217,7 @@ enum SubtitleOverlay {
         let maxTextHeight = floor(tamano.height - 2 * (margin + paddingY))
         guard maxTextWidth > 0, maxTextHeight > 0 else { return nil }
 
-        let preferred = CTFontCreateWithName(estilo.fuente as CFString, fontSize, nil)
-        let font = (CTFontCopyPostScriptName(preferred) as String) == estilo.fuente
-            ? preferred
-            : CTFontCreateUIFontForLanguage(.emphasizedSystem, fontSize, "zh-Hans" as CFString) ?? preferred
+        let font = fuenteLocal(estilo.fuente, tamano: fontSize)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byWordWrapping
