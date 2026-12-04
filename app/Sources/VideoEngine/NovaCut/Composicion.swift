@@ -4,6 +4,7 @@ import CoreGraphics
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import CoreMedia
+import CoreVideo
 import Dispatch
 import Foundation
 
@@ -509,14 +510,13 @@ struct SobreposicionDeVideo: Sendable {
 /// cadena de color sobre el compuesto.
 final class CompositorDeColor: NSObject, AVVideoCompositing {
 
-    // El contexto trabaja sin gestión de color: AVFoundation entrega BGRA en
-    // bruto y el compositor nativo compone en bruto. Si Core Image convierte al
-    // espacio de trabajo, los colores saturados salen con un tinte (verificado
-    // comparando contra el compositor nativo) y el monitor mentiría.
+    private static let rec709 = CGColorSpace(name: CGColorSpace.itur_709) ?? CGColorSpaceCreateDeviceRGB()
+    // The shared LUTs are authored in sRGB. Convert the composite to the same
+    // tagged SDR color space for both the preview and the encoded movie.
     private let contexto = CIContext(options: [
         .cacheIntermediates: false,
-        .workingColorSpace: NSNull(),
-        .outputColorSpace: NSNull(),
+        .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+        .outputColorSpace: CompositorDeColor.rec709,
     ])
 
     // MARK: AVVideoCompositing
@@ -556,24 +556,6 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
         // esperando un frame para siempre, sin error.
         let tiempo = request.compositionTime
         let inicioDeLaInstruccion = instruccion.timeRange.start
-
-        // Atajo barato: una sola capa sin efectos es el propio frame de origen,
-        // y el render con Core Image no aporta nada.
-        if instruccion.layerInstructions.count == 1,
-           let unica = instruccion.layerInstructions.first,
-           unica.trackID == request.sourceTrackIDs.first?.int32Value,
-           Self.transformacionDe(unica, en: tiempo, inicioDeLaInstruccion: inicioDeLaInstruccion).isIdentity,
-           Self.opacidadDe(unica, en: tiempo, inicioDeLaInstruccion: inicioDeLaInstruccion) == 1,
-           Self.recorteDe(unica, en: tiempo, inicioDeLaInstruccion: inicioDeLaInstruccion).isNull,
-           color?.esNeutro != false,
-           lut == nil,
-           sobreposiciones.isEmpty,
-           !(efectosPorCapa[unica.trackID]?.tieneEfectos ?? false) {
-            if let frame = request.sourceFrame(byTrackID: unica.trackID) {
-                request.finish(withComposedVideoFrame: frame)
-                return
-            }
-        }
 
         // Fondo de la instrucción, como hace el compositor nativo.
         let rectDeRender = CGRect(origin: .zero, size: request.renderContext.size)
@@ -706,7 +688,11 @@ final class CompositorDeColor: NSObject, AVVideoCompositing {
             request.finish(with: CompositorError.sinBuffer)
             return
         }
-        contexto.render(compuesta, to: buffer)
+        contexto.render(compuesta, to: buffer, bounds: rectDeRender, colorSpace: Self.rec709)
+        CVBufferSetAttachment(buffer, kCVImageBufferCGColorSpaceKey, Self.rec709, .shouldPropagate)
+        CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
         request.finish(withComposedVideoFrame: buffer)
     }
 
@@ -1949,6 +1935,9 @@ enum ConstructorDeMontaje {
         composicion.renderSize = tamano
         composicion.frameDuration = timebase.tiempo(1)
         composicion.sourceTrackIDForFrameTiming = kCMPersistentTrackID_Invalid
+        composicion.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+        composicion.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+        composicion.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         if instrucciones.isEmpty {
             // Solo títulos (o subtítulos) y ninguna capa de vídeo: AVFoundation
             // exige al menos una instrucción para pintar el fondo.

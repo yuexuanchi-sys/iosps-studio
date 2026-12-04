@@ -185,6 +185,17 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         app.launch()
         let reopened = try openWorkspace(in: app)
         XCTAssertTrue(clip.fastExists(timeout: 15))
+
+        let stored = try JSONDecoder().decode(SavedProject.self, from: saved)
+        let relocated = root.appendingPathComponent("Moved", isDirectory: true)
+        try FileManager.default.createDirectory(at: relocated, withIntermediateDirectories: false)
+        let moving = Array(stored.medios.prefix(2))
+        XCTAssertEqual(moving.count, 2)
+        for media in moving {
+            let source = URL(fileURLWithPath: media.ruta).standardizedFileURL
+            XCTAssertTrue(source.path.hasPrefix(root.appendingPathComponent("Local").standardizedFileURL.path + "/"))
+            try FileManager.default.moveItem(at: source, to: relocated.appendingPathComponent(media.nombreDeArchivo))
+        }
         more.click()
         app.descendants(matching: .any)["novacut-open"].click()
         let open = app.sheets.containing(.button, identifier: "OKButton").firstMatch
@@ -199,6 +210,17 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "已打开工程"), object: status)
         XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 12), .completed, status.debugDescription)
         XCTAssertTrue(clip.exists)
+        XCTAssertTrue(status.label.contains("2 份素材离线"))
+        more.click()
+        let relink = app.descendants(matching: .any)["novacut-relink"]
+        XCTAssertTrue(relink.isEnabled)
+        relink.click()
+        let folder = app.sheets.containing(.button, identifier: "OKButton").firstMatch
+        XCTAssertTrue(folder.fastExists(timeout: 10))
+        UITestFastIO.goTo(relocated, in: app)
+        UITestFastIO.confirmPanel(folder, in: app)
+        let relinked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "已重连 2 份素材"), object: status)
+        XCTAssertEqual(XCTWaiter.wait(for: [relinked], timeout: 15), .completed, status.debugDescription)
         XCTAssertEqual(try Data(contentsOf: project), saved)
         app.buttons["novacut-transitions"].click()
         XCTAssertTrue(app.buttons["novacut-transition-close"].fastExists(timeout: 8))
@@ -213,6 +235,14 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         app.buttons["novacut-audio"].click()
         XCTAssertTrue(app.buttons["novacut-audio-close"].fastExists(timeout: 8))
         attach(reopened, as: "b4-mix-dark-760x640")
+    }
+
+    private struct SavedProject: Decodable {
+        struct Media: Decodable {
+            let ruta: String
+            let nombreDeArchivo: String
+        }
+        let medios: [Media]
     }
 
     @MainActor

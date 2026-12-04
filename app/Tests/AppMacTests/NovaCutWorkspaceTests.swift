@@ -225,7 +225,10 @@ final class NovaCutWorkspaceTests: XCTestCase {
         let frame = try await exported.image(at: reopened.timebase.tiempo(15)).image
         XCTAssertEqual([frame.width, frame.height], [1080, 1920])
         let sampledExport = try centerPixel(frame)
-        for index in 0..<3 { XCTAssertLessThan(abs(sampledPreview[index] - sampledExport[index]), 15) }
+        for index in 0..<3 {
+            XCTAssertLessThan(abs(sampledPreview[index] - sampledExport[index]), 15,
+                              "preview \(sampledPreview), export \(sampledExport)")
+        }
     }
 
     @MainActor
@@ -409,7 +412,8 @@ final class NovaCutWorkspaceTests: XCTestCase {
             let expectedPixel = try centerPixel(preview)
             let actualPixel = try centerPixel(decoded.image)
             for channel in 0..<3 {
-                XCTAssertLessThan(abs(expectedPixel[channel] - actualPixel[channel]), 18, "frame \(frameNumber)")
+                XCTAssertLessThan(abs(expectedPixel[channel] - actualPixel[channel]), 18,
+                                  "frame \(frameNumber), preview \(expectedPixel), export \(actualPixel)")
             }
         }
 
