@@ -2,10 +2,11 @@ import AppKit
 import GiftKit
 import SwiftUI
 
-/// Shares the app's initial greeting with the visual smoke test.
+/// Shares the app's warm keepsake birthday home view and visual smoke snapshot.
 @MainActor
 public struct BirthdayGreetingView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @FocusState private var eggFocused: Bool
     @AccessibilityFocusState private var accessibleEggFocused: Bool
     @AccessibilityFocusState private var accessibleTitleFocused: Bool
@@ -21,10 +22,19 @@ public struct BirthdayGreetingView: View {
     private let onEasterEgg: (() -> Void)?
     private let openAccessibleEgg: (() -> Void)?
     private let replayCelebration: (() -> Void)?
+    private let onEnterFullscreenCelebration: (() -> Void)?
+    private let onOpenWishNotes: (() -> Void)?
+    private let wishNoteCount: Int
+    private let enableCandleInteraction: Bool
+    private let reduceMotionOverride: Bool?
+    private let onSelectDestination: ((HomeDestination) -> Void)?
     private let eggFocusRequest: Int
     private let titleFocusRequest: Int
 
-    /// Renders the greeting and optional civil-day metrics supplied by the app.
+    @State private var candlesLit = true
+    @State private var candleWishCount = 0
+
+    /// Renders the greeting, optional civil-day metrics, interactive cake candles, and home quick entries.
     public init(
         enlargedText: Bool = false,
         wishes: String? = nil,
@@ -34,6 +44,12 @@ public struct BirthdayGreetingView: View {
         onEasterEgg: (() -> Void)? = nil,
         openAccessibleEgg: (() -> Void)? = nil,
         replayCelebration: (() -> Void)? = nil,
+        onEnterFullscreenCelebration: (() -> Void)? = nil,
+        onOpenWishNotes: (() -> Void)? = nil,
+        wishNoteCount: Int = 0,
+        enableCandleInteraction: Bool = false,
+        reduceMotionOverride: Bool? = nil,
+        onSelectDestination: ((HomeDestination) -> Void)? = nil,
         eggFocusRequest: Int = 0,
         titleFocusRequest: Int = 0
     ) {
@@ -45,22 +61,31 @@ public struct BirthdayGreetingView: View {
         self.onEasterEgg = onEasterEgg
         self.openAccessibleEgg = openAccessibleEgg
         self.replayCelebration = replayCelebration
+        self.onEnterFullscreenCelebration = onEnterFullscreenCelebration
+        self.onOpenWishNotes = onOpenWishNotes
+        self.wishNoteCount = wishNoteCount
+        self.enableCandleInteraction = enableCandleInteraction
+        self.reduceMotionOverride = reduceMotionOverride
+        self.onSelectDestination = onSelectDestination
         self.eggFocusRequest = eggFocusRequest
         self.titleFocusRequest = titleFocusRequest
     }
 
+    private var prefersReducedMotion: Bool {
+        reduceMotionOverride ?? systemReduceMotion
+    }
+
     public var body: some View {
+        let palette = WarmAlbumPalette(colorScheme: colorScheme)
         ViewThatFits(in: .vertical) {
-            card
+            homeStack(palette: palette)
             ScrollView {
-                card
+                homeStack(palette: palette)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .frame(minWidth: 360, minHeight: 240)
-        .background {
-            LinearGradient(colors: [backgroundHighlight, backgroundBase], startPoint: .topLeading, endPoint: .bottomTrailing)
-        }
+        .background { WarmAlbumBackdrop() }
         .onChange(of: eggFocusRequest) {
             eggFocused = true
             accessibleEggFocused = true
@@ -68,74 +93,127 @@ public struct BirthdayGreetingView: View {
         .onChange(of: titleFocusRequest) { accessibleTitleFocused = true }
     }
 
-    private var card: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 28) {
-                greetingContent
-                    .frame(idealWidth: 282, maxWidth: .infinity, alignment: .leading)
-                illustration(size: 240)
+    private func homeStack(palette: WarmAlbumPalette) -> some View {
+        VStack(spacing: 14) {
+            card(palette: palette)
+            if let onSelectDestination, !enlargedText {
+                destinationStrip(palette: palette, action: onSelectDestination)
+                    .frame(maxWidth: 836)
             }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 28)
-            .frame(minWidth: 600, maxWidth: 836)
-
-            VStack(alignment: .leading, spacing: 16) {
-                illustration(size: 153)
-                    .frame(maxWidth: .infinity)
-                greetingContent
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(paper, in: RoundedRectangle(cornerRadius: 24))
-        .overlay {
-            RoundedRectangle(cornerRadius: 24)
-                .strokeBorder(accent.opacity(0.24), lineWidth: 1)
-                .allowsHitTesting(false)
-        }
-        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.20 : 0.09), radius: 20, x: 0, y: 10)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(22)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
     }
 
-    private var greetingContent: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            Capsule()
-                .fill(accent)
-                .frame(width: 27, height: 3)
-                .accessibilityHidden(true)
+    private func card(palette: WarmAlbumPalette) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 24) {
+                greetingContent(palette: palette)
+                    .frame(idealWidth: 320, maxWidth: .infinity, alignment: .leading)
+                cakeArea(size: enableCandleInteraction ? 186 : 230, palette: palette)
+            }
+            .padding(.horizontal, 28)
+            .padding(.vertical, 22)
+            .frame(minWidth: 600, maxWidth: 836)
+
+            VStack(alignment: .leading, spacing: 14) {
+                cakeArea(size: 148, palette: palette)
+                    .frame(maxWidth: .infinity)
+                greetingContent(palette: palette)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(palette.paper, in: RoundedRectangle(cornerRadius: 22))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22)
+                .strokeBorder(palette.border, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: palette.shadow, radius: 18, x: 0, y: 8)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func greetingContent(palette: WarmAlbumPalette) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 8) {
+                Capsule()
+                    .fill(palette.accent)
+                    .frame(width: 24, height: 3)
+                    .accessibilityHidden(true)
+                if onSelectDestination != nil {
+                    Text("拾光簿")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                }
+            }
             Text("生日快乐", bundle: .module)
-                .font(.system(size: enlargedText ? 51 : 41, weight: .semibold, design: .serif))
-                .foregroundStyle(ink)
+                .font(.system(size: enlargedText ? 50 : 38, weight: .semibold, design: .serif))
+                .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("birthday-title")
                 .accessibilityFocused($accessibleTitleFocused)
             greetingWish
-                .font(.system(size: enlargedText ? 19 : 16))
-                .foregroundStyle(secondaryInk)
+                .font(.system(size: enlargedText ? 19 : 15))
+                .foregroundStyle(palette.secondaryInk)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("birthday-wishes")
-            dateMetrics
-            if let onEasterEgg {
-                eggButton(onEasterEgg)
-            }
-            if let replayCelebration, metrics?.isBirthday == true {
-                Button(action: replayCelebration) {
-                    Text("重播生日祝福", bundle: .module)
-                }
-                .accessibilityIdentifier("birthday-celebration-replay")
-            }
+            dateMetrics(palette: palette)
+            actionButtons(palette: palette)
             if configurationFailed {
                 Text("生日素材读取失败，可从「生日」菜单重试。", bundle: .module)
                     .font(.footnote)
-                    .foregroundStyle(secondaryInk)
+                    .foregroundStyle(palette.secondaryInk)
             }
         }
     }
 
     @ViewBuilder
-    private func eggButton(_ action: @escaping () -> Void) -> some View {
+    private func actionButtons(palette: WarmAlbumPalette) -> some View {
+        if onEasterEgg != nil || onEnterFullscreenCelebration != nil || onOpenWishNotes != nil || (replayCelebration != nil && metrics?.isBirthday == true) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    if let onEasterEgg {
+                        eggButton(onEasterEgg, palette: palette)
+                    }
+                    if let onEnterFullscreenCelebration {
+                        Button(action: onEnterFullscreenCelebration) {
+                            Label("进入全屏生日模式", systemImage: "sparkles")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
+                        .accessibilityIdentifier("birthday-fullscreen-entry")
+                    }
+                }
+                HStack(spacing: 8) {
+                    if let onOpenWishNotes {
+                        Button(action: onOpenWishNotes) {
+                            Label(
+                                wishNoteCount > 0 ? "心愿便签（\(wishNoteCount)）" : "心愿便签",
+                                systemImage: "note.text"
+                            )
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
+                        .accessibilityIdentifier("birthday-wish-notes-entry")
+                    }
+                    if let replayCelebration, metrics?.isBirthday == true {
+                        Button(action: replayCelebration) {
+                            Text("重播生日祝福", bundle: .module)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
+                        .accessibilityIdentifier("birthday-celebration-replay")
+                    }
+                }
+            }
+            .padding(.top, 2)
+        }
+    }
+
+    @ViewBuilder
+    private func eggButton(_ action: @escaping () -> Void, palette: WarmAlbumPalette) -> some View {
         let control = Button(action: action) {
             Label {
                 if openAccessibleEgg == nil {
@@ -148,8 +226,8 @@ public struct BirthdayGreetingView: View {
             }
         }
         .buttonStyle(.borderedProminent)
-        .tint(buttonTint)
-        .controlSize(.large)
+        .tint(palette.buttonTint)
+        .controlSize(.regular)
         .accessibilityIdentifier("birthday-easter-egg")
 
         if let openAccessibleEgg {
@@ -176,27 +254,88 @@ public struct BirthdayGreetingView: View {
         return Text("愿新的一岁，有好天气，也有值得珍藏的小日子。", bundle: .module)
     }
 
-    private func illustration(size: CGFloat) -> some View {
-        ZStack {
-            Circle()
-                .fill(RadialGradient(colors: [artGlow, paper.opacity(0)], center: .center,
-                                     startRadius: 0, endRadius: size * 0.52))
-                .frame(width: size, height: size)
-            if let artwork = Self.artwork {
-                Image(nsImage: artwork)
-                    .resizable()
-                    .scaledToFit()
+    private func cakeArea(size: CGFloat, palette: WarmAlbumPalette) -> some View {
+        VStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                (candlesLit ? palette.artGlow : palette.surfaceTint),
+                                palette.paper.opacity(0),
+                            ],
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: size * 0.54
+                        )
+                    )
+                    .frame(width: size, height: size)
+                if let artwork = Self.artwork {
+                    Image(nsImage: artwork)
+                        .resizable()
+                        .scaledToFit()
+                        .saturation(candlesLit ? 1.0 : 0.88)
+                }
+                if enableCandleInteraction {
+                    CandleGlowOverlay(lit: candlesLit, reduceMotion: prefersReducedMotion, palette: palette)
+                }
+            }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+
+            if enableCandleInteraction {
+                Button {
+                    toggleCandles()
+                } label: {
+                    Label(
+                        candlesLit ? "吹灭蜡烛许愿" : "重新点亮蜡烛",
+                        systemImage: candlesLit ? "wind" : "flame.fill"
+                    )
+                    .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityIdentifier("birthday-candle-toggle")
+
+                if !candlesLit {
+                    Text(verbatim: GiftCandleBlessing.message(forWishIndex: max(0, candleWishCount - 1)))
+                        .font(.caption)
+                        .foregroundStyle(palette.accent)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .frame(maxWidth: 210)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(palette.surfaceTint, in: RoundedRectangle(cornerRadius: 10))
+                        .accessibilityIdentifier("birthday-candle-wish-banner")
+                }
             }
         }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
+    }
+
+    private func toggleCandles() {
+        let update = {
+            if candlesLit {
+                candlesLit = false
+                candleWishCount += 1
+            } else {
+                candlesLit = true
+            }
+        }
+        if prefersReducedMotion {
+            update()
+        } else {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                update()
+            }
+        }
     }
 
     @ViewBuilder
-    private var dateMetrics: some View {
+    private func dateMetrics(palette: WarmAlbumPalette) -> some View {
         if let metrics, birthday != nil || metrics.daysSinceMeeting != nil {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 if let birthday {
                     Text("生日 \(birthday.month) 月 \(birthday.day) 日", bundle: .module)
                 }
@@ -215,23 +354,85 @@ public struct BirthdayGreetingView: View {
                 }
             }
             .font(.system(size: enlargedText ? 15 : 13))
-            .foregroundStyle(secondaryInk)
+            .foregroundStyle(palette.secondaryInk)
+        } else if onSelectDestination != nil {
+            let milestones = GiftMilestone.milestones(birthday: birthday, metrics: metrics)
+            HStack(spacing: 8) {
+                ForEach(milestones.prefix(2)) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: item.label)
+                            .font(.caption2)
+                            .foregroundStyle(palette.secondaryInk)
+                        Text(verbatim: item.value)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.ink)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(palette.surfaceTint, in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityIdentifier("birthday-milestone-\(item.id)")
+                }
+            }
         }
     }
 
-    private var backgroundHighlight: Color { themed(0xFCF0DE, 0x382A27) }
-    private var backgroundBase: Color { themed(0xEBCDC1, 0x1C181A) }
-    private var paper: Color { themed(0xFFF9EE, 0x2D2423) }
-    private var ink: Color { themed(0x35241F, 0xFFF2E6) }
-    private var secondaryInk: Color { themed(0x674D45, 0xDEC2B5) }
-    private var accent: Color { themed(0xA5483F, 0xF0A391) }
-    private var buttonTint: Color { themed(0x903730, 0x983D33) }
-    private var artGlow: Color { themed(0xF5DFCD, 0x5A3832) }
+    private func destinationStrip(palette: WarmAlbumPalette, action: @escaping (HomeDestination) -> Void) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                ForEach(HomeDestination.allCases) { destination in
+                    destinationCard(destination, palette: palette, action: action)
+                }
+            }
+            .frame(minWidth: 680)
 
-    private func themed(_ light: UInt32, _ dark: UInt32) -> Color {
-        let rgb = colorScheme == .dark ? dark : light
-        return Color(red: Double((rgb >> 16) & 0xff) / 255,
-                     green: Double((rgb >> 8) & 0xff) / 255,
-                     blue: Double(rgb & 0xff) / 255)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(HomeDestination.allCases) { destination in
+                    destinationCard(destination, palette: palette, action: action)
+                }
+            }
+        }
+    }
+
+    private func destinationCard(
+        _ destination: HomeDestination,
+        palette: WarmAlbumPalette,
+        action: @escaping (HomeDestination) -> Void
+    ) -> some View {
+        Button {
+            action(destination)
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Image(systemName: destination.symbolName)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette.accent)
+                        .frame(width: 28, height: 28)
+                        .background(palette.surfaceTint, in: RoundedRectangle(cornerRadius: 8))
+                        .accessibilityHidden(true)
+                    Text(verbatim: destination.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                Text(verbatim: destination.subtitle)
+                    .font(.caption)
+                    .foregroundStyle(palette.secondaryInk)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.paper, in: RoundedRectangle(cornerRadius: 14))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(palette.border, lineWidth: 1)
+            }
+            .shadow(color: palette.shadow, radius: 6, x: 0, y: 3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("\(destination.title)，\(destination.subtitle)"))
+        .accessibilityIdentifier(destination.accessibilityIdentifier)
     }
 }

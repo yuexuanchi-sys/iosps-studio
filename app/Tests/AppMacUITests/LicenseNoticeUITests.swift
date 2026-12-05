@@ -5,9 +5,9 @@ final class LicenseNoticeUITests: XCTestCase {
     func testAboutMenuShowsLocalLicenseAndKeyboardChangesSelection() {
         let app = XCUIApplication()
         app.launch()
-        let menu = app.menuBars.menuBarItems["IOSPS"]
+        let menu = app.menuBars.menuBarItems["拾光簿"]
         menu.click()
-        let about = menu.menuItems["关于 IOSPS"]
+        let about = menu.menuItems["关于拾光簿"]
         XCTAssertTrue(about.exists, menu.debugDescription)
         about.click()
         let text = app.staticTexts["license-text"]
@@ -22,7 +22,7 @@ final class LicenseNoticeUITests: XCTestCase {
         let expectation = XCTNSPredicateExpectation(predicate: updated, object: text)
         XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed)
 
-        let attachment = XCTAttachment(screenshot: app.windows["关于 IOSPS"].screenshot())
+        let attachment = XCTAttachment(screenshot: app.windows["关于拾光簿"].screenshot())
         attachment.name = "about-licenses"
         attachment.lifetime = .keepAlways
         add(attachment)

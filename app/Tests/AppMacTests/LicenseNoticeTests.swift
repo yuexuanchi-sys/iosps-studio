@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import IOSPS
 
@@ -14,6 +15,7 @@ final class LicenseNoticeTests: XCTestCase {
             "iosps-original-luts",
             "iosps-original-stickers",
             "iosps-original-print-templates",
+            "iosps-original-app-icon",
         ])
         XCTAssertTrue(notices.allSatisfy { $0.source.scheme == "https" && $0.source.host == "github.com" })
         XCTAssertTrue(notices.allSatisfy { $0.text.contains("Permission is hereby granted") })
@@ -35,5 +37,19 @@ final class LicenseNoticeTests: XCTestCase {
         XCTAssertTrue(notices[7].text.contains("birthday-cake.png"))
         XCTAssertTrue(notices[8].text.contains("birthday-print-templates.json"))
         XCTAssertTrue(notices[8].text.contains("CC0 1.0 Universal"))
+        XCTAssertTrue(notices[9].source.path.contains("iosps-studio"))
+        XCTAssertTrue(notices[9].text.contains("CC0 1.0 Universal"))
+        XCTAssertTrue(notices[9].text.contains("icon_512x512@2x.png"))
+    }
+
+    @MainActor
+    func testOfficialChineseAppNameAndBundledAppIconMetadata() {
+        XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String, "拾光簿")
+        XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String, "拾光簿")
+        let iconName = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconName") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String
+        XCTAssertEqual(iconName, "AppIcon")
+        XCTAssertNotNil(NSApp.applicationIconImage)
+        XCTAssertGreaterThan(NSApp.applicationIconImage.size.width, 0)
     }
 }

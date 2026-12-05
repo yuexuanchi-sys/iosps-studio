@@ -9,7 +9,7 @@ final class BirthdayHomeUITests: XCTestCase {
         let wishes = app.staticTexts["birthday-wishes"]
         XCTAssertTrue(wishes.exists, "The birthday card must show a wish even when personal content is missing.")
         XCTAssertTrue(wishes.isHittable)
-        let home = XCTAttachment(screenshot: app.windows["IOSPS"].screenshot())
+        let home = XCTAttachment(screenshot: app.windows["拾光簿"].screenshot())
         home.name = "birthday-home"
         home.lifetime = .keepAlways
         add(home)
@@ -23,10 +23,11 @@ final class BirthdayHomeUITests: XCTestCase {
         app.typeKey("e", modifierFlags: [.command, .shift])
         XCTAssertTrue(app.staticTexts["birthday-easter-egg-notice"].waitForExistence(timeout: 5))
         app.buttons["birthday-easter-egg-dismiss"].click()
-        // macOS 15 exposes the toolbar item and its button with the same identifier.
-        let mediaEntry = app.windows["IOSPS"].toolbars.buttons.matching(identifier: "shared-media-entry").firstMatch
-        XCTAssertTrue(mediaEntry.isHittable)
-        mediaEntry.click()
-        XCTAssertTrue(app.buttons["media-finder-picker"].waitForExistence(timeout: 5))
+        let window = app.windows["拾光簿"]
+        XCTAssertFalse(window.toolbars.buttons.matching(identifier: "shared-media-entry").firstMatch.exists)
+        let memoriesEntry = window.toolbars.buttons.matching(identifier: "memories-entry").firstMatch
+        XCTAssertTrue(memoriesEntry.isHittable)
+        memoriesEntry.click()
+        XCTAssertTrue(app.staticTexts["memories-title"].waitForExistence(timeout: 5))
     }
 }

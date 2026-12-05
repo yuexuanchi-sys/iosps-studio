@@ -145,7 +145,7 @@ final class PhotoMemoryUITests: XCTestCase {
 
     @MainActor
     private func openMemories(in app: XCUIApplication) -> XCUIElement {
-        let window = app.windows["IOSPS"]
+        let window = app.windows["拾光簿"]
         if !window.fastExists(timeout: 5) {
             app.typeKey("n", modifierFlags: .command)
         }

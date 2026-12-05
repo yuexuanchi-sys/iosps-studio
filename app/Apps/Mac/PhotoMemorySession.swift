@@ -26,6 +26,7 @@ final class PhotoMemorySession {
     private(set) var statusMessage: String?
 
     var selectedMemoryID: ProjectID?
+    private(set) var selectedMemoryIDs: [ProjectID] = []
     private(set) var lastOpenedMemoryID: ProjectID?
 
     var hasPendingRetries: Bool { !pendingPublications.isEmpty }
@@ -34,6 +35,34 @@ final class PhotoMemorySession {
     var selectedMemory: ResolvedPhotoMemory? {
         guard let selectedMemoryID else { return nil }
         return items.first { $0.id == selectedMemoryID }
+    }
+
+    var selectedMemories: [ResolvedPhotoMemory] {
+        let byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        return selectedMemoryIDs.compactMap { byID[$0] }
+    }
+
+    var selectedMovieInputs: [(media: ImportedMedia, title: String)] {
+        selectedMemories.compactMap { item in
+            guard let media = item.movieMedia else { return nil }
+            return (media, item.entry.title)
+        }
+    }
+
+    func isSelected(_ id: ProjectID) -> Bool {
+        selectedMemoryIDs.contains(id)
+    }
+
+    func toggleSelection(_ id: ProjectID) {
+        if let index = selectedMemoryIDs.firstIndex(of: id) {
+            selectedMemoryIDs.remove(at: index)
+        } else if items.contains(where: { $0.id == id }) {
+            selectedMemoryIDs.append(id)
+        }
+    }
+
+    func clearSelection() {
+        selectedMemoryIDs.removeAll()
     }
 
     init(store: PhotoMemoryStore) {
@@ -172,5 +201,7 @@ final class PhotoMemorySession {
         if let current = selectedMemoryID, !resolved.contains(where: { $0.id == current }) {
             selectedMemoryID = nil
         }
+        let validIDs = Set(resolved.map(\.id))
+        selectedMemoryIDs.removeAll { !validIDs.contains($0) }
     }
 }

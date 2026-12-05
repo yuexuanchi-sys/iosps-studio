@@ -133,11 +133,11 @@ D-13 确认优先直接采用开源视频剪辑底座改造。以下 6 张待办
 | [T-0702](T-0702-birthday-print-templates.md) | 生日海报 / 贺卡模板 | done | P1 | TemplateKit, ImageEngine, AppMac, Assets | T-0405, T-0406 | F-22 |
 | [T-0703](T-0703-photo-beauty.md) | 美颜（磨皮 / 美白） | done | P1 | ImageEngine, AppMac | T-0403 | F-23 |
 | [T-0704](T-0704-photo-collage.md) | 拼图候选的独立验收与迁移交接 | done | P1 | TemplateKit, ImageEngine, AppMac | T-0401 | F-24 |
-| [T-0705](../docs/workflow/gift-task-drafts/T-0705-mac-fullscreen-birthday-mode.md) | Mac 全屏生日模式与温暖欢庆动效 | backlog | P1 | AppMac, DesignSystem, GiftKit | T-0301, T-0303, T-0430 | F-25, F-05 |
+| [T-0705](T-0705-mac-fullscreen-birthday-mode.md) | Mac 全屏生日模式与温暖欢庆动效 | in-progress | P1 | AppMac, DesignSystem, GiftKit | T-0301, T-0303, T-0430 | F-25, F-05 |
 | [T-0706](T-0706-about-and-license-notices.md) | 开源许可 / 素材致谢页 | done | P0 | AppMac, Assets | T-0201 | F-26 |
-| [T-0707](../docs/workflow/gift-task-drafts/T-0707-visual-unification-and-navigation.md) | 整体功能验收后的全局导航优化、调试页清理与视觉统一 | backlog | P2 | DesignSystem, AppMac | T-0302, T-0430, T-0506, T-0609, T-0705 | F-01, F-02, F-15, F-16, F-32 |
-| [T-0708](../docs/workflow/gift-task-drafts/T-0708-module-transitions-and-handoff.md) | 模块切换过渡动画、跨模块联动与焦点连贯 | backlog | P2 | DesignSystem, AppMac | T-0707 | F-02, F-15, F-16, F-32 |
-| [T-0709](../docs/workflow/gift-task-drafts/T-0709-gift-personalization-and-branding.md) | 礼物专属小功能、纪念互动与正式命名图标终审 | backlog | P2 | GiftKit, DesignSystem, AppMac, Assets | T-0303, T-0708 | F-01, F-03, F-27 |
+| [T-0707](T-0707-visual-unification-and-navigation.md) | 整体功能验收后的全局导航优化、调试页清理与视觉统一 | ready | P2 | DesignSystem, AppMac | T-0302, T-0430, T-0506, T-0609, T-0705 | F-01, F-02, F-15, F-16, F-32 |
+| [T-0708](T-0708-module-transitions-and-handoff.md) | 模块切换过渡动画、跨模块联动与焦点连贯 | ready | P2 | DesignSystem, AppMac | T-0707 | F-02, F-15, F-16, F-32 |
+| [T-0709](T-0709-gift-personalization-and-branding.md) | 礼物专属小功能、纪念互动与正式命名图标终审 | ready | P2 | GiftKit, DesignSystem, AppMac, Assets | T-0303, T-0708 | F-01, F-03, F-27 |
 
 ## M8 打包分发与交付
 

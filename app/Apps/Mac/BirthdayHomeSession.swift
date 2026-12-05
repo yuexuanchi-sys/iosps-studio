@@ -9,18 +9,36 @@ final class BirthdayHomeSession {
     private let directory: URL
     private let defaults: UserDefaults
     private let fixedDay: LocalDay?
+    private let wishArchive: WishNoteArchive
     private var manifest: GiftManifest?
     private(set) var wishes: String?
     private(set) var easterEgg: String?
     private(set) var reloadFailed = false
+    private(set) var wishNotes: [WishNote] = []
+    private(set) var wishNoteError: String?
 
     var birthday: LocalDay? { manifest?.birthday }
+    var metOn: LocalDay? { manifest?.metOn }
 
-    init(directory: URL, defaults: UserDefaults = .standard, fixedDay: LocalDay? = nil) {
+    var easterEggSlips: [GiftEasterEggSlip] {
+        GiftEasterEggSlip.parseSlips(from: easterEgg)
+    }
+
+    init(
+        directory: URL,
+        defaults: UserDefaults = .standard,
+        fixedDay: LocalDay? = nil,
+        wishNotesURL: URL? = nil
+    ) {
         self.directory = directory
         self.defaults = defaults
         self.fixedDay = fixedDay
+        let defaultWishFile = directory
+            .deletingLastPathComponent()
+            .appending(path: "WishNotes/wish-notes.json", directoryHint: .notDirectory)
+        self.wishArchive = WishNoteArchive(fileURL: wishNotesURL ?? defaultWishFile)
         reload()
+        loadWishNotes()
     }
 
     func day(at date: Date = .now) -> LocalDay? {
@@ -38,9 +56,48 @@ final class BirthdayHomeSession {
         return previous != day
     }
 
+    /// Manual fullscreen birthday mode is intentionally open on any date.
+    func canPresentManually() -> Bool {
+        true
+    }
+
     func recordAutomaticPresentation(on day: LocalDay) {
         if let value = try? JSONEncoder().encode(day) {
             defaults.set(value, forKey: Self.celebrationDayKey)
+        }
+    }
+
+    func loadWishNotes() {
+        do {
+            wishNotes = try wishArchive.load()
+            wishNoteError = nil
+        } catch {
+            wishNoteError = String(localized: "无法读取本机心愿便签，已保留当前列表。")
+        }
+    }
+
+    @discardableResult
+    func addWishNote(_ text: String, at date: Date = .now) -> Bool {
+        guard WishNote(text: text, createdAt: date) != nil else { return false }
+        do {
+            if let created = try wishArchive.append(text: text, at: date) {
+                wishNotes.insert(created, at: 0)
+                wishNoteError = nil
+                return true
+            }
+            return false
+        } catch {
+            wishNoteError = String(localized: "无法保存心愿便签，请检查本机写入权限。")
+            return false
+        }
+    }
+
+    func deleteWishNote(id: UUID) {
+        do {
+            wishNotes = try wishArchive.delete(id: id)
+            wishNoteError = nil
+        } catch {
+            wishNoteError = String(localized: "无法删除心愿便签，请重试。")
         }
     }
 

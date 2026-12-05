@@ -34,7 +34,7 @@ final class CompositorProjectCompatibilityUITests: XCTestCase {
         app.launch()
         defer { if app.state != .notRunning { app.terminate() } }
 
-        let window = app.windows["IOSPS"]
+        let window = app.windows["拾光簿"]
         if !window.waitForExistence(timeout: 5) { app.typeKey("n", modifierFlags: .command) }
         XCTAssertTrue(window.waitForExistence(timeout: 15))
         window.toolbars.buttons["photo-editor-entry"].click()

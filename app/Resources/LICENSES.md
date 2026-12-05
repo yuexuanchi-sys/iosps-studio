@@ -2,7 +2,7 @@
 
 当前 App 使用系统界面字体和 Swift、Apple SDK，安装包没有第三方捆绑素材。项目源码的公开许可由仓库维护者决定。内置素材的登记字段见 [视觉规范](../../docs/product/visual-style.md)。
 
-「关于 IOSPS」可离线查看开源组件与工具的固定版本、上游来源、版权和许可原文。随包资源在 [Notices](Notices/licenses.json)，用于致谢。
+「关于拾光簿」可离线查看开源组件与工具的固定版本、上游来源、版权和许可原文。随包资源在 [Notices](Notices/licenses.json)，用于致谢。
 
 | 项目 | 用途 | 来源与许可 | 是否随 App 分发 |
 |---|---|---|---|
@@ -20,6 +20,7 @@
 | IOSPS 12 套原创 3D `.cube` LUT（`app/Resources/LUTs/*.cube`：`warm-paper`、`birthday-candle`、`sunny-afternoon`、`sakura-pastel`、`kodak-gold`、`fuji-fresh`、`sunset-glow`、`vintage-fade`、`nordic-cool`、`forest-mood`、`classic-bw`、`warm-sepia`） | F-09 修图内置 12 套滤镜预设 | 2026-11-29 由项目确定性脚本 `tools/generate_luts.py` 以纯数学 sRGB 映射原创生成，无任何第三方色表；CC0-1.0 / MIT，完整 12 份 SHA-256 清单见 [许可说明](Notices/iosps-original-luts.txt) | 是 |
 | IOSPS 12 枚原创透明 PNG 生日贴纸包（`app/Resources/Stickers/*.png`：`birthday-cake`、`candle-glow`、`party-balloons`、`gift-box`、`golden-crown`、`warm-heart`、`star-sparkle`、`party-hat`、`cupcake`、`confetti-burst`、`flower-blossom`、`birthday-badge`） | F-11 修图内置生日贴纸包 | 2026-11-29 由项目确定性脚本 `tools/generate_stickers.py` 以纯数学 SDF 抗锯齿算法原创合成，无任何第三方素材；CC0-1.0 / MIT，完整 12 枚 SHA-256 清单见 [许可说明](Notices/iosps-original-stickers.txt) | 是 |
 | IOSPS 两套生日海报和两套生日贺卡布局（`app/Resources/PrintTemplates/birthday-print-templates.json`） | F-22 平面模板 | 2026-11-29 IOSPS 项目原创布局、颜色与文字样例，复用已登记贴纸与系统字体。CC0-1.0 / MIT，见 [许可与哈希](Notices/iosps-original-print-templates.txt) | 是 |
+| 拾光簿原创 macOS 应用图标（`app/Resources/Assets.xcassets/AppIcon.appiconset/`） | F-26 / T-0709 正式应用图标 | 2026-12-05 由项目确定性脚本 `tools/generate_app_icon.py` 原创合成（2048×2048 超采样至全套 macOS 图标规格），零外部素材；CC0-1.0 / MIT，主图 `icon_512x512@2x.png` SHA-256 `b8761389c36571b14668417e7ccd0765186c91f5b14767f5d0e74015a0295e2e`，完整清单见 [许可与哈希](Notices/iosps-original-app-icon.txt) | 是 |
 
 
 ## 修图离线算法

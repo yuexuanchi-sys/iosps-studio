@@ -1,0 +1,164 @@
+import BirthdayCore
+import CoreGraphics
+import DesignSystem
+import Foundation
+import GiftKit
+import ImageIO
+import MediaIO
+import UniformTypeIdentifiers
+import VideoEngine
+import XCTest
+@testable import IOSPS
+
+final class GiftExperienceSessionTests: XCTestCase {
+    @MainActor
+    func testFixedChineseNavigationRemovesLegacyMediaImportPage() {
+        XCTAssertEqual(MainNavigationPage.allCases, [.birthday, .memories, .photo, .movie, .video])
+        XCTAssertEqual(MainNavigationPage.allCases.map(\.title), ["生日主页", "作品回忆", "修图", "回忆短片", "视频剪辑"])
+        XCTAssertEqual(
+            MainNavigationPage.allCases.map(\.accessibilityIdentifier),
+            ["birthday-home-entry", "memories-entry", "photo-editor-entry", "photo-movie-entry", "video-editor-entry"]
+        )
+        XCTAssertFalse(MainNavigationPage.allCases.map(\.accessibilityIdentifier).contains("shared-media-entry"))
+        XCTAssertEqual(HomeDestination.allCases.map(\.title), ["修图工坊", "视频剪辑", "回忆短片", "作品回忆"])
+    }
+
+    @MainActor
+    func testBirthdaySessionSupportsManualCelebrationMultiSlipsAndWishNotesPersistence() throws {
+        let root = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let giftDir = root.appendingPathComponent("PrivateGift", isDirectory: true)
+        try FileManager.default.createDirectory(at: giftDir, withIntermediateDirectories: true)
+        let wishFile = root.appendingPathComponent("WishNotes/wish-notes.json")
+        let domain = "org.iosps.gift-experience.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+
+        let session = BirthdayHomeSession(
+            directory: giftDir,
+            defaults: defaults,
+            fixedDay: try LocalDay(isoDate: "2026-07-01"),
+            wishNotesURL: wishFile
+        )
+        XCTAssertTrue(session.canPresentManually())
+        XCTAssertFalse(session.shouldPresentAutomatically(on: try LocalDay(isoDate: "2026-07-01")))
+        XCTAssertEqual(session.easterEggSlips.count, 4)
+        XCTAssertTrue(session.easterEggSlips.allSatisfy { !$0.isCustom })
+
+        XCTAssertFalse(session.addWishNote("   \n  "))
+        XCTAssertTrue(session.addWishNote("今年一起去看海"))
+        XCTAssertTrue(session.addWishNote("把旅行照片做成回忆短片"))
+        XCTAssertEqual(session.wishNotes.count, 2)
+        XCTAssertEqual(session.wishNotes.first?.text, "把旅行照片做成回忆短片")
+
+        // Relaunch session from same local wish archive verifies offline persistence.
+        try Data("第一段秘密\n---\n第二段秘密".utf8).write(to: giftDir.appendingPathComponent("egg.txt"))
+        try Data(#"{"schemaVersion":1,"birthday":"2000-06-15","metOn":"2023-01-01","easterEggPath":"egg.txt","memories":[]}"#.utf8)
+            .write(to: giftDir.appendingPathComponent("memories.json"))
+
+        let reopened = BirthdayHomeSession(
+            directory: giftDir,
+            defaults: defaults,
+            fixedDay: try LocalDay(isoDate: "2026-06-15"),
+            wishNotesURL: wishFile
+        )
+        XCTAssertTrue(reopened.shouldPresentAutomatically(on: try LocalDay(isoDate: "2026-06-15")))
+        XCTAssertEqual(reopened.easterEggSlips.count, 2)
+        XCTAssertEqual(reopened.easterEggSlips.map(\.body), ["第一段秘密", "第二段秘密"])
+        XCTAssertEqual(reopened.wishNotes.map(\.text), ["把旅行照片做成回忆短片", "今年一起去看海"])
+
+        let deleting = try XCTUnwrap(reopened.wishNotes.first)
+        reopened.deleteWishNote(id: deleting.id)
+        XCTAssertEqual(reopened.wishNotes.map(\.text), ["今年一起去看海"])
+    }
+
+    @MainActor
+    func testMemoryMultiSelectBatchHandoffToMovieAndVideoEditor() async throws {
+        let root = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = MediaLibrary(directory: root.appendingPathComponent("Media", isDirectory: true))
+        let memoryStore = PhotoMemoryStore(
+            directory: root.appendingPathComponent("Memories", isDirectory: true),
+            library: library
+        )
+        let memories = PhotoMemorySession(store: memoryStore)
+        let movie = PhotoMovieSession(library: library)
+        let editor = EditorState(
+            library: library,
+            draftDirectory: root.appendingPathComponent("Drafts", isDirectory: true)
+        )
+
+        let projectA = root.appendingPathComponent("sunset.comp", isDirectory: true)
+        let projectB = root.appendingPathComponent("sea.comp", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: projectB, withIntermediateDirectories: true)
+        let pngA = try makePNGData(color: (0.85, 0.42, 0.28))
+        let pngB = try makePNGData(color: (0.20, 0.52, 0.72))
+
+        let idA = ProjectID()
+        let idB = ProjectID()
+        let okA = await memories.publishNow(PhotoMemoryPublication(
+            projectID: idA,
+            title: "日落海边",
+            projectURL: projectA,
+            savedAt: Date(timeIntervalSince1970: 1_765_000_000),
+            pixelWidth: 320,
+            pixelHeight: 240,
+            previewPNGData: pngA
+        ))
+        let okB = await memories.publishNow(PhotoMemoryPublication(
+            projectID: idB,
+            title: "清晨花园",
+            projectURL: projectB,
+            savedAt: Date(timeIntervalSince1970: 1_765_000_120),
+            pixelWidth: 320,
+            pixelHeight: 240,
+            previewPNGData: pngB
+        ))
+        XCTAssertTrue(okA && okB)
+        XCTAssertEqual(memories.items.count, 2)
+
+        memories.toggleSelection(idA)
+        memories.toggleSelection(idB)
+        XCTAssertTrue(memories.isSelected(idA))
+        XCTAssertTrue(memories.isSelected(idB))
+        let batch = memories.selectedMovieInputs
+        XCTAssertEqual(batch.map(\.title), ["日落海边", "清晨花园"])
+
+        let addedCount = movie.addPreparedPhotos(batch.map { ($0.media, $0.title) })
+        XCTAssertEqual(addedCount, 2)
+        XCTAssertEqual(movie.photos.map(\.name), ["日落海边", "清晨花园"])
+
+        await editor.appendPhotos(batch.map { ($0.media.id, $0.media.sourceURL, $0.title) })
+        XCTAssertEqual(editor.montaje.pistasDeVideo.last?.clips.count, 2)
+        XCTAssertEqual(editor.media.map(\.name), ["日落海边", "清晨花园"])
+
+        memories.toggleSelection(idA)
+        XCTAssertFalse(memories.isSelected(idA))
+        XCTAssertEqual(memories.selectedMemoryIDs, [idB])
+        memories.clearSelection()
+        XCTAssertTrue(memories.selectedMemoryIDs.isEmpty)
+    }
+
+    private func makeDirectory() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        return dir
+    }
+
+    private func makePNGData(color: (CGFloat, CGFloat, CGFloat)) throws -> Data {
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 320, height: 240, bitsPerComponent: 8, bytesPerRow: 0,
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(red: color.0, green: color.1, blue: color.2, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 320, height: 240))
+        let image = try XCTUnwrap(context.makeImage())
+        let data = NSMutableData()
+        let dest = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(dest, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(dest))
+        return data as Data
+    }
+}

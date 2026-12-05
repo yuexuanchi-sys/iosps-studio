@@ -57,6 +57,7 @@ final class PhotoMovieSession {
     let catalog: [BuiltInTemplateDescriptor]
     private(set) var selectedTemplateID: String
     private(set) var photos: [PhotoItem] = []
+    var selectedPhotoIndex: Int = 0
     private(set) var musicMode: MusicMode = .templateDefault
     private(set) var customOpeningCaption = ""
     private(set) var operation: Operation?
@@ -205,6 +206,21 @@ final class PhotoMovieSession {
         invalidatePreview()
         message = nil
         return true
+    }
+
+    /// Appends multiple library-owned saved photos in order (for batch handoff from Works & Memories).
+    @discardableResult
+    func addPreparedPhotos(_ items: [(media: ImportedMedia, name: String)]) -> Int {
+        var added = 0
+        for item in items {
+            if addPreparedPhoto(item.media, name: item.name) {
+                added += 1
+            }
+        }
+        if added > 0 {
+            selectedPhotoIndex = min(selectedPhotoIndex, max(0, photos.count - 1))
+        }
+        return added
     }
 
     func selectTemplate(id: String) {

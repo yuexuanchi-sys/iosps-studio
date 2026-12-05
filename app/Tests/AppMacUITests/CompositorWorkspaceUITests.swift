@@ -41,7 +41,8 @@ final class CompositorWorkspaceUITests: CompositorNavigationUITestCase {
 
         tallTab.click()
         verifyCanvas(window, size: "180 × 320 px", layer: "Tall")
-        entry.click()
+        let homeEntry = window.toolbars.buttons.matching(identifier: "birthday-home-entry").firstMatch
+        homeEntry.click()
         XCTAssertTrue(app.buttons["birthday-easter-egg"].waitForExistence(timeout: 10))
         app.menuBars.menuBarItems["图像"].click()
         XCTAssertFalse(app.menuItems["顺时针旋转 90°"].isEnabled)
@@ -389,7 +390,7 @@ class CompositorNavigationUITestCase: XCTestCase {
 
     @MainActor
     func enterWorkspace(_ app: XCUIApplication) -> (XCUIElement, XCUIElement) {
-        let window = app.windows["IOSPS"]
+        let window = app.windows["拾光簿"]
         if !window.fastExists(timeout: 5) {
             app.typeKey("n", modifierFlags: .command)
         }

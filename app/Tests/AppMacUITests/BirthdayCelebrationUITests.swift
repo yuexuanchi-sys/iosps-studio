@@ -51,7 +51,7 @@ final class BirthdayCelebrationUITests: XCTestCase {
         XCTAssertTrue(message.waitForExistence(timeout: 5))
         let value = message.value as? String ?? message.label
         XCTAssertTrue(value.contains("这是一条合成彩蛋。"))
-        capture(app.windows["IOSPS"], named: "birthday-easter-egg-open")
+        capture(app.windows["拾光簿"], named: "birthday-easter-egg-open")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(message.waitForNonExistence(timeout: 5))
         XCTAssertTrue(egg.isHittable)

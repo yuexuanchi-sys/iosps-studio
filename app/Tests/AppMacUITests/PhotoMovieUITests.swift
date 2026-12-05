@@ -103,12 +103,13 @@ final class PhotoMovieUITests: XCTestCase {
         let playPause = app.buttons["photo-movie-play-pause"]
         XCTAssertTrue(playPause.waitForExistence(timeout: 10))
         XCTAssertEqual(app.state, .runningForeground, "The App must keep running after movie preview starts.")
-        let window = app.windows["IOSPS"]
+        let window = app.windows["拾光簿"]
         attach(XCTAttachment(screenshot: window.screenshot()), named: "photo-movie-preview")
 
         // Leaving the page stops playback and returning preserves photos, order, and bundled soundtrack.
+        let homeEntry = window.toolbars.buttons.matching(identifier: "birthday-home-entry").firstMatch
         let entry = window.toolbars.buttons.matching(identifier: "photo-movie-entry").firstMatch
-        entry.click()
+        homeEntry.click()
         XCTAssertTrue(app.staticTexts["birthday-title"].waitForExistence(timeout: 10))
         entry.click()
         XCTAssertTrue(firstPhoto.waitForExistence(timeout: 10))
@@ -137,7 +138,7 @@ final class PhotoMovieUITests: XCTestCase {
 
     @MainActor
     private func openPhotoMovie(in app: XCUIApplication) {
-        let window = app.windows["IOSPS"]
+        let window = app.windows["拾光簿"]
         if !window.waitForExistence(timeout: 5) {
             app.typeKey("n", modifierFlags: .command)
         }
