@@ -101,6 +101,7 @@ struct IOSPSApp: App {
             aboutContent
         }
         .defaultSize(width: 620, height: 480)
+        .restorationBehavior(.disabled)
     }
 
     @ViewBuilder

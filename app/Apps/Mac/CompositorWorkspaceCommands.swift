@@ -218,6 +218,9 @@ struct CompositorWorkspaceCommands: Commands {
                 Button("关闭工程") { Task { [tabID = workspace.selectedID] in await workspace.close(tabID) } }
                     .configuredKeyboardShortcut("w")
                     .disabled(!workspace.canClose(workspace.current) || !workspace.canSwitch)
+            } else {
+                Button("关闭窗口") { NSApp.keyWindow?.performClose(nil) }
+                    .keyboardShortcut("w", modifiers: .command)
             }
         }
         CommandGroup(replacing: .undoRedo) {
