@@ -266,6 +266,9 @@ public final class EditorState: ObservableObject {
     private var composition: AVMutableComposition?
     private var timeObserver: Any?
     private var sourceTimeObserver: Any?
+    private var playerEndObserver: NSObjectProtocol?
+    private var sourceEndObserver: NSObjectProtocol?
+    private var playerStateObservers: Set<AnyCancellable> = []
     private var keyMonitor: Any?
     private var sourceMediaID: UUID?
     private var exportQueue: [TrabajoDeExportacion] = []
@@ -295,8 +298,7 @@ public final class EditorState: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.playhead = time.seconds.isFinite ? time.seconds : 0
-                self.isPlaying = self.player.rate != 0
-                self.playbackRate = self.player.rate
+                self.syncProgramPlaybackState()
             }
         }
         sourceTimeObserver = sourcePlayer.addPeriodicTimeObserver(
@@ -307,18 +309,109 @@ public final class EditorState: ObservableObject {
                 guard let self else { return }
                 let frame = self.timebase.frames(segundos: time.seconds)
                 self.cabezalDeOrigen = max(0, min(frame, self.duracionDeOrigenEnFrames))
-                self.isPlayingOrigen = self.sourcePlayer.rate != 0
+                self.syncSourcePlaybackState()
             }
         }
+        player.publisher(for: \.timeControlStatus)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.syncProgramPlaybackState()
+                }
+            }
+            .store(in: &playerStateObservers)
+        player.publisher(for: \.rate)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.syncProgramPlaybackState()
+                }
+            }
+            .store(in: &playerStateObservers)
+        sourcePlayer.publisher(for: \.timeControlStatus)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.syncSourcePlaybackState()
+                }
+            }
+            .store(in: &playerStateObservers)
+        sourcePlayer.publisher(for: \.rate)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.syncSourcePlaybackState()
+                }
+            }
+            .store(in: &playerStateObservers)
     }
 
     isolated deinit {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         if let sourceTimeObserver { sourcePlayer.removeTimeObserver(sourceTimeObserver) }
+        if let playerEndObserver { NotificationCenter.default.removeObserver(playerEndObserver) }
+        if let sourceEndObserver { NotificationCenter.default.removeObserver(sourceEndObserver) }
+        playerStateObservers.removeAll()
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         autosaveTask?.cancel()
         tareaDeConformado?.cancel()
         tareaDeProxies?.cancel()
+    }
+
+    private func observeProgramItemEnd(_ item: AVPlayerItem?) {
+        if let playerEndObserver {
+            NotificationCenter.default.removeObserver(playerEndObserver)
+            self.playerEndObserver = nil
+        }
+        guard let item else { return }
+        playerEndObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification,
+            object: item,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleProgramPlaybackEnded()
+            }
+        }
+    }
+
+    private func observeSourceItemEnd(_ item: AVPlayerItem?) {
+        if let sourceEndObserver {
+            NotificationCenter.default.removeObserver(sourceEndObserver)
+            self.sourceEndObserver = nil
+        }
+        guard let item else { return }
+        sourceEndObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification,
+            object: item,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleSourcePlaybackEnded()
+            }
+        }
+    }
+
+    private func handleProgramPlaybackEnded() {
+        player.pause()
+        playhead = timelineDuration
+        playbackRate = 0
+        isPlaying = false
+        reproducirAngulosDelVisor(rate: 0)
+    }
+
+    private func handleSourcePlaybackEnded() {
+        sourcePlayer.pause()
+        isPlayingOrigen = false
+    }
+
+    private func syncProgramPlaybackState() {
+        let active = player.timeControlStatus != .paused || player.rate != 0
+        isPlaying = active
+        playbackRate = active ? (player.rate != 0 ? player.rate : playbackRate) : 0
+        if !active {
+            reproducirAngulosDelVisor(rate: 0)
+        }
+    }
+
+    private func syncSourcePlaybackState() {
+        isPlayingOrigen = sourcePlayer.timeControlStatus != .paused || sourcePlayer.rate != 0
     }
 
     func activateKeyboard() {
@@ -334,6 +427,9 @@ public final class EditorState: ObservableObject {
         stopVoiceRecording()
         player.pause()
         sourcePlayer.pause()
+        playbackRate = 0
+        isPlaying = false
+        isPlayingOrigen = false
         liberarVisorMultiAngulo()
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
@@ -551,9 +647,14 @@ public final class EditorState: ObservableObject {
             self.firmaDeConformadoEnCurso = nil
             self.tareaDeConformado = nil
             self.firmaDeConformadoFallida = resultado.fallos.isEmpty ? nil : firma
+            let wasPlaying = self.isPlaying
+            let resumedRate = self.playbackRate != 0 ? self.playbackRate : 1
             self.medios = resultado.medios
             self.ultimoRender = nil
             self.rebuildPreview(keepPosition: true)
+            if wasPlaying {
+                self.reproducir(a: resumedRate)
+            }
             if resultado.fallos.isEmpty {
                 self.status = "已准备 \(resultado.conformados) 份定帧率剪辑副本。"
             } else {
@@ -1175,6 +1276,7 @@ public final class EditorState: ObservableObject {
         guard let id, let medio = medios[id], media.contains(where: { $0.id == id }) else {
             sourceMediaID = nil
             sourcePlayer.pause()
+            observeSourceItemEnd(nil)
             sourcePlayer.replaceCurrentItem(with: nil)
             cabezalDeOrigen = 0
             isPlayingOrigen = false
@@ -1185,7 +1287,9 @@ public final class EditorState: ObservableObject {
         let posicion = min(max(entradaDeOrigen[id] ?? 0, 0), limite)
         sourcePlayer.pause()
         sourceMediaID = id
-        sourcePlayer.replaceCurrentItem(with: AVPlayerItem(asset: medio.asset))
+        let sourceItem = AVPlayerItem(asset: medio.asset)
+        observeSourceItemEnd(sourceItem)
+        sourcePlayer.replaceCurrentItem(with: sourceItem)
         cabezalDeOrigen = posicion
         sourcePlayer.seek(
             to: timebase.tiempo(posicion),
@@ -1211,13 +1315,14 @@ public final class EditorState: ObservableObject {
 
     func togglePlaybackOrigen() {
         guard sourcePlayer.currentItem != nil else { return }
-        if sourcePlayer.rate == 0 {
+        if sourcePlayer.rate == 0 && sourcePlayer.timeControlStatus == .paused {
             if cabezalDeOrigen >= duracionDeOrigenEnFrames { seekOrigen(toFrame: 0) }
             sourcePlayer.play()
+            isPlayingOrigen = true
         } else {
             sourcePlayer.pause()
+            isPlayingOrigen = false
         }
-        isPlayingOrigen = sourcePlayer.rate != 0
     }
 
     private func hostWindowForSheet() -> NSWindow? {
@@ -3799,7 +3904,7 @@ public final class EditorState: ObservableObject {
     }
 
     func togglePlayback() {
-        if player.rate == 0 {
+        if player.rate == 0 && player.timeControlStatus == .paused {
             if playhead >= max(0, timelineDuration - 0.05) { seek(to: 0) }
             reproducir(a: 1)
         } else {
@@ -3811,13 +3916,15 @@ public final class EditorState: ObservableObject {
         guard player.currentItem != nil else { return }
         if velocidad == 0 {
             player.pause()
+            playbackRate = 0
+            isPlaying = false
         } else {
             player.play()
             player.rate = velocidad
+            playbackRate = player.rate != 0 ? player.rate : velocidad
+            isPlaying = true
         }
-        playbackRate = player.rate
-        isPlaying = player.rate != 0
-        reproducirAngulosDelVisor(rate: player.rate)
+        reproducirAngulosDelVisor(rate: playbackRate)
     }
 
     func teclaJ() { reproducir(a: playbackRate <= -1 ? -2 : -1) }
@@ -3884,6 +3991,8 @@ public final class EditorState: ObservableObject {
         previewGeneration += 1
         prepararConformadoSiHaceFalta()
         player.pause()
+        playbackRate = 0
+        isPlaying = false
         if let visor = visorMulticam() {
             if grupoDelVisor != visor.grupo.id {
                 liberarVisorMultiAngulo()
@@ -3900,6 +4009,7 @@ public final class EditorState: ObservableObject {
             montaje, medios: medios, reutilizando: ultimoRender, formasDeOnda: formasDeOnda
         )
         guard !render.estaVacio else {
+            observeProgramItemEnd(nil)
             player.replaceCurrentItem(with: nil)
             ultimoRender = nil
             status = "时间轴为空。"
@@ -3908,6 +4018,7 @@ public final class EditorState: ObservableObject {
         let item = AVPlayerItem(asset: render.composicion)
         item.videoComposition = render.composicionDeVideo
         item.audioMix = render.mezclaDeAudio
+        observeProgramItemEnd(item)
         player.replaceCurrentItem(with: item)
         ultimoRender = render
         seek(to: previous)

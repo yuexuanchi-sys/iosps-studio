@@ -1936,6 +1936,7 @@ private struct ExportShareAnchor: NSViewRepresentable {
     @MainActor
     final class Coordinator {
         var lastRequest: Int
+        var activePicker: NSSharingServicePicker?
         init(lastRequest: Int) { self.lastRequest = lastRequest }
     }
 
@@ -1947,10 +1948,12 @@ private struct ExportShareAnchor: NSViewRepresentable {
         guard request != context.coordinator.lastRequest else { return }
         context.coordinator.lastRequest = request
         let target = file
+        let coordinator = context.coordinator
         Task { @MainActor [weak view] in
             await Task.yield()
             guard let view, view.window != nil, FileManager.default.fileExists(atPath: target.path) else { return }
             let picker = NSSharingServicePicker(items: [target])
+            coordinator.activePicker = picker
             picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
         }
     }

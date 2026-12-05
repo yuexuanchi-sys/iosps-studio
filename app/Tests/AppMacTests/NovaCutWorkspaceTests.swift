@@ -544,6 +544,48 @@ final class NovaCutWorkspaceTests: XCTestCase {
     }
 
     @MainActor
+    func testPlaybackResetsStateWhenItemReachesEndOrPaused() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = MediaLibrary(directory: root.appendingPathComponent("Media"))
+        let workspace = EditorState(library: library, draftDirectory: root.appendingPathComponent("Drafts"))
+        let source = try XCTUnwrap(try videoFixtures().first)
+        let importTask = try XCTUnwrap(workspace.importURLs([source]))
+        await importTask.value
+
+        let currentItem = try XCTUnwrap(workspace.player.currentItem)
+        workspace.seek(to: max(0, workspace.timelineDuration - 0.15))
+        workspace.togglePlayback()
+        XCTAssertTrue(workspace.isPlaying)
+
+        let naturalEndDeadline = ContinuousClock.now + .seconds(5)
+        while workspace.isPlaying, ContinuousClock.now < naturalEndDeadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertFalse(workspace.isPlaying)
+        XCTAssertEqual(workspace.playbackRate, 0)
+
+        workspace.seek(to: 0)
+        workspace.togglePlayback()
+        XCTAssertTrue(workspace.isPlaying)
+        NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: currentItem)
+        let notificationDeadline = ContinuousClock.now + .seconds(2)
+        while workspace.isPlaying, ContinuousClock.now < notificationDeadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertFalse(workspace.isPlaying)
+        XCTAssertEqual(workspace.playbackRate, 0)
+        XCTAssertEqual(workspace.playhead, workspace.timelineDuration, accuracy: 0.05)
+
+        workspace.seek(to: 0)
+        workspace.togglePlayback()
+        XCTAssertTrue(workspace.isPlaying)
+        workspace.pause()
+        XCTAssertFalse(workspace.isPlaying)
+        XCTAssertEqual(workspace.playbackRate, 0)
+    }
+
+    @MainActor
     private func waitForExport(_ workspace: EditorState) async throws {
         let deadline = ContinuousClock.now + .seconds(25)
         while workspace.isExporting, ContinuousClock.now < deadline {
