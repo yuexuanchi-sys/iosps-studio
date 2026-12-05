@@ -80,6 +80,19 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         app.buttons["novacut-redo"].click()
         XCTAssertLessThan(later.frame.midX, earlier.frame.midX)
 
+        phoneVideo.click()
+        let speed = openSpeed(in: app)
+        attach(window, as: "b4-speed-light-960x640")
+        speed.descendants(matching: .any)["novacut-speed-menu"].click()
+        let halfSpeed = app.menuItems["novacut-speed-0.5"]
+        XCTAssertTrue(halfSpeed.fastExists(timeout: 8), app.debugDescription)
+        halfSpeed.click()
+        let adjusted = speed.staticTexts["novacut-speed-status"]
+        XCTAssertTrue(adjusted.label.contains("已调整片段倍速"), adjusted.debugDescription)
+        speed.buttons["novacut-speed-close"].click()
+        XCTAssertTrue(speed.fastGone(timeout: 8))
+        app.buttons["novacut-undo"].click()
+
         app.buttons["novacut-transitions"].click()
         let transitions = app.sheets.firstMatch
         XCTAssertTrue(transitions.buttons["novacut-transition-apply"].fastExists(timeout: 8))
@@ -235,6 +248,39 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         app.buttons["novacut-audio"].click()
         XCTAssertTrue(app.buttons["novacut-audio-close"].fastExists(timeout: 8))
         attach(reopened, as: "b4-mix-dark-760x640")
+        app.buttons["novacut-audio-close"].click()
+
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "source-a", withExtension: "mov",
+                                                              subdirectory: "VideoEditorFixtures"))
+        let local = root.appendingPathComponent("Speed", isDirectory: true)
+        try FileManager.default.createDirectory(at: local, withIntermediateDirectories: false)
+        try FileManager.default.copyItem(at: fixture, to: local.appendingPathComponent("夜景.mov"))
+        app.buttons["novacut-import"].click()
+        let importPanel = app.sheets.firstMatch
+        XCTAssertTrue(importPanel.fastExists(timeout: 8))
+        UITestFastIO.goTo(local, in: app)
+        let localVideo = importPanel.textFields.matching(NSPredicate(format: "value == %@", "夜景.mov")).firstMatch
+        XCTAssertTrue(localVideo.fastExists(timeout: 10), importPanel.debugDescription)
+        localVideo.click()
+        UITestFastIO.confirmPanel(importPanel, in: app)
+        app.buttons["novacut-timeline-fit"].click()
+        let video = clips(named: "夜景", in: app).firstMatch
+        XCTAssertTrue(video.fastExists(timeout: 12))
+        video.click()
+        let speed = openSpeed(in: app)
+        attach(reopened, as: "b4-speed-dark-760x640")
+        speed.buttons["novacut-speed-close"].click()
+    }
+
+    @MainActor
+    private func openSpeed(in app: XCUIApplication) -> XCUIElement {
+        let button = app.buttons["novacut-speed"]
+        XCTAssertTrue(button.fastExists(timeout: 8))
+        XCTAssertTrue(button.isEnabled, button.debugDescription)
+        button.click()
+        let speed = app.sheets.firstMatch
+        XCTAssertTrue(speed.buttons["novacut-freeze"].fastExists(timeout: 8), speed.debugDescription)
+        return speed
     }
 
     private struct SavedProject: Decodable {

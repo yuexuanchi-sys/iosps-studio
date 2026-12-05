@@ -119,6 +119,74 @@ final class NovaCutAudioTests: XCTestCase {
     }
 
     @MainActor
+    func testVoiceCaptureHonorsPermissionAndPlacesRecordedSamples() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(
+            forResource: "source-a", withExtension: "mov", subdirectory: "VideoEditorFixtures"
+        ))
+        let recorded = root.appendingPathComponent("录音.m4a")
+        try writeTone(to: recorded, seconds: 0.5, frequency: 1370, amplitude: 0.24)
+        let library = MediaLibrary(directory: root.appendingPathComponent("Media"))
+        let editor = EditorState(library: library, draftDirectory: root.appendingPathComponent("Drafts"))
+        let importJob = try XCTUnwrap(editor.importURLs([fixture]))
+        await importJob.value
+        let initial = editor.montaje
+        let denied = try XCTUnwrap(editor.startVoiceRecording(authorize: { false }, beginCapture: { _ in
+            XCTFail("拒绝授权后不应启动音频采集。")
+            return nil
+        }))
+        await denied.value
+        XCTAssertFalse(editor.isRecording)
+        XCTAssertFalse(editor.isRequestingMicrophone)
+        XCTAssertEqual(editor.montaje, initial)
+        XCTAssertTrue(editor.status.contains("麦克风未获授权"))
+
+        let unavailable = try XCTUnwrap(editor.startVoiceRecording(authorize: { true }, beginCapture: { _ in nil }))
+        await unavailable.value
+        XCTAssertFalse(editor.isRecording)
+        XCTAssertEqual(editor.montaje, initial)
+        XCTAssertTrue(editor.status.contains("未找到麦克风"))
+
+        editor.seek(toFrame: 20)
+        var captureURL: URL?
+        var stopped = false
+        let recording = try XCTUnwrap(editor.startVoiceRecording(authorize: { true }, beginCapture: { output in
+            captureURL = output
+            try FileManager.default.copyItem(at: recorded, to: output)
+            return { stopped = true }
+        }))
+        await recording.value
+        XCTAssertTrue(editor.isRecording)
+        XCTAssertFalse(editor.isRequestingMicrophone)
+        XCTAssertEqual(editor.montaje, initial)
+
+        let finished = try XCTUnwrap(editor.stopVoiceRecording())
+        await finished.value
+        XCTAssertTrue(stopped)
+        XCTAssertFalse(editor.isRecording)
+        let input = try XCTUnwrap(captureURL)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: input.path))
+        let track = try XCTUnwrap(editor.montaje.pistasDeAudio.dropFirst(2).first)
+        let voice = try XCTUnwrap(track.clips.first)
+        XCTAssertEqual(voice.nombre, "旁白录音")
+        XCTAssertEqual(voice.inicio, 20)
+        XCTAssertEqual(voice.duracion, 15)
+        let media = try XCTUnwrap(editor.media.first { $0.id == voice.mediaID })
+        let waveform = await MedioResuelto.formaDeOnda(url: media.url, puntos: 12)
+        let samples = try XCTUnwrap(waveform)
+        XCTAssertGreaterThan(samples.max() ?? 0, 0.12)
+
+        let project = root.appendingPathComponent("录音工程.editorcito")
+        try editor.saveProject(at: project)
+        let reopened = EditorState(library: library, draftDirectory: root.appendingPathComponent("Reopened"))
+        await reopened.cargarProyecto(desde: project)
+        XCTAssertEqual(reopened.montaje, editor.montaje)
+        XCTAssertEqual(reopened.media.first { $0.id == voice.mediaID }?.url, media.url)
+    }
+
+    @MainActor
     private func exportMP4(_ editor: EditorState, to url: URL) async throws {
         NSLog("NovaCut mix: export enqueued %@", url.lastPathComponent)
         editor.exportMovie(preset: .mp4, to: url)
@@ -161,7 +229,10 @@ final class NovaCutAudioTests: XCTestCase {
         for frame in 0..<Int(frames) {
             samples[frame] = Float(amplitude * sin(2 * Double.pi * frequency * Double(frame) / sampleRate))
         }
-        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        let settings: [String: Any] = url.pathExtension == "m4a"
+            ? [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1]
+            : format.settings
+        let file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
         try file.write(from: buffer)
     }
 

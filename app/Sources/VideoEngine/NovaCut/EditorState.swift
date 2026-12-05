@@ -227,7 +227,8 @@ public final class EditorState: ObservableObject {
     @Published private(set) var exportReceipt: URL?
     @Published private(set) var isRecording = false
     @Published private(set) var isRequestingMicrophone = false
-    private var recorder: AVAudioRecorder?
+    private var voiceCapture: (url: URL, frame: Int64, stop: @MainActor () -> Void)?
+    private var microphoneRequest: Task<Void, Never>?
     private var exportTask: Task<Void, Never>?
     @Published private(set) var exportQueueCount = 0
     @Published var normalizacionDeExportacion: ObjetivoDeSonoridad = .ninguno
@@ -324,7 +325,8 @@ public final class EditorState: ObservableObject {
     }
 
     public func pause() {
-        if isRecording { toggleVoiceRecording() }
+        microphoneRequest?.cancel()
+        stopVoiceRecording()
         player.pause()
         sourcePlayer.pause()
         liberarVisorMultiAngulo()
@@ -1597,64 +1599,86 @@ public final class EditorState: ObservableObject {
     }
 
     func toggleVoiceRecording() {
-        if let recorder {
-            let url = recorder.url
-            recorder.stop()
-            self.recorder = nil
-            isRecording = false
-            Task {
-                await placeAudio(at: url, label: "旁白录音", voice: true)
-                try? FileManager.default.removeItem(at: url)
-            }
+        if isRecording {
+            stopVoiceRecording()
             return
         }
-        startVoiceRecording {
+        startVoiceRecording(authorize: {
             switch AVCaptureDevice.authorizationStatus(for: .audio) {
             case .authorized: return true
             case .notDetermined: return await AVCaptureDevice.requestAccess(for: .audio)
             default: return false
             }
+        }, beginCapture: Self.beginLocalVoiceCapture)
+    }
+
+    @discardableResult
+    func stopVoiceRecording() -> Task<Void, Never>? {
+        guard let capture = voiceCapture else { return nil }
+        capture.stop()
+        voiceCapture = nil
+        isRecording = false
+        return Task {
+            defer { try? FileManager.default.removeItem(at: capture.url) }
+            await placeAudio(at: capture.url, label: "旁白录音", voice: true, atFrame: capture.frame)
         }
     }
 
     @discardableResult
-    func startVoiceRecording(authorize: @escaping @MainActor () async -> Bool) -> Task<Void, Never>? {
+    func startVoiceRecording(
+        authorize: @escaping @MainActor () async -> Bool,
+        beginCapture: @escaping @MainActor (URL) throws -> (@MainActor () -> Void)?
+    ) -> Task<Void, Never>? {
         guard !isRequestingMicrophone, !isRecording else { return nil }
         guard montaje.duracion > 0 else {
             status = "先添加视频或照片，再录制旁白。"
             return nil
         }
+        let revision = documentRevision
         isRequestingMicrophone = true
-        return Task {
-            defer { isRequestingMicrophone = false }
-            guard await authorize() else {
+        let request = Task {
+            defer {
+                microphoneRequest = nil
+                isRequestingMicrophone = false
+            }
+            let authorized = await authorize()
+            guard !Task.isCancelled, revision == documentRevision else { return }
+            guard authorized else {
                 status = "麦克风未获授权。可在系统设置中允许访问后重试。"
                 return
             }
-            guard AVCaptureDevice.default(for: .audio) != nil else {
-                status = "未找到麦克风。连接麦克风后可重新录制，也可导入本地录音。"
-                return
-            }
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString).appendingPathExtension("m4a")
             do {
-                let url = FileManager.default.temporaryDirectory
-                    .appendingPathComponent(UUID().uuidString).appendingPathExtension("m4a")
-                let capture = try AVAudioRecorder(url: url, settings: [
-                    AVFormatIDKey: kAudioFormatMPEG4AAC,
-                    AVSampleRateKey: 48_000,
-                    AVNumberOfChannelsKey: 1,
-                    AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
-                ])
-                guard capture.prepareToRecord(), capture.record() else { throw MediaImportError.notPlayable }
-                recorder = capture
+                guard let stop = try beginCapture(url) else {
+                    status = "未找到麦克风。连接麦克风后可重新录制，也可导入本地录音。"
+                    return
+                }
+                voiceCapture = (url, cabezal, stop)
                 isRecording = true
                 status = "正在录制旁白。点按「结束录音」即可放入时间轴。"
             } catch {
+                try? FileManager.default.removeItem(at: url)
                 status = "无法开始录音。请检查麦克风连接后重试。"
             }
         }
+        microphoneRequest = request
+        return request
     }
 
-    func placeAudio(at url: URL, label: String, voice: Bool) async {
+    private static func beginLocalVoiceCapture(at url: URL) throws -> (@MainActor () -> Void)? {
+        guard AVCaptureDevice.default(for: .audio) != nil else { return nil }
+        let capture = try AVAudioRecorder(url: url, settings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: 48_000,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
+        ])
+        guard capture.prepareToRecord(), capture.record() else { throw MediaImportError.notPlayable }
+        return { capture.stop() }
+    }
+
+    func placeAudio(at url: URL, label: String, voice: Bool, atFrame: Int64? = nil) async {
         let target = voice ? montaje.pistasDeAudio.dropFirst(2).first : musicTrack
         guard let target, !target.bloqueada else {
             status = "请先解锁要添加录音或配乐的音轨。"
@@ -1665,7 +1689,7 @@ public final class EditorState: ObservableObject {
             return
         }
         let revision = documentRevision
-        let insertion = voice ? min(cabezal, max(0, montaje.duracion - 1)) : 0
+        let insertion = voice ? min(atFrame ?? cabezal, max(0, montaje.duracion - 1)) : 0
         do {
             let (file, resolved) = try await prepareSource(url)
             guard let resolved, resolved.tieneAudio, !resolved.tieneVideo else { throw MediaImportError.noTracks }

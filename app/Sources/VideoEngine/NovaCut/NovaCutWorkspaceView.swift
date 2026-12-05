@@ -52,7 +52,7 @@ public struct NovaCutWorkspaceView: View {
     }
 
     private enum Workbench: String, Identifiable {
-        case transition, audio, export
+        case transition, speed, audio, export
         var id: String { rawValue }
     }
 
@@ -108,6 +108,7 @@ public struct NovaCutWorkspaceView: View {
         .sheet(item: $workbench, onDismiss: exportAfterDismissal) { panel in
             switch panel {
             case .transition: transitionPanel
+            case .speed: speedPanel
             case .audio: audioPanel
             case .export: exportPanel
             }
@@ -205,6 +206,10 @@ public struct NovaCutWorkspaceView: View {
                 .disabled(editor.duracionEnFrames == 0)
             action("删除", icon: "trash", id: "delete", help: "删除选中的片段", deleteSelection)
                 .disabled(editor.selectedClipID == nil)
+            action("倍速", icon: "speedometer", id: "speed", help: "调整选中片段的播放速度或插入定格画面") {
+                workbench = .speed
+            }
+            .disabled(!canAdjustSelectedSpeed)
             action("转场", icon: "square.on.square", id: "transitions", help: "给拼接处添加转场") {
                 workbench = .transition
             }
@@ -323,6 +328,92 @@ public struct NovaCutWorkspaceView: View {
         .padding(22)
         .frame(width: 455)
         .accessibilityIdentifier("novacut-transition-panel")
+    }
+
+    private var canAdjustSelectedSpeed: Bool {
+        guard let clip = editor.selectedClip, !clip.esTitulo, !clip.esAjuste,
+              clip.velocidad > 0, let trackID = editor.montaje.pistaDe(clip: clip.id) else { return false }
+        return editor.montaje.pista(trackID)?.bloqueada == false
+    }
+
+    private var speedPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("倍速与定格").font(.headline)
+            if let clip = editor.selectedClip, canAdjustSelectedSpeed {
+                Text(editor.mediaItem(for: clip)?.name ?? clip.nombre)
+                    .lineLimit(2)
+                    .foregroundStyle(.secondary)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        speedControls(clip)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 280)
+                Text(editor.status).font(.callout).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("novacut-speed-status")
+            } else {
+                Text("选中可变速的片段再调整倍速。").foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button("完成") { workbench = nil }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("novacut-speed-close")
+            }
+        }
+        .padding(22)
+        .frame(width: 455)
+        .accessibilityIdentifier("novacut-speed-panel")
+    }
+
+    @ViewBuilder
+    private func speedControls(_ clip: Clip) -> some View {
+        let base = editor.timebase
+        Menu("常用倍速") {
+            ForEach([0.25, 0.5, 1, 1.5, 2, 4], id: \.self) { rate in
+                Button("\(rate, format: .number) 倍") { editor.fijarVelocidad(clip.id, rate) }
+                    .accessibilityIdentifier("novacut-speed-\(rate)")
+            }
+        }
+        .accessibilityIdentifier("novacut-speed-menu")
+        Button("插入定格画面", action: editor.freezeAtPlayhead)
+            .accessibilityIdentifier("novacut-freeze")
+        deslizador("倍速", clip.velocidad * 100, 25...400, "%") { valor in
+            editor.fijarVelocidad(clip.id, valor / 100)
+        }
+        if let rampas = clip.rampasDeVelocidad, !rampas.isEmpty {
+            ForEach(rampas, id: \.frame) { rampa in
+                HStack {
+                    Text("\(base.timecode(clip.inicio + rampa.frame))").font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary)
+                    Text(String(format: "%.0f %%", rampa.velocidad * 100)).font(.system(size: 9))
+                    Spacer()
+                    Button(role: .destructive) {
+                        editor.quitarRampaDeVelocidad(clip.id, en: rampa.frame)
+                    } label: { Image(systemName: "xmark.circle").font(.system(size: 9)) }
+                    .buttonStyle(.plain)
+                    .help("移除这个变速关键帧")
+                        .accessibilityLabel("移除这个变速关键帧")
+                        .accessibilityIdentifier("novacut-speed-ramp-remove-\(rampa.frame)")
+                }
+            }
+            Button("移除全部变速关键帧") { editor.quitarRampasDeVelocidad(clip.id) }
+                .controlSize(.small)
+                .accessibilityIdentifier("novacut-speed-ramps-clear")
+        }
+        HStack {
+            Button("从播放位置改变倍速") {
+                editor.anadirRampaDeVelocidad(clip.id, en: editor.cabezal, velocidad: 0.5)
+            }
+            .help("在播放位置添加半速关键帧")
+                .accessibilityIdentifier("novacut-speed-ramp-add")
+            Button("从播放位置定格") {
+                editor.anadirRampaDeVelocidad(clip.id, en: editor.cabezal, velocidad: 0)
+            }
+            .help("选中的画面从播放位置起静止")
+                .accessibilityIdentifier("novacut-speed-ramp-freeze")
+        }
+        .controlSize(.small)
     }
 
     private var audioPanel: some View {
@@ -1540,53 +1631,6 @@ public struct NovaCutWorkspaceView: View {
             }
 
             clipFilters(clip)
-            Section("倍速") {
-                Menu("常用倍速") {
-                    ForEach([0.5, 1, 1.5, 2, 4], id: \.self) { rate in
-                        Button("\(rate, format: .number) 倍") { editor.fijarVelocidad(clip.id, rate) }
-                            .accessibilityIdentifier("novacut-speed-\(rate)")
-                    }
-                }
-                .accessibilityIdentifier("novacut-speed-menu")
-                Button("插入定格画面", action: editor.freezeAtPlayhead)
-                    .accessibilityIdentifier("novacut-freeze")
-                deslizador("倍速", clip.velocidad * 100, 25...400, "%") { valor in
-                    editor.fijarVelocidad(clip.id, valor / 100)
-                }
-                if let rampas = clip.rampasDeVelocidad, !rampas.isEmpty {
-                    ForEach(rampas, id: \.frame) { rampa in
-                        HStack {
-                            Text("\(base.timecode(clip.inicio + rampa.frame))").font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary)
-                            Text(String(format: "%.0f %%", rampa.velocidad * 100)).font(.system(size: 9))
-                            Spacer()
-                            Button(role: .destructive) {
-                                editor.quitarRampaDeVelocidad(clip.id, en: rampa.frame)
-                            } label: { Image(systemName: "xmark.circle").font(.system(size: 9)) }
-                            .buttonStyle(.plain)
-                            .help("移除这个变速关键帧")
-                                .accessibilityLabel("移除这个变速关键帧")
-                                .accessibilityIdentifier("novacut-speed-ramp-remove-\(rampa.frame)")
-                        }
-                    }
-                    Button("移除全部变速关键帧") { editor.quitarRampasDeVelocidad(clip.id) }
-                        .controlSize(.small)
-                        .accessibilityIdentifier("novacut-speed-ramps-clear")
-                }
-                HStack {
-                    Button("从播放位置改变倍速") {
-                        editor.anadirRampaDeVelocidad(clip.id, en: editor.cabezal, velocidad: 0.5)
-                    }
-                    .help("在播放位置添加半速关键帧")
-                        .accessibilityIdentifier("novacut-speed-ramp-add")
-                    Button("从播放位置定格") {
-                        editor.anadirRampaDeVelocidad(clip.id, en: editor.cabezal, velocidad: 0)
-                    }
-                    .help("选中的画面从播放位置起静止")
-                        .accessibilityIdentifier("novacut-speed-ramp-freeze")
-                }
-                .controlSize(.small)
-            }
-
             Section("整理") {
                 Picker("颜色标记", selection: Binding(
                     get: { clip.etiqueta },

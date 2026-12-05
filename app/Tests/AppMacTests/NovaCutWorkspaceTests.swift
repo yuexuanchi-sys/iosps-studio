@@ -176,6 +176,9 @@ final class NovaCutWorkspaceTests: XCTestCase {
         let cachedRange = try await cachedAudio.load(.timeRange)
         XCTAssertEqual(cachedRange.start.seconds, originalRange.start.seconds, accuracy: 1.0 / 30)
         XCTAssertEqual(cachedRange.end.seconds, originalRange.end.seconds, accuracy: 1.0 / 30)
+        workspace.setFraming(.horizontal)
+        let landscape = try await sampleProgram(workspace, at: 15)
+        XCTAssertEqual([landscape.width, landscape.height], [1920, 1080])
         workspace.setFraming(.vertical)
         workspace.setVideoFill(.desenfoque)
 
@@ -201,8 +204,19 @@ final class NovaCutWorkspaceTests: XCTestCase {
         XCTAssertEqual(workspace.montaje.clip(secondID)?.transicionEntrada?.tipo, .fundidoNegro)
         workspace.redo()
         XCTAssertEqual(workspace.montaje.clip(secondID)?.transicionEntrada?.tipo, .fundidoBlanco)
+        workspace.fijarTransicion(secondID, tipo: .empuje, duracion: 12)
+        let push = try await sampleProgram(workspace, at: transitionFrame)
+        let pushEffects = try programInstruction(workspace, at: transitionFrame).efectosPorCapa.values
+        XCTAssertEqual(pushEffects.compactMap { $0.transicion?.tipo }, [.empuje, .empuje])
+        let pushPixel = try centerPixel(push)
+        XCTAssertGreaterThan(pushPixel.prefix(3).reduce(0, +), 35)
+        XCTAssertLessThan(pushPixel.prefix(3).reduce(0, +), 680)
+
         workspace.fijarTransicion(secondID, tipo: .disolucion, duracion: 1_000)
         XCTAssertEqual(workspace.montaje.clip(secondID)?.transicionEntrada?.duracion, clips[1].duracion / 2)
+        XCTAssertEqual(workspace.status, "已按相邻片段的长度缩短转场。")
+        let dissolve = try await sampleProgram(workspace, at: transitionFrame)
+        XCTAssertNotEqual(try centerPixel(dissolve), pushPixel)
 
         workspace.modificarClip(firstID) {
             $0.lutDeColor = "classic-bw.cube"
@@ -228,6 +242,20 @@ final class NovaCutWorkspaceTests: XCTestCase {
         reopened.exportMovie(preset: .vertical, to: file)
         try await waitForExport(reopened)
         let currentItem = try XCTUnwrap(reopened.player.currentItem)
+        XCTAssertEqual(reopened.montaje.clip(secondID)?.transicionEntrada?.tipo, .disolucion)
+        for offset in [1, 6, 11] as [Int64] {
+            let time = clips[1].inicio + offset
+            let transitionPreview = try await readDisplayFrame(
+                in: currentItem.asset, composition: currentItem.videoComposition, frame: time, timebase: reopened.timebase
+            )
+            let transitionExport = try await readDisplayFrame(in: AVURLAsset(url: file), frame: time, timebase: reopened.timebase)
+            let displayed = try centerPixel(transitionPreview)
+            let exported = try centerPixel(transitionExport)
+            for index in 0..<3 {
+                XCTAssertLessThan(abs(displayed[index] - exported[index]), 18,
+                                  "transition frame \(time): preview \(displayed), export \(exported)")
+            }
+        }
         let expectedFrame = try await readDisplayFrame(
             in: currentItem.asset, composition: currentItem.videoComposition, frame: 15, timebase: reopened.timebase
         )
