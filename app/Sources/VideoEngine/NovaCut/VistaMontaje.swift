@@ -544,12 +544,9 @@ struct VistaMontaje: View {
         .frame(height: Self.rulerHeight)
         .contentShape(Rectangle())
         .gesture(
-            DragGesture(minimumDistance: 0).onChanged { value in
-                guard editor.herramienta != .mano else { return }
-                editor.timelineHasFocus = true
-                selectedSubtitleID = nil
-                editor.seek(toFrame: Int64(max(0, value.location.x / pointsPerFrame)))
-            },
+            DragGesture(minimumDistance: 0)
+                .onChanged { value in scrubRuler(at: value.location.x) }
+                .onEnded { value in scrubRuler(at: value.location.x) },
             including: editor.herramienta == .mano ? .subviews : .all
         )
         .accessibilityElement(children: .contain)
@@ -557,12 +554,19 @@ struct VistaMontaje: View {
         .accessibilityValue(editor.timecodeDelCabezal)
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: editor.seek(toFrame: editor.cabezal + 1)
-            case .decrement: editor.seek(toFrame: editor.cabezal - 1)
+            case .increment: editor.scrubProgram(toFrame: editor.cabezal + 1)
+            case .decrement: editor.scrubProgram(toFrame: editor.cabezal - 1)
             @unknown default: break
             }
         }
         .accessibilityIdentifier("novacut-timeline-ruler")
+    }
+
+    private func scrubRuler(at x: CGFloat) {
+        guard editor.herramienta != .mano else { return }
+        editor.timelineHasFocus = true
+        selectedSubtitleID = nil
+        editor.scrubProgram(toFrame: Int64(max(0, x / pointsPerFrame)))
     }
 
     private var panCanvas: some Gesture {

@@ -3650,6 +3650,11 @@ public final class EditorState: ObservableObject {
         seek(to: timebase.segundos(max(0, min(frame, montaje.duracion))))
     }
 
+    func scrubProgram(toFrame frame: Int64) {
+        if isPlaying || player.rate != 0 { reproducir(a: 0) }
+        seek(toFrame: frame)
+    }
+
     func seleccionarVecino(haciaDelante: Bool) {
         guard let id = selectedClipID else {
             selectedClipID = montaje.pista(pistaDeTrabajo)?.clips.first?.id

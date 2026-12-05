@@ -44,18 +44,28 @@ final class NovaCutWorkspaceUITests: XCTestCase {
             format: "value != %@ AND value != nil", beforePlayback
         ), object: elapsed)
         XCTAssertEqual(XCTWaiter.wait(for: [advanced], timeout: 10), .completed, elapsed.debugDescription)
-        if play.label == "暂停预览" { play.click() }
+        let playbackEnded = XCTNSPredicateExpectation(predicate: NSPredicate(
+            format: "label == %@", "播放预览"
+        ), object: play)
+        XCTAssertEqual(XCTWaiter.wait(for: [playbackEnded], timeout: 15), .completed, play.debugDescription)
+        app.buttons["novacut-timeline-fit"].click()
         let morning = clips(named: "晨光", in: app).firstMatch
         morning.click()
         let scrubber = app.sliders["novacut-program-scrubber"]
         XCTAssertTrue(scrubber.fastExists(timeout: 6))
         let ruler = app.descendants(matching: .any)["novacut-timeline-ruler"]
+        let previousTime = try XCTUnwrap(ruler.value as? String)
         let rulerX = (morning.frame.midX - ruler.frame.minX) / ruler.frame.width
         XCTAssertTrue((0...1).contains(rulerX))
         let start = ruler.coordinate(withNormalizedOffset: CGVector(dx: rulerX / 2, dy: 0.5))
         let middle = ruler.coordinate(withNormalizedOffset: CGVector(dx: rulerX, dy: 0.5))
         start.click(forDuration: 0.15, thenDragTo: middle)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(
+            format: "value != %@ AND value BEGINSWITH %@", previousTime, "00:00:0"
+        ), object: ruler)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed, ruler.debugDescription)
         app.buttons["novacut-split"].click()
+        expectStatus("分割 2 个片段", in: app.staticTexts["novacut-status"])
         XCTAssertEqual(clips(named: "晨光", in: app).count, 2)
         app.buttons["novacut-delete"].click()
         XCTAssertEqual(clips(named: "晨光", in: app).count, 1)
