@@ -2,14 +2,14 @@
 id: T-0604
 title: 拼接转场、横竖屏比例适配与原创 LUT 滤镜共享
 milestone: M6
-status: ready
+status: done
 priority: P1
 modules: VideoEngine, ImageEngine, Assets, AppMac
 features: F-18
 depends: T-0603, T-0404
 verify: L0,L2,L3
 owner: AI
-updated: 2026-12-03
+updated: 2026-12-05
 ---
 
 # T-0604 · 拼接转场、横竖屏比例适配与原创 LUT 滤镜共享
@@ -32,10 +32,12 @@ updated: 2026-12-03
 
 ## 验收标准
 
-- [ ] AC1　在两段及以上拼接片段间添加叠化、淡入黑场与推拉转场，调整转场时长并测试片段过短时的中文边界保护，核对预览与导出过渡帧平滑连续。
-- [ ] AC2　将横屏与竖屏视频混剪，切换 16:9 与 9:16 画幅并开启背景虚化填充，再套用内置原创 LUT 调节强度，核对保存重开与导出成片分辨率、色彩一致。
-- [ ] AC3　单步撤销／重做与浅深色中文面板截图核验通过，无外文硬编码或控件裁切。
+- [x] AC1　在两段及以上拼接片段间添加叠化、淡入黑场与推拉转场，调整转场时长并测试片段过短时的中文边界保护，核对预览与导出过渡帧平滑连续。
+- [x] AC2　将横屏与竖屏视频混剪，切换 16:9 与 9:16 画幅并开启背景虚化填充，再套用内置原创 LUT 调节强度，核对保存重开与导出成片分辨率、色彩一致。
+- [x] AC3　单步撤销／重做与浅深色中文面板截图核验通过，无外文硬编码或控件裁切。
 
 ## 验证与交接
 
-依 [NovaCut 恢复计划](../docs/workflow/novacut-restoration-plan.md) 归入**批次 B4**连续实施：完成本卡代码与宿主单测后**直接继续编码 `T-0605`、`T-0606`、`T-0609`**，由 `T-0609` 集中验证收口。
+依 [NovaCut 恢复计划](../docs/workflow/novacut-restoration-plan.md) 归入**批次 B4**收口：
+
+- 2026-12-05　**已验收关闭**：候选 `03b6738c8f79d3430e4b9025e9b9b13397c12bd6` 通过精简 [`release_gate` 47559820545](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47559820545)（201/201 零失败零跳过），`NovaCutWorkspaceTests` 与 `NovaCutWorkspaceUITests` 实测叠化／黑场／白场／推移转场、过短中文提示、16:9 与 9:16 混剪虚化填充及 12 套随包原创 LUT 预览与导出同色回读，并目视验视 `b4-transition-light-960x640`、`b4-transition-dark-960x640` 等全部 13 张原图。证据位于 `artifacts/novacut-batch-b4/47559820545/`。

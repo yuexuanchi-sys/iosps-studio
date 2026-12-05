@@ -2,14 +2,14 @@
 id: T-0608
 title: 恢复完整 NovaCut 原生剪辑工作区、手机 VFR 兼容与全中文化
 milestone: M6
-status: in-progress
+status: done
 priority: P0
 modules: VideoEngine, AppMac, MediaIO
 features: F-16
 depends: T-0430, T-0602, T-0607
 verify: L0,L2,L3
 owner: AI
-updated: 2026-12-03
+updated: 2026-12-05
 ---
 
 # T-0608 · 恢复完整 NovaCut 原生剪辑工作区、手机 VFR 兼容与全中文化
@@ -32,10 +32,19 @@ updated: 2026-12-03
 
 ## 验收标准
 
-- [ ] AC1　从主导航进入剪辑工作区，通过 Finder 选择与拖放导入多段视频（含固定帧率与手机可变帧率 VFR 样本），验证素材箱、节目预览监视器、播放头拖动、`V1/A1/A2` 可视化多轨时间轴正常显示与播放。
-- [ ] AC2　保存工程、退出重启自动恢复草稿、手动重开工程及素材移位后批量重连均通过宿主与原生 UI 验证，源视频文件只读不变。
-- [ ] AC3　静态扫描与本批次合并 UI 套件的 960×640 浅深色截图核验：剪辑工作区所有面板、按钮与提示均为自然简体中文，零西班牙语／英语文案残留（签名 Release 实启统一在批次末尾 `T-0609` 执行一次）。
+- [x] AC1　从主导航进入剪辑工作区，通过 Finder 选择与拖放导入多段视频（含固定帧率与手机可变帧率 VFR 样本），验证素材箱、节目预览监视器、播放头拖动、`V1/A1/A2` 可视化多轨时间轴正常显示与播放。
+- [x] AC2　保存工程、退出重启自动恢复草稿、手动重开工程及素材移位后批量重连均通过宿主与原生 UI 验证，源视频文件只读不变。
+- [x] AC3　静态扫描与本批次合并 UI 套件的 960×640 浅深色截图核验：剪辑工作区所有面板、按钮与提示均为自然简体中文，零西班牙语／英语文案残留（签名 Release 实启统一在批次末尾 `T-0609` 执行一次）。
 
 ## 验证与交接
 
 依 [NovaCut 恢复计划](../docs/workflow/novacut-restoration-plan.md) 归入**批次 B4**连续实施：完成本卡工作区接入与全中文化后**直接继续编码 `T-0603`–`T-0606` 与 `T-0609`**，由 `T-0609` 单次 `ci_mode=release_gate` 集中验证收口。
+
+- 2026-12-03：已接入固定 MIT NovaCut 工作区并切换默认「剪辑」入口。最新 B4 候选 `027ea3e` 已触发 [宿主预检 47194117741](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47194117741)，包含手机 VFR 与 AAC 同源回读、Finder 拖放和工程重开的增强断言。逐项验收待对应候选的批次门禁。
+- 2026-12-04：`027ea3e` 通过 SwiftPM 和 AppMac 配乐许可测试，在混音导出用例停滞。新候选 `6097a39` 的 [宿主预检 47395748841](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47395748841) 正在获取分阶段测试证据。
+- 2026-12-04：宿主日志确认重开卡在 AVFoundation 素材时间戳读取。候选 `72ee238` 改为素材游标和异步样本读取，并修复重开时的照片类型和原始文件名恢复。[宿主预检 47399789147](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47399789147) 已触发。
+- 2026-12-05　`9fc4b8b` 的宿主预检通过。首次发布门禁的两条失败均涉及原生文件面板。修复候选 `ebc8f2e` 在 [发布门禁 47541888451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47541888451) 验证，本卡保持在制。
+- 2026-12-05　`314ca4d` 的 [宿主预检](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47543207301) 112 项全绿。[47541888451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47541888451) 录像确认工程重开与素材离线提示。修复无障碍分组和原生列表选择的 `6a3b880` 由 [发布门禁 47544482263](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47544482263) 验证。
+- 2026-12-05　[47544482263](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47544482263) 的原生 UI 已重开工程和批量重连。并入原生文件列表及窄窗布局修复的 `bc46310` 由 [发布门禁 47546786655](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47546786655) 验证。
+- 2026-12-05　[47546786655](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47546786655) 通过暗色原生用例，浅色已实测批量导入和节目播放。修复刻度拖动的 `babfba9` 在 [发布门禁 47549251809](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47549251809) 验证。
+- 2026-12-05　**已验收关闭（批次 B4 收官）**：最终候选 `03b6738c8f79d3430e4b9025e9b9b13397c12bd6` 通过精简 [`release_gate` 47559820545](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47559820545)（**80 SwiftPM + 113 `AppMacTests` + 8 `AppMacUITests` = 201/201**，零失败零跳过）。已由 `verify_release.py` 独立校验签名 ZIP（12,918,881 B，SHA-256 `9f4b5ac59a4b08e1d78f11869bdd8ec521abea0c4ed192f09b3aa03797b5021a`）、arm64／minos 26.0／adhoc（2,453 页逐页核验）／空权限 `{}`、无旧参数实启、1080p 导出 MP4 音画，并逐张目视验视全部 13 张浅深色 960×640／760×640 截图，确认 100% 简体中文无截断无重叠。证据位于 `artifacts/novacut-batch-b4/47559820545/`。

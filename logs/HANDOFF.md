@@ -5,6 +5,194 @@
 
 ---
 
+## 2026-12-05 · 批次 B4（M6 视频剪辑整线六卡）验收收官
+
+- **验收候选与门禁**　任务分支 `codex/t-0608-novacut-full-workspace-chinese`，精确候选 `03b6738c8f79d3430e4b9025e9b9b13397c12bd6` 的精简 [`release_gate` 47559820545](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47559820545)（过滤器 `AppMacUITests/NovaCutWorkspaceUITests`，耗时 `23m18s`）全绿通过：**80 SwiftPM + 113 `AppMacTests` + 8 `AppMacUITests` = 201/201**，零失败零跳过。
+- **本轮根因修复（自 `0807139` 至 `03b6738`）**：
+  1. `6a06852`：在 `EditorState.finishDraggingClip` 先按未截断目标起点计算中点再匹配落位片段，根治长片段拖到开头短片段被截断拦截的问题；放行 `.fileURL` 拖放落入工作区；底栏分享改用 `NSSharingServicePicker`（`ExportShareAnchor`）并统一样式；补宿主换序回归测试。
+  2. `d6835dd`：新增 `hostWindowForSheet()` 并在 `presentFilePanel` 等待 `attachedSheet == nil` 后弹出 `NSSavePanel`，解决导出设置弹窗关闭竞态；修正访达拖放落点避免压到字幕编辑框。
+  3. `8870e0c`：为程序与源监视器补全 `AVPlayerItem.didPlayToEndTimeNotification` 及 `timeControlStatus`/`rate` 双向状态监听、后台 VFR 转换完成后按原状态续播及 `ExportShareAnchor` 强持有，根治播到时间轴尽头按钮卡在「暂停预览」的根因，并补播放状态复位宿主单测。
+  4. `03b6738`：恢复暗色 760×640 面板截图顺序与 `verify_release.py` 清单完全对齐，并校准播放结束单测断言。
+- **独立回读与目视验收（`artifacts/novacut-batch-b4/47559820545/`）**：
+  - `verify_release.py` 退出码 0，报告存档于 `windows-readback.json`。
+  - Release `IOSPS.app.zip`：12,918,881 B，SHA-256 `9f4b5ac59a4b08e1d78f11869bdd8ec521abea0c4ed192f09b3aa03797b5021a`，71 项归档零 `content/private/`；Mach-O 为 `arm64` / `minos 26.0` / `adhoc`（2,453 页逐页哈希一致，SHA-256 `3c6fa62b97807278869b7553f07be478f8ed4b28b9f0ba4c5335ceff258f8cde`），空权限 `{}`，无旧参数实启路径与二进制哈希一致；`Info.plist` 含中文麦克风权限文案与 `editorcito` UTType，`Notices/licenses.json` 含 `novacut`。
+  - 导出成片 `b4-native-export.mp4`：H.264 `1920×1080`、170 帧严格递增 PTS，AAC `48000 Hz`、272,320 samples（peak `0.9207`），SHA-256 `776fd37f5a76fb7d357c59275e2fa6ff11217313c8c6c8fb84e88c2787f6c7ee`。
+  - 已逐张打开目视验视全部 13 张原图（`b4-workspace-{light,dark}-{960x640,760x640}`、`b4-transition-{light,dark}-960x640`、`b4-{speed,mix,subtitles}-light-960x640`、`b4-{speed,mix,subtitles}-dark-760x640`、`b4-exported-light-960x640`）：100% 简体中文、对比度清晰、无截断无重叠、竖屏模糊填充与字幕烧录渲染正常。
+  - 旧 `VideoEditorView.swift`、`VideoEditingSession.swift`、`VideoEditorUITests.swift` 已物理删除，区分大小写静态扫描 `TODO`/`FIXME`/`fatalError` 清零。
+- **已关单与接续**　双工作区已同步关闭 `T-0608`、`T-0603`、`T-0604`、`T-0605`、`T-0606`、`T-0609` 并通过 `python tools/check_repo.py` 0 error。接下来直接从 `03b6738` 后的已验收 B4 基线新建 B5 工作树，合批完成 `T-0705`、`T-0707`–`T-0709`。
+
+---
+
+## 2026-12-05 · B4 校准原生截图尺寸与可访问时间码
+
+- **当前候选**　`0807139` 已推送。[发布门禁 47549932999](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47549932999) 在后台等待，过滤器为 `AppMacUITests/NovaCutWorkspaceUITests`。上个候选 [47549251809](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47549251809) 编译 Release 后因候选替换主动取消。
+- **实证修订**　[47546786655](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47546786655) 的录像显示浅色用例继承了暗色用例的 760×640 窗口。两条测试现在分别校准并断言实际窗宽和窗高。原生无障碍树表明「时间刻度」是组元素，拖动时间改由已经验证暴露时间码的节目监视器静态文本读取。
+- **已实测的相邻证据**　`bc46310` 通过 80 项 SwiftPM、112 项宿主和暗色原生 UI，失败附件中的六张暗色原图已验证。浅色原生用例已证实真实批量导入及播放，尚待完整分割、裁尾、换序、配乐、字幕、导出、分享及拖放链路。
+- **接续**　继续等精确候选，只在通过签名归档、独立成片回读与全部原图验视后同步关闭 B4 六卡，再进入 B5。双工作区仓库检查实测零错误。
+
+---
+
+## 2026-12-05 · B4 暗色链路通过，修复浅色播放头拖动
+
+- **当前候选**　`babfba9` 已推送。[发布门禁 47549251809](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47549251809) 在后台等待，过滤器为 `AppMacUITests/NovaCutWorkspaceUITests`。
+- **上次门禁**　[47546786655](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47546786655) 通过 112 项宿主、SwiftPM 智能素材箱回归、arm64 Release 构建与暗色工作台用例。已逐张查看六张暗色截图，760 宽版本的素材信息和菜单截断已修复。失败全日志、原始附件及暗色验视记录位于 `artifacts/novacut-batch-b4/47546786655/`。
+- **浅色根因**　录像证实原生批量导入和节目预览播放通过。测试第二次点播放按钮时上一轮已自然播放结束，触发重播，时间轴持续跟随滚动，分割时播放头已到素材边界。UI 用例现在等播放自然结束并重新适配时间轴，再验证真实拖动和音画分割。生产刻度拖动暂停预览并提交鼠标释放位置，宿主新增播放中拖动与分割选择的断言。
+- **接续**　验收最终候选全部浅深色截图以及签名 ZIP 和成片。只有最新 SHA 门禁通过、产物独立回读与双工作区检查均齐备后才关闭 B4 六卡，再进 B5。
+
+---
+
+## 2026-12-05 · B4 按无障碍树定位原生列表，修复窄窗布局
+
+- **当前候选**　`bc46310` 已推送。[发布门禁 47546786655](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47546786655) 使用 `ci_mode=release_gate` 和 `AppMacUITests/NovaCutWorkspaceUITests`，已开始后台等待。
+- **上次门禁**　[47544482263](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47544482263) 通过 112 项宿主用例并成功编译 Release。暗色用例完成草稿恢复、工程重开及批量重连，已逐张查看该次五张暗色原图。两条 UI 最终均在查询原生列表项时失败。完整日志及原始失败附件位于 `artifacts/novacut-batch-b4/47544482263/`。
+- **修复**　原生菜单树证实「列表」归属 `View Options`、标识为 `cmdViewAsList:`，测试按实际父控件定位。760 宽原图发现素材信息截断、更多菜单贴边，已将素材信息分行并收紧操作栏间距；同时合入智能素材箱和错误提示中文化。既有测试断言保留。
+- **接续**　门禁结束后先核对精确 SHA。失败拉取完整证据并修复；成功独立校验 ZIP、成片及全部浅深色截图。B4 六卡仍待最终验收，B5 尚未开工。
+
+---
+
+## 2026-12-05 · B4 补齐旧工程素材箱汉化与筛选
+
+- **门禁**　`6a3b880` 的 [47544482263](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47544482263) 已编译 arm64 Release，正在后台执行宿主与原生 UI。最新已实测通过的宿主候选为 `314ca4d`，112 项。
+- **本地修订**　任务工作树有待提交的剪辑补丁。旧工程自动创建的素材箱沿用存盘键并本地化显示，超高清视频按真实帧尺寸筛选，系统文件访问和素材读取失败改为可操作的中文提示。新增素材筛选断言，修正 UI 测试依据「暂停预览」完整无障碍标签停止播放。修改已通过 `git diff --check` 与 Swift 语法扫描，运行结果待候选门禁。
+- **接续**　等 47544482263，失败先归档全量日志和失败附件。将当次 UI 根因与现有本地修订合入同一候选再运行精简发布门禁。B4 全部 AC 及签名包、原生截图仍待最终验收，B5 尚未开工。
+
+---
+
+## 2026-12-05 · B4 修复原生文件选择与无障碍标识
+
+- **当前候选**　`6a3b880` 已推送，正在后台等待精简 [发布门禁 47544482263](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47544482263)，过滤器为 `AppMacUITests/NovaCutWorkspaceUITests`。
+- **宿主全绿**　`314ca4d` 的 [47543207301](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47543207301) 通过 112 项宿主测试，新增录音授权、无设备、采集、落轨和工程重开断言，以及推移、叠化、长度边界及预览与成片回读。完整日志在 `artifacts/novacut-batch-b4/47543207301/ci.log`。
+- **上次门禁**　[47541888451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47541888451) 的 arm64 Release 构建通过，UI 两处失败。已下载全量失败日志及附件。真实录像确认已重开工程并报告两份素材离线。无障碍树表明根视图标识覆盖状态栏与导出按钮标识，已改为保留子控件的分组。原生文件面板在分栏模式下把待点文件移出屏幕，UI 现在使用原生列表选择。
+- **接续**　最新候选通过后独立回读签名包和成片，逐张目视浅深色 960×640 及 760×640 截图，双工作区关闭 B4 六卡后进入 B5。首卡保持在制，双工作区 `check_repo.py` 都为 0 error。
+
+---
+
+## 2026-12-05 · B4 恢复旧麦克风授权入口兼容
+
+- **候选**　`314ca4d` 已推送任务分支。[宿主预检 47543207301](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47543207301) 在后台等待。`ebc8f2e` 的 [发布门禁 47541888451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47541888451) 已编译 arm64 Release，原生 UI 仍在运行。
+- **失败证据**　已下载 [47542571928](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47542571928) 的完整日志与失败附件至 `artifacts/novacut-batch-b4/47542571928/`。惟一编译错误是既有宿主录音拒绝测试用尾随闭包调用旧签名。恢复单参数入口并复用真实采集器，保留既有拒绝断言及新增注入测试。
+- **接续**　对照两条实测结果统一修净剩余问题，再运行最终精简发布门禁。B4 六卡仍未验收关闭。
+
+---
+
+## 2026-12-05 · B4 补齐录音与倍速验收
+
+- **最新候选**　`4f0900c` 已推送。[宿主预检 47542571928](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47542571928) 核对 Swift 6 宿主编译、录音保护与成片转换断言。`ebc8f2e` 的 [发布门禁 47541888451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47541888451) 继续提供原生文件面板修复后的 UI 结果。
+- **任务卡复核**　录音路径新增可注入采集端，验证拒绝授权、无设备、录制停止、采样落轨和重开且无需硬件麦克风。倍速及定格使用同一 NovaCut 状态与一个可从顶部打开的中文面板。增强推移、叠化、过短裁减和导出转场逐帧对比。
+- **接续**　首卡保持在制。收齐这两条 CI 的证据并修复发现的失败，再以最终 SHA 进行签名门禁与逐张截图验收。双工作区 `check_repo.py` 已实测 0 error。
+
+---
+
+## 2026-12-05 · B4 原生文件面板修复及发布门禁
+
+- **基线**　任务工作树 `artifacts/worktrees/t-0608-novacut-full-workspace-chinese` 的候选 `ebc8f2e` 已推送任务分支。[发布门禁 47541888451](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47541888451) 在后台等待。
+- **宿主实测**　候选 `9fc4b8b` 的 [宿主预检 47411154990](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47411154990) 通过 111 项宿主测试，零失败零跳过，原容差内通过 LUT 预览与导出比对。实际节目缓冲为 sRGB，实际 MP4 回读为 Rec.709，两者均在显示色域中比较。
+- **首次发布门禁**　[47412587429](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47412587429) 的 arm64 Release 构建通过，8 个原生 UI 用例中有两条剪辑用例在文件面板失败。完整日志和 `iosps-macos-test-failures` 位于 `artifacts/novacut-batch-b4/47412587429/`。录像显示进入导入目录后尚未选中任何素材。工程文件选择测试按静态文本查找，面板把文件行暴露为文本字段。
+- **根治**　先点选批量导入文件列表，再全选；保存工程以稳定的 NovaCut 工程文件类型登记，重开走原生面板的具体文件路径。暗色原图还发现照片素材卡展示缩略像素与英文单位，现读取原始图片尺寸和字节数，并汉化素材及响度单位。新增原尺寸、大小和重开的宿主断言。两工作区仓库检查此前均为 0 error。
+- **接续**　等精确候选发布门禁结束，独立校验签名 ZIP、成片和原始启动信息，逐张目视浅深色 960×640 与 760×640 图，再同步关闭 B4 六卡并进入 B5。
+
+---
+
+## 2026-12-04 · B4 保留 LUT 的 sRGB 传递函数至编码端
+
+- **候选**　任务分支已推送 `9fc4b8b`，在后台等待 [host_only 47411154990](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47411154990)。
+- **实测**　`31c4d4b` 的 [47409756055](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47409756055) 运行全部 111 个宿主用例。统一用原生样本缓冲回读 sRGB 后，仍有四条色差失败，排除简单的取帧 API 差异。日志和失败 MP4 已归档至 `artifacts/novacut-batch-b4/47409756055/`。
+- **修订**　使用 LUT 同源的 sRGB 传递函数标记合成帧和编码输出。保留原容差，新增原生片段像素缓冲的 transfer 标记日志及失败时的两幅 PNG 对照。
+- **接续**　按最新候选宿主结果继续修正，宿主全绿后才启动精简发布门禁与截图验收。
+
+---
+
+## 2026-12-04 · B4 统一预览和导出的显示像素回读
+
+- **候选**　`31c4d4b` 已推送到任务分支并触发 [host_only 47409756055](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47409756055)。
+- **实测**　`8352732` 的 [47408274086](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47408274086) 已运行 111 项宿主用例，剩 4 条颜色差断言。灰阶样本在两条读取路径下分别为 70 与 90，变速最后一帧的一通道差 21。完整日志和真实 MP4 位于 `artifacts/novacut-batch-b4/47408274086/`。
+- **修订**　使用当前 AVPlayerItem 原生合成与成片各自的带色彩标记帧，按相同 sRGB 显示空间、确切时间戳和画幅逐像素对照。保留原有色差阈值，与旧取帧 API 的转场和 LUT 断言一起运行。
+- **接续**　宿主通过后用最新 SHA 跑本批精简 `release_gate`。通过签名 ZIP、成片和全部浅深色原生截图验收后关闭六卡，再迁入 B5。
+
+---
+
+## 2026-12-04 · B4 转场与 LUT 效果通过，验证预览与导出色彩一致性
+
+- **候选**　B4 分支已推送 `8352732`，[host_only 47408274086](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47408274086) 已取得 runner。
+- **实测**　`588b66d` 的 [47406521571](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47406521571) 验证不可变原生指令在节目预览应用转场、LUT 和画幅。111 项宿主用例中，9 条剩余失败集中在两个预览与 MP4 的像素差断言。独立解码失败附件确认 MP4 是 BT.709，源媒体缺少显式色彩标记。完整日志与真实 MP4 附件在 `artifacts/novacut-batch-b4/47406521571/`。
+- **修订**　节目预览和导出合成统一携带 BT.709 色彩标记，自定义合成按 sRGB 执行 LUT 并在同一目标色彩空间交付像素。保留已有像素容差。候选同时包含原生目录重连接续断言。
+- **接续**　精确候选宿主通过后执行精简 B4 发布门禁，回读成片和签名归档并逐张验视原图，再关闭 B4 六卡及迁入 B5。
+
+---
+
+## 2026-12-04 · B4 宿主超时清除，检查节目预览转场与 LUT
+
+- **候选**　任务分支已推送 `588b66d`，[host_only 47406521571](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47406521571) 已调度到 runner。
+- **实测**　`f12b462` 的 [47404668375](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47404668375) 运行 111 个宿主测试用例，上一轮四处超时消除。真实混音、静音和均衡器成片、变速／定格逐帧 180 帧时钟与草稿重开均通过。6 条断言集中在一个转场和 LUT 用例，节目预览未得到导出中的效果。全部失败日志与附件在 `artifacts/novacut-batch-b4/47404668375/`。
+- **修订**　自定义合成使用不可变的 AVFoundation 指令，显式登记源轨与动态采样，避免节目监视器把自定义效果区间当作直通帧。原生 UI 套件另补两份移动素材通过目录面板批量重连的断言。
+- **接续**　完成宿主预检后运行精简 B4 发布门禁。通过并独立目视截图、回读成片和签名 ZIP 后同步关闭 B4，迁入 B5。
+
+---
+
+## 2026-12-04 · B4 离线字幕与工程恢复通过，修订波形解码调度
+
+- **候选**　任务分支已推送 `f12b462`，在后台等待 [host_only 47404668375](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47404668375)。
+- **实测**　`72ee238` 的 [47399789147](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47399789147) 通过 SwiftPM、真实 1080p 字幕逐帧烧录、损坏草稿回退与批量重连、原始像素照片重开。AppMac 有四组超时，日志与四份堆栈在 `artifacts/novacut-batch-b4/47399789147/`。
+- **根因修订**　AVFoundation 的异步输出提供器仍会在 Swift 协作线程调用同步 `copyNextSampleBuffer`。预览波形解码改走单一独立串行派发队列，从源采样率和声道计算峰值，避免多个后台波形读取同时阻塞工程载入、VFR 和导出任务。新增有声源真实解码峰值断言。
+- **接续**　核对新候选宿主结果，修好余项后运行 B4 `release_gate`，独立读回签名 Release、成片和所有浅深色原生截图。B4 六卡收口后迁入 B5。
+
+---
+
+## 2026-12-04 · B4 宿主堆栈落实媒体读回、离线字幕与工程恢复修订
+
+- **基线**　任务分支已推送 `72ee238`，已触发 [host_only 47399789147](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47399789147)。源改动限定在 B4 工作树，下列状态文件同步至根工作区。
+- **宿主故障证据**　`6097a39` 的 [47395748841](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47395748841) 完成 SwiftPM 和 Xcode 编译。AppMac 失败日志及全部附件在 `artifacts/novacut-batch-b4/47395748841/`。四个用例超时，另有重连照片恢复与逐帧时钟三组断言失败。堆栈显示重开与 VFR 缓存线程卡在 `AVAssetReaderTrackOutput.copyNextSampleBuffer`，字幕卡在 `CTFontCreateWithName` 触发系统字体下载。混音阶段日志表明停在工程重开完成之前。
+- **修订**　按素材游标检查实际 PTS，异步读取波形和 VFR 带音轨原始样本。字幕和回忆短片只解析本机已安装字体。工程重开保留原始文件名和照片类型，恢复离线原图定格源。导出限定到工程帧范围，宿主按 180 张实际解码帧精确核对播放时钟，失败时保留 MP4。
+- **接续**　取得 `72ee238` 宿主结果并修净余项后，再运行唯一 B4 精简 `release_gate`，以签名 ZIP、真实 MP4 和逐张原生截图验收关闭六卡，随后迁入 B5。
+
+---
+
+## 2026-12-04 · B4 混音导出停滞复现和限定诊断预检
+
+- **基线**　任务分支 `codex/t-0608-novacut-full-workspace-chinese` 已推送 `6097a39`。[宿主预检 47395748841](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47395748841) 已调度至 Xcode runner。
+- **已验证**　`027ea3e` 的 [47194117741](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47194117741) 通过 SwiftPM 和配乐许可用例。混音回读用例开始后输出 FigExport 状态并持续停滞，作业被取消。完整日志位于 `artifacts/novacut-batch-b4/47194117741/ci.log`，没有失败附件或 `--log-failed` 行。
+- **修订**　导出告警改由可取消的异步原生窗口表单确认。宿主预检用 XCTest 单测试 120 秒超时收集诊断，在混音用例记录安装素材、重开、正式导出和 AAC 解码各边界。候选包含 MediaToolbox 读取真正音频样本和均衡器成片验证。
+- **接续**　完整取得候选日志与失败附件，解决宿主问题后运行一次精简 B4 发布门禁。逐张验视浅深色原图并独立回读签名 Release 和成片，再关闭六卡并迁入 B5。
+
+---
+
+## 2026-12-03 · B4 取得宿主日志并定位混音用例停滞
+
+- **新候选**　`027ea3e` 已推到 `codex/t-0608-novacut-full-workspace-chinese` 并触发 [host_only 47194117741](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47194117741)。
+- **最近实测**　`118a225` 的 [47189313922](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47189313922) 通过 79 项 SwiftPM 测试和 Xcode Debug 编译。AppMac 步骤运行 20 分钟仍未退出，取消后获完整 `artifacts/novacut-batch-b4/47189313922/ci.log`。62 项 AppMac 宿主测试先通过；配乐许可文件缺少 SPDX 标识 `CC0-1.0`，随后混音成片用例开始后无结束记录。取消状态没有 `--log-failed` 行或失败附件。
+- **修订**　保留原双许可并明确 SPDX 名称。混音测试改由正式 NovaCut 导出队列生成混音、静音两份真实 MP4，后台解码 AAC 并保留原音量、淡化与人声闪避阈值，取消超时导出并记录工作区状态。新候选同时包含 Finder 拖放、原生工程保存和重开、拖拽换序、逐帧读回、VFR 带 AAC 素材及浅深色补证断言。
+- **本地后续**　`7196965` 在任务工作树合并声像与效果的音轨处理回调，从 MediaToolbox 读取真实源 PCM，传递有效帧数与结束标识，并让系统释放回调状态。增加真实 MP4 均衡器音轨回读，待新候选的 macOS 实测。
+- **接续**　按新预检日志修复余下问题，通过后对最新 SHA 运行精简 `release_gate`。独立校验 ZIP、签名、成片并逐张验视截图，完成后再关闭 B4 六卡并迁入 B5。
+
+---
+
+## 2026-12-03 · B4 SwiftPM 步骤通过，AppMac 宿主测试运行中
+
+- **新候选**　`118a225` 的 [host_only 47189313922](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47189313922) 已通过 SwiftPM 编译和测试。AppMac 宿主测试继续运行。
+- **根因**　上一候选 `394a92f` 的 [47187997239](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47187997239) 剩一条 Swift 6 隔离诊断。工作区节目帧捕获改用 AVFoundation 回调，调用方继续持有可变视频合成对象，回调只返回图像与时间戳。完整失败日志位于 `artifacts/novacut-batch-b4/47187997239/failed.log`，编译阶段无失败附件。
+- **新增待测断言**　B4 工作树补充了通过原生鼠标拖放换序及撤销重做、重新打开变速／定格工程、逐帧比对导出时钟和切点画面，以及深色转场面板截图。签名归档独立校验脚本以 B3 真实产物试验，成功校验全部 1973 个代码签名页。
+- **接续**　等待 AppMac 宿主结果，拿到完整日志后解决全部失败。以最新候选运行 B4 发布门禁并独立回读成片、签名 ZIP 与浅深色原生截图后再勾选验收，B5 在 B4 验收后迁入。
+
+---
+
+## 2026-12-03 · B4 AVFoundation 隔离修订与新候选预检
+
+- **最新候选**　`394a92f` 位于 `codex/t-0608-novacut-full-workspace-chinese`，已触发 [host_only 47187997239](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47187997239)。
+- **前一次证据**　`b080d85` 的 [47185220912](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47185220912) 取得 runner 后在 SwiftPM 报 AVFoundation 引用跨 actor 的十项 Swift 6 诊断。完整失败日志已落于 `artifacts/novacut-batch-b4/47185220912/failed.log`，编译阶段无测试结果附件。本次保留调用方生命周期内的 AVFoundation 引用，后台分析和转换从可传递的路径及数值快照独立创建各自的 AVFoundation 对象，示波器只在后台任务内处理像素缓冲。
+- **随候选验证**　照片由原始像素生成走原生定格轨道的离线缓存；补齐按原始文件名重连与双槽回退、麦克风拒绝、画幅和 LUT、真实成片与读写错误覆盖。源文件和内置素材路径均为本机。
+- **接续**　以最新候选的 SwiftPM 和 AppMac 宿主运行结果为准，修复根因后触发一次精简 B4 `release_gate` 并核验产物和截图。能力索引见[剪辑能力矩阵](../docs/product/novacut-capability-matrix.md)。当前任务状态保持 T-0608 在制、其余五卡就绪。
+
+---
+
+## 2026-12-03 · B4 NovaCut 原生工作区实施与宿主预检
+
+- **基线**　B3 收官提交 `84e27ed` 的应用与工作流源码和已验收候选 `2a45d87` 一致。重新查询 [B3 门禁 47117601267](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47117601267) 为 `success`，复核签名 ZIP 的 SHA-256、arm64／macOS 26.0、归档实启 Mach-O 与 20 张截图文件。GitHub CLI 在本机以 `GODEBUG=http2client=0` 访问。
+- **实施**　固定 MIT NovaCut `7221781` 的工作区与多轨时间轴已接入，剪辑入口移至原生工作区并删除旧帧号表单。合并候选包含 VFR 转换和代理、中文工作区、转场画幅与 LUT、混音和旁白、字幕与 SRT、原生导出及宿主和紧凑 UI 用例。B4 工作树仍有验收期修订。
+- **CI 记录**　`52e1fab` 的 [47128694766](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47128694766) 发现后台音频分析跨域捕获 AVFoundation 可变对象，`d2b38bd` 修复后 [47183372869](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47183372869) 暴露同模块 `TimelineClip` 类型冲突，`4599441` 删除重复类型后 [47184232436](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47184232436) 暴露 VFR 时间戳读取的 actor 隔离冲突。三次均在 SwiftPM 编译中结束，无测试失败附件。完整日志位于 `artifacts/novacut-batch-b4/`。
+- **接续**　`b080d85` 使用调用方隔离读取 VFR 时间戳，新增混合素材与原子导出用例。[宿主预检 47185220912](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47185220912) 正在验证。保持 T-0608 在制、其余五卡就绪，批次门禁及目视验收后再关闭任务与迁入 B5。
+
+---
+
 ## 2026-12-03 · B3 五卡验收收官 M4 并迁入 B4（NovaCut 视频剪辑）
 
 - **基线**　B3／M4 已验证代码 `2a45d87`（分支 `codex/t-0421-compositor-chinese-quick-workspace`）。精简 [`release_gate` 47117601267](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47117601267)（`18m02s`）全绿通过 **74 SwiftPM + 98 `AppMacTests` + 8 `AppMacUITests` = 180/180**（零失败零跳过）。
