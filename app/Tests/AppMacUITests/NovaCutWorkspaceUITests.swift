@@ -137,8 +137,11 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let editCue = subtitles.buttons["novacut-subtitle-edit"].firstMatch
         XCTAssertTrue(editCue.fastExists(timeout: 8))
         editCue.click()
-        let cueText = app.descendants(matching: .any)["novacut-subtitle-text"]
-        XCTAssertTrue(cueText.fastExists(timeout: 8))
+        let cueEditor = subtitles.textViews["novacut-subtitle-text"].firstMatch
+        let cueText = cueEditor.fastExists(timeout: 8)
+            ? cueEditor
+            : subtitles.descendants(matching: .any)["novacut-subtitle-text"].firstMatch
+        XCTAssertTrue(cueText.fastExists(timeout: 4), subtitles.debugDescription)
         UITestFastIO.replaceText(in: cueText, with: "把这一天留下来", app: app)
         app.buttons["novacut-subtitle-save-text"].click()
         attach(window, as: "b4-subtitles-light-960x640")
@@ -149,7 +152,8 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         app.buttons["novacut-export"].click()
         XCTAssertTrue(app.buttons["novacut-export-choose"].fastExists(timeout: 8))
         app.buttons["novacut-export-choose"].click()
-        let save = app.sheets.firstMatch
+        let save = app.sheets.containing(.button, identifier: "OKButton").firstMatch
+        XCTAssertTrue(save.fastExists(timeout: 12), app.debugDescription)
         XCTAssertTrue(save.textFields.firstMatch.fastExists(timeout: 12))
         UITestFastIO.goTo(root, in: app)
         UITestFastIO.replaceText(in: save.textFields.firstMatch, with: "verified.mp4", app: app)
@@ -233,6 +237,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 12))
         app.launch()
         let reopened = try openWorkspace(in: app)
+        setWidth(960, of: reopened)
         XCTAssertTrue(clip.fastExists(timeout: 15))
 
         let stored = try JSONDecoder().decode(SavedProject.self, from: saved)
@@ -268,15 +273,13 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["novacut-transition-close"].fastExists(timeout: 8))
         attach(reopened, as: "b4-transition-dark-960x640")
         app.buttons["novacut-transition-close"].click()
-        setWidth(760, of: reopened)
-        attach(reopened, as: "b4-workspace-dark-760x640")
         app.buttons["novacut-subtitles"].click()
         XCTAssertTrue(app.buttons["novacut-subtitle-close"].fastExists(timeout: 8))
-        attach(reopened, as: "b4-subtitles-dark-760x640")
+        attach(reopened, as: "b4-subtitles-dark-960x640")
         app.buttons["novacut-subtitle-close"].click()
         app.buttons["novacut-audio"].click()
         XCTAssertTrue(app.buttons["novacut-audio-close"].fastExists(timeout: 8))
-        attach(reopened, as: "b4-mix-dark-760x640")
+        attach(reopened, as: "b4-mix-dark-960x640")
         app.buttons["novacut-audio-close"].click()
 
         let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "source-a", withExtension: "mov",
@@ -294,8 +297,11 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         XCTAssertTrue(video.fastExists(timeout: 12))
         video.click()
         let speed = openSpeed(in: app)
-        attach(reopened, as: "b4-speed-dark-760x640")
+        attach(reopened, as: "b4-speed-dark-960x640")
         speed.buttons["novacut-speed-close"].click()
+        XCTAssertTrue(speed.fastGone(timeout: 8))
+        setWidth(760, of: reopened)
+        attach(reopened, as: "b4-workspace-dark-760x640")
     }
 
     @MainActor

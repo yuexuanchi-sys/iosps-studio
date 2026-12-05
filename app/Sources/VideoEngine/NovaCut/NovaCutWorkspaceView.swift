@@ -63,6 +63,7 @@ public struct NovaCutWorkspaceView: View {
     @State private var commandQuery = ""
     @State private var exportPreset = PresetExportacion.mp4
     @State private var pendingExportPreset: PresetExportacion?
+    @State private var shareRequest = 0
 
     @AppStorage("iosps.video.interfaceScale") private var escalaDeInterfaz = 1.0
     @State private var historiaExpandida = false
@@ -1891,12 +1892,21 @@ public struct NovaCutWorkspaceView: View {
                 .font(.system(size: 9, design: .monospaced)).foregroundStyle(.tertiary)
             if let file = editor.exportReceipt {
                 Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .accessibilityIdentifier("novacut-show-export")
-                ShareLink(item: file) { Text("分享") }
+                Button("分享") { shareRequest += 1 }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .accessibilityIdentifier("novacut-share-export")
+                    .background(
+                        ExportShareAnchor(request: shareRequest, file: file)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    )
             }
         }
-        .font(.system(size: 10)).padding(.horizontal, 12).frame(height: 26)
+        .font(.system(size: 10)).padding(.horizontal, 12).frame(height: 28)
     }
 
     private func panelTitle(_ title: String, count: Int?) -> some View {
@@ -1919,6 +1929,34 @@ extension Double {
 }
 private struct CurvasSheet: Identifiable {
     let id: UUID
+}
+
+@MainActor
+private struct ExportShareAnchor: NSViewRepresentable {
+    let request: Int
+    let file: URL
+
+    @MainActor
+    final class Coordinator {
+        var lastRequest: Int
+        init(lastRequest: Int) { self.lastRequest = lastRequest }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(lastRequest: request) }
+
+    func makeNSView(context: Context) -> NSView { NSView(frame: .zero) }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        guard request != context.coordinator.lastRequest else { return }
+        context.coordinator.lastRequest = request
+        let target = file
+        Task { @MainActor [weak view] in
+            await Task.yield()
+            guard let view, view.window != nil, FileManager.default.fileExists(atPath: target.path) else { return }
+            let picker = NSSharingServicePicker(items: [target])
+            picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+        }
+    }
 }
 
 private struct MedidorEnVivoView: View {

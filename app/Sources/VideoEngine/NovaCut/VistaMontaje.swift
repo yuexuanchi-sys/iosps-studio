@@ -1139,22 +1139,15 @@ private struct TimelineClipView: View {
     }
 
     private func commitMove(_ translation: CGSize) {
-        let frame = max(0, clip.inicio + Int64((translation.width / pointsPerFrame).rounded()))
-        let destination = editor.pistaDestino(de: pista.id, desplazamientoVertical: translation.height)
-        let overwrite = NSEvent.modifierFlags.contains(.option)
-        if !overwrite, destination == pista.id {
-            let middle = frame + clip.duracion / 2
-            if let target = pista.clips.first(where: { $0.id != clip.id && $0.contiene(middle) }) {
-                _ = editor.reorderClipByDragging(clip.id, over: target.id, before: clip.inicio > target.inicio)
-                return
-            }
-            // A partial overlap during an ordinary move should never cut a neighboring clip.
-            let overlaps = pista.clips.contains {
-                $0.id != clip.id && $0.solapaCon(inicio: frame, fin: frame + clip.duracion)
-            }
-            if overlaps { return }
-        }
-        editor.moverClip(clip.id, aPista: destination, aFrame: frame, umbralDeIman: snapThreshold)
+        let deltaFrames = Int64((translation.width / pointsPerFrame).rounded())
+        editor.finishDraggingClip(
+            clip.id,
+            from: pista.id,
+            frameDelta: deltaFrames,
+            verticalOffset: translation.height,
+            overwrite: NSEvent.modifierFlags.contains(.option),
+            snapThreshold: snapThreshold
+        )
     }
 
     private func finishBodyDrag() {
@@ -1380,7 +1373,7 @@ private struct TimelineMediaDrop: DropDelegate {
     private static let mediaPrefix = "editorcito.media."
 
     func validateDrop(info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: Self.acceptedTypes)
+        !info.hasItemsConforming(to: [.fileURL]) && info.hasItemsConforming(to: Self.acceptedTypes)
     }
 
     func dropEntered(info: DropInfo) {

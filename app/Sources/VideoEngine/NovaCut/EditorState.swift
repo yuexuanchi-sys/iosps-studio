@@ -1221,7 +1221,7 @@ public final class EditorState: ObservableObject {
     }
 
     private func presentFilePanel(_ panel: NSSavePanel, onAccept: @escaping @MainActor () -> Void) {
-        if let window = NSApp.keyWindow {
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
             panel.beginSheetModal(for: window) { response in
                 if response == .OK { onAccept() }
             }
@@ -2570,6 +2570,35 @@ public final class EditorState: ObservableObject {
         }
         selectedClipID = montaje.pista(track)?.clip(en: start)?.id
         pistaActiva = track
+    }
+
+    func finishDraggingClip(
+        _ id: UUID,
+        from originTrack: UUID,
+        frameDelta: Int64,
+        verticalOffset: Double,
+        overwrite: Bool,
+        snapThreshold: Int64
+    ) {
+        guard let track = montaje.pista(originTrack),
+              let clip = track.clips.first(where: { $0.id == id }) else { return }
+        let rawStart = clip.inicio + frameDelta
+        let frame = max(0, rawStart)
+        let destination = pistaDestino(de: originTrack, desplazamientoVertical: verticalOffset)
+        if !overwrite, destination == originTrack {
+            // Compute the dragged midpoint before clamping to zero so a longer clip dropped over a shorter clip at frame 0 still reorders cleanly.
+            let dropCenter = max(0, rawStart + clip.duracion / 2)
+            if let target = track.clips.first(where: { $0.id != clip.id && $0.contiene(dropCenter) }) {
+                _ = reorderClipByDragging(clip.id, over: target.id, before: clip.inicio > target.inicio)
+                return
+            }
+            // A partial overlap during an ordinary move should never cut a neighboring clip.
+            let overlaps = track.clips.contains {
+                $0.id != clip.id && $0.solapaCon(inicio: frame, fin: frame + clip.duracion)
+            }
+            if overlaps { return }
+        }
+        moverClip(clip.id, aPista: destination, aFrame: frame, umbralDeIman: snapThreshold)
     }
 
     func reorderClipByDragging(_ id: UUID, over targetID: UUID, before: Bool) -> Bool {

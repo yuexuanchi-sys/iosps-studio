@@ -60,6 +60,23 @@ final class NovaCutWorkspaceTests: XCTestCase {
         let withoutWaste = try XCTUnwrap(workspace.montaje.pista(videoTrack.id)).clips
         XCTAssertEqual(withoutWaste.map(\.id), [split[0].id, split[2].id])
         XCTAssertEqual(withoutWaste.map(\.inicio), [0, 30])
+        XCTAssertEqual(withoutWaste.map(\.duracion), [30, 60])
+
+        // Dragging a longer clip onto a shorter first clip at frame 0 must still reorder cleanly.
+        workspace.finishDraggingClip(
+            withoutWaste[1].id,
+            from: videoTrack.id,
+            frameDelta: -45,
+            verticalOffset: 0,
+            overwrite: false,
+            snapThreshold: 2
+        )
+        let draggedOrder = try XCTUnwrap(workspace.montaje.pista(videoTrack.id)).clips
+        XCTAssertEqual(draggedOrder.map(\.id), [withoutWaste[1].id, withoutWaste[0].id])
+        XCTAssertEqual(draggedOrder.map(\.inicio), [0, 60])
+        workspace.undo()
+        XCTAssertEqual(workspace.montaje.pista(videoTrack.id)?.clips, withoutWaste)
+
         workspace.undo()
         XCTAssertEqual(workspace.montaje.pista(videoTrack.id)?.clips, split)
 
