@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreGraphics
 import Foundation
 
 // MARK: - Base de tiempo
@@ -927,14 +928,32 @@ struct MediaBin: Identifiable, Codable, Hashable, Sendable {
 
     var esInteligente: Bool { filtro != nil }
 
-    /// ¿Este medio entra en el bin?
-    func contiene(_ medio: (nombre: String, esVFR: Bool, esAudio: Bool)) -> Bool {
+    var displayName: String {
+        if let filtro, nombre == "智能素材箱：\(filtro)" || nombre == "Smart: \(filtro)" {
+            return "智能素材箱：\(Self.displayFilter(filtro))"
+        }
+        if filtro == nil, nombre.hasPrefix("Bin "), let number = Int(nombre.dropFirst(4)), number > 0 {
+            return "素材箱 \(number)"
+        }
+        return nombre
+    }
+
+    static func displayFilter(_ filter: String) -> String {
+        switch filter.lowercased() {
+        case "vfr": "可变帧率"
+        case "audio": "音频"
+        case "4k": "超高清视频"
+        default: filter
+        }
+    }
+
+    func contiene(_ medio: (nombre: String, esVFR: Bool, esAudio: Bool, esFoto: Bool, size: CGSize)) -> Bool {
         guard let filtro = filtro?.lowercased(), !filtro.isEmpty else { return true }
-        let nombre = medio.nombre.lowercased()
         switch filtro {
         case "vfr": return medio.esVFR
         case "audio": return medio.esAudio
-        default: return nombre.contains(filtro)
+        case "4k": return !medio.esFoto && max(medio.size.width, medio.size.height) >= 3840
+        default: return medio.nombre.lowercased().contains(filtro)
         }
     }
 }

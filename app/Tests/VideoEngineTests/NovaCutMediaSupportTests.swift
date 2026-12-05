@@ -1,10 +1,32 @@
 import AVFoundation
+import CoreGraphics
 import CoreVideo
 import Foundation
 import XCTest
 @testable import VideoEngine
 
 final class NovaCutMediaSupportTests: XCTestCase {
+    func testSmartFoldersUseChineseNamesAndRealMediaProperties() {
+        let variableRate = MediaBin(nombre: "智能素材箱：VFR", filtro: "VFR")
+        let audio = MediaBin(nombre: "智能素材箱：Audio", filtro: "Audio")
+        let ultraHD = MediaBin(nombre: "智能素材箱：4k", filtro: "4k")
+        let portrait = CGSize(width: 2160, height: 3840)
+        let landscape = CGSize(width: 1920, height: 1080)
+        XCTAssertEqual(variableRate.displayName, "智能素材箱：可变帧率")
+        XCTAssertEqual(audio.displayName, "智能素材箱：音频")
+        XCTAssertEqual(ultraHD.displayName, "智能素材箱：超高清视频")
+        XCTAssertEqual(MediaBin(nombre: "Smart: VFR", filtro: "VFR").displayName, "智能素材箱：可变帧率")
+        XCTAssertEqual(MediaBin(nombre: "Bin 2").displayName, "素材箱 2")
+        XCTAssertEqual(MediaBin(nombre: "朋友的素材").displayName, "朋友的素材")
+        XCTAssertTrue(variableRate.contiene(("手机竖拍", true, false, false, portrait)))
+        XCTAssertFalse(variableRate.contiene(("VFR 名称", false, false, false, landscape)))
+        XCTAssertTrue(audio.contiene(("配乐", false, true, false, .zero)))
+        XCTAssertFalse(audio.contiene(("Audio 名称", false, false, false, landscape)))
+        XCTAssertTrue(ultraHD.contiene(("竖屏素材", false, false, false, portrait)))
+        XCTAssertFalse(ultraHD.contiene(("4K 只是文件名", false, false, false, landscape)))
+        XCTAssertFalse(ultraHD.contiene(("大幅照片", false, false, true, portrait)))
+    }
+
     @MainActor
     func testConformingVariableCadencePreservesTheSourceAndReusesCache() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

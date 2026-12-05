@@ -189,7 +189,7 @@ public struct NovaCutWorkspaceView: View {
     private var topBar: some View {
         HStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
-                barraSuperior.padding(.horizontal, 12).frame(height: 40)
+                barraSuperior.padding(.horizontal, 8).frame(height: 40)
             }
             Divider()
             exportButton
@@ -200,7 +200,7 @@ public struct NovaCutWorkspaceView: View {
     }
 
     private var barraSuperior: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             action("导入", icon: "plus", id: "import", help: "导入视频、照片或音频", editor.importMedia)
                 .disabled(editor.isImporting || editor.isOpening)
             action("分割", icon: "scissors", id: "split", help: "在播放位置分割片段", editor.splitAtPlayhead)
@@ -601,7 +601,7 @@ public struct NovaCutWorkspaceView: View {
             .padding(.bottom, 5)
             Picker("素材文件夹", selection: $editor.selectedBin) {
                 ForEach(editor.nombresDeBins, id: \.self) { nombre in
-                    Text(nombre).tag(nombre)
+                    Text(editor.displayBinName(nombre)).tag(nombre)
                 }
             }
             .pickerStyle(.menu)
@@ -624,7 +624,7 @@ public struct NovaCutWorkspaceView: View {
                         .accessibilityIdentifier("novacut-media-folder-vfr")
                     Button("智能筛选 · 音频") { editor.anadirBinInteligente(filtro: "Audio") }
                         .accessibilityIdentifier("novacut-media-folder-audio")
-                    Button("智能筛选 · 4K") { editor.anadirBinInteligente(filtro: "4k") }
+                    Button("智能筛选 · 超高清视频") { editor.anadirBinInteligente(filtro: "4k") }
                         .accessibilityIdentifier("novacut-media-folder-4k")
                 } label: {
                     Image(systemName: "plus.circle")
@@ -675,10 +675,16 @@ public struct NovaCutWorkspaceView: View {
                             .truncationMode(.middle)
                             .help(item.name)
                     }
-                    Text("\(item.detail) · 已用 \(editor.usosDelMedio(item.id)) 次")
-                        .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(item.dimensionsAndDuration) · 已用 \(editor.usosDelMedio(item.id)) 次")
+                        if !item.formatDetails.isEmpty {
+                            Text(item.formatDetails)
+                        }
+                    }
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, 4)
                 .tag(item.id)
@@ -689,7 +695,7 @@ public struct NovaCutWorkspaceView: View {
                 .contextMenu {
                     Menu("移到素材文件夹") {
                         ForEach(editor.nombresDeBins.dropFirst(), id: \.self) { nombre in
-                            Button(nombre) { editor.moverMedio(item.id, aBin: nombre) }
+                            Button(editor.displayBinName(nombre)) { editor.moverMedio(item.id, aBin: nombre) }
                                 .accessibilityIdentifier("novacut-media-move-to-folder-\(nombre)")
                         }
                     }
@@ -1582,7 +1588,7 @@ public struct NovaCutWorkspaceView: View {
                             set: { editor.fijarFuenteDeDucking(pista.id, $0) }
                         )) {
                             ForEach(editor.montaje.pistasDeAudio, id: \.id) { fuente in
-                                Text(fuente.nombre).tag(fuente.id)
+                                Text(editor.displayTrackName(fuente)).tag(fuente.id)
                             }
                         }
                         .help("此音轨发出声音时，自动降低配乐音量")

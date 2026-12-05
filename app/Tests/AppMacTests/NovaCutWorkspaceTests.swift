@@ -115,7 +115,7 @@ final class NovaCutWorkspaceTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: photo.sourceURL), expected)
         let media = try XCTUnwrap(workspace.media.first { $0.id == photo.id.rawValue })
         XCTAssertEqual(media.fileSize, Int64(expected.count))
-        XCTAssertTrue(media.detail.contains("字节"))
+        XCTAssertTrue(media.formatDetails.contains("字节"))
         let item = try XCTUnwrap(workspace.player.currentItem)
         let generator = AVAssetImageGenerator(asset: item.asset)
         generator.videoComposition = item.videoComposition

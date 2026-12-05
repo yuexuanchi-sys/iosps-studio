@@ -1510,7 +1510,7 @@ enum ConstructorDeMontaje {
         do {
             try destino.insertTimeRange(rangoDeOrigen, of: origen, at: timebase.tiempo(grupoT))
         } catch {
-            avisos.append(AvisoDeMontaje("无法合成「\(clip.nombre)」：\(error.localizedDescription)", critico: true))
+            avisos.append(AvisoDeMontaje("无法将「\(clip.nombre)」的所选区间加入时间轴，请检查素材时长。", critico: true))
             return false
         }
         return true
@@ -1581,7 +1581,7 @@ enum ConstructorDeMontaje {
         do {
             try destino.insertTimeRange(rangoDeOrigen, of: origen, at: inicio)
         } catch {
-            avisos.append(AvisoDeMontaje("无法合成「\(clip.nombre)」：\(error.localizedDescription)", critico: true))
+            avisos.append(AvisoDeMontaje("无法将「\(clip.nombre)」的所选区间加入时间轴，请检查素材时长。", critico: true))
             return false
         }
 

@@ -48,12 +48,17 @@ struct MediaItem: Identifiable, Equatable {
     }
 
     var name: String { displayName ?? url.deletingPathExtension().lastPathComponent }
-    var detail: String {
+    var dimensionsAndDuration: String {
         let resolution = size == .zero ? "音频" : "\(Int(size.width))×\(Int(size.height))"
-        let fps = frameRate > 0 ? String(format: " · %.3g 帧/秒", frameRate) : ""
-        let vfr = variableFrameRate ? " · 可变帧率" : ""
-        let bytes = fileSize > 0 ? " · \(Self.formattedFileSize(fileSize))" : ""
-        return "\(resolution) · \(duration.timecode)\(fps)\(vfr)\(bytes)"
+        return "\(resolution) · \(duration.timecode)"
+    }
+
+    var formatDetails: String {
+        var details: [String] = []
+        if frameRate > 0 { details.append(String(format: "%.3g 帧/秒", frameRate)) }
+        if variableFrameRate { details.append("可变帧率") }
+        if fileSize > 0 { details.append(Self.formattedFileSize(fileSize)) }
+        return details.joined(separator: " · ")
     }
 
     static func formattedFileSize(_ bytes: Int64) -> String {
@@ -346,6 +351,10 @@ public final class EditorState: ObservableObject {
         return ["全部"] + Array(Set(definidos + usados).subtracting(["全部"])).sorted()
     }
 
+    func displayBinName(_ name: String) -> String {
+        montaje.bins?.first { $0.nombre == name }?.displayName ?? name
+    }
+
     var mediosVisibles: [MediaItem] {
         let termino = mediaSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let palabras = termino.split(whereSeparator: { $0 == " " }).map(String.init)
@@ -353,7 +362,7 @@ public final class EditorState: ObservableObject {
         let filtrados = media.filter { item in
             let coincideBin: Bool
             if let inteligente = binInteligente {
-                coincideBin = inteligente.contiene((item.name, item.variableFrameRate, item.size == .zero))
+                coincideBin = inteligente.contiene((item.name, item.variableFrameRate, item.size == .zero, item.isPhoto, item.size))
             } else {
                 coincideBin = selectedBin == "全部" || item.bin == selectedBin
             }
@@ -700,7 +709,7 @@ public final class EditorState: ObservableObject {
             montaje.bins?.append(MediaBin(nombre: "智能素材箱：\(limpio)", filtro: limpio))
         }
         selectedBin = "智能素材箱：\(limpio)"
-        status = "智能素材箱「\(limpio)」会自动收录匹配的素材。"
+        status = "智能素材箱「\(MediaBin.displayFilter(limpio))」会自动收录匹配的素材。"
     }
 
     func moverMedio(_ id: UUID, aBin bin: String) {
@@ -933,7 +942,7 @@ public final class EditorState: ObservableObject {
             } catch {
                 await MainActor.run {
                     anidando = false
-                    status = "无法渲染嵌套片段。\(error.localizedDescription)"
+                    status = "无法渲染嵌套片段。请检查素材是否在线以及磁盘空间是否充足。"
                 }
             }
         }
@@ -979,7 +988,7 @@ public final class EditorState: ObservableObject {
         } catch {
             await MainActor.run {
                 anidando = false
-                status = "无法重新渲染嵌套片段。\(error.localizedDescription)"
+                status = "无法重新渲染嵌套片段。请检查素材是否在线以及磁盘空间是否充足。"
             }
         }
     }
@@ -1240,7 +1249,11 @@ public final class EditorState: ObservableObject {
         do {
             try importarSubtitulos(Data(contentsOf: url))
         } catch {
-            status = "无法导入字幕。\(error.localizedDescription)"
+            if let subtitleError = error as? SubtitulosError {
+                status = subtitleError.localizedDescription
+            } else {
+                status = "无法读取字幕文件。请确认文件可访问后重试。"
+            }
         }
     }
 
@@ -1293,7 +1306,7 @@ public final class EditorState: ObservableObject {
                     status = "剪辑已更改，请重新检测静音段。"
                 }
             } catch {
-                status = "无法分析音频。\(error.localizedDescription)"
+                status = "无法分析音频。请检查素材是否在线，并确认片段包含可播放的声音。"
             }
             midiendoSilencios = false
         }
@@ -1809,7 +1822,7 @@ public final class EditorState: ObservableObject {
         }
         let fecha = DateFormatter()
         fecha.dateFormat = "yyyy-MM-dd_HHmmss"
-        let base = carpeta.appendingPathComponent("Versiones", isDirectory: true)
+        let base = carpeta.appendingPathComponent("工程版本", isDirectory: true)
         let raiz = "\(projectName)_\(fecha.string(from: Date()))"
         do {
             try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
@@ -1825,7 +1838,7 @@ public final class EditorState: ObservableObject {
                 .write(to: base.appendingPathComponent(nombre), options: .atomic)
             status = "已保存工程版本「\(nombre)」。"
         } catch {
-            status = "无法保存工程版本。\(error.localizedDescription)"
+            status = "无法保存工程版本。请检查工程目录的写入权限与可用空间。"
         }
     }
 
@@ -1854,7 +1867,7 @@ public final class EditorState: ObservableObject {
             try edl.write(to: url, atomically: true, encoding: .utf8)
             status = "已导出「\(url.lastPathComponent)」，可在 Premiere 或 Resolve 中打开。"
         } catch {
-            status = "无法导出 EDL。\(error.localizedDescription)"
+            status = "无法导出 EDL。请检查目标文件夹的写入权限与可用空间。"
         }
     }
 
@@ -1871,7 +1884,7 @@ public final class EditorState: ObservableObject {
             try datos.write(to: url)
             status = "已导出「\(url.lastPathComponent)」，可在 Final Cut 或 Premiere 中打开。"
         } catch {
-            status = "无法导出 FCPXML。\(error.localizedDescription)"
+            status = "无法导出 FCPXML。请检查目标文件夹的写入权限与可用空间。"
         }
     }
 
@@ -2169,6 +2182,7 @@ public final class EditorState: ObservableObject {
         proxyURLs.removeAll()
         proxiesActivos = false
         montaje = proyecto.montaje
+        selectedBin = "全部"
         let photos = Dictionary(uniqueKeysWithValues: cargados.filter(\.isPhoto).map { ($0.id, $0.url.path) })
         for p in montaje.pistas.indices {
             for c in montaje.pistas[p].clips.indices {
@@ -3936,7 +3950,7 @@ public final class EditorState: ObservableObject {
                     montaje: montajeDeTrabajo, medios: mediosDeTrabajo
                 )
             } catch {
-                status = "音频响度测量失败，将按原响度导出。\(error.localizedDescription)"
+                status = "音频响度测量失败，将按原响度导出。"
                 encolar(preset: preset, url: outputURL, montaje: montajeDeTrabajo, medios: mediosDeTrabajo, ganancia: nil)
             }
         }

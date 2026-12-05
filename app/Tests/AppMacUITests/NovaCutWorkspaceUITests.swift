@@ -44,7 +44,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
             format: "value != %@ AND value != nil", beforePlayback
         ), object: elapsed)
         XCTAssertEqual(XCTWaiter.wait(for: [advanced], timeout: 10), .completed, elapsed.debugDescription)
-        if play.label == "暂停" { play.click() }
+        if play.label == "暂停预览" { play.click() }
         let morning = clips(named: "晨光", in: app).firstMatch
         morning.click()
         let scrubber = app.sliders["novacut-program-scrubber"]
@@ -293,7 +293,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         XCTAssertTrue(viewOptions.fastExists(timeout: 8), panel.debugDescription)
         if !viewOptions.label.contains("列表") {
             viewOptions.click()
-            let listView = app.menuItems.matching(NSPredicate(format: "label CONTAINS %@", "列表")).firstMatch
+            let listView = viewOptions.menuItems["cmdViewAsList:"]
             XCTAssertTrue(listView.fastExists(timeout: 8), viewOptions.debugDescription)
             listView.click()
         }
@@ -305,8 +305,9 @@ final class NovaCutWorkspaceUITests: XCTestCase {
 
     @MainActor
     private func fileEntry(named filename: String, in container: XCUIElement) -> XCUIElement {
-        container.descendants(matching: .any).matching(NSPredicate(
-            format: "label == %@ OR value == %@", filename, filename
+        let name = (filename as NSString).deletingPathExtension
+        return container.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR value == %@ OR label == %@ OR value == %@", filename, filename, name, name
         )).firstMatch
     }
 

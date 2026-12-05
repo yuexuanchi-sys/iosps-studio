@@ -58,7 +58,9 @@ enum ConformadorVFR {
             } catch is CancellationError {
                 break
             } catch {
-                fallos.append("\(medio.url.lastPathComponent)：\(error.localizedDescription)")
+                let detail = (error as? ErrorDeConformadoVFR)?.errorDescription
+                    ?? "无法读取素材或写入缓存。请检查文件和磁盘空间后重试。"
+                fallos.append("\(medio.url.lastPathComponent)：\(detail)")
             }
         }
 
@@ -244,7 +246,7 @@ enum ConformadorVFR {
 
         guard escritor.startWriting() else {
             throw ErrorDeConformadoVFR.exportacion(
-                escritor.error?.localizedDescription ?? "无法创建缓存视频"
+                "无法创建缓存视频，请检查磁盘空间"
             )
         }
         escritor.startSession(atSourceTime: .zero)
@@ -265,7 +267,7 @@ enum ConformadorVFR {
             try Task.checkCancellation()
             guard lector.status != .failed, escritor.status == .writing else {
                 throw ErrorDeConformadoVFR.exportacion(
-                    escritor.error?.localizedDescription ?? lector.error?.localizedDescription ?? "读取或编码中断"
+                    "读取或编码中断，请检查源素材和磁盘空间"
                 )
             }
             var avanzo = false
@@ -291,7 +293,7 @@ enum ConformadorVFR {
                     }
                     guard escrito == true else {
                         throw ErrorDeConformadoVFR.exportacion(
-                            escritor.error?.localizedDescription ?? "无法写入恒定帧率画面"
+                            "无法写入恒定帧率画面"
                         )
                     }
                     indiceDeFrame += 1
@@ -303,7 +305,7 @@ enum ConformadorVFR {
                 if let muestra = try await muestrasDeAudio.next() {
                     guard muestra.withUnsafeSampleBuffer({ entradaDeAudio.append($0) }) else {
                         throw ErrorDeConformadoVFR.exportacion(
-                            escritor.error?.localizedDescription ?? "无法写入原始音频"
+                            "无法写入原始音频"
                         )
                     }
                 } else {
@@ -316,14 +318,14 @@ enum ConformadorVFR {
 
         guard lector.status != .failed else {
             throw ErrorDeConformadoVFR.exportacion(
-                lector.error?.localizedDescription ?? "读取素材时发生错误"
+                "读取素材时发生错误"
             )
         }
         await escritor.finishWriting()
         try Task.checkCancellation()
         guard escritor.status == .completed else {
             throw ErrorDeConformadoVFR.exportacion(
-                escritor.error?.localizedDescription ?? "视频缓存写入未完成"
+                "视频缓存写入未完成，请检查磁盘空间"
             )
         }
         try EscrituraAtomica.instalar(temporal, en: url)
