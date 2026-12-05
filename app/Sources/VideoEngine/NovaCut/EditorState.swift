@@ -1603,13 +1603,18 @@ public final class EditorState: ObservableObject {
             stopVoiceRecording()
             return
         }
-        startVoiceRecording(authorize: {
+        startVoiceRecording {
             switch AVCaptureDevice.authorizationStatus(for: .audio) {
             case .authorized: return true
             case .notDetermined: return await AVCaptureDevice.requestAccess(for: .audio)
             default: return false
             }
-        }, beginCapture: Self.beginLocalVoiceCapture)
+        }
+    }
+
+    @discardableResult
+    func startVoiceRecording(authorize: @escaping @MainActor () async -> Bool) -> Task<Void, Never>? {
+        startVoiceRecording(authorize: authorize, beginCapture: Self.beginLocalVoiceCapture)
     }
 
     @discardableResult
