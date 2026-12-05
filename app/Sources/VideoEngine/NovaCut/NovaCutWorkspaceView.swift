@@ -62,7 +62,6 @@ public struct NovaCutWorkspaceView: View {
     @State private var transitionSeconds = 0.5
     @State private var commandQuery = ""
     @State private var exportPreset = PresetExportacion.mp4
-    @State private var pendingExportPreset: PresetExportacion?
     @State private var shareRequest = 0
 
     @AppStorage("iosps.video.interfaceScale") private var escalaDeInterfaz = 1.0
@@ -107,7 +106,7 @@ public struct NovaCutWorkspaceView: View {
         }
         .sheet(isPresented: $editor.mostrarSubtitulos) { PanelDeSubtitulos(editor: editor) }
         .sheet(isPresented: $editor.mostrarCentroDeComandos) { commandPanel }
-        .sheet(item: $workbench, onDismiss: exportAfterDismissal) { panel in
+        .sheet(item: $workbench) { panel in
             switch panel {
             case .transition: transitionPanel
             case .speed: speedPanel
@@ -115,12 +114,6 @@ public struct NovaCutWorkspaceView: View {
             case .export: exportPanel
             }
         }
-    }
-
-    private func exportAfterDismissal() {
-        guard let preset = pendingExportPreset else { return }
-        pendingExportPreset = nil
-        editor.exportMovie(preset: preset)
     }
 
     private func prepararBorradorLote() {
@@ -487,8 +480,12 @@ public struct NovaCutWorkspaceView: View {
                     .accessibilityIdentifier("novacut-export-cancel")
                 Spacer()
                 Button("选择保存位置…") {
-                    pendingExportPreset = exportPreset
+                    let chosen = exportPreset
                     workbench = nil
+                    Task { @MainActor in
+                        await Task.yield()
+                        editor.exportMovie(preset: chosen)
+                    }
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)

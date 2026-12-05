@@ -403,7 +403,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         )).firstMatch
         XCTAssertTrue(file.fastExists(timeout: 10), browser.debugDescription)
 
-        let destination = workspace.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.32))
+        let destination = workspace.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.17))
         let hiddenWidth = browser.frame.maxX - destination.screenPoint.x
         if hiddenWidth >= -24 {
             let titleBar = browser.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0))

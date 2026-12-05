@@ -1220,13 +1220,30 @@ public final class EditorState: ObservableObject {
         isPlayingOrigen = sourcePlayer.rate != 0
     }
 
+    private func hostWindowForSheet() -> NSWindow? {
+        let candidate = NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && !$0.isSheet }
+        return candidate?.sheetParent ?? candidate
+    }
+
     private func presentFilePanel(_ panel: NSSavePanel, onAccept: @escaping @MainActor () -> Void) {
-        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
-            panel.beginSheetModal(for: window) { response in
-                if response == .OK { onAccept() }
+        guard let window = hostWindowForSheet() else {
+            if panel.runModal() == .OK { onAccept() }
+            return
+        }
+        if window.attachedSheet != nil {
+            Task { @MainActor in
+                for _ in 0..<40 where window.attachedSheet != nil {
+                    try? await Task.sleep(for: .milliseconds(25))
+                }
+                let target = window.attachedSheet ?? window
+                panel.beginSheetModal(for: target) { response in
+                    if response == .OK { onAccept() }
+                }
             }
-        } else if panel.runModal() == .OK {
-            onAccept()
+            return
+        }
+        panel.beginSheetModal(for: window) { response in
+            if response == .OK { onAccept() }
         }
     }
 
