@@ -1527,7 +1527,7 @@ public final class EditorState: ObservableObject {
     }
 
     @discardableResult
-    func importURLs(_ urls: [URL], appendToTimeline: Bool = true, audioTrack: UUID? = nil) -> Task<Void, Never>? {
+    public func importURLs(_ urls: [URL], appendToTimeline: Bool = true, audioTrack: UUID? = nil) -> Task<Void, Never>? {
         guard !isImporting, !isOpening, !urls.isEmpty else { return nil }
         var seen = Set(media.map { $0.sourceURL.standardizedFileURL })
         let unique = urls.filter { $0.isFileURL && seen.insert($0.standardizedFileURL).inserted }

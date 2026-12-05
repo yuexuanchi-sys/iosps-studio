@@ -165,6 +165,7 @@ final class GiftExperienceUITests: XCTestCase {
         XCTAssertFalse(app.menuItems["顺时针旋转 90°"].isEnabled)
         app.typeKey(.escape, modifierFlags: [])
         window.toolbars.buttons["photo-editor-entry"].click()
+        XCTAssertTrue(window.buttons["compositor-workspace-import"].fastExists(timeout: 12))
         XCTAssertEqual(window.buttons.matching(identifier: "compositor-project-tab").count, 2)
 
         // T-0709 AC1: Official Chinese app name & About window.
@@ -176,6 +177,7 @@ final class GiftExperienceUITests: XCTestCase {
         XCTAssertTrue(aboutWindow.staticTexts["about-app-name"].fastExists(timeout: 6))
         attach(aboutWindow, as: "b5-about-light-960x640")
         app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(aboutWindow.fastGone(timeout: 6))
 
         // Restart persistence check for local offline wish notes.
         app.typeKey("q", modifierFlags: .command)
@@ -270,6 +272,7 @@ final class GiftExperienceUITests: XCTestCase {
         XCTAssertTrue(aboutWindow.fastExists(timeout: 8))
         attach(aboutWindow, as: "b5-about-dark-960x640")
         app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(aboutWindow.fastGone(timeout: 6))
 
         window.toolbars.buttons["birthday-home-entry"].click()
         XCTAssertTrue(app.staticTexts["birthday-title"].fastExists(timeout: 10))

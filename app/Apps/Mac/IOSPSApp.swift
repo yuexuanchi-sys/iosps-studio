@@ -303,8 +303,9 @@ private struct MainWindow: View {
             guard !checkedFirstLaunch else { return }
             checkedFirstLaunch = true
             let workspace = ProjectWorkspace()
-            workspace.onSubstantiveProjectSaved = { [weak photoMemories] event in
-                _ = photoMemories?.handleProjectSaved(event)
+            let memories = photoMemories
+            workspace.onSubstantiveProjectSaved = { [weak memories] event in
+                _ = memories?.handleProjectSaved(event)
             }
             compositorRecovery.register(workspace)
             appDelegate.compositorRecovery = compositorRecovery

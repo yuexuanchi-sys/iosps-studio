@@ -6,7 +6,7 @@ import GiftKit
 import ImageIO
 import MediaIO
 import UniformTypeIdentifiers
-import VideoEngine
+@testable import VideoEngine
 import XCTest
 @testable import IOSPS
 
