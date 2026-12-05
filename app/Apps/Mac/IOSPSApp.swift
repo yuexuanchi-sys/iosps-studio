@@ -645,7 +645,7 @@ private struct MainWindow: View {
     private var navigationToolbar: some ToolbarContent {
         let palette = WarmAlbumPalette(colorScheme: colorScheme)
         ToolbarItem(placement: .principal) {
-            HStack(spacing: 3) {
+            HStack(spacing: 2) {
                 ForEach(MainNavigationPage.allCases) { item in
                     let active = pageSelection == item
                     Button {
@@ -654,11 +654,14 @@ private struct MainWindow: View {
                         HStack(spacing: 4) {
                             Image(systemName: item.symbolName)
                                 .font(.system(size: 11, weight: .semibold))
+                                .frame(width: 14)
                             Text(verbatim: item.title)
                                 .font(.system(size: 12, weight: active ? .semibold : .medium))
                                 .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
-                        .padding(.horizontal, 9)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 5)
                         .foregroundStyle(active ? Color.white : Color.primary)
                         .background(
@@ -674,6 +677,7 @@ private struct MainWindow: View {
                     .help(Text(item.title))
                 }
             }
+            .fixedSize(horizontal: true, vertical: false)
             .padding(2)
             .background(Color.secondary.opacity(0.11), in: Capsule())
         }
