@@ -2,7 +2,7 @@
 id: T-0708
 title: 模块切换过渡动画、跨模块联动与焦点连贯
 milestone: M7
-status: ready
+status: done
 priority: P2
 modules: DesignSystem, AppMac
 features: F-02, F-15, F-16, F-32
@@ -32,9 +32,14 @@ updated: 2026-12-05
 
 ## 验收标准
 
-- [ ] AC1　在已打开修图工程、剪辑时间轴与回忆短片的状态下往返切换各模块，验证编辑状态零丢失、后台播放自动暂停、焦点准确恢复且快捷键互不串扰。
-- [ ] AC2　实测「修图保存 → 回忆时间线选中 → 一键送入短片及视频剪辑」端到端流转成功，正常与减弱动态效果两种模式均通过原生 UI 验证。
-- [ ] AC3　跨模块流转断言并入 `AppMacTests` 宿主单测与批次 B5 合并 UI 套件 `GiftExperienceUITests`（签名 Release 实启统一在批次末尾 `T-0709` 执行一次）。
+- [x] AC1　在已打开修图工程、剪辑时间轴与回忆短片的状态下往返切换各模块，验证编辑状态零丢失、后台播放自动暂停、焦点准确恢复且快捷键互不串扰。
+- [x] AC2　实测「修图保存 → 回忆时间线选中 → 一键送入短片及视频剪辑」端到端流转成功，正常与减弱动态效果两种模式均通过原生 UI 验证。
+- [x] AC3　跨模块流转断言并入 `AppMacTests` 宿主单测与批次 B5 合并 UI 套件 `GiftExperienceUITests`（签名 Release 实启统一在批次末尾 `T-0709` 执行一次）。
+
+## 验收记录（2026-12-05）
+
+- 候选 `4fc26c2ff45a673426606911eb8098e622a20663` 精简 [`release_gate` 47569597437](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47569597437) 209/209 全绿。
+- 已实测 `GiftExperienceSessionTests` 与 `GiftExperienceUITests`：五模块平滑过渡（Reduce Motion 下自动瞬时无动画）、切页自动暂停回忆短片/视频剪辑播放、非修图页面修图菜单项禁用且 `⌘W` 正确关闭辅助窗口、往返保留 Compositor 多标签、作品回忆多选批量送入回忆短片及导出 MP4 直接一键送入 NovaCut 时间轴（`b5-movie.mp4` 落轨成片可见）。
 
 ## 验证与交接
 

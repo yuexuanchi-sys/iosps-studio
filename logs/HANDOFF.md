@@ -5,6 +5,23 @@
 
 ---
 
+## 2026-12-05 · 批次 B5（M7 庆生氛围、全局导航统一与「拾光簿」命名图标四卡）验收收官
+
+- **验收候选与门禁**　任务分支 `codex/t-0705-gift-experience`，精确候选 `4fc26c2ff45a673426606911eb8098e622a20663` 的精简 [`release_gate` 47569597437](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47569597437)（过滤器 `AppMacUITests/GiftExperienceUITests`，耗时 `19m07s`）全绿通过：**84 SwiftPM + 117 `AppMacTests` + 8 `AppMacUITests` = 209/209**，零失败零跳过。
+- **核心交付与问题修复**：
+  1. `91694da`：合批实现 `T-0705`（随时可开的沉浸式全屏生日模式、纯离线 SwiftUI `Canvas` 彩带/星光/烛光氛围及 Reduce Motion 静态版）、`T-0707`（首页四大中文直达卡、固定 5 项中文顶栏导航、物理删除 `MediaImportView.swift`、`WarmAlbumTheme` 暖色纸相册统一视觉）、`T-0708`（模块柔和切换、切页自动暂停播放、作品回忆多选批量流转至回忆短片/视频剪辑、导出短片一键送剪辑及快捷键隔离）与 `T-0709`（正式名称「拾光簿」、`tools/generate_app_icon.py` 原创高清 macOS `AppIcon` 与 CC0 许可登记、蜡烛吹灭许愿互动、多签悄悄话切换、离线心愿便签跨重启持久化）。
+  2. `92856dc`：将 `EditorState.importURLs` 改为 `public`，`GiftExperienceSessionTests` 改为 `@testable import VideoEngine`，消除闭包捕获警告。
+  3. `662689d`：将 `AppMac` 的 `GENERATE_INFOPLIST_FILE` 改为 `"NO"` 并在 `AppMac-Info.plist` 显式保留全部基础键与 `CFBundleName = 拾光簿`，避免 Xcode 打包时覆盖为 `IOSPS`；为顶栏 5 枚胶囊导航增加 `.fixedSize(horizontal: true, vertical: false)` 彻底消除「作品回忆」在 macOS 26 工具栏中的截断。
+  4. `4fc26c2`：在 `CompositorWorkspaceCommands` 补回非修图页面的 `⌘W`「关闭窗口」兜底命令，并为「关于拾光簿」窗口禁用跨启动自动恢复。
+- **独立回读与目视验收（`artifacts/gift-batch-b5/47569597437/`）**：
+  - `verify_b5_release.py` 退出码 0，报告存档于 `windows-readback.json`。
+  - Release `IOSPS.app.zip`：13,888,360 B，SHA-256 `818e1ce4a2492b5344e379d0a976d8e511d447d461a8aa6b246a3c37deba061f`，74 项归档零 `content/private/`；`Info.plist` 含 `CFBundleDisplayName = 拾光簿`、`CFBundleName = 拾光簿`、`CFBundleIconName = AppIcon`，包内含 `AppIcon.icns` 与 `Assets.car` 及 `iosps-original-app-icon` 许可；Mach-O 为 `arm64` / `minos 26.0` / `adhoc`（2,525 页逐页核验，SHA-256 `0491f60c9806880573a89213da02149551b34ca49cb95bb2e23b318cd5a69e50`），空权限 `{}`，无旧参数实启哈希一致。
+  - 已逐张打开目视验视全部 16 张原图（浅/深色 960×640 主页、心愿便签、全屏欢庆与静态欢庆、修图、作品回忆、回忆短片、视频剪辑、关于拾光簿及深色 760×640 主页）：100% 简体中文、顶栏无截断、原创图标清晰、对比度自然。
+  - `MediaImportView.swift` 确认已删，新增代码 `TODO`/`FIXME`/`fatalError` 清零，Git 树零 `content/private/` 追踪文件。
+- **已关单与接续**　双工作区已同步关闭 `T-0705`、`T-0707`–`T-0709` 并通过 `python tools/check_repo.py` 0 error。下一步从已验收 B5 基线开出 B6 工作树，推进离线生日语音祝福播放器（`T-0304`）、交付预案（`T-0804`）、最终精简发布门禁（`T-0803`）及恢复私有仓库（`T-0805`）。
+
+---
+
 ## 2026-12-05 · 批次 B4（M6 视频剪辑整线六卡）验收收官
 
 - **验收候选与门禁**　任务分支 `codex/t-0608-novacut-full-workspace-chinese`，精确候选 `03b6738c8f79d3430e4b9025e9b9b13397c12bd6` 的精简 [`release_gate` 47559820545](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47559820545)（过滤器 `AppMacUITests/NovaCutWorkspaceUITests`，耗时 `23m18s`）全绿通过：**80 SwiftPM + 113 `AppMacTests` + 8 `AppMacUITests` = 201/201**，零失败零跳过。

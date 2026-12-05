@@ -2,7 +2,7 @@
 id: T-0707
 title: 整体功能验收后的全局导航优化、调试页清理与视觉统一
 milestone: M7
-status: ready
+status: done
 priority: P2
 modules: DesignSystem, AppMac
 features: F-01, F-02, F-15, F-16, F-32
@@ -35,9 +35,15 @@ updated: 2026-12-05
 
 ## 验收标准
 
-- [ ] AC1　打开软件首页即可看到清晰的中文四大功能直达入口，顶部中文导航固定直观，独立调试页 `MediaImportView` 已从用户主导航移除且底层媒体库功能完好。
-- [ ] AC2　逐页采集并目视验视「生日主页、作品回忆、修图工作区、回忆短片、视频剪辑、关于许可」浅深色 960×640 实窗截图：视觉风格温暖统一、修图剪辑画布无偏色、全软件 100% 简体中文无截断。
-- [ ] AC3　导航与清理断言并入 `AppMacTests` 宿主单测与批次 B5 合并 UI 套件 `GiftExperienceUITests`（签名 Release 实启统一在批次末尾 `T-0709` 执行一次）。
+- [x] AC1　打开软件首页即可看到清晰的中文四大功能直达入口，顶部中文导航固定直观，独立调试页 `MediaImportView` 已从用户主导航移除且底层媒体库功能完好。
+- [x] AC2　逐页采集并目视验视「生日主页、作品回忆、修图工作区、回忆短片、视频剪辑、关于许可」浅深色 960×640 实窗截图：视觉风格温暖统一、修图剪辑画布无偏色、全软件 100% 简体中文无截断。
+- [x] AC3　导航与清理断言并入 `AppMacTests` 宿主单测与批次 B5 合并 UI 套件 `GiftExperienceUITests`（签名 Release 实启统一在批次末尾 `T-0709` 执行一次）。
+
+## 验收记录（2026-12-05）
+
+- 候选 `4fc26c2ff45a673426606911eb8098e622a20663` 精简 [`release_gate` 47569597437](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47569597437) 209/209 全绿。
+- 已物理删除 `app/Apps/Mac/MediaImportView.swift`，保留 `MediaLibrary`/`MediaImportSession`/`FinderDropTarget`；升级首页四大中文直达卡（「修图工坊」「视频剪辑」「回忆短片」「作品回忆」）及固定 5 项中文顶栏胶囊导航（「生日主页」「作品回忆」「修图」「回忆短片」「视频剪辑」），引入 `WarmAlbumTheme` 暖色纸相册视觉语言同时保留修图/剪辑中性深灰工作台。
+- 已逐张目视验视全部 16 张 960×640 / 760×640 浅深色原生截图（`artifacts/gift-batch-b5/47569597437/`），全软件 100% 简体中文无截断无重叠。
 
 ## 验证与交接
 

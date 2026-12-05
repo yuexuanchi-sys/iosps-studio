@@ -2,7 +2,7 @@
 id: T-0709
 title: 礼物专属小功能、纪念互动与正式命名图标终审
 milestone: M7
-status: ready
+status: done
 priority: P2
 modules: GiftKit, DesignSystem, AppMac, Assets
 features: F-01, F-03, F-27
@@ -35,9 +35,18 @@ updated: 2026-12-05
 
 ## 验收标准
 
-- [ ] AC1　Finder 与 Dock 显示正式中文应用名称与高清图标，`Info.plist` 与关于页信息一致且许可齐全。
-- [ ] AC2　实测首页蜡烛许愿互动、多条彩蛋切换与本地心愿便签保存重启恢复；缺省公开态与模拟本地素材态均正常美观。
-- [ ] AC3　通过单次精简 `ci_mode=release_gate`（SwiftPM + 全量 `AppMacTests` + 各模块单条核心冒烟 UI + 本批合并 `GiftExperienceUITests`）及签名 Release 包离线实启验收，仓库与产物零隐私文件混入。
+- [x] AC1　Finder 与 Dock 显示正式中文应用名称与高清图标，`Info.plist` 与关于页信息一致且许可齐全。
+- [x] AC2　实测首页蜡烛许愿互动、多条彩蛋切换与本地心愿便签保存重启恢复；缺省公开态与模拟本地素材态均正常美观。
+- [x] AC3　通过单次精简 `ci_mode=release_gate`（SwiftPM + 全量 `AppMacTests` + 各模块单条核心冒烟 UI + 本批合并 `GiftExperienceUITests`）及签名 Release 包离线实启验收，仓库与产物零隐私文件混入。
+
+## 验收记录（2026-12-05）
+
+- 候选 `4fc26c2ff45a673426606911eb8098e622a20663`（分支 `codex/t-0705-gift-experience`）通过精简 [`release_gate` 47569597437](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47569597437)（`19m07s`，**84 SwiftPM + 117 `AppMacTests` + 8 `AppMacUITests` = 209/209**，零失败零跳过）。
+- 独立回读 `artifacts/gift-batch-b5/47569597437/windows-readback.json`（`verify_b5_release.py` 退出码 0）：
+  - Release `IOSPS.app.zip`：13,888,360 B，SHA-256 `818e1ce4a2492b5344e379d0a976d8e511d447d461a8aa6b246a3c37deba061f`，74 项归档零 `content/private/`；
+  - `Info.plist`：`CFBundleDisplayName == "拾光簿"`、`CFBundleName == "拾光簿"`、`CFBundleIconName == "AppIcon"`，包内含编译后的 `AppIcon.icns` 与 `Assets.car`（原创高清暖色相册图标由 `tools/generate_app_icon.py` 确定性生成并登记 `iosps-original-app-icon` CC0 许可）；
+  - Mach-O：`arm64` / `minos 26.0` / `adhoc`（2,525 页逐页校验通过，SHA-256 `0491f60c9806880573a89213da02149551b34ca49cb95bb2e23b318cd5a69e50`），空权限 `{}`，无旧参数实启哈希一致；
+  - 逐张目视验视全部 16 张浅深色 960×640 / 760×640 及关于/全屏截图，首页蜡烛吹灭点亮、多签悄悄话切换、离线心愿便签跨重启持久化和「关于拾光簿」均已实证通过。
 
 ## 验证与交接
 
