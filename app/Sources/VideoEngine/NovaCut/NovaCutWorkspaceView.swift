@@ -96,6 +96,7 @@ public struct NovaCutWorkspaceView: View {
         }
         .onDisappear { editor.pause() }
         .task { await editor.restoreDraft() }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("novacut-workspace")
         .sheet(item: Binding(
             get: { editor.clipConCurvasAbiertas.map { CurvasSheet(id: $0) } },
@@ -327,6 +328,7 @@ public struct NovaCutWorkspaceView: View {
         }
         .padding(22)
         .frame(width: 455)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("novacut-transition-panel")
     }
 
@@ -364,6 +366,7 @@ public struct NovaCutWorkspaceView: View {
         }
         .padding(22)
         .frame(width: 455)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("novacut-speed-panel")
     }
 
@@ -456,6 +459,7 @@ public struct NovaCutWorkspaceView: View {
         }
         .padding(22)
         .frame(width: 420)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("novacut-audio-panel")
     }
 
@@ -492,6 +496,7 @@ public struct NovaCutWorkspaceView: View {
         }
         .padding(22)
         .frame(width: 400)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("novacut-export-panel")
     }
 

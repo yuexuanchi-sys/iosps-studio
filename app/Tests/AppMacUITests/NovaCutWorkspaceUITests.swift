@@ -28,16 +28,23 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         app.buttons["novacut-import"].click()
         let panel = app.sheets.firstMatch
         XCTAssertTrue(panel.fastExists(timeout: 10))
-        UITestFastIO.goTo(inputFolder, in: app)
-        let firstFile = panel.textFields.matching(NSPredicate(format: "value == %@", "晨光.mov")).firstMatch
-        XCTAssertTrue(firstFile.fastExists(timeout: 10), panel.debugDescription)
-        firstFile.click()
+        chooseFile("晨光.mov", inside: inputFolder, from: panel, in: app)
         app.typeKey("a", modifierFlags: .command)
         UITestFastIO.confirmPanel(panel, in: app)
         for name in ["晨光", "手机竖拍", "相册照片"] {
             XCTAssertTrue(clips(named: name, in: app).firstMatch.fastExists(timeout: 12), app.debugDescription)
         }
         app.buttons["novacut-timeline-fit"].click()
+        let elapsed = app.staticTexts["novacut-program-time"]
+        XCTAssertTrue(elapsed.fastExists(timeout: 8))
+        let beforePlayback = elapsed.value as? String ?? elapsed.label
+        let play = app.buttons["novacut-play"]
+        play.click()
+        let advanced = XCTNSPredicateExpectation(predicate: NSPredicate(
+            format: "value != %@ AND value != nil", beforePlayback
+        ), object: elapsed)
+        XCTAssertEqual(XCTWaiter.wait(for: [advanced], timeout: 10), .completed, elapsed.debugDescription)
+        if play.label == "暂停" { play.click() }
         let morning = clips(named: "晨光", in: app).firstMatch
         morning.click()
         let scrubber = app.sliders["novacut-program-scrubber"]
@@ -88,7 +95,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         XCTAssertTrue(halfSpeed.fastExists(timeout: 8), app.debugDescription)
         halfSpeed.click()
         let adjusted = speed.staticTexts["novacut-speed-status"]
-        XCTAssertTrue(adjusted.label.contains("已调整片段倍速"), adjusted.debugDescription)
+        expectStatus("已调整片段倍速", in: adjusted)
         speed.buttons["novacut-speed-close"].click()
         XCTAssertTrue(speed.fastGone(timeout: 8))
         app.buttons["novacut-undo"].click()
@@ -107,7 +114,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let music = app.descendants(matching: .any)["novacut-music-music-box"]
         XCTAssertTrue(music.fastExists(timeout: 7))
         music.click()
-        XCTAssertTrue(audio.staticTexts["novacut-audio-status"].fastExists(timeout: 8))
+        expectStatus("配乐已放入时间轴", in: audio.staticTexts["novacut-audio-status"])
         attach(window, as: "b4-mix-light-960x640")
         audio.buttons["novacut-audio-close"].click()
         XCTAssertTrue(audio.fastGone(timeout: 6))
@@ -145,6 +152,20 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         exported.name = "b4-native-export"
         exported.lifetime = .keepAlways
         add(exported)
+        app.buttons["novacut-share-export"].click()
+        XCTAssertTrue(app.popovers.firstMatch.fastExists(timeout: 4) || app.menus.firstMatch.fastExists(timeout: 6),
+                      app.debugDescription)
+        app.typeKey(.escape, modifierFlags: [])
+        app.buttons["novacut-show-export"].click()
+        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+        let reveal = finder.windows[root.lastPathComponent]
+        XCTAssertTrue(reveal.fastExists(timeout: 10), finder.debugDescription)
+        let revealedMovie = reveal.descendants(matching: .any).matching(NSPredicate(
+            format: "label BEGINSWITH %@ OR value BEGINSWITH %@", "verified", "verified"
+        )).firstMatch
+        XCTAssertTrue(revealedMovie.fastExists(timeout: 8), reveal.debugDescription)
+        finder.typeKey("w", modifierFlags: .command)
+        app.activate()
         setWidth(760, of: window)
         attach(window, as: "b4-workspace-light-760x640")
 
@@ -219,11 +240,8 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         UITestFastIO.goTo(project, in: app)
         UITestFastIO.confirmPanel(open, in: app)
         let status = app.staticTexts["novacut-status"]
-        XCTAssertTrue(status.fastExists(timeout: 8))
-        let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "已打开工程"), object: status)
-        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 12), .completed, status.debugDescription)
+        expectStatus("已打开工程。2 份素材离线", in: status)
         XCTAssertTrue(clip.exists)
-        XCTAssertTrue(status.label.contains("2 份素材离线"))
         more.click()
         let relink = app.descendants(matching: .any)["novacut-relink"]
         XCTAssertTrue(relink.isEnabled)
@@ -232,8 +250,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         XCTAssertTrue(folder.fastExists(timeout: 10))
         UITestFastIO.goTo(relocated, in: app)
         UITestFastIO.confirmPanel(folder, in: app)
-        let relinked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "已重连 2 份素材"), object: status)
-        XCTAssertEqual(XCTWaiter.wait(for: [relinked], timeout: 15), .completed, status.debugDescription)
+        expectStatus("已重连 2 份素材", in: status)
         XCTAssertEqual(try Data(contentsOf: project), saved)
         app.buttons["novacut-transitions"].click()
         XCTAssertTrue(app.buttons["novacut-transition-close"].fastExists(timeout: 8))
@@ -258,10 +275,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         app.buttons["novacut-import"].click()
         let importPanel = app.sheets.firstMatch
         XCTAssertTrue(importPanel.fastExists(timeout: 8))
-        UITestFastIO.goTo(local, in: app)
-        let localVideo = importPanel.textFields.matching(NSPredicate(format: "value == %@", "夜景.mov")).firstMatch
-        XCTAssertTrue(localVideo.fastExists(timeout: 10), importPanel.debugDescription)
-        localVideo.click()
+        chooseFile("夜景.mov", inside: local, from: importPanel, in: app)
         UITestFastIO.confirmPanel(importPanel, in: app)
         app.buttons["novacut-timeline-fit"].click()
         let video = clips(named: "夜景", in: app).firstMatch
@@ -270,6 +284,37 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let speed = openSpeed(in: app)
         attach(reopened, as: "b4-speed-dark-760x640")
         speed.buttons["novacut-speed-close"].click()
+    }
+
+    @MainActor
+    private func chooseFile(_ filename: String, inside folder: URL, from panel: XCUIElement, in app: XCUIApplication) {
+        UITestFastIO.goTo(folder, in: app)
+        let viewOptions = panel.menuButtons["View Options"]
+        XCTAssertTrue(viewOptions.fastExists(timeout: 8), panel.debugDescription)
+        if !viewOptions.label.contains("列表") {
+            viewOptions.click()
+            let listView = app.menuItems.matching(NSPredicate(format: "label CONTAINS %@", "列表")).firstMatch
+            XCTAssertTrue(listView.fastExists(timeout: 8), viewOptions.debugDescription)
+            listView.click()
+        }
+        let file = fileEntry(named: filename, in: panel)
+        XCTAssertTrue(file.fastExists(timeout: 10), panel.debugDescription)
+        XCTAssertTrue(file.isHittable, file.debugDescription)
+        file.click()
+    }
+
+    @MainActor
+    private func fileEntry(named filename: String, in container: XCUIElement) -> XCUIElement {
+        container.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR value == %@", filename, filename
+        )).firstMatch
+    }
+
+    @MainActor
+    private func expectStatus(_ text: String, in element: XCUIElement) {
+        let matches = NSPredicate(format: "exists == true AND (label CONTAINS %@ OR value CONTAINS %@)", text, text)
+        let expectation = XCTNSPredicateExpectation(predicate: matches, object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 15), .completed, element.debugDescription)
     }
 
     @MainActor
@@ -333,7 +378,10 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         }
         UITestFastIO.goTo(folder, in: finder)
         finder.typeKey("2", modifierFlags: .command)
-        let file = browser.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        let file = browser.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR value == %@ OR label == %@ OR value == %@",
+            title, title, title + ".mp4", title + ".mp4"
+        )).firstMatch
         XCTAssertTrue(file.fastExists(timeout: 10), browser.debugDescription)
 
         let destination = workspace.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.32))
