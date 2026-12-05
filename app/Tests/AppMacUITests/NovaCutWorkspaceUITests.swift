@@ -12,6 +12,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let app = launch(in: root, appearance: "light")
         defer { app.terminate() }
         let window = try openWorkspace(in: app)
+        setWidth(960, of: window)
         let fixtures = Bundle(for: Self.self)
 
         let inputFolder = root.appendingPathComponent("Inputs")
@@ -54,7 +55,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let scrubber = app.sliders["novacut-program-scrubber"]
         XCTAssertTrue(scrubber.fastExists(timeout: 6))
         let ruler = app.descendants(matching: .any)["novacut-timeline-ruler"]
-        let previousTime = try XCTUnwrap(ruler.value as? String)
+        let previousTime = try XCTUnwrap(elapsed.value as? String)
         let rulerX = (morning.frame.midX - ruler.frame.minX) / ruler.frame.width
         XCTAssertTrue((0...1).contains(rulerX))
         let start = ruler.coordinate(withNormalizedOffset: CGVector(dx: rulerX / 2, dy: 0.5))
@@ -62,8 +63,8 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         start.click(forDuration: 0.15, thenDragTo: middle)
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate(
             format: "value != %@ AND value BEGINSWITH %@", previousTime, "00:00:0"
-        ), object: ruler)
-        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed, ruler.debugDescription)
+        ), object: elapsed)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed, elapsed.debugDescription)
         app.buttons["novacut-split"].click()
         expectStatus("分割 2 个片段", in: app.staticTexts["novacut-status"])
         XCTAssertEqual(clips(named: "晨光", in: app).count, 2)
@@ -201,6 +202,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let app = launch(in: root, appearance: "dark")
         defer { app.terminate() }
         let window = try openWorkspace(in: app)
+        setWidth(960, of: window)
         let more = app.descendants(matching: .any)["novacut-more"]
         XCTAssertTrue(more.fastExists(timeout: 7))
         more.click()
@@ -415,7 +417,8 @@ final class NovaCutWorkspaceUITests: XCTestCase {
                 .withOffset(CGVector(dx: -2, dy: 0))
             edge.click(forDuration: 0.2, thenDragTo: edge.withOffset(CGVector(dx: delta, dy: 0)))
         }
-        XCTAssertEqual(window.frame.width, width, accuracy: 12, window.debugDescription)
+        XCTAssertEqual(window.frame.width, width, accuracy: 1, window.debugDescription)
+        XCTAssertEqual(window.frame.height, 640, accuracy: 1, window.debugDescription)
     }
 
     @MainActor
