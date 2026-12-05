@@ -113,6 +113,9 @@ final class NovaCutWorkspaceTests: XCTestCase {
         XCTAssertEqual(clip.velocidad, 0)
         XCTAssertEqual(clip.duracion, 90)
         XCTAssertEqual(try Data(contentsOf: photo.sourceURL), expected)
+        let media = try XCTUnwrap(workspace.media.first { $0.id == photo.id.rawValue })
+        XCTAssertEqual(media.fileSize, Int64(expected.count))
+        XCTAssertTrue(media.detail.contains("字节"))
         let item = try XCTUnwrap(workspace.player.currentItem)
         let generator = AVAssetImageGenerator(asset: item.asset)
         generator.videoComposition = item.videoComposition
@@ -124,6 +127,7 @@ final class NovaCutWorkspaceTests: XCTestCase {
         XCTAssertEqual(first.height, 1080)
         let originalSource = try XCTUnwrap(CGImageSourceCreateWithURL(fixture as CFURL, nil))
         let original = try XCTUnwrap(CGImageSourceCreateImageAtIndex(originalSource, 0, nil))
+        XCTAssertEqual(media.size, CGSize(width: original.width, height: original.height))
         let sampledFirst = try centerPixel(first)
         let sampledLater = try centerPixel(later)
         let sampledOriginal = try centerPixel(original)
@@ -138,6 +142,9 @@ final class NovaCutWorkspaceTests: XCTestCase {
         await reopened.cargarProyecto(desde: project)
         XCTAssertEqual(reopened.montaje, workspace.montaje)
         XCTAssertNotNil(reopened.player.currentItem)
+        let restoredMedia = try XCTUnwrap(reopened.media.first { $0.id == media.id })
+        XCTAssertEqual(restoredMedia.fileSize, media.fileSize)
+        XCTAssertEqual(restoredMedia.size, media.size)
     }
 
     @MainActor

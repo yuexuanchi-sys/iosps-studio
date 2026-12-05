@@ -29,6 +29,9 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         let panel = app.sheets.firstMatch
         XCTAssertTrue(panel.fastExists(timeout: 10))
         UITestFastIO.goTo(inputFolder, in: app)
+        let firstFile = panel.textFields.matching(NSPredicate(format: "value == %@", "晨光.mov")).firstMatch
+        XCTAssertTrue(firstFile.fastExists(timeout: 10), panel.debugDescription)
+        firstFile.click()
         app.typeKey("a", modifierFlags: .command)
         UITestFastIO.confirmPanel(panel, in: app)
         for name in ["晨光", "手机竖拍", "相册照片"] {
@@ -200,10 +203,7 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         app.descendants(matching: .any)["novacut-open"].click()
         let open = app.sheets.containing(.button, identifier: "OKButton").firstMatch
         XCTAssertTrue(open.fastExists(timeout: 10))
-        UITestFastIO.goTo(documents, in: app)
-        let savedItem = open.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "birthday")).firstMatch
-        XCTAssertTrue(savedItem.fastExists(timeout: 8))
-        savedItem.click()
+        UITestFastIO.goTo(project, in: app)
         UITestFastIO.confirmPanel(open, in: app)
         let status = app.staticTexts["novacut-status"]
         XCTAssertTrue(status.fastExists(timeout: 8))

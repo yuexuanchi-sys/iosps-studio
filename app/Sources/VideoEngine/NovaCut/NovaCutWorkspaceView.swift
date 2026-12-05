@@ -582,7 +582,7 @@ public struct NovaCutWorkspaceView: View {
                     Text("\(item.detail) · 已用 \(editor.usosDelMedio(item.id)) 次")
                         .font(.system(size: 9, design: .monospaced))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, 4)
                 .tag(item.id)

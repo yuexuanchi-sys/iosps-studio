@@ -50,10 +50,23 @@ struct MediaItem: Identifiable, Equatable {
     var name: String { displayName ?? url.deletingPathExtension().lastPathComponent }
     var detail: String {
         let resolution = size == .zero ? "音频" : "\(Int(size.width))×\(Int(size.height))"
-        let bytes = ByteCountFormatter.string(fromByteCount: fileSize, countStyle: .file)
-        let fps = frameRate > 0 ? String(format: " · %.3g fps", frameRate) : ""
-        let vfr = variableFrameRate ? " · VFR" : ""
-        return "\(resolution)  ·  \(duration.timecode)\(fps)\(vfr)  ·  \(bytes)"
+        let fps = frameRate > 0 ? String(format: " · %.3g 帧/秒", frameRate) : ""
+        let vfr = variableFrameRate ? " · 可变帧率" : ""
+        let bytes = fileSize > 0 ? " · \(Self.formattedFileSize(fileSize))" : ""
+        return "\(resolution) · \(duration.timecode)\(fps)\(vfr)\(bytes)"
+    }
+
+    static func formattedFileSize(_ bytes: Int64) -> String {
+        switch bytes {
+        case 1_000_000_000...:
+            String(format: "%.1f 吉字节", Double(bytes) / 1_000_000_000)
+        case 1_000_000...:
+            String(format: "%.1f 兆字节", Double(bytes) / 1_000_000)
+        case 1_000...:
+            String(format: "%.1f 千字节", Double(bytes) / 1_000)
+        default:
+            "\(bytes) 字节"
+        }
     }
 }
 
@@ -630,8 +643,7 @@ public final class EditorState: ObservableObject {
             status = "没有可清理的代理缓存。"
             return
         }
-        let megabytes = Double(resultado.bytesLiberados) / 1_000_000
-        status = "已清理 \(resultado.archivosEliminados) 份代理，释放 \(String(format: "%.1f MB", megabytes))。"
+        status = "已清理 \(resultado.archivosEliminados) 份代理，释放 \(MediaItem.formattedFileSize(resultado.bytesLiberados))。"
     }
 
     @discardableResult
@@ -1688,14 +1700,20 @@ public final class EditorState: ObservableObject {
 
     private func imageItem(id: UUID, localURL: URL, originalURL: URL, name: String) throws -> MediaItem {
         guard let source = CGImageSourceCreateWithURL(localURL as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceThumbnailMaxPixelSize: 192
               ] as CFDictionary) else { throw MediaImportError.notPlayable }
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        let isTransposed = (5...8).contains(orientation)
+        let size = CGSize(width: isTransposed ? height : width, height: isTransposed ? width : height)
+        let bytes = try localURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         miniaturas[id] = image
-        return MediaItem(id: id, url: localURL, duration: 3,
-                         size: CGSize(width: image.width, height: image.height),
+        return MediaItem(id: id, url: localURL, duration: 3, size: size, fileSize: Int64(bytes),
                          displayName: name, sourceURL: originalURL, isPhoto: true)
     }
 
@@ -1727,7 +1745,7 @@ public final class EditorState: ObservableObject {
         panel.title = "保存剪辑工程"
         panel.prompt = "保存"
         panel.nameFieldStringValue = projectName + ".editorcito"
-        panel.allowedContentTypes = [UTType(filenameExtension: "editorcito") ?? .json, .json]
+        panel.allowedContentTypes = [ProyectoEditorcito.contentType, .json]
         presentFilePanel(panel) {
             guard let url = panel.url else { return }
             do {
@@ -1787,7 +1805,7 @@ public final class EditorState: ObservableObject {
         panel.title = "打开剪辑工程"
         panel.prompt = "打开"
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [UTType(filenameExtension: "editorcito") ?? .json, .json]
+        panel.allowedContentTypes = [ProyectoEditorcito.contentType, .json]
         presentFilePanel(panel) {
             guard let url = panel.url else { return }
             Task { await self.cargarProyecto(desde: url) }
@@ -1893,7 +1911,7 @@ public final class EditorState: ObservableObject {
         let panel = NSOpenPanel()
         panel.title = "导入剪辑工程"
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [UTType(filenameExtension: "editorcito") ?? .json, .json]
+        panel.allowedContentTypes = [ProyectoEditorcito.contentType, .json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let proyecto = try? ProyectoEditorcito.leer(Data(contentsOf: url)) else {
             status = "无法读取「\(url.lastPathComponent)」。"
@@ -2077,20 +2095,25 @@ public final class EditorState: ObservableObject {
             let archivo = proyecto.localizar(guardado, carpetaDelProyecto: carpeta)
             let url = archivo ?? URL(fileURLWithPath: guardado.ruta)
             let esFoto = guardado.esFoto ?? (UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true)
+            let photo: (MediaItem, MedioResuelto)?
+            if esFoto, let archivo {
+                photo = try? await preparePhoto(id: guardado.id, localURL: archivo, originalURL: archivo, name: guardado.nombre)
+            } else {
+                photo = nil
+            }
             let item = MediaItem(
                 id: guardado.id, url: url, duration: guardado.duracion,
-                size: CGSize(width: guardado.ancho, height: guardado.alto),
-                fileSize: guardado.bytes ?? 0, frameRate: guardado.fps ?? 0,
+                size: photo?.0.size ?? CGSize(width: guardado.ancho, height: guardado.alto),
+                fileSize: photo?.0.fileSize ?? guardado.bytes ?? 0, frameRate: guardado.fps ?? 0,
                 variableFrameRate: guardado.vfr ?? false,
                 bin: guardado.bin == "Todos" ? "全部" : guardado.bin ?? "全部",
                 subclipDe: guardado.subclip, displayName: guardado.nombre,
                 isPhoto: esFoto, fileName: guardado.nombreDeArchivo
             )
             cargados.append(item)
-            if let archivo, esFoto {
-                if let (_, frame) = try? await preparePhoto(id: item.id, localURL: archivo, originalURL: archivo, name: item.name) {
+            if esFoto {
+                if let (_, frame) = photo {
                     resueltos[item.id] = frame
-                    prepararMiniatura(frame)
                 } else {
                     perdidos.append(item.name)
                 }
@@ -3906,7 +3929,7 @@ public final class EditorState: ObservableObject {
             let respuesta = alerta.runModal()
             let normalizar = respuesta == .alertFirstButtonReturn
             status = normalizar
-                ? "导出时将响度调整 \(String(format: "%+.1f dB", plan.ganancia))。"
+                ? "导出时将响度调整 \(String(format: "%+.1f 分贝", plan.ganancia))。"
                 : "正在按原响度导出…"
             encolar(preset: preset, url: url, montaje: montaje, medios: medios, ganancia: normalizar ? plan.ganancia : nil)
         } else {

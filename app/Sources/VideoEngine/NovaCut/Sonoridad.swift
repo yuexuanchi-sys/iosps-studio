@@ -387,9 +387,9 @@ enum ObjetivoDeSonoridad: String, Codable, CaseIterable, Sendable, Identifiable 
     var nombre: String {
         switch self {
         case .ninguno: return "保留原音量"
-        case .youtube: return "网络视频（−14 LUFS）"
-        case .appleMusicPodcast: return "音乐与播客（−16 LUFS）"
-        case .broadcastR128: return "广播 EBU R128（−23 LUFS）"
+        case .youtube: return "网络视频（−14 响度单位）"
+        case .appleMusicPodcast: return "音乐与播客（−16 响度单位）"
+        case .broadcastR128: return "广播 EBU R128（−23 响度单位）"
         }
     }
 
@@ -430,7 +430,7 @@ struct PlanDeNormalizacion: Sendable, Equatable {
         // dejó subir nada y el montaje se queda lejos de donde se pedía.
         if limitadoPorPico {
             let base = String(
-                format: "%@%.1f dB → %.1f LUFS，峰值 %.1f dBTP",
+                format: "调整 %@%.1f 分贝，响度 %.1f，真峰值 %.1f 分贝",
                 ganancia > 0 ? "+" : "", ganancia, sonoridadResultante, picoResultante
             )
             return base + "。已按峰值上限限制提升幅度。"
@@ -438,7 +438,7 @@ struct PlanDeNormalizacion: Sendable, Equatable {
         if ganancia == 0 { return "当前响度已达到目标。" }
         let signo = ganancia > 0 ? "+" : ""
         return String(
-            format: "%@%.1f dB → %.1f LUFS，峰值 %.1f dBTP",
+            format: "调整 %@%.1f 分贝，响度 %.1f，真峰值 %.1f 分贝",
             signo, ganancia, sonoridadResultante, picoResultante
         )
     }

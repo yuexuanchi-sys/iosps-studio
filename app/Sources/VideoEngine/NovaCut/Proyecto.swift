@@ -1,7 +1,9 @@
 // Adapted from MIT-licensed NovaCut (722178133bc8d82592ddc093382511e3e8e591b2).
 import Foundation
+import UniformTypeIdentifiers
 
 struct ProyectoEditorcito: Codable {
+    static let contentType = UTType(importedAs: "org.iosps.novacut-project", conformingTo: .json)
 
     struct MedioGuardado: Codable {
         let id: UUID
