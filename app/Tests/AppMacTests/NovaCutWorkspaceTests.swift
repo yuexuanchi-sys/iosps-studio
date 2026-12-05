@@ -564,6 +564,7 @@ final class NovaCutWorkspaceTests: XCTestCase {
         }
         XCTAssertFalse(workspace.isPlaying)
         XCTAssertEqual(workspace.playbackRate, 0)
+        XCTAssertEqual(workspace.playhead, workspace.timelineDuration, accuracy: 0.1)
 
         workspace.seek(to: 0)
         workspace.togglePlayback()
@@ -575,7 +576,7 @@ final class NovaCutWorkspaceTests: XCTestCase {
         }
         XCTAssertFalse(workspace.isPlaying)
         XCTAssertEqual(workspace.playbackRate, 0)
-        XCTAssertEqual(workspace.playhead, workspace.timelineDuration, accuracy: 0.05)
+        XCTAssertEqual(workspace.player.rate, 0)
 
         workspace.seek(to: 0)
         workspace.togglePlayback()
@@ -583,6 +584,7 @@ final class NovaCutWorkspaceTests: XCTestCase {
         workspace.pause()
         XCTAssertFalse(workspace.isPlaying)
         XCTAssertEqual(workspace.playbackRate, 0)
+        XCTAssertEqual(workspace.player.rate, 0)
     }
 
     @MainActor

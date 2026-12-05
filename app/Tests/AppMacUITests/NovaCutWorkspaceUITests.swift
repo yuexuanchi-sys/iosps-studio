@@ -273,13 +273,15 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["novacut-transition-close"].fastExists(timeout: 8))
         attach(reopened, as: "b4-transition-dark-960x640")
         app.buttons["novacut-transition-close"].click()
+        setWidth(760, of: reopened)
+        attach(reopened, as: "b4-workspace-dark-760x640")
         app.buttons["novacut-subtitles"].click()
         XCTAssertTrue(app.buttons["novacut-subtitle-close"].fastExists(timeout: 8))
-        attach(reopened, as: "b4-subtitles-dark-960x640")
+        attach(reopened, as: "b4-subtitles-dark-760x640")
         app.buttons["novacut-subtitle-close"].click()
         app.buttons["novacut-audio"].click()
         XCTAssertTrue(app.buttons["novacut-audio-close"].fastExists(timeout: 8))
-        attach(reopened, as: "b4-mix-dark-960x640")
+        attach(reopened, as: "b4-mix-dark-760x640")
         app.buttons["novacut-audio-close"].click()
 
         let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "source-a", withExtension: "mov",
@@ -297,11 +299,9 @@ final class NovaCutWorkspaceUITests: XCTestCase {
         XCTAssertTrue(video.fastExists(timeout: 12))
         video.click()
         let speed = openSpeed(in: app)
-        attach(reopened, as: "b4-speed-dark-960x640")
+        attach(reopened, as: "b4-speed-dark-760x640")
         speed.buttons["novacut-speed-close"].click()
         XCTAssertTrue(speed.fastGone(timeout: 8))
-        setWidth(760, of: reopened)
-        attach(reopened, as: "b4-workspace-dark-760x640")
     }
 
     @MainActor
