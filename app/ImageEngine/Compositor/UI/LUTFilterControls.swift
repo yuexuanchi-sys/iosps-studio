@@ -1,9 +1,11 @@
 import AppKit
 import CoreGraphics
+import DesignSystem
 import SwiftUI
 
 /// Live 12-preset original 3D `.cube` LUT filter gallery and intensity control rendered inside `FilterSheet`.
 struct LUTFilterControls: View {
+    @Environment(\.shiguangbuMotionLevel) private var motionLevel
     @Binding var settings: PhotoLUTFilterSettings
     @Binding var previews: Bool
     let previewSource: CGImage?
@@ -114,21 +116,22 @@ struct LUTFilterControls: View {
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.15),
-                                      lineWidth: selected ? 2.5 : 1)
+                        .strokeBorder(selected ? StudioPalette.accent : Color.primary.opacity(0.15),
+                                      lineWidth: selected ? 2.2 : 1)
                 )
 
                 Text(title)
                     .font(.caption)
                     .fontWeight(selected ? .semibold : .regular)
-                    .foregroundStyle(selected ? Color.accentColor : Color.primary)
+                    .foregroundStyle(selected ? StudioPalette.accent : Color.primary)
                     .lineLimit(1)
             }
             .padding(4)
-            .background(selected ? Color.accentColor.opacity(0.12) : Color.clear,
+            .background(selected ? StudioPalette.accent.opacity(0.14) : Color.white.opacity(0.03),
                         in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .hoverTilt3D(cornerRadius: 8, maxDegrees: 2.2, liftOffset: -1.5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactilePressButtonStyle(motionLevel: motionLevel))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
     }

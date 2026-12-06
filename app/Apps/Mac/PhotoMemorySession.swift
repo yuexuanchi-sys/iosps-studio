@@ -28,9 +28,56 @@ final class PhotoMemorySession {
     var selectedMemoryID: ProjectID?
     private(set) var selectedMemoryIDs: [ProjectID] = []
     private(set) var lastOpenedMemoryID: ProjectID?
+    private(set) var favoriteMemoryIDs: Set<ProjectID> = []
+    var showFavoritesOnly = false
 
     var hasPendingRetries: Bool { !pendingPublications.isEmpty }
     var hasInFlightPublication: Bool { inFlightCount > 0 }
+    var favoritesCount: Int {
+        let valid = Set(items.map(\.id))
+        return favoriteMemoryIDs.intersection(valid).count
+    }
+
+    var visibleItems: [ResolvedPhotoMemory] {
+        guard showFavoritesOnly else { return items }
+        return items.filter { favoriteMemoryIDs.contains($0.id) }
+    }
+
+    var visibleDaySections: [DaySection] {
+        guard showFavoritesOnly else { return daySections }
+        return daySections.compactMap { section in
+            let filtered = section.items.filter { favoriteMemoryIDs.contains($0.id) }
+            guard !filtered.isEmpty else { return nil }
+            return DaySection(id: section.id, title: section.title, items: filtered)
+        }
+    }
+
+    func isFavorite(_ id: ProjectID) -> Bool {
+        favoriteMemoryIDs.contains(id)
+    }
+
+    @discardableResult
+    func toggleFavorite(_ id: ProjectID) -> Bool {
+        guard items.contains(where: { $0.id == id }) else { return false }
+        let nowFavorite: Bool
+        if favoriteMemoryIDs.contains(id) {
+            favoriteMemoryIDs.remove(id)
+            nowFavorite = false
+        } else {
+            favoriteMemoryIDs.insert(id)
+            nowFavorite = true
+        }
+        let snapshot = favoriteMemoryIDs
+        Task {
+            try? await store.saveFavoriteIDs(snapshot)
+        }
+        return nowFavorite
+    }
+
+    /// Persists the current favorites set immediately (primarily for deterministic unit tests).
+    func flushFavorites() async {
+        try? await store.saveFavoriteIDs(favoriteMemoryIDs)
+    }
 
     var selectedMemory: ResolvedPhotoMemory? {
         guard let selectedMemoryID else { return nil }
@@ -77,6 +124,9 @@ final class PhotoMemorySession {
         do {
             let loaded = try await store.loadTimeline()
             let resolved = await store.resolve(loaded)
+            let loadedFavorites = (try? await store.loadFavoriteIDs()) ?? []
+            let validIDs = Set(resolved.map(\.id))
+            favoriteMemoryIDs = loadedFavorites.intersection(validIDs)
             apply(timeline: loaded, resolved: resolved)
             if !hasPendingRetries {
                 errorMessage = nil

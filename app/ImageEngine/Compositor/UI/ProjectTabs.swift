@@ -432,17 +432,29 @@ private struct OverflowMenuAnchor: NSViewRepresentable {
 }
 
 private struct ProjectTabButton: View {
+    @Environment(\.shiguangbuMotionLevel) private var motionLevel
     let workspace: ProjectWorkspace
     let tab: ProjectTab
     let onReorder: (TabDragPhase) -> Void
     @State private var targeted = false
+    @State private var pulseBreath = false
     private var active: Bool { workspace.selectedID == tab.id }
     var body: some View {
         HStack(spacing: 0) {
             Button { workspace.select(tab.id) } label: {
                 HStack(spacing: 5) {
                     if tab.session.isModified {
-                        Circle().frame(width: 5, height: 5).accessibilityLabel("未保存的更改")
+                        Circle()
+                            .fill(StudioPalette.gold)
+                            .frame(width: 5, height: 5)
+                            .opacity(motionLevel == .staticEyeCare ? 1.0 : (pulseBreath ? 1.0 : 0.45))
+                            .onAppear {
+                                guard motionLevel != .staticEyeCare else { return }
+                                withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
+                                    pulseBreath = true
+                                }
+                            }
+                            .accessibilityLabel("未保存的更改")
                     }
                     Text(tab.title).font(.system(size: 12, weight: active ? .semibold : .medium)).lineLimit(1)
                 }
@@ -476,10 +488,19 @@ private struct ProjectTabButton: View {
             }
         }
         .frame(height: 28)
-        .background(StudioPalette.accent.opacity(targeted ? 0.26 : active ? 0.15 : 0), in: Capsule())
+        .background(StudioPalette.accent.opacity(targeted ? 0.28 : active ? 0.18 : 0.04), in: Capsule())
+        .overlay(alignment: .top) {
+            if active {
+                Capsule()
+                    .fill(LinearGradient(colors: [StudioPalette.accent, StudioPalette.gold], startPoint: .leading, endPoint: .trailing))
+                    .frame(height: 2)
+                    .padding(.horizontal, 12)
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay {
             Capsule()
-                .strokeBorder(StudioPalette.accent.opacity(targeted ? 1 : active ? 0.48 : 0.16), lineWidth: targeted ? 2 : 1)
+                .strokeBorder(StudioPalette.accent.opacity(targeted ? 1 : active ? 0.58 : 0.16), lineWidth: targeted ? 2 : 1)
                 .allowsHitTesting(false)
         }
         .help(targeted ? "添加到 \(tab.title)" : tab.title)

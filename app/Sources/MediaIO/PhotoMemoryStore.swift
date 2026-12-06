@@ -184,6 +184,45 @@ public actor PhotoMemoryStore {
         directory.appendingPathComponent("timeline.json")
     }
 
+    private var favoritesURL: URL {
+        directory.appendingPathComponent("favorites.json")
+    }
+
+    /// Loads locally persisted favorite memory project IDs, returning empty if not yet saved.
+    public func loadFavoriteIDs() throws -> Set<ProjectID> {
+        let data: Data
+        do {
+            data = try Data(contentsOf: favoritesURL)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return []
+        }
+        let ids = try JSONDecoder().decode([ProjectID].self, from: data)
+        return Set(ids)
+    }
+
+    /// Atomically persists favorite memory project IDs beside `timeline.json`.
+    public func saveFavoriteIDs(_ ids: Set<ProjectID>) throws {
+        let fm = FileManager.default
+        let sorted = ids.sorted { $0.rawValue.uuidString < $1.rawValue.uuidString }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let payload = try encoder.encode(sorted)
+        do {
+            try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+            let staging = directory.appendingPathComponent(".favorites.\(UUID().uuidString).staging")
+            defer { try? fm.removeItem(at: staging) }
+            try payload.write(to: staging, options: [])
+            let destination = favoritesURL
+            if fm.fileExists(atPath: destination.path) {
+                _ = try fm.replaceItemAt(destination, withItemAt: staging, backupItemName: nil, options: [])
+            } else {
+                try fm.moveItem(at: staging, to: destination)
+            }
+        } catch {
+            throw PhotoMemoryStoreError.writeFailed
+        }
+    }
+
     private func writeAtomically(_ timeline: PhotoMemoryTimeline) throws {
         let fm = FileManager.default
         let encoder = JSONEncoder()

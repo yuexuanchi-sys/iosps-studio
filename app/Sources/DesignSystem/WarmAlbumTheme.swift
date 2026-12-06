@@ -109,10 +109,26 @@ public struct WarmAlbumPalette: Sendable {
     }
 
     public var gold: Color { themed(0xC98A2E, 0xF2C26B) }
+    public var copperGlow: Color {
+        switch eyeCareTone {
+        case .dayEyeCare: return hex(0xB86245)
+        case .nightEyeCare: return hex(0xE39B7B)
+        case .standard: return themed(0xC46B4B, 0xEEA385)
+        }
+    }
+    public var goldLeaf: Color {
+        switch eyeCareTone {
+        case .dayEyeCare: return hex(0xB88232)
+        case .nightEyeCare: return hex(0xE2BA6C)
+        case .standard: return themed(0xC68B30, 0xF0C36D)
+        }
+    }
     public var artGlow: Color { themed(0xF6DFC9, 0x5B3831) }
     public var border: Color { accent.opacity(isDarkSurface ? 0.30 : 0.22) }
     public var subtleBorder: Color { secondaryInk.opacity(isDarkSurface ? 0.22 : 0.16) }
-    public var shadow: Color { Color.black.opacity(isDarkSurface ? 0.24 : 0.08) }
+    public var glassBorder: Color { Color.white.opacity(isDarkSurface ? 0.14 : 0.62) }
+    public var shadow: Color { Color.black.opacity(isDarkSurface ? 0.26 : 0.09) }
+    public var isDarkTheme: Bool { isDarkSurface }
 
     public var navigationRail: Color {
         switch eyeCareTone {
@@ -173,10 +189,13 @@ public enum StudioPalette {
     public static let canvas = Color(white: 0.09)
     public static let surface = Color(white: 0.14)
     public static let panel = Color(white: 0.18)
+    public static let panelElevated = Color(white: 0.22)
+    public static let hairline = Color.white.opacity(0.11)
     public static let border = Color(white: 0.32)
     public static let caption = Color(white: 0.78)
     public static let accent = WarmAlbumPalette(colorScheme: .dark).accent
     public static let action = WarmAlbumPalette(colorScheme: .dark).buttonTint
+    public static let gold = WarmAlbumPalette(colorScheme: .dark).goldLeaf
 
     /// Slightly dimmed neutral chrome for night eye-care without introducing any color cast onto media.
     public static func surface(for tone: EyeCareResolvedTone) -> Color {
@@ -186,12 +205,15 @@ public enum StudioPalette {
     public static func panel(for tone: EyeCareResolvedTone) -> Color {
         tone == .nightEyeCare ? Color(white: 0.15) : panel
     }
+
+    public static func elevatedPanel(for tone: EyeCareResolvedTone) -> Color {
+        tone == .nightEyeCare ? Color(white: 0.19) : panelElevated
+    }
 }
 
-/// Full-bleed paper gradient backdrop for keepsake and album modules.
+/// Full-bleed paper gradient backdrop with subtle procedural archival cotton-paper grain.
+@MainActor
 public struct WarmAlbumBackdrop: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.eyeCareTone) private var eyeCareTone
     private let surface: WarmAlbumPalette.Surface
 
     public init(surface: WarmAlbumPalette.Surface = .keepsake) {
@@ -199,12 +221,7 @@ public struct WarmAlbumBackdrop: View {
     }
 
     public var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: surface, eyeCareTone: eyeCareTone)
-        LinearGradient(
-            colors: [palette.backgroundHighlight, palette.backgroundBase],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+        ArchivalPaperBackdrop(surface: surface)
     }
 }
 

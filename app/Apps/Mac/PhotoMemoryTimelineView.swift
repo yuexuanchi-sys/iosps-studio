@@ -6,9 +6,32 @@ import MediaIO
 import SwiftUI
 
 struct PhotoMemoryTimelineView: View {
+    enum ViewMode: String, CaseIterable, Identifiable {
+        case list
+        case strip
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .list: "按日展册"
+            case .strip: "光影横卷"
+            }
+        }
+
+        var symbolName: String {
+            switch self {
+            case .list: "rectangle.grid.1x2"
+            case .strip: "photo.stack"
+            }
+        }
+    }
+
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.eyeCareTone) private var eyeCareTone
     @Environment(\.iospsInterfaceScale) private var interfaceScale
+    @Environment(\.shiguangbuMotionLevel) private var motionLevel
+    @Environment(\.shiguangbuSoundFeedbackEnabled) private var soundEnabled
     let session: PhotoMemorySession
     let largeText: Bool
     let onGoToEditor: () -> Void
@@ -19,27 +42,47 @@ struct PhotoMemoryTimelineView: View {
     let onSendToEditorBatch: ([(media: ImportedMedia, title: String)]) -> Void
 
     @FocusState private var focusedMemoryID: ProjectID?
+    @State private var viewMode: ViewMode = .list
+    @State private var stripIndex: Int = 0
+    @State private var hoveredDockIndex: Int?
+    @State private var stripRibbonCompacted = false
+    @State private var stripSettleTask: Task<Void, Never>?
+    @Namespace private var viewModeNamespace
 
     private var flatIndexByID: [ProjectID: Int] {
-        Dictionary(uniqueKeysWithValues: session.items.enumerated().map { ($0.element.id, $0.offset) })
+        Dictionary(uniqueKeysWithValues: session.visibleItems.enumerated().map { ($0.element.id, $0.offset) })
     }
 
     var body: some View {
         let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery, eyeCareTone: eyeCareTone)
-        Group {
+        ZStack {
+            listOrStripContainer(palette: palette)
+                .opacity(session.selectedMemory == nil ? 1 : 0.14)
+                .scaleEffect(session.selectedMemory == nil || motionLevel == .staticEyeCare ? 1.0 : 0.985)
+                .allowsHitTesting(session.selectedMemory == nil)
+
             if let detail = session.selectedMemory {
-                detailView(for: detail, palette: palette)
-            } else {
-                listView(palette: palette)
+                extractedDetailStage(for: detail, palette: palette)
+                    .transition(
+                        motionLevel == .staticEyeCare
+                            ? .identity
+                            : .opacity.combined(with: .scale(scale: 0.94))
+                    )
+                    .zIndex(2)
             }
         }
+        .animation(ShiguangbuMotion.cardExtract(for: motionLevel), value: session.selectedMemoryID)
         .font(.system(size: largeText ? 18 : AppInterfaceScale.scaledFont(14, by: interfaceScale, minSize: 12, maxSize: 21)))
         .controlSize(largeText || interfaceScale >= 1.25 ? .large : .regular)
         .frame(minWidth: 700, minHeight: 460)
-        .background { WarmAlbumBackdrop(surface: .gallery) }
+        .background { ArchivalPaperBackdrop(surface: .gallery) }
         .task {
             await session.reload()
+            clampStripIndex()
             restoreListFocus()
+        }
+        .onChange(of: session.visibleItems.count) { _, _ in
+            clampStripIndex()
         }
         .onChange(of: session.selectedMemoryID) { oldValue, newValue in
             if oldValue != nil, newValue == nil {
@@ -48,7 +91,7 @@ struct PhotoMemoryTimelineView: View {
         }
     }
 
-    private func listView(palette: WarmAlbumPalette) -> some View {
+    private func listOrStripContainer(palette: WarmAlbumPalette) -> some View {
         VStack(spacing: 0) {
             listHeader(palette: palette)
             Divider()
@@ -62,72 +105,398 @@ struct PhotoMemoryTimelineView: View {
             }
             if session.items.isEmpty {
                 emptyState(palette: palette)
+            } else if session.visibleItems.isEmpty && session.showFavoritesOnly {
+                emptyFavoritesState(palette: palette)
+            } else if viewMode == .strip {
+                galleryStripView(palette: palette)
             } else {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 18) {
-                            ForEach(session.daySections) { section in
-                                VStack(alignment: .leading, spacing: 10) {
-                                    HStack(spacing: 8) {
-                                        Capsule()
-                                            .fill(palette.accent)
-                                            .frame(width: 14, height: 2)
-                                            .accessibilityHidden(true)
-                                        Text(verbatim: section.title)
-                                            .font(.system(size: largeText ? 21 : 15, weight: .semibold))
-                                            .foregroundStyle(palette.secondaryInk)
-                                            .accessibilityAddTraits(.isHeader)
-                                    }
-                                    ForEach(section.items) { item in
-                                        let index = flatIndexByID[item.id] ?? 0
-                                        memoryRow(item, index: index, palette: palette)
-                                            .id(item.id)
-                                    }
-                                }
-                            }
-                        }
-                        .padding(20)
-                    }
-                    .onAppear {
-                        if let anchor = session.lastOpenedMemoryID {
-                            proxy.scrollTo(anchor, anchor: .center)
-                        }
-                    }
-                    .onChange(of: session.selectedMemoryID) { oldValue, newValue in
-                        if oldValue != nil, newValue == nil, let anchor = session.lastOpenedMemoryID {
-                            proxy.scrollTo(anchor, anchor: .center)
-                        }
-                    }
-                }
+                dailyAlbumListView(palette: palette)
             }
         }
     }
 
     private func listHeader(palette: WarmAlbumPalette) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Text("作品回忆")
                 .font(.system(size: largeText ? 28 : 22, weight: .semibold, design: .serif))
                 .foregroundStyle(palette.ink)
+                .fixedSize(horizontal: true, vertical: false)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("memories-title")
+
             if !session.items.isEmpty {
-                Text("共 \(session.items.count) 件作品")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.secondaryInk)
-                    .accessibilityIdentifier("memories-count")
+                KineticNumberText(
+                    "共 \(session.items.count) 件作品",
+                    font: .subheadline,
+                    color: palette.secondaryInk
+                )
+                .accessibilityIdentifier("memories-count")
             }
-            Spacer()
+
+            Spacer(minLength: 4)
+
+            if !session.items.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        // View Mode Switch: Daily Album vs Gallery Strip
+                        HStack(spacing: 2) {
+                            ForEach(ViewMode.allCases) { mode in
+                                let active = viewMode == mode
+                                Button {
+                                    AtelierSoundFeedback.play(.tap, enabled: soundEnabled)
+                                    if let anim = ShiguangbuMotion.tactileSnap(for: motionLevel) {
+                                        withAnimation(anim) { viewMode = mode }
+                                    } else {
+                                        viewMode = mode
+                                    }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: mode.symbolName)
+                                            .font(.system(size: 11, weight: .semibold))
+                                        Text(verbatim: mode.title)
+                                            .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+                                            .lineLimit(1)
+                                            .fixedSize(horizontal: true, vertical: false)
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .foregroundStyle(active ? palette.navigationInk : palette.ink)
+                                    .background {
+                                        if active {
+                                            Capsule()
+                                                .fill(palette.navigationSelection)
+                                                .matchedGeometryEffect(id: "memories-view-mode", in: viewModeNamespace)
+                                        }
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(active ? .isSelected : [])
+                                .accessibilityIdentifier("memories-view-mode-\(mode.rawValue)")
+                            }
+                        }
+                        .padding(2)
+                        .background(palette.surfaceTint, in: Capsule())
+                        .overlay { Capsule().strokeBorder(palette.subtleBorder, lineWidth: 1) }
+
+                        // Local Favorites Filter Pill
+                        Button {
+                            AtelierSoundFeedback.play(.bookmark, enabled: soundEnabled)
+                            if let anim = ShiguangbuMotion.tactileSnap(for: motionLevel) {
+                                withAnimation(anim) { session.showFavoritesOnly.toggle() }
+                            } else {
+                                session.showFavoritesOnly.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: session.showFavoritesOnly ? "star.fill" : "star")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(session.showFavoritesOnly ? palette.goldLeaf : palette.accent)
+                                Text(session.favoritesCount > 0 ? "收藏 \(session.favoritesCount)" : "收藏")
+                                    .font(.system(size: 11.5, weight: session.showFavoritesOnly ? .semibold : .medium).monospacedDigit())
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .foregroundStyle(session.showFavoritesOnly ? palette.navigationInk : palette.ink)
+                            .background(session.showFavoritesOnly ? palette.navigationSelection : palette.paper, in: Capsule())
+                            .overlay {
+                                Capsule().strokeBorder(session.showFavoritesOnly ? palette.goldLeaf : palette.border, lineWidth: 1)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(session.showFavoritesOnly ? .isSelected : [])
+                        .accessibilityIdentifier("memories-filter-favorites")
+                    }
+                    .padding(.vertical, 1)
+                }
+            }
+
             Button("去修图", action: onGoToEditor)
                 .buttonStyle(.borderedProminent)
                 .tint(palette.buttonTint)
+                .fixedSize(horizontal: true, vertical: false)
                 .accessibilityIdentifier("memories-header-edit")
             Button("刷新") { Task { await session.reload() } }
                 .disabled(session.isBusy)
+                .fixedSize(horizontal: true, vertical: false)
                 .accessibilityIdentifier("memories-refresh")
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(palette.paper.opacity(0.82))
+        .padding(.horizontal, 18)
+        .padding(.vertical, 11)
+        .background(palette.paper.opacity(0.86))
+    }
+
+    private func dailyAlbumListView(palette: WarmAlbumPalette) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    ForEach(session.visibleDaySections) { section in
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
+                                Capsule()
+                                    .fill(LinearGradient(colors: [palette.copperGlow, palette.goldLeaf], startPoint: .leading, endPoint: .trailing))
+                                    .frame(width: 18, height: 2.5)
+                                    .accessibilityHidden(true)
+                                Text(verbatim: section.title)
+                                    .font(.system(size: largeText ? 21 : 15, weight: .semibold, design: .serif))
+                                    .foregroundStyle(palette.secondaryInk)
+                                    .accessibilityAddTraits(.isHeader)
+                                Text("· \(section.items.count) 件")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(palette.secondaryInk.opacity(0.8))
+                            }
+                            ForEach(section.items) { item in
+                                let index = flatIndexByID[item.id] ?? 0
+                                memoryRow(item, index: index, palette: palette)
+                                    .id(item.id)
+                            }
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .onAppear {
+                if let anchor = session.lastOpenedMemoryID {
+                    proxy.scrollTo(anchor, anchor: .center)
+                }
+            }
+            .onChange(of: session.selectedMemoryID) { oldValue, newValue in
+                if oldValue != nil, newValue == nil, let anchor = session.lastOpenedMemoryID {
+                    proxy.scrollTo(anchor, anchor: .center)
+                }
+            }
+        }
+    }
+
+    // MARK: - Gallery Strip View ("光影横卷") with Dock-Style Magnified Thumbnail Index
+
+    private func galleryStripView(palette: WarmAlbumPalette) -> some View {
+        let visible = session.visibleItems
+        let safeIdx = min(max(0, stripIndex), max(0, visible.count - 1))
+        let current = visible[safeIdx]
+        let isFav = session.isFavorite(current.id)
+
+        return VStack(spacing: 10) {
+            // Top copper spine bookmark & rolling index
+            HStack(spacing: 10) {
+                SpineRibbonHeader(
+                    indexLabel: String(format: "%02d / %02d", safeIdx + 1, visible.count),
+                    title: current.entry.title,
+                    subtitle: formattedDateTime(current.entry.savedAt),
+                    isCompacted: stripRibbonCompacted,
+                    counterIdentifier: "memories-strip-counter"
+                )
+                Spacer()
+                Button {
+                    AtelierSoundFeedback.play(.bookmark, enabled: soundEnabled)
+                    _ = session.toggleFavorite(current.id)
+                } label: {
+                    Label(isFav ? "已收藏" : "收藏", systemImage: isFav ? "star.fill" : "star")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .tint(isFav ? palette.goldLeaf : palette.accent)
+                .controlSize(.small)
+                .accessibilityIdentifier("memories-strip-favorite")
+
+                Button("抽出端详", systemImage: "arrow.up.left.and.arrow.down.right") {
+                    AtelierSoundFeedback.play(.unfold, enabled: soundEnabled)
+                    session.openDetail(id: current.id)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(palette.buttonTint)
+                .controlSize(.small)
+                .accessibilityIdentifier("memories-strip-extract")
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+
+            // Center darkroom-matted hero exhibition stage
+            HStack(spacing: 12) {
+                Button {
+                    stepStrip(by: -1, total: visible.count)
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 34, height: 54)
+                        .background(palette.paper, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(palette.border, lineWidth: 1) }
+                }
+                .buttonStyle(TactilePressButtonStyle(motionLevel: motionLevel))
+                .disabled(visible.count <= 1)
+                .accessibilityLabel("上一件作品")
+                .accessibilityIdentifier("memories-strip-prev")
+
+                Button {
+                    AtelierSoundFeedback.play(.unfold, enabled: soundEnabled)
+                    session.openDetail(id: current.id)
+                } label: {
+                    VStack(spacing: 8) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 16)
+                                .fill(StudioPalette.canvas)
+                            if let url = current.previewImageURL, let image = NSImage(contentsOf: url) {
+                                Image(nsImage: image)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                                    .padding(14)
+                            } else {
+                                thumbnailView(for: current)
+                                    .padding(14)
+                            }
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 16)
+                                .strokeBorder(palette.goldLeaf.opacity(0.32), lineWidth: 1)
+                                .allowsHitTesting(false)
+                        }
+                        .shadow(color: palette.shadow, radius: 16, x: 0, y: 8)
+                        .hoverTilt3D(cornerRadius: 16, maxDegrees: 2.2, liftOffset: -2.0)
+
+                        HStack(spacing: 10) {
+                            Text(verbatim: current.entry.title)
+                                .font(.headline)
+                                .foregroundStyle(palette.ink)
+                                .lineLimit(1)
+                            Text("\(current.entry.pixelWidth) × \(current.entry.pixelHeight) 像素")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(palette.secondaryInk)
+                            Spacer()
+                            Text("点击相纸抽出至暗房展台")
+                                .font(.caption2)
+                                .foregroundStyle(palette.accent)
+                        }
+                        .padding(.horizontal, 4)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityIdentifier("memories-strip-hero")
+
+                Button {
+                    stepStrip(by: 1, total: visible.count)
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 34, height: 54)
+                        .background(palette.paper, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(palette.border, lineWidth: 1) }
+                }
+                .buttonStyle(TactilePressButtonStyle(motionLevel: motionLevel))
+                .disabled(visible.count <= 1)
+                .accessibilityLabel("下一件作品")
+                .accessibilityIdentifier("memories-strip-next")
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            // Bottom macOS Dock-style magnified thumbnail index strip
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .bottom, spacing: 8) {
+                        ForEach(Array(visible.enumerated()), id: \.element.id) { idx, item in
+                            let active = idx == safeIdx
+                            let scale = dockScale(for: idx, activeIndex: safeIdx)
+                            Button {
+                                jumpStrip(to: idx)
+                            } label: {
+                                ZStack(alignment: .topTrailing) {
+                                    thumbnailView(for: item)
+                                        .frame(width: 64 * scale, height: 46 * scale)
+                                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 7)
+                                                .strokeBorder(active ? palette.goldLeaf : palette.subtleBorder, lineWidth: active ? 2 : 1)
+                                        }
+                                        .shadow(color: palette.shadow, radius: active ? 8 : 3, x: 0, y: 2)
+                                    if session.isFavorite(item.id) {
+                                        Image(systemName: "star.fill")
+                                            .font(.system(size: 8))
+                                            .foregroundStyle(palette.goldLeaf)
+                                            .padding(3)
+                                            .background(Color.black.opacity(0.55), in: Circle())
+                                            .padding(3)
+                                    }
+                                }
+                                .padding(.bottom, active ? 4 : 0)
+                            }
+                            .buttonStyle(.plain)
+                            .id(item.id)
+                            .onHover { hovering in
+                                hoveredDockIndex = hovering ? idx : (hoveredDockIndex == idx ? nil : hoveredDockIndex)
+                            }
+                            .accessibilityLabel("\(item.entry.title)，第 \(idx + 1) 件")
+                            .accessibilityIdentifier("memories-dock-item-\(idx)")
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 8)
+                }
+                .background(palette.paper.opacity(0.84), in: RoundedRectangle(cornerRadius: 14))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14)
+                        .strokeBorder(palette.border, lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+                .animation(ShiguangbuMotion.tactileSnap(for: motionLevel), value: hoveredDockIndex)
+                .animation(ShiguangbuMotion.tactileSnap(for: motionLevel), value: stripIndex)
+                .onChange(of: stripIndex) { _, newValue in
+                    if visible.indices.contains(newValue) {
+                        proxy.scrollTo(visible[newValue].id, anchor: .center)
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("memories-dock-strip")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("memories-gallery-strip-view")
+    }
+
+    private func dockScale(for index: Int, activeIndex: Int) -> CGFloat {
+        guard motionLevel != .staticEyeCare else {
+            return index == activeIndex ? 1.12 : 1.0
+        }
+        if let hovered = hoveredDockIndex {
+            let dist = abs(index - hovered)
+            if dist == 0 { return 1.24 }
+            if dist == 1 { return 1.10 }
+        }
+        return index == activeIndex ? 1.14 : 0.96
+    }
+
+    private func stepStrip(by delta: Int, total: Int) {
+        guard total > 0 else { return }
+        let next = ((stripIndex + delta) % total + total) % total
+        jumpStrip(to: next)
+    }
+
+    private func jumpStrip(to index: Int) {
+        AtelierSoundFeedback.play(.chapterTick, enabled: soundEnabled)
+        if motionLevel != .staticEyeCare {
+            stripRibbonCompacted = true
+            stripSettleTask?.cancel()
+            stripSettleTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(240))
+                guard !Task.isCancelled else { return }
+                withAnimation(ShiguangbuMotion.tactileSnap(for: motionLevel)) {
+                    stripRibbonCompacted = false
+                }
+            }
+        }
+        if let anim = ShiguangbuMotion.tactileSnap(for: motionLevel) {
+            withAnimation(anim) { stripIndex = index }
+        } else {
+            stripIndex = index
+        }
+    }
+
+    private func clampStripIndex() {
+        stripIndex = min(stripIndex, max(0, session.visibleItems.count - 1))
     }
 
     private func batchSelectionBar(palette: WarmAlbumPalette) -> some View {
@@ -188,20 +557,43 @@ struct PhotoMemoryTimelineView: View {
         .background(Color.orange.opacity(0.12))
     }
 
+    // Layered 3D archival picture-frame empty state
     private func emptyState(palette: WarmAlbumPalette) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: "photo.on.rectangle.angled")
-                .font(.system(size: 38))
-                .foregroundStyle(palette.accent)
-                .accessibilityHidden(true)
+        VStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [palette.artGlow.opacity(0.7), .clear], center: .center, startRadius: 6, endRadius: 72))
+                    .frame(width: 140, height: 140)
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(palette.surfaceTint)
+                    .frame(width: 78, height: 60)
+                    .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(palette.border, lineWidth: 1) }
+                    .rotationEffect(.degrees(-10))
+                    .offset(x: -18, y: 6)
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(palette.paperElevated)
+                    .frame(width: 82, height: 64)
+                    .overlay {
+                        Image(systemName: "photo.on.rectangle.angled")
+                            .font(.system(size: 26))
+                            .foregroundStyle(palette.accent)
+                    }
+                    .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(palette.goldLeaf.opacity(0.65), lineWidth: 1.2) }
+                    .rotationEffect(.degrees(5))
+                    .offset(x: 10, y: -4)
+                    .shadow(color: palette.shadow, radius: 10, x: 0, y: 4)
+            }
+            .frame(height: 92)
+            .accessibilityHidden(true)
+
             Text("还没有已保存的修图作品")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(palette.ink)
-            Text("保存修图工程后，作品会按最近编辑时间自动出现在这里，也可以多选一键生成回忆短片或送去剪辑。")
+            Text("去修图开启第一页拾光。保存修图工程后，作品会按日归档、支持光影横卷与收藏星标，也可多选生成回忆短片或送去剪辑。")
                 .font(.subheadline)
                 .foregroundStyle(palette.secondaryInk)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
+                .frame(maxWidth: 440)
             Button("去修图", action: onGoToEditor)
                 .buttonStyle(.borderedProminent)
                 .tint(palette.buttonTint)
@@ -212,13 +604,39 @@ struct PhotoMemoryTimelineView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 20)
                 .strokeBorder(palette.border, lineWidth: 1)
+                .allowsHitTesting(false)
         }
         .shadow(color: palette.shadow, radius: 14, x: 0, y: 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func emptyFavoritesState(palette: WarmAlbumPalette) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: "star.circle")
+                .font(.system(size: 36))
+                .foregroundStyle(palette.goldLeaf)
+            Text("还没有收藏的作品")
+                .font(.headline)
+                .foregroundStyle(palette.ink)
+            Text("点击任意作品旁的星标即可加入本地典藏收藏夹。")
+                .font(.caption)
+                .foregroundStyle(palette.secondaryInk)
+            Button("查看全部作品") {
+                session.showFavoritesOnly = false
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(palette.buttonTint)
+            .accessibilityIdentifier("memories-show-all-from-empty-fav")
+        }
+        .padding(28)
+        .background(palette.paper, in: RoundedRectangle(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(palette.border, lineWidth: 1) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private func memoryRow(_ item: ResolvedPhotoMemory, index: Int, palette: WarmAlbumPalette) -> some View {
         let selected = session.isSelected(item.id)
+        let favorite = session.isFavorite(item.id)
         return HStack(spacing: 12) {
             Button {
                 session.toggleSelection(item.id)
@@ -233,20 +651,33 @@ struct PhotoMemoryTimelineView: View {
             .accessibilityIdentifier("memory-select-\(index)")
 
             Button {
+                AtelierSoundFeedback.play(.unfold, enabled: soundEnabled)
                 session.openDetail(id: item.id)
             } label: {
                 HStack(spacing: 14) {
                     thumbnailView(for: item)
                         .frame(width: largeText ? 112 : 92, height: largeText ? 84 : 68)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 10)
+                                .strokeBorder(palette.subtleBorder, lineWidth: 0.75)
+                        }
                         .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: item.entry.title)
-                            .font(.system(size: largeText ? 20 : 15, weight: .semibold))
-                            .foregroundStyle(palette.ink)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                        HStack(spacing: 6) {
+                            Text(verbatim: item.entry.title)
+                                .font(.system(size: largeText ? 20 : 15, weight: .semibold))
+                                .foregroundStyle(palette.ink)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            if favorite {
+                                Image(systemName: "star.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(palette.goldLeaf)
+                                    .accessibilityHidden(true)
+                            }
+                        }
                         Text("\(item.entry.pixelWidth) × \(item.entry.pixelHeight) 像素 · \(formattedTime(item.entry.savedAt))")
                             .font(.caption)
                             .foregroundStyle(palette.secondaryInk)
@@ -268,6 +699,20 @@ struct PhotoMemoryTimelineView: View {
             .accessibilityIdentifier("memory-card-\(index)")
 
             HStack(spacing: 8) {
+                Button {
+                    AtelierSoundFeedback.play(.bookmark, enabled: soundEnabled)
+                    _ = session.toggleFavorite(item.id)
+                } label: {
+                    Image(systemName: favorite ? "star.fill" : "star")
+                        .font(.system(size: 14))
+                        .foregroundStyle(favorite ? palette.goldLeaf : palette.secondaryInk)
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.plain)
+                .help(favorite ? "取消收藏" : "收藏此作品")
+                .accessibilityLabel(Text(favorite ? "取消收藏 \(item.entry.title)" : "收藏 \(item.entry.title)"))
+                .accessibilityIdentifier("memory-favorite-\(index)")
+
                 if item.canReopenProject {
                     Button("继续编辑") {
                         onContinueEditing(PhotoProjectReference(projectID: item.id, fileURL: item.projectURL))
@@ -293,27 +738,57 @@ struct PhotoMemoryTimelineView: View {
                     lineWidth: selected ? 1.5 : 1
                 )
         }
-        .shadow(color: palette.shadow, radius: 5, x: 0, y: 2)
+        .shadow(color: palette.shadow, radius: 6, x: 0, y: 2)
     }
 
-    private func detailView(for item: ResolvedPhotoMemory, palette: WarmAlbumPalette) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
+    // Physical-extraction Darkroom Exhibition Detail Stage
+    private func extractedDetailStage(for item: ResolvedPhotoMemory, palette: WarmAlbumPalette) -> some View {
+        let isFav = session.isFavorite(item.id)
+        let position = (session.items.firstIndex(where: { $0.id == item.id }) ?? 0) + 1
+
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
                 Button("返回回忆", systemImage: "chevron.left") {
+                    AtelierSoundFeedback.play(.tap, enabled: soundEnabled)
                     session.closeDetail()
                 }
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("memories-back")
 
-                Button("上一张") { session.selectAdjacentDetail(offset: -1) }
-                    .disabled(!session.canSelectAdjacentDetail(offset: -1))
-                    .accessibilityIdentifier("memories-prev")
+                Button("上一张") {
+                    AtelierSoundFeedback.play(.chapterTick, enabled: soundEnabled)
+                    session.selectAdjacentDetail(offset: -1)
+                }
+                .disabled(!session.canSelectAdjacentDetail(offset: -1))
+                .accessibilityIdentifier("memories-prev")
 
-                Button("下一张") { session.selectAdjacentDetail(offset: 1) }
-                    .disabled(!session.canSelectAdjacentDetail(offset: 1))
-                    .accessibilityIdentifier("memories-next")
+                Button("下一张") {
+                    AtelierSoundFeedback.play(.chapterTick, enabled: soundEnabled)
+                    session.selectAdjacentDetail(offset: 1)
+                }
+                .disabled(!session.canSelectAdjacentDetail(offset: 1))
+                .accessibilityIdentifier("memories-next")
+
+                KineticNumberText(
+                    String(format: "%02d / %02d", position, max(1, session.items.count)),
+                    font: .caption.weight(.semibold),
+                    color: palette.accent
+                )
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(palette.surfaceTint, in: Capsule())
+                .accessibilityIdentifier("memories-detail-counter")
 
                 Spacer()
+
+                Button {
+                    AtelierSoundFeedback.play(.bookmark, enabled: soundEnabled)
+                    _ = session.toggleFavorite(item.id)
+                } label: {
+                    Label(isFav ? "已收藏" : "收藏", systemImage: isFav ? "star.fill" : "star")
+                }
+                .tint(isFav ? palette.goldLeaf : palette.accent)
+                .accessibilityIdentifier("memories-detail-favorite")
 
                 Button("做短片", systemImage: "film.stack") {
                     if let media = item.movieMedia {
@@ -337,29 +812,41 @@ struct PhotoMemoryTimelineView: View {
                 .disabled(!item.canReopenProject)
                 .accessibilityIdentifier("memories-continue-edit")
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(palette.paper.opacity(0.84))
+            .padding(.horizontal, 18)
+            .padding(.vertical, 11)
+            .background(palette.paper.opacity(0.92))
 
             Divider()
 
             VStack(spacing: 12) {
-                if let url = item.previewImageURL, let image = NSImage(contentsOf: url) {
-                    Image(nsImage: image)
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .accessibilityLabel(Text("\(item.entry.title) 预览"))
-                        .accessibilityIdentifier("memories-detail-image")
-                } else {
-                    ContentUnavailableView {
-                        Label("预览缩略图暂时不可读", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(healthNotice(for: item.health) ?? String(localized: "可重新打开原工程并再次保存以修复预览。"))
+                // Darkroom neutral viewing mat framing the pure un-tinted photo preview
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(StudioPalette.canvas)
+                    if let url = item.previewImageURL, let image = NSImage(contentsOf: url) {
+                        Image(nsImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .padding(16)
+                            .accessibilityLabel(Text("\(item.entry.title) 预览"))
+                            .accessibilityIdentifier("memories-detail-image")
+                    } else {
+                        ContentUnavailableView {
+                            Label("预览缩略图暂时不可读", systemImage: "exclamationmark.triangle")
+                        } description: {
+                            Text(healthNotice(for: item.health) ?? String(localized: "可重新打开原工程并再次保存以修复预览。"))
+                        }
+                        .foregroundStyle(.white)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(palette.goldLeaf.opacity(0.28), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+                .shadow(color: Color.black.opacity(0.28), radius: 20, x: 0, y: 10)
 
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -388,8 +875,9 @@ struct PhotoMemoryTimelineView: View {
                         .strokeBorder(palette.border, lineWidth: 1)
                 }
             }
-            .padding(20)
+            .padding(18)
         }
+        .background { ArchivalPaperBackdrop(surface: .gallery) }
     }
 
     @ViewBuilder

@@ -120,10 +120,13 @@ struct IOSPSApp: App {
     private var aboutContent: some View {
         let tone = displaySettings.resolvedTone()
         let scheme = resolvedPreferredColorScheme(at: .now)
+        let motion = displaySettings.resolvedMotionLevel(systemReduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         AboutLicensesView()
             .preferredColorScheme(scheme)
             .environment(\.eyeCareTone, tone)
             .environment(\.iospsInterfaceScale, displaySettings.interfaceScale)
+            .environment(\.shiguangbuMotionLevel, motion)
+            .environment(\.shiguangbuSoundFeedbackEnabled, displaySettings.interactionSoundEnabled)
             .environment(\.dynamicTypeSize, AppInterfaceScale.dynamicTypeSize(for: displaySettings.interfaceScale))
     }
 
@@ -148,6 +151,7 @@ struct IOSPSApp: App {
             .preferredColorScheme(scheme)
             .environment(\.eyeCareTone, tone)
             .environment(\.iospsInterfaceScale, displaySettings.interfaceScale)
+            .environment(\.shiguangbuSoundFeedbackEnabled, displaySettings.interactionSoundEnabled)
             .environment(\.dynamicTypeSize, AppInterfaceScale.dynamicTypeSize(for: displaySettings.interfaceScale))
         }
     }
@@ -305,26 +309,38 @@ private struct MainWindow: View {
     @State private var pageSelection = MainNavigationPage.birthday
     @State private var showsSettings = false
     @State private var showsAssetLibrary = false
+    @State private var showsGlobalSearch = false
+    @State private var open3DBoxRequest = 0
     @State private var assetLibraryCategory: StudioAssetCategory = .stickers
     @State private var quickSaveTemplateSource: MainNavigationPage?
     @State private var quickSaveTemplateName = ""
     @State private var pendingAssetLibraryAfterQuickSave = false
     @State private var showsEasterEggNotice = false
     @State private var selectedEggSlipIndex = 0
+    @State private var eggFlipDegrees: Double = 0
     @State private var showsWishNotesSheet = false
     @State private var wishNoteDraft = ""
     @State private var eggTrigger = EasterEggTrigger()
     @State private var eggFocusRequest = 0
     @State private var titleFocusRequest = 0
     @State private var checkedFirstLaunch = false
+    @Namespace private var navCapsuleNamespace
 
-    private var prefersReducedMotion: Bool {
+    private var systemPrefersReducedMotion: Bool {
         #if DEBUG
         if let fixture = ProcessInfo.processInfo.environment["IOSPS_TEST_GIFT_REDUCE_MOTION"] {
             return fixture == "1"
         }
         #endif
         return systemReduceMotion
+    }
+
+    private var effectiveMotionLevel: MotionLevel {
+        displaySettings.resolvedMotionLevel(systemReduceMotion: systemPrefersReducedMotion)
+    }
+
+    private var prefersReducedMotion: Bool {
+        effectiveMotionLevel == .staticEyeCare
     }
 
     var body: some View {
@@ -349,8 +365,9 @@ private struct MainWindow: View {
                     .transition(prefersReducedMotion ? .identity : .opacity)
             }
         }
-        .animation(prefersReducedMotion ? nil : .easeInOut(duration: 0.18), value: pageSelection)
-        .animation(prefersReducedMotion ? nil : .easeInOut(duration: 0.16), value: showsSettings)
+        .animation(ShiguangbuMotion.moduleGlide(for: effectiveMotionLevel), value: pageSelection)
+        .animation(ShiguangbuMotion.tactileSnap(for: effectiveMotionLevel), value: showsSettings)
+        .environment(\.shiguangbuMotionLevel, effectiveMotionLevel)
         .background {
             if let compositorWorkspace {
                 ProjectWindowBridge(workspace: compositorWorkspace, showsEditor: !showsSettings && pageSelection == .photo)
@@ -413,16 +430,24 @@ private struct MainWindow: View {
         ))
         .focusedSceneValue(\.studioWindowActions, StudioWindowActions(
             openSettings: { showsSettings = true },
-            openAssetLibrary: { openAssetLibrary(for: pageSelection) }
+            openAssetLibrary: { openAssetLibrary(for: pageSelection) },
+            openGlobalSearch: { showsGlobalSearch = true }
         ))
         .sheet(isPresented: $showsEasterEggNotice, onDismiss: { eggFocusRequest += 1 }) {
             eggSheet
+                .environment(\.shiguangbuMotionLevel, effectiveMotionLevel)
         }
         .sheet(isPresented: $showsWishNotesSheet, onDismiss: { titleFocusRequest += 1 }) {
             wishNotesSheet
+                .environment(\.shiguangbuMotionLevel, effectiveMotionLevel)
         }
         .sheet(isPresented: $showsAssetLibrary) {
             assetLibrarySheet
+                .environment(\.shiguangbuMotionLevel, effectiveMotionLevel)
+        }
+        .sheet(isPresented: $showsGlobalSearch) {
+            globalSearchSheet
+                .environment(\.shiguangbuMotionLevel, effectiveMotionLevel)
         }
         .sheet(item: $quickSaveTemplateSource, onDismiss: {
             if pendingAssetLibraryAfterQuickSave {
@@ -529,7 +554,8 @@ private struct MainWindow: View {
                     panel: StudioPalette.panel(for: eyeCareTone),
                     canvas: StudioPalette.canvas,
                     accent: StudioPalette.accent,
-                    action: StudioPalette.action
+                    action: StudioPalette.action,
+                    reducedMotion: prefersReducedMotion
                 ),
                 interfaceScale: $displaySettings.interfaceScale,
                 onOpenAssetLibrary: { openAssetLibrary(for: .video) },
@@ -595,8 +621,56 @@ private struct MainWindow: View {
                 navigate(to: MainNavigationPage(homeDestination: destination))
             },
             eggFocusRequest: eggFocusRequest,
-            titleFocusRequest: titleFocusRequest
+            titleFocusRequest: titleFocusRequest,
+            enableIntroCurtain: !prefersReducedMotion && !celebration.isPresented,
+            open3DBoxRequest: open3DBoxRequest
         )
+    }
+
+    private var globalSearchSheet: some View {
+        let catalog = GlobalSearchEngine.buildCatalog(
+            memories: photoMemories.items,
+            favoriteMemoryIDs: photoMemories.favoriteMemoryIDs,
+            assetLibrary: assetLibrary
+        )
+        return GlobalSearchPaletteView(
+            catalog: catalog,
+            onSelect: handleGlobalSearchAction,
+            onDismiss: { showsGlobalSearch = false }
+        )
+    }
+
+    private func handleGlobalSearchAction(_ action: GlobalSearchResult.Action) {
+        switch action {
+        case .openPage(let target):
+            navigate(to: target)
+        case .open3DKeepsakeBox:
+            navigate(to: .birthday)
+            open3DBoxRequest += 1
+        case .openFullscreenCelebration:
+            enterFullscreenCelebration()
+        case .openEasterEgg:
+            openEasterEgg()
+        case .openWishNotes:
+            openWishNotes()
+        case .openMemory(let id):
+            navigate(to: .memories)
+            photoMemories.openDetail(id: id)
+        case .openAssetCategory(let category):
+            assetLibraryCategory = category
+            showsAssetLibrary = true
+        case .openSettings:
+            showsSettings = true
+        case .setEyeCare(let mode):
+            displaySettings.autoScheduleByLocalTime = false
+            displaySettings.eyeCareMode = mode
+        case .setMotionLevel(let level):
+            displaySettings.motionLevel = level
+        case .setScale(let scale):
+            displaySettings.interfaceScale = scale
+        case .openAbout:
+            openWindow(id: "about")
+        }
     }
 
     private var eggSheet: some View {
@@ -607,22 +681,39 @@ private struct MainWindow: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("生日彩蛋 · 悄悄话签")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(palette.ink)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 7) {
+                    Image(systemName: "seal.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.goldLeaf)
+                        .accessibilityHidden(true)
+                    Text("生日彩蛋 · 悄悄话签")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 Spacer()
-                Text("第 \(currentIndex + 1) / \(slips.count) 签")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(palette.secondaryInk)
-                    .accessibilityIdentifier("birthday-egg-counter")
+                KineticNumberText(
+                    "第 \(currentIndex + 1) / \(slips.count) 签",
+                    font: .caption.weight(.semibold),
+                    color: palette.accent
+                )
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(palette.surfaceTint, in: Capsule())
+                .accessibilityIdentifier("birthday-egg-counter")
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: slip.title)
-                    .font(.headline)
-                    .foregroundStyle(palette.accent)
-                    .accessibilityIdentifier("birthday-egg-slip-title")
+                HStack {
+                    Text(verbatim: slip.title)
+                        .font(.headline)
+                        .foregroundStyle(palette.accent)
+                        .accessibilityIdentifier("birthday-egg-slip-title")
+                    Spacer()
+                    Text(String(format: "SLIP %02d", currentIndex + 1))
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(palette.goldLeaf)
+                }
                 ScrollView {
                     Text(verbatim: slip.body)
                         .foregroundStyle(palette.ink)
@@ -630,14 +721,21 @@ private struct MainWindow: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier(slip.isCustom ? "birthday-easter-egg-message" : "birthday-egg-default-body")
                 }
-                .frame(idealHeight: 96, maxHeight: 200)
+                .frame(idealHeight: 100, maxHeight: 204)
             }
-            .padding(14)
-            .background(palette.paper, in: RoundedRectangle(cornerRadius: 14))
+            .padding(16)
+            .background(palette.paper, in: RoundedRectangle(cornerRadius: 15))
             .overlay {
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(palette.border, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 15)
+                    .strokeBorder(palette.goldLeaf.opacity(0.42), lineWidth: 1.1)
+                    .allowsHitTesting(false)
             }
+            .shadow(color: palette.shadow, radius: 10, x: 0, y: 4)
+            .rotation3DEffect(
+                .degrees(prefersReducedMotion ? 0 : eggFlipDegrees),
+                axis: (x: 0, y: 1, z: 0),
+                perspective: 0.55
+            )
 
             if !slip.isCustom {
                 Text("当前展示通用悄悄话签；添加本地素材后，可从「生日」菜单重新加载专属彩蛋。")
@@ -648,12 +746,12 @@ private struct MainWindow: View {
 
             HStack(spacing: 10) {
                 if slips.count > 1 {
-                    Button("上一签") {
-                        selectedEggSlipIndex = (currentIndex - 1 + slips.count) % slips.count
+                    Button("上一签", systemImage: "chevron.left") {
+                        flipEggSlip(to: (currentIndex - 1 + slips.count) % slips.count, direction: -1)
                     }
                     .accessibilityIdentifier("birthday-egg-prev")
-                    Button("下一签") {
-                        selectedEggSlipIndex = (currentIndex + 1) % slips.count
+                    Button("下一签", systemImage: "chevron.right") {
+                        flipEggSlip(to: (currentIndex + 1) % slips.count, direction: 1)
                     }
                     .accessibilityIdentifier("birthday-egg-next")
                 }
@@ -666,8 +764,27 @@ private struct MainWindow: View {
             }
         }
         .padding(22)
-        .frame(width: 420)
-        .background { WarmAlbumBackdrop() }
+        .frame(width: 440)
+        .background { ArchivalPaperBackdrop() }
+    }
+
+    private func flipEggSlip(to nextIndex: Int, direction: Double) {
+        AtelierSoundFeedback.play(.chapterTick, enabled: displaySettings.interactionSoundEnabled, mutedByActivePlayback: birthday.audioStatus.isPlaying)
+        guard !prefersReducedMotion else {
+            selectedEggSlipIndex = nextIndex
+            return
+        }
+        withAnimation(.easeIn(duration: 0.12)) {
+            eggFlipDegrees = direction * 14
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(110))
+            selectedEggSlipIndex = nextIndex
+            eggFlipDegrees = -direction * 14
+            withAnimation(ShiguangbuMotion.ceremonialUnfold(for: effectiveMotionLevel)) {
+                eggFlipDegrees = 0
+            }
+        }
     }
 
     private var wishNotesSheet: some View {
@@ -675,12 +792,18 @@ private struct MainWindow: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("我的心愿便签")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(palette.ink)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("birthday-wish-title")
-                    Text("所有心愿仅离线保存在这台 Mac 本地，重启后自动保留。")
+                    HStack(spacing: 7) {
+                        Capsule()
+                            .fill(LinearGradient(colors: [palette.goldLeaf, palette.copperGlow], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: 18, height: 3)
+                            .accessibilityHidden(true)
+                        Text("我的心愿便签")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(palette.ink)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("birthday-wish-title")
+                    }
+                    Text("所有心愿仅离线保存在这台 Mac 本地暖纸墙中，重启后自动保留。")
                         .font(.caption)
                         .foregroundStyle(palette.secondaryInk)
                 }
@@ -727,40 +850,55 @@ private struct MainWindow: View {
                 }
             } else {
                 ScrollView {
-                    VStack(spacing: 8) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                         ForEach(Array(birthday.wishNotes.enumerated()), id: \.element.id) { index, note in
-                            HStack(alignment: .top, spacing: 10) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(verbatim: note.text)
-                                        .foregroundStyle(palette.ink)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .accessibilityIdentifier("birthday-wish-row-\(index)")
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Circle()
+                                        .fill(palette.goldLeaf)
+                                        .frame(width: 6, height: 6)
+                                        .accessibilityHidden(true)
                                     Text(note.createdAt.formatted(date: .numeric, time: .shortened))
-                                        .font(.caption2)
+                                        .font(.caption2.monospacedDigit())
                                         .foregroundStyle(palette.secondaryInk)
+                                    Spacer()
+                                    Button("删除", role: .destructive) {
+                                        AtelierSoundFeedback.play(.tap, enabled: displaySettings.interactionSoundEnabled)
+                                        if let anim = ShiguangbuMotion.cardExtract(for: effectiveMotionLevel) {
+                                            withAnimation(anim) { birthday.deleteWishNote(id: note.id) }
+                                        } else {
+                                            birthday.deleteWishNote(id: note.id)
+                                        }
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .controlSize(.mini)
+                                    .accessibilityIdentifier("birthday-wish-delete-\(index)")
                                 }
-                                Button("删除", role: .destructive) {
-                                    birthday.deleteWishNote(id: note.id)
-                                }
-                                .buttonStyle(.borderless)
-                                .controlSize(.small)
-                                .accessibilityIdentifier("birthday-wish-delete-\(index)")
+                                Text(verbatim: note.text)
+                                    .font(.subheadline)
+                                    .foregroundStyle(palette.ink)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityIdentifier("birthday-wish-row-\(index)")
                             }
-                            .padding(10)
+                            .padding(11)
                             .background(palette.paper, in: RoundedRectangle(cornerRadius: 12))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 12)
                                     .strokeBorder(palette.border, lineWidth: 1)
                             }
+                            .shadow(color: palette.shadow, radius: 5, x: 0, y: 2)
+                            .transition(prefersReducedMotion ? .identity : .scale(scale: 0.92).combined(with: .opacity))
                         }
                     }
+                    .animation(ShiguangbuMotion.cardExtract(for: effectiveMotionLevel), value: birthday.wishNotes.map(\.id))
+                    .padding(.vertical, 2)
                 }
-                .frame(minHeight: 140, maxHeight: 240)
+                .frame(minHeight: 150, maxHeight: 260)
             }
         }
         .padding(22)
-        .frame(width: 460)
-        .background { WarmAlbumBackdrop() }
+        .frame(width: 500)
+        .background { ArchivalPaperBackdrop() }
     }
 
     private var assetLibrarySheet: some View {
@@ -855,13 +993,20 @@ private struct MainWindow: View {
                         .padding(.horizontal, 6.5)
                         .padding(.vertical, 5)
                         .foregroundStyle(active ? palette.navigationInk : palette.ink)
-                        .background(
-                            active ? palette.navigationSelection : Color.clear,
-                            in: Capsule()
-                        )
+                        .background {
+                            if active {
+                                Capsule()
+                                    .fill(palette.navigationSelection)
+                                    .overlay {
+                                        Capsule()
+                                            .strokeBorder(palette.copperGlow.opacity(0.45), lineWidth: 0.75)
+                                    }
+                                    .matchedGeometryEffect(id: "nav-active-capsule", in: navCapsuleNamespace)
+                            }
+                        }
                         .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TactilePressButtonStyle(motionLevel: effectiveMotionLevel))
                     .accessibilityLabel(Text(item.title))
                     .accessibilityAddTraits(active ? .isSelected : [])
                     .accessibilityIdentifier(item.accessibilityIdentifier)
@@ -876,16 +1021,35 @@ private struct MainWindow: View {
                     .strokeBorder(palette.subtleBorder, lineWidth: 1)
                     .allowsHitTesting(false)
             }
+            .animation(ShiguangbuMotion.tactileSnap(for: effectiveMotionLevel), value: pageSelection)
+            .animation(ShiguangbuMotion.tactileSnap(for: effectiveMotionLevel), value: showsSettings)
         }
 
         ToolbarItem(placement: .primaryAction) {
-            HStack(spacing: 2) {
+            HStack(spacing: 1) {
                 Button {
+                    AtelierSoundFeedback.play(.tap, enabled: displaySettings.interactionSoundEnabled)
+                    showsGlobalSearch = true
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .frame(width: 24, height: 22)
+                        .foregroundStyle(showsGlobalSearch ? palette.navigationAccent : palette.ink)
+                        .background(showsGlobalSearch ? palette.navigationSelection : Color.clear, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("拾光目录检索")
+                .accessibilityIdentifier("global-search-entry")
+                .help("拾光目录检索 (⌘K)")
+
+                Button {
+                    AtelierSoundFeedback.play(.tap, enabled: displaySettings.interactionSoundEnabled)
                     openAssetLibrary(for: pageSelection)
                 } label: {
                     Image(systemName: "square.grid.2x2")
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 26, height: 22)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .frame(width: 24, height: 22)
                         .foregroundStyle(palette.ink)
                         .contentShape(Capsule())
                 }
@@ -895,17 +1059,16 @@ private struct MainWindow: View {
                 .help("打开素材与模板库 (⌘⇧L)")
 
                 Button {
-                    if prefersReducedMotion {
-                        showsSettings.toggle()
+                    AtelierSoundFeedback.play(.tap, enabled: displaySettings.interactionSoundEnabled)
+                    if let anim = ShiguangbuMotion.tactileSnap(for: effectiveMotionLevel) {
+                        withAnimation(anim) { showsSettings.toggle() }
                     } else {
-                        withAnimation(.easeInOut(duration: 0.16)) {
-                            showsSettings.toggle()
-                        }
+                        showsSettings.toggle()
                     }
                 } label: {
                     Image(systemName: "gearshape")
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 26, height: 22)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .frame(width: 24, height: 22)
                         .foregroundStyle(showsSettings ? palette.navigationAccent : palette.ink)
                         .background(
                             showsSettings ? palette.navigationSelection : Color.clear,
@@ -917,7 +1080,7 @@ private struct MainWindow: View {
                 .accessibilityLabel("设置")
                 .accessibilityAddTraits(showsSettings ? .isSelected : [])
                 .accessibilityIdentifier("settings-entry")
-                .help("日间夜间护眼与全局界面缩放设置 (⌘,)")
+                .help("护眼、全局缩放与动效设置 (⌘,)")
             }
             .fixedSize(horizontal: true, vertical: false)
             .padding(2)
@@ -932,13 +1095,12 @@ private struct MainWindow: View {
 
     private func navigate(to target: MainNavigationPage) {
         eggTrigger = EasterEggTrigger()
+        AtelierSoundFeedback.play(.tap, enabled: displaySettings.interactionSoundEnabled, mutedByActivePlayback: birthday.audioStatus.isPlaying || editor.isPlaying)
         if showsSettings {
-            if prefersReducedMotion {
-                showsSettings = false
+            if let anim = ShiguangbuMotion.tactileSnap(for: effectiveMotionLevel) {
+                withAnimation(anim) { showsSettings = false }
             } else {
-                withAnimation(.easeInOut(duration: 0.16)) {
-                    showsSettings = false
-                }
+                showsSettings = false
             }
         }
         if target == .memories, pageSelection != .memories {
@@ -946,12 +1108,10 @@ private struct MainWindow: View {
         }
         guard pageSelection != target else { return }
         pauseInactiveModules(leaving: pageSelection)
-        if prefersReducedMotion {
-            pageSelection = target
+        if let anim = ShiguangbuMotion.moduleGlide(for: effectiveMotionLevel) {
+            withAnimation(anim) { pageSelection = target }
         } else {
-            withAnimation(.easeInOut(duration: 0.18)) {
-                pageSelection = target
-            }
+            pageSelection = target
         }
     }
 
@@ -1188,8 +1348,17 @@ private struct MainWindow: View {
     }
 
     private func saveWishDraft() {
-        guard birthday.addWishNote(wishNoteDraft) else { return }
-        wishNoteDraft = ""
+        let perform = {
+            if birthday.addWishNote(wishNoteDraft) {
+                wishNoteDraft = ""
+            }
+        }
+        AtelierSoundFeedback.play(.confirm, enabled: displaySettings.interactionSoundEnabled)
+        if let anim = ShiguangbuMotion.cardExtract(for: effectiveMotionLevel) {
+            withAnimation(anim) { perform() }
+        } else {
+            perform()
+        }
     }
 
     private func enterFullscreenCelebration() {
@@ -1213,6 +1382,8 @@ private struct MainWindow: View {
             birthday: birthday.birthday,
             metrics: metrics,
             reduceMotion: prefersReducedMotion,
+            eyeCareTone: eyeCareTone,
+            preferredColorScheme: displaySettings.preferredColorScheme(),
             birthdaySession: birthday
         ) {
             if pageSelection != .birthday {
@@ -1272,6 +1443,9 @@ private struct StudioWindowCommands: Commands {
                 .disabled(actions == nil)
         }
         CommandGroup(after: .appSettings) {
+            Button("拾光目录检索…") { actions?.openGlobalSearch() }
+                .keyboardShortcut("k", modifiers: .command)
+                .disabled(actions == nil)
             Button("素材与模板库…") { actions?.openAssetLibrary() }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(actions == nil)
@@ -1282,6 +1456,7 @@ private struct StudioWindowCommands: Commands {
 private struct StudioWindowActions {
     let openSettings: () -> Void
     let openAssetLibrary: () -> Void
+    let openGlobalSearch: () -> Void
 }
 
 private struct StudioWindowActionsKey: FocusedValueKey {

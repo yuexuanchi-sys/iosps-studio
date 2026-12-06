@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 /// Gentle inline guidance banner shown when the user tries to paint/retouch on a non-paintable
@@ -66,7 +67,10 @@ struct WrongLayerBanner: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
-        .background(Color(red: 0.25, green: 0.22, blue: 0.14))
+        .background(Color(red: 0.24, green: 0.20, blue: 0.14))
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(StudioPalette.gold.opacity(0.35)).frame(height: 1)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("wrong-layer-banner")
     }

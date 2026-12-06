@@ -48,13 +48,15 @@ public struct NovaCutWorkspaceView: View {
         let canvas: Color
         let accent: Color
         let action: Color
+        let reducedMotion: Bool
 
-        public init(surface: Color, panel: Color, canvas: Color, accent: Color, action: Color) {
+        public init(surface: Color, panel: Color, canvas: Color, accent: Color, action: Color, reducedMotion: Bool = false) {
             self.surface = surface
             self.panel = panel
             self.canvas = canvas
             self.accent = accent
             self.action = action
+            self.reducedMotion = reducedMotion
         }
 
         public static var system: Self {
@@ -63,7 +65,8 @@ public struct NovaCutWorkspaceView: View {
                 panel: Color(nsColor: .controlBackgroundColor),
                 canvas: .black,
                 accent: .accentColor,
-                action: .accentColor
+                action: .accentColor,
+                reducedMotion: false
             )
         }
     }
@@ -251,6 +254,10 @@ public struct NovaCutWorkspaceView: View {
         escalaBinding.wrappedValue = min(max(escalaDeInterfaz + delta, 0.85), 1.5)
     }
 
+    private var effectiveReduceMotion: Bool {
+        reduceMotion || appearance.reducedMotion
+    }
+
     private var topBar: some View {
         HStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -262,6 +269,9 @@ public struct NovaCutWorkspaceView: View {
         }
         .frame(height: max(40, (40 * escalaDeInterfaz).rounded()))
         .background(appearance.panel)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.75)
+        }
     }
 
     private var barraSuperior: some View {
@@ -272,18 +282,18 @@ public struct NovaCutWorkspaceView: View {
                 .disabled(editor.duracionEnFrames == 0)
             action("删除", icon: "trash", id: "delete", help: "删除选中的片段", deleteSelection)
                 .disabled(editor.selectedClipID == nil)
-            action("倍速", icon: "speedometer", id: "speed", help: "调整选中片段的播放速度或插入定格画面") {
+            action("倍速", icon: "speedometer", id: "speed", active: workbench == .speed, help: "调整选中片段的播放速度或插入定格画面") {
                 workbench = .speed
             }
             .disabled(!canAdjustSelectedSpeed)
-            action("转场", icon: "square.on.square", id: "transitions", help: "给拼接处添加转场") {
+            action("转场", icon: "square.on.square", id: "transitions", active: workbench == .transition, help: "给拼接处添加转场") {
                 workbench = .transition
             }
             .disabled(editor.duracionEnFrames == 0)
-            action("配乐", icon: "music.note", id: "audio", help: "添加配乐、调节音量或录制旁白") {
+            action("配乐", icon: "music.note", id: "audio", active: workbench == .audio, help: "添加配乐、调节音量或录制旁白") {
                 workbench = .audio
             }
-            action("字幕", icon: "captions.bubble", id: "subtitles", help: "添加、编辑或导入字幕") {
+            action("字幕", icon: "captions.bubble", id: "subtitles", active: editor.mostrarSubtitulos, help: "添加、编辑或导入字幕") {
                 editor.mostrarSubtitulos = true
             }
             if let onOpenAssetLibrary {
@@ -346,8 +356,9 @@ public struct NovaCutWorkspaceView: View {
         if keepsGaps { editor.removeSelectedClip() } else { editor.borrarConArrastre() }
     }
 
-    private func action(_ label: String, icon: String, id: String, help: String, _ run: @escaping () -> Void) -> some View {
+    private func action(_ label: String, icon: String, id: String, active: Bool = false, help: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) { Label(label, systemImage: icon).labelStyle(.titleAndIcon) }
+            .tint(active ? appearance.action : nil)
             .help(help)
             .accessibilityIdentifier("novacut-" + id)
     }
@@ -840,7 +851,7 @@ public struct NovaCutWorkspaceView: View {
                 appearance.canvas
                 PlayerView(player: editor.player)
                     .scaleEffect(editor.zoomDeMonitor)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: editor.zoomDeMonitor)
+                    .animation(effectiveReduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85), value: editor.zoomDeMonitor)
                 if editor.duracionEnFrames == 0 {
                     monitorMessage(
                         icon: "play.rectangle",
@@ -1150,7 +1161,7 @@ public struct NovaCutWorkspaceView: View {
             framingControls
             if let subtitulo = editor.subtituloActivo {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("当前字幕").font(.system(size: 9, weight: .bold)).foregroundStyle(.cyan)
+                    Text("当前字幕").font(.system(size: 9, weight: .bold)).foregroundStyle(appearance.accent)
                     TextEditor(text: Binding(
                         get: { subtitulo.texto },
                         set: { editor.editarSubtitulo(subtitulo.id, texto: $0) }
@@ -1161,6 +1172,7 @@ public struct NovaCutWorkspaceView: View {
                         .accessibilityIdentifier("novacut-active-subtitle-text")
                 }
                 .padding(10)
+                .transition(effectiveReduceMotion ? .identity : .move(edge: .top).combined(with: .opacity))
                 Divider()
             }
             if editor.seleccionados().count > 1 {
@@ -1985,13 +1997,27 @@ public struct NovaCutWorkspaceView: View {
     }
 
     private func panelTitle(_ title: String, count: Int?) -> some View {
-        HStack {
-            Text(title).font(.system(size: 10, weight: .bold)).tracking(0.8).lineLimit(1).truncationMode(.tail)
-            if let count { Text("\(count)").foregroundStyle(.tertiary) }
+        HStack(spacing: 6) {
+            Capsule()
+                .fill(appearance.accent)
+                .frame(width: 3, height: 11)
+                .accessibilityHidden(true)
+            Text(title).font(.system(size: 10.5, weight: .bold)).tracking(0.6).lineLimit(1).truncationMode(.tail)
+            if let count {
+                Text("\(count)")
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(appearance.accent)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(appearance.accent.opacity(0.14), in: Capsule())
+            }
             Spacer()
         }
         .padding(.horizontal, 12).frame(height: 34)
         .background(appearance.panel)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.75)
+        }
     }
 }
 

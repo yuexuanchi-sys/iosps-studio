@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 /// How the tool rail lays out its tools: one column as it always has, or two for a rail about half as tall when one
@@ -37,8 +38,11 @@ struct ToolRail: View {
 
 /// The rail's contents: the tools in rows, and the color swatches.
 struct ToolRailStack: View {
+    @Environment(\.shiguangbuMotionLevel) private var motionLevel
     @Bindable var session: EditorSession
     let columns: Int
+    @State private var hoveredTool: NavigationTool?
+    @Namespace private var activeToolNamespace
 
     private var tools: [NavigationTool] { NavigationTool.allCases.filter { $0 != .idle } }
 
@@ -61,7 +65,15 @@ struct ToolRailStack: View {
     }
 
     private func toolButton(_ tool: NavigationTool) -> some View {
-        Button { session.selectTool(tool) } label: {
+        let active = session.tool == tool
+        let hovered = hoveredTool == tool
+        return Button {
+            if let anim = ShiguangbuMotion.tactileSnap(for: motionLevel) {
+                withAnimation(anim) { session.selectTool(tool) }
+            } else {
+                session.selectTool(tool)
+            }
+        } label: {
             Group {
                 if tool == .gradient { GradientToolIcon().frame(width: 18, height: 18) }
                 else if tool == .cloneStamp { CloneStampToolIcon().frame(width: 18, height: 18) }
@@ -77,17 +89,41 @@ struct ToolRailStack: View {
                 }
             }
             .frame(width: ToolRailLayout.buttonSize, height: ToolRailLayout.buttonSize)
-            .background(session.tool == tool ? Color.white.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .background {
+                if active {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(StudioPalette.accent.opacity(0.22))
+                        .matchedGeometryEffect(id: "compositor-active-tool", in: activeToolNamespace)
+                } else if hovered {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.white.opacity(0.08))
+                }
+            }
+            .overlay(alignment: .leading) {
+                if active {
+                    Capsule()
+                        .fill(StudioPalette.accent)
+                        .frame(width: 2.5, height: 16)
+                        .padding(.leading, 2)
+                        .allowsHitTesting(false)
+                }
+            }
             .overlay {
-                RoundedRectangle(cornerRadius: 7)
-                    .strokeBorder(session.tool == tool ? Color.white.opacity(0.14) : .clear)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(active ? StudioPalette.accent.opacity(0.65) : (hovered ? Color.white.opacity(0.16) : .clear), lineWidth: 1)
+                    .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help(tool.label).accessibilityLabel(tool.label)
+        .buttonStyle(TactilePressButtonStyle(motionLevel: motionLevel))
+        .onHover { isInside in
+            hoveredTool = isInside ? tool : (hoveredTool == tool ? nil : hoveredTool)
+        }
+        .help(tool.label)
+        .accessibilityLabel(tool.label)
         .accessibilityIdentifier("tool-\(tool.rawValue)")
-        .foregroundStyle(.primary)
-        .accessibilityAddTraits(session.tool == tool ? .isSelected : [])
+        .foregroundStyle(active ? StudioPalette.accent : Color.primary)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
 

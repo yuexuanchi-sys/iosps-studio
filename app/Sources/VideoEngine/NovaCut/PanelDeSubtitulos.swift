@@ -19,7 +19,11 @@ struct PanelDeSubtitulos: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(spacing: 8) {
+                Capsule()
+                    .fill(Color.accentColor)
+                    .frame(width: 3.5, height: 18)
+                    .accessibilityHidden(true)
                 Text("字幕工作台").font(.title2.bold())
                 Spacer()
                 Button("撤销") { editor.undo() }
@@ -212,7 +216,12 @@ private struct FilaDeSubtitulo: View {
             }
         }
         .padding(10)
-        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(.primary.opacity(0.10), lineWidth: 0.75)
+                .allowsHitTesting(false)
+        }
     }
 
     private var editorDeEstilo: some View {

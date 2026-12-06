@@ -12,6 +12,10 @@ struct StudioAssetLibraryView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.eyeCareTone) private var eyeCareTone
     @Environment(\.iospsInterfaceScale) private var interfaceScale
+    @Environment(\.shiguangbuMotionLevel) private var motionLevel
+    @Environment(\.shiguangbuSoundFeedbackEnabled) private var soundEnabled
+    @Namespace private var sourceCapsuleNamespace
+    @Namespace private var categoryCapsuleNamespace
 
     let library: StudioAssetLibrary
     let activeModuleName: String
@@ -113,8 +117,8 @@ struct StudioAssetLibraryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(16)
-        .frame(minWidth: 640, idealWidth: 720, minHeight: 440, idealHeight: 540)
-        .background { WarmAlbumBackdrop(surface: .gallery) }
+        .frame(minWidth: 640, idealWidth: 740, minHeight: 440, idealHeight: 550)
+        .background { ArchivalPaperBackdrop(surface: .gallery) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("studio-asset-library-view")
         .sheet(isPresented: $showsSaveTemplateSheet) {
@@ -248,13 +252,21 @@ struct StudioAssetLibraryView: View {
             }
 
             if onlineCatalog.isSearching {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("正在查询 \(source.displayName)…")
-                        .font(.caption)
-                        .foregroundStyle(palette.secondaryInk)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("正在检索 \(source.displayName) CC0 公共领域素材…")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(palette.accent)
+                    }
+                    LazyVGrid(columns: columns, spacing: 10) {
+                        ForEach(0..<6, id: \.self) { _ in
+                            CopperShimmerPlaceholder()
+                        }
+                    }
+                    .accessibilityIdentifier("asset-online-skeleton")
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, 6)
             } else if onlineCatalog.results.isEmpty {
                 emptySourceNotice("尚未发起在线检索，或暂无结果。输入关键词后点击「搜索 CC0 素材」即可按需浏览。", palette: palette)
             } else {
@@ -293,7 +305,7 @@ struct StudioAssetLibraryView: View {
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(palette.secondaryInk)
                             }
-                            Button(onlineCatalog.downloadingID == item.id ? "下载中…" : "下载到本地素材库") {
+                            Button {
                                 Task {
                                     if await onlineCatalog.downloadAndImport(item, into: library) != nil {
                                         selectedOnlineSource = nil
@@ -301,6 +313,16 @@ struct StudioAssetLibraryView: View {
                                         selectedSource = .userImported
                                         feedbackIsError = false
                                         feedbackMessage = onlineCatalog.statusMessage
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    if onlineCatalog.downloadingID == item.id {
+                                        ProgressView().controlSize(.mini)
+                                        Text("下载校验中…")
+                                    } else {
+                                        Image(systemName: "arrow.down.circle")
+                                        Text("下载到本地素材库")
                                     }
                                 }
                             }
@@ -315,6 +337,7 @@ struct StudioAssetLibraryView: View {
                         .overlay {
                             RoundedRectangle(cornerRadius: 12).strokeBorder(palette.border, lineWidth: 1)
                         }
+                        .hoverTilt3D(cornerRadius: 12, maxDegrees: 2.2, liftOffset: -2.0)
                     }
                 }
             }
@@ -349,7 +372,14 @@ struct StudioAssetLibraryView: View {
         palette: WarmAlbumPalette,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            AtelierSoundFeedback.play(.tap, enabled: soundEnabled)
+            if let anim = ShiguangbuMotion.tactileSnap(for: motionLevel) {
+                withAnimation(anim) { action() }
+            } else {
+                action()
+            }
+        } label: {
             HStack(spacing: 5) {
                 Text(verbatim: title)
                     .font(.caption.weight(selected ? .semibold : .medium))
@@ -367,13 +397,21 @@ struct StudioAssetLibraryView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .foregroundStyle(selected ? palette.navigationInk : palette.ink)
-            .background(selected ? palette.navigationSelection : palette.paper, in: Capsule())
+            .background {
+                if selected {
+                    Capsule()
+                        .fill(palette.navigationSelection)
+                        .matchedGeometryEffect(id: "asset-active-source", in: sourceCapsuleNamespace)
+                } else {
+                    Capsule().fill(palette.paper)
+                }
+            }
             .overlay {
                 Capsule()
                     .strokeBorder(selected ? palette.accent : palette.border, lineWidth: 1)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactilePressButtonStyle(motionLevel: motionLevel))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
@@ -385,23 +423,34 @@ struct StudioAssetLibraryView: View {
                     ForEach(StudioAssetCategory.allCases) { category in
                         let selected = selectedCategory == category
                         Button {
-                            selectedCategory = category
+                            AtelierSoundFeedback.play(.tap, enabled: soundEnabled)
+                            if let anim = ShiguangbuMotion.tactileSnap(for: motionLevel) {
+                                withAnimation(anim) { selectedCategory = category }
+                            } else {
+                                selectedCategory = category
+                            }
                         } label: {
                             Label(category.displayName, systemImage: category.symbolName)
                                 .font(.caption.weight(selected ? .semibold : .medium))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .foregroundStyle(selected ? Color.white : palette.ink)
-                                .background(
-                                    selected ? palette.buttonTint : palette.paper,
-                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                )
+                                .background {
+                                    if selected {
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(palette.buttonTint)
+                                            .matchedGeometryEffect(id: "asset-active-category", in: categoryCapsuleNamespace)
+                                    } else {
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(palette.paper)
+                                    }
+                                }
                                 .overlay {
                                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                                         .strokeBorder(selected ? palette.buttonTint : palette.border, lineWidth: 1)
                                 }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactilePressButtonStyle(motionLevel: motionLevel))
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("asset-category-\(category.rawValue)")
                     }
@@ -560,6 +609,8 @@ struct StudioAssetLibraryView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 12).strokeBorder(palette.border, lineWidth: 1)
         }
+        .shadow(color: palette.shadow, radius: 5, x: 0, y: 2)
+        .hoverTilt3D(cornerRadius: 12, maxDegrees: 2.2, liftOffset: -2.0)
     }
 
     private func lutCard(_ item: StudioLUTAsset, palette: WarmAlbumPalette) -> some View {
@@ -629,6 +680,8 @@ struct StudioAssetLibraryView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 12).strokeBorder(palette.border, lineWidth: 1)
         }
+        .shadow(color: palette.shadow, radius: 5, x: 0, y: 2)
+        .hoverTilt3D(cornerRadius: 12, maxDegrees: 2.2, liftOffset: -2.0)
     }
 
     private func effectCard(_ item: StudioEffectPreset, palette: WarmAlbumPalette) -> some View {
@@ -688,6 +741,8 @@ struct StudioAssetLibraryView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 12).strokeBorder(palette.border, lineWidth: 1)
         }
+        .shadow(color: palette.shadow, radius: 5, x: 0, y: 2)
+        .hoverTilt3D(cornerRadius: 12, maxDegrees: 2.2, liftOffset: -2.0)
     }
 
     private func photoTemplateCard(_ item: StudioPhotoTemplateDefinition, palette: WarmAlbumPalette) -> some View {
@@ -751,6 +806,8 @@ struct StudioAssetLibraryView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 12).strokeBorder(palette.border, lineWidth: 1)
         }
+        .shadow(color: palette.shadow, radius: 5, x: 0, y: 2)
+        .hoverTilt3D(cornerRadius: 12, maxDegrees: 2.2, liftOffset: -2.0)
     }
 
     private func movieTemplateCard(_ item: StudioMovieTemplateDefinition, palette: WarmAlbumPalette) -> some View {

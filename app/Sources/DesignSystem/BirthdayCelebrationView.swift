@@ -9,6 +9,7 @@ import SwiftUI
 @MainActor
 public struct BirthdayCelebrationView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.eyeCareTone) private var eyeCareTone
     private static let artwork = Bundle.module.url(forResource: "birthday-card-art", withExtension: "png")
         .flatMap { NSImage(contentsOf: $0) }
 
@@ -24,6 +25,8 @@ public struct BirthdayCelebrationView: View {
     @State private var revealed = false
     @State private var candlesLit = true
     @State private var wishCount = 0
+    @State private var ripplePhase: CGFloat = 0
+    @State private var showsRipple = false
 
     public init(
         wishes: String? = nil,
@@ -46,7 +49,7 @@ public struct BirthdayCelebrationView: View {
     }
 
     public var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
         ZStack {
             WarmAlbumBackdrop()
                 .ignoresSafeArea()
@@ -183,6 +186,13 @@ public struct BirthdayCelebrationView: View {
                     CandleGlowOverlay(lit: candlesLit, reduceMotion: reduceMotion, palette: palette)
                         .frame(width: 224, height: 224)
                         .allowsHitTesting(false)
+
+                    if showsRipple && !reduceMotion {
+                        Circle()
+                            .strokeBorder(palette.goldLeaf.opacity(max(0, 1.0 - ripplePhase)), lineWidth: 2.5)
+                            .frame(width: 60 + ripplePhase * 195, height: 60 + ripplePhase * 195)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .accessibilityHidden(true)
 
@@ -251,8 +261,19 @@ public struct BirthdayCelebrationView: View {
         if reduceMotion {
             update()
         } else {
-            withAnimation(.easeInOut(duration: 0.3)) {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) {
                 update()
+            }
+            if !candlesLit {
+                ripplePhase = 0
+                showsRipple = true
+                withAnimation(.easeOut(duration: 0.85)) {
+                    ripplePhase = 1.0
+                }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(880))
+                    showsRipple = false
+                }
             }
         }
     }

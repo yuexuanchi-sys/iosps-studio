@@ -1,4 +1,5 @@
 import AppKit
+import DesignSystem
 import SwiftUI
 
 /// The app's slider: a slim track and a narrow upright knob that marks the value like a fader, rather than the
@@ -19,13 +20,15 @@ struct AppSlider<Value: BinaryFloatingPoint>: View where Value.Stride: BinaryFlo
     }
 
     var body: some View {
+        let formattedValue = String(format: "%.0f", Double(value))
         SliderTrackView(fraction: SliderGeometry.fraction(of: Double(value), in: Double(range.lowerBound)...Double(range.upperBound)),
                         colors: nil,
                         onBegin: { onEditingChanged(true) },
                         onChange: { fraction in value = snapped(fraction) },
                         onEnd: { onEditingChanged(false) },
-                        onReset: nil)
-            .accessibilityValue(Text(String(format: "%.0f", Double(value))))
+                        onReset: nil,
+                        liveBubbleText: formattedValue)
+            .accessibilityValue(Text(formattedValue))
             .accessibilityAdjustableAction { direction in
                 let nudge = step ?? (range.upperBound - range.lowerBound) / 20
                 switch direction {
@@ -91,6 +94,7 @@ struct SliderTrackView: View {
     let onEnd: () -> Void
     /// A double-click on the knob; nil when the slider has no default to go back to.
     let onReset: (() -> Void)?
+    var liveBubbleText: String? = nil
     @Environment(\.isEnabled) private var isEnabled
     @State private var grab: CGFloat?
     @State private var resetting = false
@@ -123,10 +127,21 @@ struct SliderTrackView: View {
                         .frame(height: thickness)
                 } else {
                     Capsule().fill(Color.primary.opacity(0.18)).frame(height: thickness)
-                    Capsule().fill(Color.accentColor).frame(width: SliderGeometry.fillWidth(fraction: fraction, width: width), height: thickness)
+                    Capsule().fill(StudioPalette.accent).frame(width: SliderGeometry.fillWidth(fraction: fraction, width: width), height: thickness)
                 }
                 knob
                     .offset(x: center - SliderGeometry.knobSize.width / 2)
+                if grab != nil, let bubble = liveBubbleText {
+                    Text(verbatim: bubble)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(StudioPalette.action, in: Capsule())
+                        .overlay { Capsule().strokeBorder(StudioPalette.accent.opacity(0.85), lineWidth: 0.75) }
+                        .offset(x: min(max(0, center - 16), max(0, width - 34)), y: -20)
+                        .allowsHitTesting(false)
+                }
             }
             .frame(width: width, height: proxy.size.height)
             .contentShape(Rectangle())

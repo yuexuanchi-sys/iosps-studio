@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
 private extension NSRect {
@@ -88,7 +89,20 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                 panel.center()
             }
         }
+        let shouldFadeIn = !wasVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if shouldFadeIn {
+            panel.alphaValue = 0
+        } else {
+            panel.alphaValue = 1
+        }
         panel.makeKeyAndOrderFront(nil)
+        if shouldFadeIn {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.14
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 1
+            }
+        }
         remember(panel)
     }
 

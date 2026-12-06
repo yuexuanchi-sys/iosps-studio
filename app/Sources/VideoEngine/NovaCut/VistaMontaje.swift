@@ -82,9 +82,13 @@ struct VistaMontaje: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .background(appearance.panel.opacity(0.92), in: RoundedRectangle(cornerRadius: 11))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 11)
+                            .strokeBorder(appearance.accent.opacity(0.42), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                    }
                     .accessibilityIdentifier("novacut-timeline-empty")
                     .allowsHitTesting(false)
                 }
@@ -195,9 +199,13 @@ struct VistaMontaje: View {
             Divider().frame(height: 16)
 
             Text(editor.timecodeDelCabezal)
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                 .monospacedDigit()
-                .foregroundStyle(.primary)
+                .foregroundStyle(appearance.accent)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Color.white.opacity(0.06), in: Capsule())
+                .overlay { Capsule().strokeBorder(appearance.accent.opacity(0.28), lineWidth: 0.75) }
                 .accessibilityLabel("播放头")
                 .accessibilityValue(editor.timecodeDelCabezal)
                 .accessibilityIdentifier("novacut-timeline-playhead")
@@ -664,11 +672,15 @@ struct VistaMontaje: View {
 
     private var playhead: some View {
         ZStack(alignment: .topLeading) {
-            Rectangle().fill(Self.playheadColor).frame(width: 1.5)
-            Image(systemName: "arrowtriangle.down.fill")
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(Self.playheadColor)
-                .offset(x: -3.5)
+            Rectangle()
+                .fill(appearance.accent)
+                .frame(width: 2)
+                .shadow(color: appearance.accent.opacity(0.45), radius: 3)
+            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                .fill(appearance.accent)
+                .frame(width: 10, height: 10)
+                .rotationEffect(.degrees(45))
+                .offset(x: -4, y: -3)
         }
         .offset(x: CGFloat(editor.cabezal) * pointsPerFrame)
         .allowsHitTesting(false)
@@ -919,7 +931,11 @@ private struct TimelineClipView: View {
             fadeIndicators
             transitionIndicators
             if seleccionado {
-                RoundedRectangle(cornerRadius: 3).strokeBorder(.white, lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: 3)
+                    .strokeBorder(Color(red: 0.96, green: 0.78, blue: 0.48), lineWidth: 1.8)
+            } else if isHovered {
+                RoundedRectangle(cornerRadius: 3)
+                    .strokeBorder(.white.opacity(0.42), lineWidth: 1)
             }
         }
         .frame(width: ancho, height: pista.altura - 4)

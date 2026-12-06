@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @Environment(\.colorScheme) private var hostColorScheme
     @Environment(\.eyeCareTone) private var eyeCareTone
+    @Environment(\.shiguangbuMotionLevel) private var motionLevel
     /// The Layers panel's width, remembered across launches.
     @AppStorage("layersPanelWidth") private var layersPanelWidth = 261.0
     @AppStorage("navigator.visible") private var showsNavigator = false
@@ -92,10 +93,12 @@ struct ContentView: View {
                 toolHeaders
                 if session.wrongLayerBannerActive, !session.wrongLayerBannerDismissed, let guidance = session.wrongLayerGuidance {
                     WrongLayerBanner(session: session, guidance: guidance)
+                        .transition(motionLevel == .staticEyeCare ? .identity : .move(edge: .top).combined(with: .opacity))
                     Divider()
                 }
                 if session.showsCutoutEdgeRefineBar, session.cutoutBaseLayer?.mask != nil {
                     CutoutEdgeRefineBar(session: session)
+                        .transition(motionLevel == .staticEyeCare ? .identity : .move(edge: .top).combined(with: .opacity))
                     Divider()
                 }
                 if let tip = session.sampleGuideTip {
@@ -129,6 +132,8 @@ struct ContentView: View {
             HStack(spacing: 0) {
                 if !session.canvasOnly && session.showsProPanels {
                     ToolRail(session: session)
+                        .background(StudioPalette.panel(for: eyeCareTone))
+                        .transition(motionLevel == .staticEyeCare ? .identity : .move(edge: .leading).combined(with: .opacity))
                     Divider()
                 }
                 VStack(spacing: 0) {
@@ -216,8 +221,10 @@ struct ContentView: View {
                     // Clamped: a width saved when the panel could go narrower is brought into range.
                     LayersPanel(session: session, width: min(LayersPanel.widths.upperBound, max(LayersPanel.widths.lowerBound, layersPanelWidth)))
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { session.layersPanelFrame = $0 }
+                        .transition(motionLevel == .staticEyeCare ? .identity : .move(edge: .trailing).combined(with: .opacity))
                 }
             }
+            .animation(ShiguangbuMotion.moduleGlide(for: motionLevel), value: session.showsProPanels)
             if !session.canvasOnly {
                 Divider()
                 // Keeps its own height however short the window gets; the tools scroll instead.

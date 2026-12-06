@@ -111,6 +111,8 @@ public final class AppDisplaySettings {
     public static let nightStartHourKey = "iosps.ui.eyeCareNightStartHour"
     public static let interfaceScaleKey = "iosps.ui.interfaceScale"
     public static let legacyVideoScaleKey = "iosps.video.interfaceScale"
+    public static let motionLevelKey = "iosps.ui.motionLevel"
+    public static let interactionSoundKey = "iosps.ui.interactionSoundEnabled"
 
     private let defaults: UserDefaults
 
@@ -160,6 +162,18 @@ public final class AppDisplaySettings {
         }
     }
 
+    public var motionLevel: MotionLevel {
+        didSet {
+            defaults.set(motionLevel.rawValue, forKey: Self.motionLevelKey)
+        }
+    }
+
+    public var interactionSoundEnabled: Bool {
+        didSet {
+            defaults.set(interactionSoundEnabled, forKey: Self.interactionSoundKey)
+        }
+    }
+
     public var schedule: EyeCareSchedule {
         EyeCareSchedule(isEnabled: autoScheduleByLocalTime, dayStartHour: dayStartHour, nightStartHour: nightStartHour)
     }
@@ -187,6 +201,16 @@ public final class AppDisplaySettings {
         } else {
             self.interfaceScale = AppInterfaceScale.defaultScale
         }
+
+        let savedMotion = defaults.string(forKey: Self.motionLevelKey)
+            .flatMap(MotionLevel.init(rawValue:)) ?? .full
+        self.motionLevel = savedMotion
+        self.interactionSoundEnabled = defaults.bool(forKey: Self.interactionSoundKey)
+    }
+
+    /// Computes effective motion level honoring macOS system Reduce Motion.
+    public func resolvedMotionLevel(systemReduceMotion: Bool) -> MotionLevel {
+        ShiguangbuMotion.effectiveLevel(preference: motionLevel, reduceMotion: systemReduceMotion)
     }
 
     public func resetInterfaceScale() {

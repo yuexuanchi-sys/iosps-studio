@@ -7,9 +7,11 @@ import SwiftUI
 struct QuickStudioBar: View {
     @Environment(\.eyeCareTone) private var eyeCareTone
     @Environment(\.iospsInterfaceScale) private var interfaceScale
+    @Environment(\.shiguangbuMotionLevel) private var motionLevel
     @Bindable var session: EditorSession
     var onOpenAssetLibrary: (() -> Void)? = nil
     var onSaveAsTemplate: (() -> Void)? = nil
+    @Namespace private var workspaceModeNamespace
 
     private var hasDocument: Bool { session.document != nil }
 
@@ -66,8 +68,13 @@ struct QuickStudioBar: View {
                         .font(.system(size: 11.5, weight: .medium))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 4)
-                        .background(session.tool == .type ? Color.accentColor : Color.white.opacity(0.08),
-                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(session.tool == .type ? StudioPalette.action : Color.white.opacity(0.08),
+                                    in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(session.tool == .type ? StudioPalette.accent.opacity(0.8) : StudioPalette.hairline, lineWidth: 0.75)
+                                .allowsHitTesting(false)
+                        }
                         .foregroundStyle(session.tool == .type ? Color.white : Color.primary)
                     }
                     .buttonStyle(.plain)
@@ -138,15 +145,28 @@ struct QuickStudioBar: View {
             HStack(spacing: 2) {
                 modePill("精简", selected: !session.showsProPanels, id: "quick-bar-mode-simple",
                          help: "隐藏左右进阶面板，专注常用快捷修图") {
-                    session.showsProPanels = false
+                    if let anim = ShiguangbuMotion.moduleGlide(for: motionLevel) {
+                        withAnimation(anim) { session.showsProPanels = false }
+                    } else {
+                        session.showsProPanels = false
+                    }
                 }
                 modePill("专业", selected: session.showsProPanels, id: "quick-bar-mode-pro",
                          help: "显示完整左侧工具栏与右侧图层面板") {
-                    session.showsProPanels = true
+                    if let anim = ShiguangbuMotion.moduleGlide(for: motionLevel) {
+                        withAnimation(anim) { session.showsProPanels = true }
+                    } else {
+                        session.showsProPanels = true
+                    }
                 }
             }
             .padding(2)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(StudioPalette.hairline, lineWidth: 0.75)
+                    .allowsHitTesting(false)
+            }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("工作区模式")
             .accessibilityIdentifier("quick-bar-mode-toggle")
@@ -174,13 +194,18 @@ struct QuickStudioBar: View {
                 Text(title)
             }
             .font(.system(size: 11.5, weight: .medium))
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 6.5)
             .padding(.vertical, 4)
-            .background(active ? Color.accentColor : Color.white.opacity(0.08),
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(active ? StudioPalette.action : Color.white.opacity(0.075),
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(active ? StudioPalette.accent.opacity(0.8) : StudioPalette.hairline, lineWidth: 0.75)
+                    .allowsHitTesting(false)
+            }
             .foregroundStyle(active ? Color.white : Color.primary)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactilePressButtonStyle(motionLevel: motionLevel))
         .help(help)
         .accessibilityIdentifier(id)
     }
@@ -191,10 +216,15 @@ struct QuickStudioBar: View {
             Image(systemName: systemImage)
                 .font(.system(size: 11.5, weight: .medium))
                 .frame(width: 24, height: 22)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(StudioPalette.hairline, lineWidth: 0.75)
+                        .allowsHitTesting(false)
+                }
                 .foregroundStyle(Color.primary)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactilePressButtonStyle(motionLevel: motionLevel))
         .help(help)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
@@ -206,8 +236,13 @@ struct QuickStudioBar: View {
                 .font(.system(size: 11, weight: selected ? .semibold : .regular))
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
-                .background(selected ? Color.accentColor : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(StudioPalette.action)
+                            .matchedGeometryEffect(id: "compositor-workspace-mode-pill", in: workspaceModeNamespace)
+                    }
+                }
                 .foregroundStyle(selected ? Color.white : Color.secondary)
         }
         .buttonStyle(.plain)

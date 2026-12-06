@@ -15,6 +15,8 @@ final class BirthdayCelebrationPanel {
         birthday: LocalDay? = nil,
         metrics: GiftMetrics? = nil,
         reduceMotion: Bool,
+        eyeCareTone: EyeCareResolvedTone = .standard,
+        preferredColorScheme: ColorScheme? = nil,
         birthdaySession: BirthdayHomeSession? = nil,
         onDismiss: @escaping () -> Void
     ) -> Bool {
@@ -45,6 +47,8 @@ final class BirthdayCelebrationPanel {
                 previous?.makeKeyAndOrderFront(nil)
                 onDismiss()
             }
+            .environment(\.eyeCareTone, eyeCareTone)
+            .preferredColorScheme(preferredColorScheme)
         )
         #if DEBUG
         if let appearance = ProcessInfo.processInfo.environment["IOSPS_TEST_APPEARANCE"] {

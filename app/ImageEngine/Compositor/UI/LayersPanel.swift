@@ -1,6 +1,8 @@
+import DesignSystem
 import SwiftUI
 
 struct LayersPanel: View {
+    @Environment(\.eyeCareTone) private var eyeCareTone
     @Bindable var session: EditorSession
     /// Dragging the panel's left edge sets it, within `widths`.
     var width: CGFloat = 261
@@ -47,6 +49,7 @@ struct LayersPanel: View {
 
         }
         .frame(width: width)
+        .background(StudioPalette.panel(for: eyeCareTone))
         .task(id: session.adjustmentEditingID) {
             if let id = session.adjustmentEditingID { await session.beginAdjustmentEditing(id) }
         }

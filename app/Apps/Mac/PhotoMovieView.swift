@@ -15,6 +15,8 @@ struct PhotoMovieView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.eyeCareTone) private var eyeCareTone
     @Environment(\.iospsInterfaceScale) private var interfaceScale
+    @Environment(\.shiguangbuMotionLevel) private var motionLevel
+    @Environment(\.shiguangbuSoundFeedbackEnabled) private var soundEnabled
     let session: PhotoMovieSession
     let onSendToEditor: () -> Void
     let onSendExportedMovieToEditor: (URL) -> Void
@@ -24,6 +26,7 @@ struct PhotoMovieView: View {
     @State private var showsPicker = false
     @State private var dropTargeted = false
     @State private var pickerMessage: String?
+    @Namespace private var templateRackNamespace
 
     private var hasPhotos: Bool { !session.photos.isEmpty }
     private var busy: Bool { session.operation != nil }
@@ -38,7 +41,7 @@ struct PhotoMovieView: View {
                     previewAndTemplates(palette: palette)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     photoRail(palette: palette)
-                        .frame(minWidth: 210, idealWidth: 240, maxWidth: 276)
+                        .frame(minWidth: 210, idealWidth: 244, maxWidth: 280)
                         .disabled(busy)
                 }
                 ScrollView {
@@ -46,7 +49,7 @@ struct PhotoMovieView: View {
                         previewAndTemplates(palette: palette)
                             .frame(maxWidth: .infinity)
                         photoRail(palette: palette)
-                            .frame(minWidth: 204, idealWidth: 232, maxWidth: 268)
+                            .frame(minWidth: 204, idealWidth: 236, maxWidth: 272)
                             .disabled(busy)
                     }
                 }
@@ -57,7 +60,7 @@ struct PhotoMovieView: View {
         .padding(.top, 14)
         .padding(.bottom, 16)
         .frame(minWidth: 700, minHeight: 460)
-        .background { WarmAlbumBackdrop(surface: .gallery) }
+        .background { ArchivalPaperBackdrop(surface: .gallery) }
         .onAppear { clampSelection() }
         .onChange(of: session.photos.count) { clampSelection() }
         .onDisappear(perform: session.pausePreview)
@@ -71,12 +74,18 @@ struct PhotoMovieView: View {
 
     private func header(palette: WarmAlbumPalette) -> some View {
         HStack(spacing: 8) {
-            Text("回忆短片")
-                .font(.system(size: AppInterfaceScale.scaledFont(22, by: interfaceScale, minSize: 18, maxSize: 30), weight: .semibold, design: .serif))
-                .foregroundStyle(palette.ink)
-                .fixedSize(horizontal: true, vertical: false)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("photo-movie-title")
+            HStack(spacing: 7) {
+                Capsule()
+                    .fill(LinearGradient(colors: [palette.copperGlow, palette.goldLeaf], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 3.5, height: 18)
+                    .accessibilityHidden(true)
+                Text("回忆短片")
+                    .font(.system(size: AppInterfaceScale.scaledFont(22, by: interfaceScale, minSize: 18, maxSize: 30), weight: .semibold, design: .serif))
+                    .foregroundStyle(palette.ink)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("photo-movie-title")
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     Button("添加照片…") { presentPicker(.photos) }
@@ -109,30 +118,37 @@ struct PhotoMovieView: View {
 
     private func previewAndTemplates(palette: WarmAlbumPalette) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            // Darkroom Screening Room Bezel (outer copper rim only; interior stays strictly neutral StudioPalette.canvas)
             ZStack {
-                RoundedRectangle(cornerRadius: 12)
+                RoundedRectangle(cornerRadius: 14)
                     .fill(dropTargeted && !session.hasPreview ? StudioPalette.panel : StudioPalette.canvas)
                 if session.hasPreview {
                     PhotoMoviePlayerView(player: session.player)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .clipShape(RoundedRectangle(cornerRadius: 11))
+                        .padding(4)
                 } else {
                     VStack(spacing: 8) {
                         Image(systemName: "film.stack")
-                            .font(.title)
+                            .font(.system(size: 28, weight: .light))
                             .foregroundStyle(StudioPalette.accent)
                             .accessibilityHidden(true)
                         Text(hasPhotos ? "点击「生成并播放预览」查看短片效果" : "添加或拖入照片，一键生成回忆短片")
+                            .font(.subheadline)
                             .foregroundStyle(StudioPalette.caption)
                             .multilineTextAlignment(.center)
+                        Text("暗房放映银幕 · 1080p 中性色彩渲染")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(StudioPalette.caption.opacity(0.65))
                     }
                     .padding(12)
                 }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(dropTargeted ? StudioPalette.accent : StudioPalette.border, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(dropTargeted ? StudioPalette.accent : StudioPalette.border, lineWidth: dropTargeted ? 1.8 : 1.1)
                     .allowsHitTesting(false)
             }
+            .shadow(color: palette.copperGlow.opacity(palette.isDarkTheme ? 0.16 : 0.12), radius: 14, x: 0, y: 5)
             .overlay {
                 if !session.hasPreview {
                     FinderDropTarget(acceptsDrops: !busy && !showsPicker, isTargeted: $dropTargeted) { files in
@@ -146,19 +162,32 @@ struct PhotoMovieView: View {
             .frame(minHeight: 156, maxHeight: .infinity)
 
             HStack(spacing: 8) {
-                Button("生成并播放预览") { session.preview() }
-                    .disabled(!hasPhotos || busy)
-                    .accessibilityIdentifier("photo-movie-preview")
+                Button("生成并播放预览", systemImage: "play.rectangle") {
+                    AtelierSoundFeedback.play(.tap, enabled: soundEnabled, mutedByActivePlayback: session.isPlaying)
+                    session.preview()
+                }
+                .disabled(!hasPhotos || busy)
+                .accessibilityIdentifier("photo-movie-preview")
+
                 if session.hasPreview {
-                    Button(session.isPlaying ? "暂停" : "继续播放", action: session.togglePlayback)
+                    Button(session.isPlaying ? "暂停" : "继续播放", systemImage: session.isPlaying ? "pause.fill" : "play.fill", action: session.togglePlayback)
                         .disabled(busy)
                         .accessibilityIdentifier("photo-movie-play-pause")
                 }
                 Spacer()
-                Text("预计时长 \(session.estimatedDurationSeconds, format: .number.precision(.fractionLength(2))) 秒")
-                    .monospacedDigit()
-                    .foregroundStyle(palette.secondaryInk)
-                    .accessibilityIdentifier("photo-movie-duration")
+                HStack(spacing: 6) {
+                    Text(formattedTimecode(seconds: session.estimatedDurationSeconds))
+                        .font(.caption.monospaced().weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(palette.surfaceTint, in: Capsule())
+                        .accessibilityIdentifier("photo-movie-timecode")
+                    Text("预计时长 \(session.estimatedDurationSeconds, format: .number.precision(.fractionLength(2))) 秒")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(palette.secondaryInk)
+                        .accessibilityIdentifier("photo-movie-duration")
+                }
             }
 
             templateStrip(palette: palette)
@@ -184,10 +213,11 @@ struct PhotoMovieView: View {
         }
     }
 
+    // Film Cartridge Template Rack
     private func templateStrip(palette: WarmAlbumPalette) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("短片模板")
+                Text("胶片模板匣架")
                     .font(.headline)
                     .foregroundStyle(palette.ink)
                 Spacer()
@@ -208,10 +238,26 @@ struct PhotoMovieView: View {
                         let descriptor = session.allTemplates[index]
                         let template = descriptor.template
                         let selected = template.id == session.selectedTemplateID
+                        let swatches = templateSwatches(for: index, palette: palette)
                         Button {
-                            session.selectTemplate(id: template.id)
+                            AtelierSoundFeedback.play(.chapterTick, enabled: soundEnabled, mutedByActivePlayback: session.isPlaying)
+                            if let anim = ShiguangbuMotion.tactileSnap(for: motionLevel) {
+                                withAnimation(anim) { session.selectTemplate(id: template.id) }
+                            } else {
+                                session.selectTemplate(id: template.id)
+                            }
                         } label: {
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                // Film cartridge mood color strip
+                                HStack(spacing: 2) {
+                                    ForEach(swatches.indices, id: \.self) { sIdx in
+                                        Capsule()
+                                            .fill(swatches[sIdx])
+                                            .frame(height: 3.5)
+                                    }
+                                }
+                                .accessibilityHidden(true)
+
                                 HStack(spacing: 4) {
                                     Text(verbatim: template.name)
                                         .font(.subheadline.weight(.medium))
@@ -240,23 +286,40 @@ struct PhotoMovieView: View {
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 8)
-                            .frame(width: 136, alignment: .leading)
+                            .frame(width: 140, alignment: .leading)
                             .background(
                                 selected ? palette.surfaceTint : palette.paper,
-                                in: RoundedRectangle(cornerRadius: 10)
+                                in: RoundedRectangle(cornerRadius: 11)
                             )
                             .overlay {
-                                RoundedRectangle(cornerRadius: 10)
-                                    .strokeBorder(selected ? palette.accent : palette.border, lineWidth: selected ? 1.5 : 1)
+                                if selected {
+                                    RoundedRectangle(cornerRadius: 11)
+                                        .strokeBorder(palette.accent, lineWidth: 1.6)
+                                        .matchedGeometryEffect(id: "movie-template-ring", in: templateRackNamespace)
+                                } else {
+                                    RoundedRectangle(cornerRadius: 11)
+                                        .strokeBorder(palette.border, lineWidth: 1)
+                                }
                             }
+                            .hoverTilt3D(cornerRadius: 11, maxDegrees: 2.6, liftOffset: -1.5)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactilePressButtonStyle(motionLevel: motionLevel))
                         .accessibilityIdentifier("photo-movie-template-\(template.id)")
                     }
                 }
-                .padding(.vertical, 2)
+                .padding(.vertical, 3)
             }
         }
+    }
+
+    private func templateSwatches(for index: Int, palette: WarmAlbumPalette) -> [Color] {
+        let presets: [[Color]] = [
+            [palette.goldLeaf, palette.copperGlow, palette.accent],
+            [Color(red: 0.90, green: 0.62, blue: 0.34), Color(red: 0.72, green: 0.36, blue: 0.28), palette.goldLeaf],
+            [Color(red: 0.36, green: 0.56, blue: 0.48), Color(red: 0.78, green: 0.72, blue: 0.54), palette.copperGlow],
+            [Color(red: 0.28, green: 0.38, blue: 0.58), palette.goldLeaf, Color(red: 0.62, green: 0.54, blue: 0.74)],
+        ]
+        return presets[index % presets.count]
     }
 
     private func musicBar(palette: WarmAlbumPalette) -> some View {
@@ -293,19 +356,18 @@ struct PhotoMovieView: View {
         }
     }
 
+    // Sprocket Filmstrip Photo Sequence Rail
     private func photoRail(palette: WarmAlbumPalette) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("已选照片")
+                Text("胶片素材序列")
                     .font(.headline)
                     .foregroundStyle(palette.ink)
                 Spacer()
-                Text("\(session.photos.count) 张")
-                    .font(.caption)
-                    .foregroundStyle(palette.secondaryInk)
+                KineticNumberText("\(session.photos.count) 张", font: .caption.weight(.semibold), color: palette.accent)
             }
             ScrollView {
-                VStack(spacing: 4) {
+                VStack(spacing: 5) {
                     if session.photos.isEmpty {
                         Text("还没有照片，点上方「添加照片…」选择多张照片。")
                             .font(.subheadline)
@@ -319,17 +381,32 @@ struct PhotoMovieView: View {
                                 session.selectedPhotoIndex = index
                             } label: {
                                 HStack(spacing: 8) {
+                                    // Subtle film sprocket edge dots
+                                    VStack(spacing: 4) {
+                                        ForEach(0..<3, id: \.self) { _ in
+                                            RoundedRectangle(cornerRadius: 1)
+                                                .fill(index == selection ? palette.accent : palette.secondaryInk.opacity(0.35))
+                                                .frame(width: 3, height: 5)
+                                        }
+                                    }
+                                    .accessibilityHidden(true)
+
                                     photoThumbnail(for: item)
-                                        .frame(width: 44, height: 32)
+                                        .frame(width: 46, height: 34)
                                         .clipShape(RoundedRectangle(cornerRadius: 5))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 5)
+                                                .strokeBorder(palette.subtleBorder, lineWidth: 0.6)
+                                        }
                                         .accessibilityHidden(true)
+
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(verbatim: item.name)
                                             .foregroundStyle(palette.ink)
                                             .lineLimit(1)
                                             .truncationMode(.middle)
-                                        Text("第 \(index + 1) 张")
-                                            .font(.caption)
+                                        Text(String(format: "#%02d · 第 %d 张", index + 1, index + 1))
+                                            .font(.caption2.monospacedDigit())
                                             .foregroundStyle(palette.secondaryInk)
                                     }
                                     Spacer(minLength: 0)
@@ -338,12 +415,12 @@ struct PhotoMovieView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(
                                     index == selection ? palette.surfaceTint : .clear,
-                                    in: RoundedRectangle(cornerRadius: 8)
+                                    in: RoundedRectangle(cornerRadius: 9)
                                 )
                                 .overlay {
                                     if index == selection {
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .strokeBorder(palette.accent.opacity(0.6), lineWidth: 1)
+                                        RoundedRectangle(cornerRadius: 9)
+                                            .strokeBorder(palette.accent.opacity(0.75), lineWidth: 1.2)
                                     }
                                 }
                                 .contentShape(Rectangle())
@@ -353,6 +430,7 @@ struct PhotoMovieView: View {
                         }
                     }
                 }
+                .animation(ShiguangbuMotion.tactileSnap(for: motionLevel), value: session.photos.map(\.id))
             }
             .frame(minHeight: 110, maxHeight: .infinity)
             .accessibilityLabel("照片顺序")
@@ -397,17 +475,48 @@ struct PhotoMovieView: View {
     private func feedback(palette: WarmAlbumPalette) -> some View {
         if session.operation == .exporting {
             HStack(spacing: 10) {
-                ProgressView("正在导出回忆短片…", value: session.progress, total: 1.0)
-                Text("\(Int((session.progress * 100).rounded()))%")
-                    .monospacedDigit()
-                    .foregroundStyle(palette.secondaryInk)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("正在导出回忆短片…")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.ink)
+                        Spacer()
+                        KineticNumberText(
+                            "\(Int((session.progress * 100).rounded()))%",
+                            font: .caption.weight(.bold),
+                            color: palette.accent
+                        )
+                    }
+                    // Fluid copper-gold light ribbon progress bar
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(palette.surfaceTint)
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [palette.buttonTint, palette.copperGlow, palette.goldLeaf],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .frame(width: max(8, proxy.size.width * min(1, max(0, session.progress))))
+                                .animation(ShiguangbuMotion.tactileSnap(for: motionLevel), value: session.progress)
+                        }
+                    }
+                    .frame(height: 7)
+                }
                 Button("取消导出", action: session.cancelCurrentOperation)
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("photo-movie-cancel-export")
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(palette.paper, in: RoundedRectangle(cornerRadius: 10))
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(palette.border, lineWidth: 1) }
         } else if session.operation == .previewing {
             HStack(spacing: 10) {
                 ProgressView("正在生成预览…", value: session.progress, total: 1.0)
+                    .tint(palette.accent)
                 Button("取消", action: session.cancelCurrentOperation)
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("photo-movie-cancel-preview")
@@ -433,8 +542,10 @@ struct PhotoMovieView: View {
                     .tint(palette.buttonTint)
                     .controlSize(.small)
                     .accessibilityIdentifier("photo-movie-send-export-to-video")
+                    .transition(motionLevel == .staticEyeCare ? .identity : .opacity.combined(with: .move(edge: .trailing)))
                 }
             }
+            .animation(ShiguangbuMotion.cardExtract(for: motionLevel), value: session.lastExportURL)
         }
 
         if !session.importIssues.isEmpty {
@@ -450,11 +561,27 @@ struct PhotoMovieView: View {
         }
     }
 
+    private func formattedTimecode(seconds: Double) -> String {
+        let clamped = max(0, seconds)
+        let mins = Int(clamped) / 60
+        let secs = Int(clamped) % 60
+        let frames = Int(((clamped - floor(clamped)) * 30.0).rounded()) % 30
+        return String(format: "%02d:%02d:%02d", mins, secs, frames)
+    }
+
     private func move(by offset: Int) {
         let target = selection + offset
         guard session.photos.indices.contains(target) else { return }
-        session.movePhoto(from: selection, by: offset)
-        session.selectedPhotoIndex = target
+        AtelierSoundFeedback.play(.tap, enabled: soundEnabled, mutedByActivePlayback: session.isPlaying)
+        if let anim = ShiguangbuMotion.tactileSnap(for: motionLevel) {
+            withAnimation(anim) {
+                session.movePhoto(from: selection, by: offset)
+                session.selectedPhotoIndex = target
+            }
+        } else {
+            session.movePhoto(from: selection, by: offset)
+            session.selectedPhotoIndex = target
+        }
     }
 
     private func clampSelection() {
