@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Shiguangbu Optical Stage Core V2</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #stage { width: 100%; height: 100%; overflow: hidden; background: #EAE4DC; user-select: none; -webkit-user-select: none; }
+    canvas { display: block; width: 100%; height: 100%; outline: none; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <script src="./stage-core.js"></script>
+  <script>
+    (function () {
+      var host = document.getElementById('stage');
+      if (!window.ShiguangbuStage) return;
+      var post = function (payload) {
+        try {
+          if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.shiguangbuStage) {
+            window.webkit.messageHandlers.shiguangbuStage.postMessage(payload);
+          }
+        } catch (_) {}
+      };
+      try {
+        var stage = window.ShiguangbuStage.mount(host, {
+          theme: 'light',
+          mode: 'hall',
+          quality: 'high',
+          onStateChange: post
+        });
+        window.__stage = stage;
+      } catch (err) {
+        post({ type: 'error', message: String(err && err.message ? err.message : err) });
+      }
+    })();
+  </script>
+</body>
+</html>

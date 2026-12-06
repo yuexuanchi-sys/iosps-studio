@@ -34,8 +34,8 @@ nonisolated struct LicenseNotice: Identifiable, Sendable {
 }
 
 /// Ex Libris ("藏书票") style About & Open-Source Licenses view with subtle icon tilt sheen,
-/// searchable collapsible accordion across all 13 notices, and full backward compatibility
-/// for the primary picker (`license-picker`) and reader (`license-text`).
+/// searchable collapsible accordion across all 15 notices (including RhineLabUI MIT & Three.js MIT),
+/// and full backward compatibility for the primary picker (`license-picker`) and reader (`license-text`).
 struct AboutLicensesView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.eyeCareTone) private var eyeCareTone
@@ -135,19 +135,18 @@ struct AboutLicensesView: View {
             }
         }
         .padding(16)
-        .background(palette.paper, in: RoundedRectangle(cornerRadius: 16))
+        .background(palette.paper, in: RoundedRectangle(cornerRadius: 8))
         .overlay {
-            RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(palette.border, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(palette.subtleBorder, lineWidth: 0.9)
                 .allowsHitTesting(false)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(palette.goldLeaf.opacity(0.24), lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: 6)
+                .strokeBorder(palette.goldLeaf.opacity(0.32), lineWidth: 0.75)
                 .padding(5)
                 .allowsHitTesting(false)
         }
-        .shadow(color: palette.shadow, radius: 10, x: 0, y: 4)
     }
 
     private func licenseReaderCard(palette: WarmAlbumPalette) -> some View {
@@ -278,10 +277,10 @@ struct AboutLicensesView: View {
             }
         }
         .padding(16)
-        .background(palette.paper, in: RoundedRectangle(cornerRadius: 16))
+        .background(palette.paper, in: RoundedRectangle(cornerRadius: 8))
         .overlay {
-            RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(palette.border, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(palette.subtleBorder, lineWidth: 0.9)
                 .allowsHitTesting(false)
         }
     }

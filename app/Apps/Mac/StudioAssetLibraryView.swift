@@ -78,46 +78,67 @@ struct StudioAssetLibraryView: View {
 
     var body: some View {
         let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery, eyeCareTone: eyeCareTone)
-        VStack(alignment: .leading, spacing: 10) {
-            headerBar(palette: palette)
-            sourceStrip(palette: palette)
-            if selectedOnlineSource == nil {
-                categoryAndActionStrip(palette: palette)
-            }
+        GeometryReader { geo in
+            let useSidebar = geo.size.width >= 700
+            VStack(alignment: .leading, spacing: 0) {
+                headerBar(palette: palette)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                Rectangle().fill(palette.subtleBorder).frame(height: 0.75)
 
-            if let feedback = feedbackMessage ?? onlineCatalog.errorMessage ?? onlineCatalog.statusMessage ?? library.lastErrorMessage ?? library.statusMessage {
-                let isErr = feedbackIsError || onlineCatalog.errorMessage != nil || library.lastErrorMessage != nil
-                HStack(spacing: 8) {
-                    Image(systemName: isErr ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                        .foregroundStyle(isErr ? Color.orange : palette.accent)
-                        .accessibilityHidden(true)
-                    Text(verbatim: feedback)
-                        .font(.caption)
-                        .foregroundStyle(palette.ink)
-                        .lineLimit(2)
-                        .accessibilityIdentifier("asset-library-feedback")
-                    Spacer()
+                HStack(spacing: 0) {
+                    if useSidebar {
+                        assetSidebar(palette: palette)
+                            .frame(width: 172)
+                            .background(palette.paper.opacity(0.62))
+                        Rectangle().fill(palette.subtleBorder).frame(width: 0.75)
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        if !useSidebar {
+                            sourceStrip(palette: palette)
+                            if selectedOnlineSource == nil {
+                                categoryAndActionStrip(palette: palette)
+                            }
+                        } else if selectedOnlineSource == nil {
+                            compactSourceFilterRow(palette: palette)
+                        }
+
+                        if let feedback = feedbackMessage ?? onlineCatalog.errorMessage ?? onlineCatalog.statusMessage ?? library.lastErrorMessage ?? library.statusMessage {
+                            let isErr = feedbackIsError || onlineCatalog.errorMessage != nil || library.lastErrorMessage != nil
+                            HStack(spacing: 8) {
+                                Image(systemName: isErr ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                                    .foregroundStyle(isErr ? Color.orange : palette.accent)
+                                    .accessibilityHidden(true)
+                                Text(verbatim: feedback)
+                                    .font(.caption)
+                                    .foregroundStyle(palette.ink)
+                                    .lineLimit(2)
+                                    .accessibilityIdentifier("asset-library-feedback")
+                                Spacer()
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(palette.surfaceTint, in: RoundedRectangle(cornerRadius: 6))
+                        }
+
+                        ScrollView {
+                            if let onlineSource = selectedOnlineSource {
+                                onlineDiscoveryView(source: onlineSource, palette: palette)
+                                    .padding(.vertical, 4)
+                            } else {
+                                contentGrid(palette: palette)
+                                    .padding(.vertical, 4)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(palette.surfaceTint, in: RoundedRectangle(cornerRadius: 10))
             }
-
-            Divider()
-
-            ScrollView {
-                if let onlineSource = selectedOnlineSource {
-                    onlineDiscoveryView(source: onlineSource, palette: palette)
-                        .padding(.vertical, 4)
-                } else {
-                    contentGrid(palette: palette)
-                        .padding(.vertical, 4)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(16)
-        .frame(minWidth: 640, idealWidth: 760, minHeight: 440, idealHeight: 550)
+        .frame(minWidth: 640, idealWidth: 790, minHeight: 460, idealHeight: 560)
         .background { ArchivalPaperBackdrop(surface: .gallery) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("studio-asset-library-view")
@@ -126,6 +147,132 @@ struct StudioAssetLibraryView: View {
         }
         .sheet(item: $exportRequest) { request in
             exportPackageSheet(request: request, palette: palette)
+        }
+    }
+
+    private func assetSidebar(palette: WarmAlbumPalette) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("COLLECTION")
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .tracking(1.4)
+                .foregroundStyle(palette.secondaryInk)
+                .padding(.horizontal, 8)
+                .padding(.top, 4)
+
+            ForEach(StudioAssetCategory.allCases) { category in
+                let selected = selectedOnlineSource == nil && selectedCategory == category
+                Button {
+                    AtelierSoundFeedback.play(.tap, enabled: soundEnabled)
+                    if let anim = ShiguangbuMotion.tactileSnap(for: motionLevel) {
+                        withAnimation(anim) {
+                            selectedOnlineSource = nil
+                            selectedCategory = category
+                        }
+                    } else {
+                        selectedOnlineSource = nil
+                        selectedCategory = category
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: category.symbolName)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(selected ? palette.accent : palette.secondaryInk)
+                            .frame(width: 15)
+                        Text(verbatim: category.displayName)
+                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .foregroundStyle(selected ? palette.ink : palette.secondaryInk)
+                            .lineLimit(1)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6.5)
+                    .background(selected ? palette.surfaceTint : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(alignment: .leading) {
+                        if selected {
+                            Rectangle().fill(palette.accent).frame(width: 2.5).padding(.vertical, 4)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("asset-category-\(category.rawValue)")
+            }
+
+            Rectangle().fill(palette.subtleBorder).frame(height: 0.75).padding(.vertical, 4)
+
+            Text("ONLINE CC0")
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .tracking(1.4)
+                .foregroundStyle(palette.secondaryInk)
+                .padding(.horizontal, 8)
+
+            ForEach(OnlineCC0Source.allCases) { online in
+                let selected = selectedOnlineSource == online
+                Button {
+                    AtelierSoundFeedback.play(.tap, enabled: soundEnabled)
+                    selectedOnlineSource = online
+                    onlineCatalog.clearResults()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "globe")
+                            .font(.caption2)
+                            .foregroundStyle(selected ? palette.accent : palette.secondaryInk)
+                        Text(verbatim: online.displayName)
+                            .font(.caption.weight(selected ? .semibold : .regular))
+                            .foregroundStyle(selected ? palette.ink : palette.secondaryInk)
+                            .lineLimit(1)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(selected ? palette.surfaceTint : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("asset-source-online-\(online.rawValue)")
+            }
+
+            Spacer()
+
+            Menu("本机导入…") {
+                Button("导入贴纸图片（PNG/JPEG/HEIC）…") {
+                    Task { await pickAndImportSticker() }
+                }
+                .accessibilityIdentifier("asset-import-sticker")
+                Button("导入 LUT 滤镜（.cube）…") {
+                    Task { await pickAndImportLUT() }
+                }
+                .accessibilityIdentifier("asset-import-lut")
+                Button("导入特效预设 / 模板包（JSON / .iosps-pack）…") {
+                    Task { await pickAndImportTemplateOrPreset() }
+                }
+                .accessibilityIdentifier("asset-import-template")
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("asset-import-menu")
+        }
+        .padding(12)
+    }
+
+    private func compactSourceFilterRow(palette: WarmAlbumPalette) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                sourceChip(title: "全部来源", license: nil, selected: selectedSource == nil, id: "asset-source-all", palette: palette) {
+                    selectedSource = nil
+                }
+                ForEach(StudioAssetSourceID.allCases) { source in
+                    sourceChip(
+                        title: compactSourceTitle(for: source),
+                        license: compactSourceBadge(for: source),
+                        selected: selectedSource == source,
+                        id: "asset-source-\(source.rawValue)",
+                        palette: palette
+                    ) {
+                        selectedSource = source
+                    }
+                }
+            }
+            .padding(.vertical, 1)
         }
     }
 

@@ -138,7 +138,7 @@ D-13 确认优先直接采用开源视频剪辑底座改造。以下 6 张待办
 | [T-0707](T-0707-visual-unification-and-navigation.md) | 整体功能验收后的全局导航优化、调试页清理与视觉统一 | done | P2 | DesignSystem, AppMac | T-0302, T-0430, T-0506, T-0609, T-0705 | F-01, F-02, F-15, F-16, F-32 |
 | [T-0708](T-0708-module-transitions-and-handoff.md) | 模块切换过渡动画、跨模块联动与焦点连贯 | done | P2 | DesignSystem, AppMac | T-0707 | F-02, F-15, F-16, F-32 |
 | [T-0709](T-0709-gift-personalization-and-branding.md) | 礼物专属小功能、纪念互动与正式命名图标终审 | done | P2 | GiftKit, DesignSystem, AppMac, Assets | T-0303, T-0708 | F-01, F-03, F-27 |
-| [T-0710](T-0710-birthday-home-polish.md) | 首轮界面统一与首页润色 | in-progress | P1 | DesignSystem, AppMac, VideoEngine, infra | T-0303, T-0304, T-0707, T-0709 | F-01, F-02, F-03, F-04, F-15, F-16 |
+| [T-0710](T-0710-birthday-home-polish.md) | 首轮界面统一与首页润色 | review | P1 | DesignSystem, AppMac, VideoEngine, infra | T-0303, T-0304, T-0707, T-0709 | F-01, F-02, F-03, F-04, F-15, F-16 |
 | [T-0711](T-0711-asset-library-import-templates.md) | 统一素材库、合规开源素材扩展、本机导入与跨模块模板复用 | done | P1 | TemplateKit, MediaIO, ImageEngine, VideoEngine, AppMac, Assets | T-0422, T-0424, T-0506, T-0609, T-0706 | F-34 |
 | [T-0712](T-0712-day-night-eye-care-settings.md) | 日间与夜间护眼模式设置及色彩像素隔离 | done | P1 | DesignSystem, AppMac | T-0707 | F-35 |
 | [T-0713](T-0713-global-interface-scaling.md) | 全局界面缩放、剪辑缩放统一与两档窗口适配 | done | P1 | DesignSystem, VideoEngine, AppMac | T-0707, T-0609 | F-36 |
@@ -146,6 +146,10 @@ D-13 确认优先直接采用开源视频剪辑底座改造。以下 6 张待办
 | [T-0715](T-0715-home-atelier-hall-and-3d-keepsake-box.md) | 重做首页「拾光簿 · 光影典藏大厅」、360° 可拆解拾光盒及庆生/彩蛋/便签动效 | done | P1 | DesignSystem, AppMac | T-0714, T-0705, T-0709, T-0304 | F-01, F-03, F-04, F-05, F-25, F-27 |
 | [T-0716](T-0716-memories-movie-asset-library-upgrade.md) | 作品回忆立体展册、回忆短片暗房放映室与素材库抽屉全面升级 | done | P1 | DesignSystem, MediaIO, AppMac | T-0714, T-0302, T-0506, T-0711 | F-02, F-15, F-34 |
 | [T-0717](T-0717-editors-darkroom-unification-and-release.md) | 修图工坊与视频剪辑台暗房质感统一、流畅弹出动效与全量云端 release_gate 终审 | done | P1 | ImageEngine, VideoEngine, AppMac, infra | T-0714, T-0715, T-0716, T-0430, T-0609, T-0806 | F-07, F-08, F-16, F-31, F-32, F-35, F-36 |
+| [T-0718](T-0718-optical-stage-core-v2-and-adr.md) | 离线 3D 光学引擎 stage-core V2、ADR-0009 与 MIT 许可合规登记 | in-progress | P1 | DesignSystem, AppMac, Assets, docs | T-0714, T-0715 | F-26, F-37 |
+| [T-0719](T-0719-memories-lightbox-archive-linkage.md) | 作品回忆「制成拾光盒」离线持久化与首页 3D 典藏/档案介绍页/检索/360° 联动 | ready | P1 | BirthdayCore, MediaIO, DesignSystem, AppMac | T-0718 | F-02, F-37 |
+| [T-0720](T-0720-home-music-qqmusic-and-rituals.md) | 主页原生音乐可靠播放、切歌/导入/自动播放/按需 QQ 音乐与庆生三仪式精修 | ready | P1 | DesignSystem, AppMac | T-0718 | F-01, F-03, F-04, F-05, F-25, F-27, F-38 |
+| [T-0721](T-0721-v2-modules-redesign-and-release.md) | 全端 10 大模块深度美学重构、集中单测与云端 batch_gate/release_gate 终审 | ready | P1 | DesignSystem, ImageEngine, VideoEngine, AppMac, infra | T-0718, T-0719, T-0720 | F-07, F-08, F-15, F-16, F-26, F-34, F-35, F-36, F-37, F-38 |
 
 ## M8 打包分发与交付
 

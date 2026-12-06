@@ -2,7 +2,7 @@
 id: T-0710
 title: 首轮界面统一与首页润色
 milestone: M7
-status: in-progress
+status: review
 priority: P1
 modules: DesignSystem, AppMac, VideoEngine, infra
 features: F-01, F-02, F-03, F-04, F-15, F-16

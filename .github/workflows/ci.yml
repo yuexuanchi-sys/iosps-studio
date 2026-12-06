@@ -315,6 +315,7 @@ jobs:
           diff -rq app/Resources/Stickers "$signed_app/Contents/Resources/Stickers"
           diff -rq app/Resources/PrintTemplates "$signed_app/Contents/Resources/PrintTemplates"
           diff -rq app/Resources/AssetPacks "$signed_app/Contents/Resources/AssetPacks"
+          diff -rq app/Resources/StageCore "$signed_app/Contents/Resources/StageCore"
           (cd "$output" && shasum -a 256 IOSPS.app.zip > IOSPS.app.zip.sha256)
           open -n "$signed_app"
           for attempt in {1..10}; do

@@ -13,6 +13,31 @@ struct AppSettingsView: View {
     @Environment(\.iospsInterfaceScale) private var interfaceScale
     @Environment(\.shiguangbuMotionLevel) private var effectiveMotionLevel
 
+    enum SettingsAnchor: String, CaseIterable, Identifiable {
+        case display = "display"
+        case optical = "optical"
+        case gift = "gift"
+        case library = "library"
+
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .display: "护眼与缩放"
+            case .optical: "动效与 3D 光学"
+            case .gift: "音乐与生日素材"
+            case .library: "素材库与许可"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .display: "eye"
+            case .optical: "cube.transparent"
+            case .gift: "music.note"
+            case .library: "book.closed"
+            }
+        }
+    }
+
     @Bindable var displaySettings: AppDisplaySettings
     let birthday: BirthdayHomeSession
     let assetLibrary: StudioAssetLibrary
@@ -20,23 +45,84 @@ struct AppSettingsView: View {
     let onOpenAssetLibrary: () -> Void
     let onOpenAbout: () -> Void
     let onClose: () -> Void
+    @State private var activeAnchor: SettingsAnchor = .display
+    @State private var gpuReleaseNotice: String?
 
     var body: some View {
         let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery, eyeCareTone: eyeCareTone)
-        VStack(spacing: 0) {
-            header(palette: palette)
-            Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    eyeCareSection(palette: palette)
-                    interfaceScaleSection(palette: palette)
-                    motionAndSoundSection(palette: palette)
-                    giftContentSection(palette: palette)
-                    libraryAndLicenseSection(palette: palette)
+        GeometryReader { geo in
+            let showSidebar = geo.size.width >= 780
+            VStack(spacing: 0) {
+                header(palette: palette)
+                Rectangle().fill(palette.subtleBorder).frame(height: 0.75)
+                ScrollViewReader { proxy in
+                    HStack(spacing: 0) {
+                        if showSidebar {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("PREFERENCES")
+                                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                    .tracking(1.5)
+                                    .foregroundStyle(palette.secondaryInk)
+                                    .padding(.horizontal, 10)
+                                    .padding(.bottom, 6)
+                                ForEach(SettingsAnchor.allCases) { anchor in
+                                    let active = activeAnchor == anchor
+                                    Button {
+                                        activeAnchor = anchor
+                                        if let anim = ShiguangbuMotion.tactileSnap(for: effectiveMotionLevel) {
+                                            withAnimation(anim) { proxy.scrollTo(anchor.id, anchor: .top) }
+                                        } else {
+                                            proxy.scrollTo(anchor.id, anchor: .top)
+                                        }
+                                    } label: {
+                                        HStack(spacing: 8) {
+                                            Image(systemName: anchor.symbol)
+                                                .font(.caption.weight(.medium))
+                                                .foregroundStyle(active ? palette.accent : palette.secondaryInk)
+                                                .frame(width: 16)
+                                            Text(verbatim: anchor.title)
+                                                .font(.subheadline.weight(active ? .semibold : .regular))
+                                                .foregroundStyle(active ? palette.ink : palette.secondaryInk)
+                                            Spacer()
+                                        }
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 8)
+                                        .background(active ? palette.surfaceTint : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                                        .overlay(alignment: .leading) {
+                                            if active {
+                                                Rectangle().fill(palette.accent).frame(width: 2.5).padding(.vertical, 5)
+                                            }
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                Spacer()
+                            }
+                            .padding(14)
+                            .frame(width: 176)
+                            .background(palette.paper.opacity(0.62))
+
+                            Rectangle().fill(palette.subtleBorder).frame(width: 0.75)
+                        }
+
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 16) {
+                                eyeCareSection(palette: palette)
+                                    .id(SettingsAnchor.display.id)
+                                interfaceScaleSection(palette: palette)
+                                motionAndSoundSection(palette: palette)
+                                    .id(SettingsAnchor.optical.id)
+                                giftContentSection(palette: palette)
+                                    .id(SettingsAnchor.gift.id)
+                                libraryAndLicenseSection(palette: palette)
+                                    .id(SettingsAnchor.library.id)
+                            }
+                            .padding(20)
+                            .frame(maxWidth: 820, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                 }
-                .padding(18)
-                .frame(maxWidth: 880, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .center)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -414,6 +500,68 @@ struct AppSettingsView: View {
                     .controlSize(.small)
                     .accessibilityIdentifier("settings-interaction-sound-test")
                 }
+
+                Divider()
+
+                // V2 3D Optical Archive Stage Quality & On-Demand GPU Release
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("主页 3D 光学典藏引擎画质")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(palette.ink)
+                            Text("离开首页进入修图或剪辑时自动休眠释放显存；也可在此按需降档或手动释放。")
+                                .font(.caption2)
+                                .foregroundStyle(palette.secondaryInk)
+                        }
+                        Spacer()
+                        Button("释放 3D 显存") {
+                            displaySettings.requestStageGPURelease()
+                            gpuReleaseNotice = "已通知首页 3D 光学引擎休眠并释放显存。"
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("settings-stage-release-gpu")
+                    }
+
+                    HStack(spacing: 8) {
+                        ForEach(StageRenderQuality.allCases) { quality in
+                            let selected = displaySettings.stageRenderQuality == quality
+                            Button {
+                                AtelierSoundFeedback.play(.tap, enabled: displaySettings.interactionSoundEnabled)
+                                displaySettings.stageRenderQuality = quality
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: quality.displayName)
+                                        .font(.caption.weight(.semibold))
+                                    Text(verbatim: quality.descriptionText)
+                                        .font(.caption2)
+                                        .foregroundStyle(selected ? palette.navigationInk.opacity(0.88) : palette.secondaryInk)
+                                        .lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .foregroundStyle(selected ? palette.navigationInk : palette.ink)
+                                .background(selected ? palette.navigationSelection : palette.surfaceTint, in: RoundedRectangle(cornerRadius: 6))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .strokeBorder(selected ? palette.accent : palette.subtleBorder, lineWidth: selected ? 1.2 : 0.8)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                            .accessibilityIdentifier("settings-stage-quality-\(quality.rawValue)")
+                        }
+                    }
+
+                    if let gpuReleaseNotice {
+                        Text(verbatim: gpuReleaseNotice)
+                            .font(.caption2)
+                            .foregroundStyle(palette.accent)
+                            .accessibilityIdentifier("settings-stage-release-notice")
+                    }
+                }
             }
         }
         .accessibilityElement(children: .contain)
@@ -468,9 +616,30 @@ struct AppSettingsView: View {
     }
 
     private func giftContentSection(palette: WarmAlbumPalette) -> some View {
-        settingsCard(title: "专属生日素材（本机私密存储）", subtitle: "零终端导入本地祝福、悄悄话与专属语音", symbol: "gift", palette: palette) {
+        settingsCard(title: "主页音乐与专属生日素材", subtitle: "本地生日歌、本机导入音频、按需 QQ 音乐与离线私密祝福", symbol: "gift", palette: palette) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("当前状态：\(birthday.statusSummary)")
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("当前主页曲目：\(birthday.isQQMusicConnected ? "QQ 音乐网页播放中" : birthday.audioStatus.sourceTitle)")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(palette.ink)
+                        Text("共 \(birthday.availableMusicTracks.count) 首离线可用曲目 · 默认仅启用预设生日歌，可在首页底部切换歌曲或按需连上官方 QQ 音乐。")
+                            .font(.caption2)
+                            .foregroundStyle(palette.secondaryInk)
+                    }
+                    Spacer()
+                    Toggle("启动自动播放", isOn: Binding(
+                        get: { birthday.homeMusicAutoplay },
+                        set: { birthday.setHomeMusicAutoplay($0) }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("settings-music-autoplay")
+                }
+
+                Divider()
+
+                Text("专属素材状态：\(birthday.statusSummary)")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(palette.ink)
                     .accessibilityIdentifier("settings-gift-status")
@@ -560,15 +729,14 @@ struct AppSettingsView: View {
             }
             content()
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.paper, in: RoundedRectangle(cornerRadius: 15))
+        .background(palette.paper.opacity(0.86), in: RoundedRectangle(cornerRadius: 8))
         .overlay {
-            RoundedRectangle(cornerRadius: 15)
-                .strokeBorder(palette.border, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(palette.subtleBorder, lineWidth: 0.8)
                 .allowsHitTesting(false)
         }
-        .shadow(color: palette.shadow, radius: 8, x: 0, y: 3)
     }
 
     private func pickGiftFolder() async {

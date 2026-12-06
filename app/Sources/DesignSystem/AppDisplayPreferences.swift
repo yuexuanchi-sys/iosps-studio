@@ -101,6 +101,31 @@ public enum AppInterfaceScale {
     }
 }
 
+/// Quality tier for the offline 3D Optical Archive Hall & Unified 360° LightBox canvas (ADR-0009).
+public enum StageRenderQuality: String, Codable, CaseIterable, Identifiable, Sendable {
+    case high
+    case balanced
+    case performance
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .high: "典藏高画质"
+        case .balanced: "均衡流畅"
+        case .performance: "轻省节能"
+        }
+    }
+
+    public var descriptionText: String {
+        switch self {
+        case .high: "完整共享深度 SSAO、景深散景与物理磨砂折射（推荐 Apple Silicon）"
+        case .balanced: "中等阴影与折射分辨率，兼顾光学质感与低功耗"
+        case .performance: "关闭后处理与高耗折射，极致省电流畅"
+        }
+    }
+}
+
 /// Persistent app-wide display settings shared across all five main pages, Settings, and Video Editor.
 @MainActor
 @Observable
@@ -113,6 +138,7 @@ public final class AppDisplaySettings {
     public static let legacyVideoScaleKey = "iosps.video.interfaceScale"
     public static let motionLevelKey = "iosps.ui.motionLevel"
     public static let interactionSoundKey = "iosps.ui.interactionSoundEnabled"
+    public static let stageRenderQualityKey = "iosps.ui.stageRenderQuality"
 
     private let defaults: UserDefaults
 
@@ -174,6 +200,19 @@ public final class AppDisplaySettings {
         }
     }
 
+    public var stageRenderQuality: StageRenderQuality {
+        didSet {
+            defaults.set(stageRenderQuality.rawValue, forKey: Self.stageRenderQualityKey)
+        }
+    }
+
+    /// Monotonic token incremented when the user requests immediate 3D GPU resource release.
+    public private(set) var stageGPUReleaseRevision: Int = 0
+
+    public func requestStageGPURelease() {
+        stageGPUReleaseRevision += 1
+    }
+
     public var schedule: EyeCareSchedule {
         EyeCareSchedule(isEnabled: autoScheduleByLocalTime, dayStartHour: dayStartHour, nightStartHour: nightStartHour)
     }
@@ -206,6 +245,9 @@ public final class AppDisplaySettings {
             .flatMap(MotionLevel.init(rawValue:)) ?? .full
         self.motionLevel = savedMotion
         self.interactionSoundEnabled = defaults.bool(forKey: Self.interactionSoundKey)
+        let savedQuality = defaults.string(forKey: Self.stageRenderQualityKey)
+            .flatMap(StageRenderQuality.init(rawValue:)) ?? .high
+        self.stageRenderQuality = savedQuality
     }
 
     /// Computes effective motion level honoring macOS system Reduce Motion.

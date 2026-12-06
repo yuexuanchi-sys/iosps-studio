@@ -87,6 +87,7 @@ private struct CelebrationPanelHostView: View {
             audio: birthdaySession?.audioStatus,
             onToggleAudio: birthdaySession.map { session in { session.toggleAudio() } },
             onReplayAudio: birthdaySession.map { session in { session.replayAudio() } },
+            onSaveWish: birthdaySession.map { session in { text in _ = session.addWishNote(text) } },
             onDismiss: onDismiss
         )
     }

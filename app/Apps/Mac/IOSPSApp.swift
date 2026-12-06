@@ -1,10 +1,12 @@
 import AppKit
+import BirthdayCore
 import DesignSystem
 import Foundation
 import GiftKit
 import MediaIO
 import SwiftUI
 import TemplateKit
+import UniformTypeIdentifiers
 import VideoEngine
 
 enum MainNavigationPage: String, CaseIterable, Identifiable, Sendable {
@@ -62,6 +64,8 @@ struct IOSPSApp: App {
     private static let applicationDirectory = URL.applicationSupportDirectory.appending(path: "org.iosps.birthday")
     @NSApplicationDelegateAdaptor(IOSPSAppDelegate.self) private var appDelegate
     @State private var photoMemories: PhotoMemorySession
+    @State private var lightBoxes: MemoryLightBoxSession
+    @State private var stageBridge = OpticalStageBridge()
     @State private var photoMovie: PhotoMovieSession
     @State private var editor: EditorState
     @State private var compositorRecovery: CompositorWorkspaceRecovery
@@ -78,6 +82,10 @@ struct IOSPSApp: App {
             library: library
         )
         let photoMemories = PhotoMemorySession(store: memoryStore)
+        let lightBoxStore = MemoryLightBoxStore(
+            directory: local.appending(path: "MemoryLightBoxes", directoryHint: .isDirectory)
+        )
+        let lightBoxes = MemoryLightBoxSession(store: lightBoxStore)
         let assetLibrary = StudioAssetLibrary(directory: local.appending(path: "AssetLibrary", directoryHint: .isDirectory))
         let photoMovie = PhotoMovieSession(library: library)
         photoMovie.setExtraTemplates(assetLibrary.extraMovieDescriptors)
@@ -85,6 +93,7 @@ struct IOSPSApp: App {
             StudioLUTRegistry.resolveURL(id: id, path: nil)
         }
         _photoMemories = State(wrappedValue: photoMemories)
+        _lightBoxes = State(wrappedValue: lightBoxes)
         _photoMovie = State(wrappedValue: photoMovie)
         _editor = State(wrappedValue: EditorState(
             library: library, draftDirectory: local.appending(path: "NovaCutDrafts", directoryHint: .isDirectory)
@@ -114,6 +123,21 @@ struct IOSPSApp: App {
         }
         .defaultSize(width: 620, height: 480)
         .restorationBehavior(.disabled)
+
+        Window("QQ 音乐", id: "qqmusic") {
+            qqMusicWindowContent
+        }
+        .defaultSize(width: 900, height: 600)
+        .restorationBehavior(.disabled)
+    }
+
+    @ViewBuilder
+    private var qqMusicWindowContent: some View {
+        let tone = displaySettings.resolvedTone()
+        let scheme = resolvedPreferredColorScheme(at: .now)
+        QQMusicWindowHost(birthday: birthday)
+            .preferredColorScheme(scheme)
+            .environment(\.eyeCareTone, tone)
     }
 
     @ViewBuilder
@@ -138,6 +162,8 @@ struct IOSPSApp: App {
             let scheme = resolvedPreferredColorScheme(at: date)
             MainWindow(
                 photoMemories: photoMemories,
+                lightBoxes: lightBoxes,
+                stageBridge: stageBridge,
                 photoMovie: photoMovie,
                 editor: editor,
                 birthday: birthday,
@@ -280,6 +306,26 @@ final class IOSPSAppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+private struct QQMusicWindowHost: View {
+    @Environment(\.dismissWindow) private var dismissWindow
+    let birthday: BirthdayHomeSession
+
+    var body: some View {
+        QQMusicPlayerSheet(
+            onSwitchToLocalMusic: {
+                birthday.deactivateQQMusic(resumeLocalIfAutoplay: true)
+                dismissWindow(id: "qqmusic")
+            },
+            onClose: {
+                dismissWindow(id: "qqmusic")
+            }
+        )
+        .onDisappear {
+            birthday.deactivateQQMusic(resumeLocalIfAutoplay: false)
+        }
+    }
+}
+
 private struct AboutCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
@@ -296,6 +342,8 @@ private struct MainWindow: View {
     @Environment(\.eyeCareTone) private var eyeCareTone
     @Environment(\.openWindow) private var openWindow
     let photoMemories: PhotoMemorySession
+    let lightBoxes: MemoryLightBoxSession
+    let stageBridge: OpticalStageBridge
     let photoMovie: PhotoMovieSession
     let editor: EditorState
     let birthday: BirthdayHomeSession
@@ -311,6 +359,10 @@ private struct MainWindow: View {
     @State private var showsAssetLibrary = false
     @State private var showsGlobalSearch = false
     @State private var open3DBoxRequest = 0
+    @State private var activeArchiveItemID: String = "module-birthday"
+    @State private var isArchiveExtracted = false
+    @State private var boxTelemetry: (yaw: Int, zoom: Int) = (28, 100)
+    @State private var boxPickedLayerRequest: (layer: KeepsakeBox3DState.LayerKind, token: Int)?
     @State private var assetLibraryCategory: StudioAssetCategory = .stickers
     @State private var quickSaveTemplateSource: MainNavigationPage?
     @State private var quickSaveTemplateName = ""
@@ -341,6 +393,10 @@ private struct MainWindow: View {
 
     private var prefersReducedMotion: Bool {
         effectiveMotionLevel == .staticEyeCare
+    }
+
+    private var toolbarUsesDarkAppearance: Bool {
+        !showsSettings && (pageSelection == .photo || pageSelection == .video)
     }
 
     var body: some View {
@@ -398,9 +454,14 @@ private struct MainWindow: View {
             compositorWorkspace = workspace
             await compositorRecovery.restoreOnce(in: workspace)
             await photoMemories.reload()
+            await lightBoxes.reload()
+            attachStageBridgeCallbacks()
             if let day = birthday.day(), birthday.shouldPresentAutomatically(on: day), presentCelebration() {
                 birthday.recordAutomaticPresentation(on: day)
             }
+        }
+        .onChange(of: displaySettings.stageGPUReleaseRevision) { _, _ in
+            stageBridge.releaseGPU()
         }
         .onChange(of: pageSelection) { oldPage, newPage in
             guard oldPage != newPage else { return }
@@ -459,6 +520,8 @@ private struct MainWindow: View {
             quickSaveTemplateSheet(for: sourcePage)
         }
         .toolbar { navigationToolbar }
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .toolbarColorScheme(toolbarUsesDarkAppearance ? .dark : nil, for: .windowToolbar)
     }
 
     @ViewBuilder
@@ -467,6 +530,7 @@ private struct MainWindow: View {
         case .memories:
             PhotoMemoryTimelineView(
                 session: photoMemories,
+                lightBoxes: lightBoxes,
                 largeText: largeText,
                 onGoToEditor: {
                     photoMemories.closeDetail()
@@ -506,6 +570,9 @@ private struct MainWindow: View {
                         await editor.appendPhotos(items.map { ($0.media.id, $0.media.sourceURL, $0.title) })
                         navigate(to: .video)
                     }
+                },
+                onOpenLightBoxInHome: { boxID in
+                    openArchiveLightBoxInHome(boxID)
                 }
             )
         case .photo:
@@ -585,6 +652,7 @@ private struct MainWindow: View {
         switch page {
         case .birthday:
             birthday.stopAudio()
+            stageBridge.setMode("hall")
         case .movie:
             photoMovie.pausePreview()
         case .video:
@@ -598,6 +666,31 @@ private struct MainWindow: View {
         let today = birthday.day(at: date)
         let metrics = today.map { birthday.metrics(on: $0) }
         let audio = birthday.audioStatus
+        let archiveCatalog = lightBoxes.buildArchiveCatalog(wishes: birthday.wishes, memories: photoMemories.items)
+        let stageLive = !prefersReducedMotion
+        let stageSuspended = pageSelection != .birthday || showsSettings || prefersReducedMotion
+        let stageThemeID = OpticalStageBridge.stageThemeID(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
+
+        let backdropView: AnyView? = stageLive ? AnyView(
+            OpticalStageWebView(
+                bridge: stageBridge,
+                catalog: archiveCatalog,
+                themeID: stageThemeID,
+                quality: displaySettings.stageRenderQuality,
+                reducedMotion: prefersReducedMotion,
+                musicPlaying: audio.isPlaying,
+                suspended: stageSuspended
+            )
+        ) : nil
+
+        let extractedBinding = Binding<Bool>(
+            get: { isArchiveExtracted },
+            set: { next in
+                isArchiveExtracted = next
+                stageBridge.setExtracted(next)
+            }
+        )
+
         return BirthdayGreetingView(
             wishes: birthday.wishes,
             birthday: birthday.birthday,
@@ -624,7 +717,82 @@ private struct MainWindow: View {
             eggFocusRequest: eggFocusRequest,
             titleFocusRequest: titleFocusRequest,
             enableIntroCurtain: !prefersReducedMotion && !celebration.isPresented,
-            open3DBoxRequest: open3DBoxRequest
+            open3DBoxRequest: open3DBoxRequest,
+            archiveCatalog: archiveCatalog,
+            activeArchiveItemID: $activeArchiveItemID,
+            isArchiveExtracted: extractedBinding,
+            stageBackdrop: backdropView,
+            stageUsesLive3D: stageLive,
+            musicTracks: birthday.availableMusicTracks,
+            activeMusicTrackID: birthday.selectedTrackID,
+            isQQMusicConnected: birthday.isQQMusicConnected,
+            onSelectMusicTrack: { trackID in
+                _ = birthday.selectMusicTrack(id: trackID, autoPlayNow: true)
+            },
+            onImportLocalMusic: {
+                Task { await pickAndImportLocalMusic() }
+            },
+            onRemoveImportedMusic: { trackID in
+                birthday.removeImportedMusicTrack(id: trackID)
+            },
+            onOpenQQMusic: {
+                birthday.activateQQMusic()
+                openWindow(id: "qqmusic")
+            },
+            onSwitchBackToLocalMusic: {
+                birthday.deactivateQQMusic(resumeLocalIfAutoplay: true)
+            },
+            onQuickSaveCandleWish: { text in
+                _ = birthday.addWishNote(text)
+            },
+            onOpenMemoryInEditor: { memIDString in
+                openMemoryByStringID(memIDString, target: .photo)
+            },
+            onSendMemoryToMovie: { memIDString in
+                openMemoryByStringID(memIDString, target: .movie)
+            },
+            onSendMemoryToVideo: { memIDString in
+                openMemoryByStringID(memIDString, target: .video)
+            },
+            onEditMemoryLightBox: { stageID, title, category, story in
+                if let uuid = MemoryLightBoxSession.lightBoxUUID(fromStageItemID: stageID) {
+                    Task {
+                        _ = await lightBoxes.updateStory(lightBoxID: uuid, title: title, category: category, story: story)
+                    }
+                }
+            },
+            onToggleFavoriteLightBox: { stageID in
+                if let uuid = MemoryLightBoxSession.lightBoxUUID(fromStageItemID: stageID) {
+                    Task { await lightBoxes.toggleFavorite(lightBoxID: uuid) }
+                }
+            },
+            onDeleteMemoryLightBox: { stageID in
+                if let uuid = MemoryLightBoxSession.lightBoxUUID(fromStageItemID: stageID) {
+                    Task {
+                        await lightBoxes.remove(lightBoxID: uuid)
+                        if activeArchiveItemID == stageID {
+                            activeArchiveItemID = "module-birthday"
+                            isArchiveExtracted = false
+                            stageBridge.selectItem(id: "module-birthday")
+                            stageBridge.setExtracted(false)
+                        }
+                    }
+                }
+            },
+            onStageSelectItem: { id in
+                stageBridge.selectItem(id: id)
+            },
+            onStageNavigate: { axis, dir in
+                stageBridge.navigateHall(axis: axis, direction: dir)
+            },
+            onStageModeChange: { mode in
+                stageBridge.setMode(mode)
+            },
+            onStageBoxCommand: { command in
+                handleBoxStageCommand(command)
+            },
+            boxTelemetry: boxTelemetry,
+            boxPickedLayerRequest: boxPickedLayerRequest
         )
     }
 
@@ -632,7 +800,8 @@ private struct MainWindow: View {
         let catalog = GlobalSearchEngine.buildCatalog(
             memories: photoMemories.items,
             favoriteMemoryIDs: photoMemories.favoriteMemoryIDs,
-            assetLibrary: assetLibrary
+            assetLibrary: assetLibrary,
+            lightBoxes: lightBoxes.items
         )
         return GlobalSearchPaletteView(
             catalog: catalog,
@@ -648,18 +817,20 @@ private struct MainWindow: View {
         case .open3DKeepsakeBox:
             navigate(to: .birthday)
             open3DBoxRequest += 1
+        case .openArchiveLightBox(let boxID):
+            openArchiveLightBoxInHome(boxID)
         case .openFullscreenCelebration:
-            enterFullscreenCelebration()
+            scheduleAfterSearchDismiss { enterFullscreenCelebration() }
         case .openEasterEgg:
-            openEasterEgg()
+            scheduleAfterSearchDismiss { openEasterEgg() }
         case .openWishNotes:
-            openWishNotes()
+            scheduleAfterSearchDismiss { openWishNotes() }
         case .openMemory(let id):
             navigate(to: .memories)
             photoMemories.openDetail(id: id)
         case .openAssetCategory(let category):
             assetLibraryCategory = category
-            showsAssetLibrary = true
+            scheduleAfterSearchDismiss { showsAssetLibrary = true }
         case .openSettings:
             showsSettings = true
         case .setEyeCare(let mode):
@@ -674,64 +845,212 @@ private struct MainWindow: View {
         }
     }
 
+    private func scheduleAfterSearchDismiss(_ work: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(70))
+            work()
+        }
+    }
+
+    private func attachStageBridgeCallbacks() {
+        stageBridge.onHallSelectionChanged = { itemID, _, extracted in
+            if activeArchiveItemID != itemID {
+                activeArchiveItemID = itemID
+            }
+            if isArchiveExtracted != extracted {
+                isArchiveExtracted = extracted
+            }
+        }
+        stageBridge.onBoxLayerPicked = { jsLayerID in
+            if let kind = OpticalStageBridge.layerKind(forJSID: jsLayerID) {
+                let nextToken = (boxPickedLayerRequest?.token ?? 0) + 1
+                boxPickedLayerRequest = (kind, nextToken)
+            }
+        }
+        stageBridge.onBoxTelemetryChanged = { yaw, zoom in
+            boxTelemetry = (yaw, zoom)
+        }
+    }
+
+    private func openArchiveLightBoxInHome(_ boxID: UUID) {
+        let stageID = MemoryLightBoxSession.stageItemID(for: boxID)
+        photoMemories.closeDetail()
+        navigate(to: .birthday)
+        activeArchiveItemID = stageID
+        isArchiveExtracted = true
+        stageBridge.selectItem(id: stageID)
+        stageBridge.setMode("hall")
+        stageBridge.setExtracted(true)
+    }
+
+    private func openMemoryByStringID(_ rawID: String, target: MainNavigationPage) {
+        guard let uuid = UUID(uuidString: rawID),
+              let item = photoMemories.items.first(where: { $0.id.rawValue == uuid }) else {
+            navigate(to: .memories)
+            return
+        }
+        isArchiveExtracted = false
+        stageBridge.setExtracted(false)
+        switch target {
+        case .photo:
+            navigate(to: .photo)
+            Task {
+                if let compositorWorkspace {
+                    _ = await compositorWorkspace.open(item.projectURL)
+                }
+            }
+        case .movie:
+            if let media = item.movieMedia {
+                _ = photoMovie.addPreparedPhoto(media, name: item.entry.title)
+            }
+            navigate(to: .movie)
+        case .video:
+            if let media = item.movieMedia {
+                Task {
+                    await editor.restoreDraft()
+                    await editor.appendPhoto(media, name: item.entry.title)
+                    navigate(to: .video)
+                }
+            } else {
+                navigate(to: .video)
+            }
+        case .memories, .birthday:
+            navigate(to: .memories)
+            photoMemories.openDetail(id: item.id)
+        }
+    }
+
+    private func handleBoxStageCommand(_ command: BoxStageCommand) {
+        switch command {
+        case .setExploded(let exploded):
+            stageBridge.setBoxExploded(exploded)
+        case .setExplosionAmount(let amount):
+            stageBridge.setBoxExplosionAmount(amount)
+        case .setMaterial(let style):
+            stageBridge.setBoxMaterial(style)
+        case .setActiveLayer(let layer):
+            stageBridge.setBoxActiveLayer(layer.map { OpticalStageBridge.jsLayerID(for: $0) })
+        case .setHoveredLayer(let layer):
+            stageBridge.setBoxHoveredLayer(layer.map { OpticalStageBridge.jsLayerID(for: $0) })
+        case .resetView:
+            stageBridge.resetBoxView()
+        case .rotateRight:
+            stageBridge.rotateBox(deltaYawDegrees: 30)
+        case .zoomIn:
+            stageBridge.zoomBox(factor: 0.85)
+        case .zoomOut:
+            stageBridge.zoomBox(factor: 1.18)
+        case .pan(let dx, let dy):
+            stageBridge.panBox(dx: dx, dy: dy)
+        }
+    }
+
+    private func pickAndImportLocalMusic() async {
+        let panel = NSOpenPanel()
+        panel.title = "选择本机音频作为主页音乐"
+        panel.prompt = "导入并播放"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.audio]
+        let response: NSApplication.ModalResponse = if let window = NSApp.keyWindow {
+            await panel.beginSheetModal(for: window)
+        } else {
+            await panel.begin()
+        }
+        guard response == .OK, let url = panel.url else { return }
+        _ = birthday.importLocalMusicTrack(from: url, autoPlayNow: true)
+    }
+
     private var eggSheet: some View {
         let palette = WarmAlbumPalette(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
         let slips = birthday.easterEggSlips
         let currentIndex = min(max(0, selectedEggSlipIndex), max(0, slips.count - 1))
         let slip = slips[currentIndex]
 
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                HStack(spacing: 7) {
-                    Image(systemName: "seal.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(palette.goldLeaf)
-                        .accessibilityHidden(true)
-                    Text("生日彩蛋 · 悄悄话签")
-                        .font(.title3.weight(.semibold))
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("SHIGUANGBU · SECRET SLIP")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(1.6)
+                        .foregroundStyle(palette.vermilion)
+                    Text("生日彩蛋 · 悄悄话诗笺")
+                        .font(.system(size: 21, weight: .regular, design: .serif))
                         .foregroundStyle(palette.ink)
                         .accessibilityAddTraits(.isHeader)
                 }
                 Spacer()
                 KineticNumberText(
                     "第 \(currentIndex + 1) / \(slips.count) 签",
-                    font: .caption.weight(.semibold),
+                    font: .system(size: 11.5, weight: .semibold, design: .monospaced),
                     color: palette.accent
                 )
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(palette.surfaceTint, in: Capsule())
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4)
+                        .strokeBorder(palette.accent.opacity(0.5), lineWidth: 0.8)
+                }
                 .accessibilityIdentifier("birthday-egg-counter")
             }
 
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(verbatim: slip.title)
-                        .font(.headline)
-                        .foregroundStyle(palette.accent)
-                        .accessibilityIdentifier("birthday-egg-slip-title")
-                    Spacer()
-                    Text(String(format: "SLIP %02d", currentIndex + 1))
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(palette.goldLeaf)
+            // Handcrafted Washi Slip with Vermilion Vertical Seal
+            HStack(alignment: .top, spacing: 14) {
+                // Vertical vermilion seal stamp ("拾光密笺")
+                VStack(spacing: 2) {
+                    ForEach(["拾", "光", "密", "笺"], id: \.self) { ch in
+                        Text(ch)
+                            .font(.system(size: 11, weight: .semibold, design: .serif))
+                            .foregroundStyle(palette.vermilion)
+                    }
                 }
-                ScrollView {
-                    Text(verbatim: slip.body)
-                        .foregroundStyle(palette.ink)
-                        .lineSpacing(5)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier(slip.isCustom ? "birthday-easter-egg-message" : "birthday-egg-default-body")
+                .padding(.horizontal, 5)
+                .padding(.vertical, 7)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 3)
+                        .strokeBorder(palette.vermilion.opacity(0.68), lineWidth: 1)
                 }
-                .frame(idealHeight: 100, maxHeight: 204)
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(verbatim: slip.title)
+                            .font(.system(size: 16, weight: .semibold, design: .serif))
+                            .foregroundStyle(palette.accent)
+                            .accessibilityIdentifier("birthday-egg-slip-title")
+                        Spacer()
+                        Text(String(format: "SLIP %02d", currentIndex + 1))
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(palette.secondaryInk)
+                    }
+                    Rectangle()
+                        .fill(palette.subtleBorder)
+                        .frame(height: 0.75)
+                    ScrollView {
+                        Text(verbatim: slip.body)
+                            .font(.system(size: 14.5, weight: .regular, design: .serif))
+                            .foregroundStyle(palette.ink)
+                            .lineSpacing(7)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier(slip.isCustom ? "birthday-easter-egg-message" : "birthday-egg-default-body")
+                    }
+                    .frame(idealHeight: 112, maxHeight: 204)
+                }
             }
-            .padding(16)
-            .background(palette.paper, in: RoundedRectangle(cornerRadius: 15))
+            .padding(18)
+            .background(palette.paperElevated, in: RoundedRectangle(cornerRadius: 6))
             .overlay {
-                RoundedRectangle(cornerRadius: 15)
-                    .strokeBorder(palette.goldLeaf.opacity(0.42), lineWidth: 1.1)
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(palette.goldLeaf.opacity(0.45), lineWidth: 1)
+                    .padding(3)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(palette.subtleBorder, lineWidth: 0.7)
+                    }
                     .allowsHitTesting(false)
             }
-            .shadow(color: palette.shadow, radius: 10, x: 0, y: 4)
+            .shadow(color: palette.shadow, radius: 14, x: 0, y: 6)
             .rotation3DEffect(
                 .degrees(prefersReducedMotion ? 0 : eggFlipDegrees),
                 axis: (x: 0, y: 1, z: 0),
@@ -750,22 +1069,24 @@ private struct MainWindow: View {
                     Button("上一签", systemImage: "chevron.left") {
                         flipEggSlip(to: (currentIndex - 1 + slips.count) % slips.count, direction: -1)
                     }
+                    .buttonStyle(.bordered)
                     .accessibilityIdentifier("birthday-egg-prev")
                     Button("下一签", systemImage: "chevron.right") {
                         flipEggSlip(to: (currentIndex + 1) % slips.count, direction: 1)
                     }
+                    .buttonStyle(.bordered)
                     .accessibilityIdentifier("birthday-egg-next")
                 }
                 Spacer()
-                Button("好") { showsEasterEggNotice = false }
+                Button("收好诗笺") { showsEasterEggNotice = false }
                     .buttonStyle(.borderedProminent)
                     .tint(palette.buttonTint)
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("birthday-easter-egg-dismiss")
             }
         }
-        .padding(22)
-        .frame(width: 440)
+        .padding(24)
+        .frame(width: 470)
         .background { ArchivalPaperBackdrop() }
     }
 
@@ -790,80 +1111,113 @@ private struct MainWindow: View {
 
     private var wishNotesSheet: some View {
         let palette = WarmAlbumPalette(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 7) {
-                        Capsule()
-                            .fill(LinearGradient(colors: [palette.goldLeaf, palette.copperGlow], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: 18, height: 3)
-                            .accessibilityHidden(true)
-                        Text("我的心愿便签")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(palette.ink)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("birthday-wish-title")
-                    }
-                    Text("所有心愿仅离线保存在这台 Mac 本地暖纸墙中，重启后自动保留。")
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("SHIGUANGBU · ARCHIVAL WISH BOARD")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(1.6)
+                        .foregroundStyle(palette.accent)
+                    Text("心愿手札展墙")
+                        .font(.system(size: 22, weight: .regular, design: .serif))
+                        .foregroundStyle(palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("birthday-wish-title")
+                    Text("所有心愿 100% 离线封存于本机棉纸手札墙中，随时翻阅、永不上传。")
                         .font(.caption)
                         .foregroundStyle(palette.secondaryInk)
                 }
                 Spacer()
                 Button("关闭") { showsWishNotesSheet = false }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("birthday-wish-close")
             }
 
-            HStack(spacing: 8) {
-                TextField("写下今年的小心愿或想记住的一句话…", text: $wishNoteDraft)
-                    .textFieldStyle(.roundedBorder)
+            // Frameless architectural underline writing bar
+            HStack(spacing: 10) {
+                Image(systemName: "pencil.line")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.accent)
+                    .accessibilityHidden(true)
+                TextField("写下今年的小心愿或想珍藏的一句话…", text: $wishNoteDraft)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14, weight: .regular, design: .serif))
+                    .foregroundStyle(palette.ink)
                     .accessibilityIdentifier("birthday-wish-input")
                     .onSubmit(saveWishDraft)
-                Button("保存心愿", action: saveWishDraft)
+                Button("封存手札", action: saveWishDraft)
                     .buttonStyle(.borderedProminent)
                     .tint(palette.buttonTint)
+                    .controlSize(.small)
                     .disabled(wishNoteDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("birthday-wish-save")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(palette.paperElevated, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(palette.ink.opacity(0.6)).frame(height: 1.1)
             }
 
             if let error = birthday.wishNoteError {
                 Text(verbatim: error)
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(palette.vermilion)
             }
 
             if birthday.wishNotes.isEmpty {
-                VStack(spacing: 6) {
-                    Image(systemName: "note.text")
-                        .font(.title2)
+                VStack(spacing: 8) {
+                    Image(systemName: "text.book.closed")
+                        .font(.system(size: 26, weight: .light))
                         .foregroundStyle(palette.accent)
                         .accessibilityHidden(true)
-                    Text("还没有心愿便签，写下第一条吧。")
-                        .font(.subheadline)
+                    Text("展墙还留着空白棉纸")
+                        .font(.system(size: 15, weight: .medium, design: .serif))
+                        .foregroundStyle(palette.ink)
+                    Text("写下第一句小心愿，或在首页吹灭蜡烛后直接封存到这里。")
+                        .font(.caption)
                         .foregroundStyle(palette.secondaryInk)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 28)
-                .background(palette.paper, in: RoundedRectangle(cornerRadius: 14))
+                .padding(.vertical, 34)
+                .background(palette.paper.opacity(0.75), in: RoundedRectangle(cornerRadius: 6))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 14)
-                        .strokeBorder(palette.border, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(palette.subtleBorder, style: StrokeStyle(lineWidth: 0.9, dash: [4, 4]))
                 }
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         ForEach(Array(birthday.wishNotes.enumerated()), id: \.element.id) { index, note in
-                            VStack(alignment: .leading, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 10) {
                                 HStack {
-                                    Circle()
-                                        .fill(palette.goldLeaf)
-                                        .frame(width: 6, height: 6)
-                                        .accessibilityHidden(true)
-                                    Text(note.createdAt.formatted(date: .numeric, time: .shortened))
-                                        .font(.caption2.monospacedDigit())
-                                        .foregroundStyle(palette.secondaryInk)
+                                    HStack(spacing: 5) {
+                                        Circle()
+                                            .fill(palette.goldLeaf)
+                                            .frame(width: 5.5, height: 5.5)
+                                            .accessibilityHidden(true)
+                                        Text(String(format: "WISH %02d", index + 1))
+                                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(palette.accent)
+                                    }
                                     Spacer()
-                                    Button("删除", role: .destructive) {
+                                    Text(note.createdAt.formatted(date: .numeric, time: .shortened))
+                                        .font(.system(size: 9.5, design: .monospaced))
+                                        .foregroundStyle(palette.secondaryInk)
+                                }
+
+                                Text(verbatim: note.text)
+                                    .font(.system(size: 14, weight: .regular, design: .serif))
+                                    .foregroundStyle(palette.ink)
+                                    .lineSpacing(5)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityIdentifier("birthday-wish-row-\(index)")
+
+                                HStack {
+                                    Spacer()
+                                    Button("移出", role: .destructive) {
                                         AtelierSoundFeedback.play(.tap, enabled: displaySettings.interactionSoundEnabled)
                                         if let anim = ShiguangbuMotion.cardExtract(for: effectiveMotionLevel) {
                                             withAnimation(anim) { birthday.deleteWishNote(id: note.id) }
@@ -871,34 +1225,36 @@ private struct MainWindow: View {
                                             birthday.deleteWishNote(id: note.id)
                                         }
                                     }
-                                    .buttonStyle(.borderless)
-                                    .controlSize(.mini)
+                                    .buttonStyle(.plain)
+                                    .font(.caption2)
+                                    .foregroundStyle(palette.secondaryInk)
                                     .accessibilityIdentifier("birthday-wish-delete-\(index)")
                                 }
-                                Text(verbatim: note.text)
-                                    .font(.subheadline)
-                                    .foregroundStyle(palette.ink)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .accessibilityIdentifier("birthday-wish-row-\(index)")
                             }
-                            .padding(11)
-                            .background(palette.paper, in: RoundedRectangle(cornerRadius: 12))
+                            .padding(14)
+                            .background(palette.paperElevated, in: RoundedRectangle(cornerRadius: 6))
+                            .overlay(alignment: .top) {
+                                Rectangle()
+                                    .fill(palette.goldLeaf.opacity(0.45))
+                                    .frame(height: 1.5)
+                                    .clipShape(RoundedRectangle(cornerRadius: 2))
+                            }
                             .overlay {
-                                RoundedRectangle(cornerRadius: 12)
-                                    .strokeBorder(palette.border, lineWidth: 1)
+                                RoundedRectangle(cornerRadius: 6)
+                                    .strokeBorder(palette.subtleBorder, lineWidth: 0.75)
                             }
-                            .shadow(color: palette.shadow, radius: 5, x: 0, y: 2)
-                            .transition(prefersReducedMotion ? .identity : .scale(scale: 0.92).combined(with: .opacity))
+                            .shadow(color: palette.shadow, radius: 7, x: 0, y: 3)
+                            .transition(prefersReducedMotion ? .identity : .scale(scale: 0.94).combined(with: .opacity))
                         }
                     }
                     .animation(ShiguangbuMotion.cardExtract(for: effectiveMotionLevel), value: birthday.wishNotes.map(\.id))
                     .padding(.vertical, 2)
                 }
-                .frame(minHeight: 150, maxHeight: 260)
+                .frame(minHeight: 170, maxHeight: 290)
             }
         }
-        .padding(22)
-        .frame(width: 500)
+        .padding(24)
+        .frame(width: 560)
         .background { ArchivalPaperBackdrop() }
     }
 
@@ -972,7 +1328,10 @@ private struct MainWindow: View {
 
     @ToolbarContentBuilder
     private var navigationToolbar: some ToolbarContent {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
+        let palette = WarmAlbumPalette(
+            colorScheme: toolbarUsesDarkAppearance ? .dark : colorScheme,
+            eyeCareTone: toolbarUsesDarkAppearance ? .standard : eyeCareTone
+        )
         ToolbarItem(placement: .principal) {
             HStack(spacing: 2) {
                 ForEach(MainNavigationPage.allCases) { item in

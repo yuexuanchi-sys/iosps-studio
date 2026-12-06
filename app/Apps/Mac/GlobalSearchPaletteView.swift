@@ -37,6 +37,7 @@ struct GlobalSearchResult: Identifiable, Equatable, Sendable {
     enum Action: Equatable, Sendable {
         case openPage(MainNavigationPage)
         case open3DKeepsakeBox
+        case openArchiveLightBox(UUID)
         case openFullscreenCelebration
         case openEasterEgg
         case openWishNotes
@@ -66,7 +67,8 @@ enum GlobalSearchEngine {
     static func buildCatalog(
         memories: [ResolvedPhotoMemory],
         favoriteMemoryIDs: Set<ProjectID>,
-        assetLibrary: StudioAssetLibrary
+        assetLibrary: StudioAssetLibrary,
+        lightBoxes: [MemoryLightBox] = []
     ) -> [GlobalSearchResult] {
         var results: [GlobalSearchResult] = [
             GlobalSearchResult(
@@ -160,6 +162,21 @@ enum GlobalSearchEngine {
                 action: .openWishNotes
             ),
         ]
+
+        // Custom Memory LightBoxes (linked to Homepage 3D Archive Wave)
+        for box in lightBoxes {
+            let preview = box.story.isEmpty ? "主页典藏拾光盒 · \(box.category)" : box.story
+            results.append(GlobalSearchResult(
+                id: "lightbox-\(box.id.uuidString)",
+                category: .memories,
+                title: box.title,
+                subtitle: "主页典藏拾光盒 · \(preview)",
+                symbolName: box.isFavorite ? "cube.fill" : "cube.transparent",
+                badge: "拾光盒",
+                keywords: "\(box.title) \(box.subtitle) \(box.category) \(box.story) 拾光盒 典藏 主页 lightbox",
+                action: .openArchiveLightBox(box.id)
+            ))
+        }
 
         // Memories
         for item in memories {
@@ -337,7 +354,7 @@ enum GlobalSearchEngine {
             GlobalSearchResult(
                 id: "set-about",
                 category: .settings,
-                title: "关于拾光簿与 13 项开源许可",
+                title: "关于拾光簿与 15 项开源许可",
                 subtitle: "查看藏书票扉页与完整开源致谢清单",
                 symbolName: "book.closed",
                 badge: nil,
@@ -395,9 +412,9 @@ struct GlobalSearchPaletteView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(palette.accent)
                     .accessibilityHidden(true)
-                TextField("搜索功能入口、作品回忆、贴纸/LUT 模板或设置项…", text: $query)
+                TextField("搜索功能入口、主页拾光盒、作品回忆、贴纸/LUT 或设置项…", text: $query)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 15, weight: .regular, design: .serif))
                     .foregroundStyle(palette.ink)
                     .focused($searchFocused)
                     .accessibilityIdentifier("global-search-input")
@@ -426,10 +443,11 @@ struct GlobalSearchPaletteView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(palette.paperElevated, in: RoundedRectangle(cornerRadius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(palette.accent.opacity(0.45), lineWidth: 1.2)
+            .background(palette.paperElevated, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(palette.ink.opacity(0.65))
+                    .frame(height: 1.2)
                     .allowsHitTesting(false)
             }
 
@@ -503,12 +521,21 @@ struct GlobalSearchPaletteView: View {
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 7)
                                     .background(
-                                        active ? palette.surfaceTint : palette.paper.opacity(0.65),
-                                        in: RoundedRectangle(cornerRadius: 10)
+                                        active ? palette.surfaceTint : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 6)
                                     )
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .strokeBorder(active ? palette.accent.opacity(0.55) : palette.subtleBorder, lineWidth: active ? 1.2 : 0.75)
+                                    .overlay(alignment: .leading) {
+                                        if active {
+                                            Rectangle()
+                                                .fill(palette.accent)
+                                                .frame(width: 2.5)
+                                                .padding(.vertical, 4)
+                                        }
+                                    }
+                                    .overlay(alignment: .bottom) {
+                                        Rectangle()
+                                            .fill(palette.subtleBorder.opacity(0.65))
+                                            .frame(height: 0.6)
                                     }
                                     .contentShape(Rectangle())
                                 }

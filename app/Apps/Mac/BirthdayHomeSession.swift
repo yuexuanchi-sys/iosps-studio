@@ -3,6 +3,14 @@ import Foundation
 import GiftKit
 import Observation
 
+/// Persisted metadata for a user-imported local homepage song stored inside Application Support `HomeMusic/`.
+struct ImportedHomeTrack: Codable, Equatable, Identifiable, Sendable {
+    let id: String
+    let title: String
+    let fileName: String
+    let addedAt: Date
+}
+
 @MainActor
 @Observable
 final class BirthdayHomeSession {
@@ -20,17 +28,37 @@ final class BirthdayHomeSession {
         }
     }
 
+    static let defaultBirthdayTrackID = "builtin:music-box"
+    static let customVoiceTrackID = "private:custom-voice"
+
     private static let celebrationDayKey = "lastAutomaticBirthdayCelebration"
     private static let homeMusicAutoplayKey = "birthdayHomeMusicAutoplay"
+    private static let selectedTrackIDKey = "birthdayHomeSelectedTrackID"
+
+    private static let bundledSongCatalog: [(id: String, resource: String, title: String, subtitle: String, isBirthdayDefault: Bool)] = [
+        ("builtin:music-box", "music-box", "内置八音盒 · 生日旋律", "默认预设生日歌 · 纯离线 CC0 原创", true),
+        ("builtin:warm-piano", "warm-piano", "暖调钢琴 · 拾光序曲", "温柔书册钢琴 · 纯离线 CC0 原创", false),
+        ("builtin:starry-nocturne", "starry-nocturne", "星空夜曲 · 晚风灯火", "静谧夜间旋律 · 纯离线 CC0 原创", false),
+        ("builtin:sunny-acoustic", "sunny-acoustic", "晴日木吉他 · 暖阳散步", "轻快午后拨弦 · 纯离线 CC0 原创", false),
+    ]
+
     let directory: URL
     private let bundledDirectory: URL?
     private let siblingImportDirectory: URL?
     private let defaults: UserDefaults
     private let fixedDay: LocalDay?
     private let wishArchive: WishNoteArchive
+    private let homeMusicDirectory: URL
     private let fallbackAudioURL: URL?
     let audioPlayer = BirthdayAudioPlayer()
     private var manifest: GiftManifest?
+    private var resolvedCustomVoiceURL: URL?
+    private var customVoiceValidationError = false
+    private(set) var importedTracks: [ImportedHomeTrack] = []
+    private(set) var selectedTrackID: String
+    private(set) var isQQMusicConnected = false
+    private(set) var musicImportNotice: String?
+
     private(set) var wishes: String?
     private(set) var easterEgg: String?
     private(set) var contentSource: ContentSource = .defaultBuiltIn
@@ -46,6 +74,37 @@ final class BirthdayHomeSession {
     var hasCustomWishes: Bool { wishes != nil }
     var hasCustomEasterEgg: Bool { easterEgg != nil }
     var customEasterEggSlipCount: Int { easterEggSlips.filter(\.isCustom).count }
+
+    var availableMusicTracks: [HomeMusicTrackOption] {
+        var tracks: [HomeMusicTrackOption] = []
+        if resolvedCustomVoiceURL != nil {
+            tracks.append(HomeMusicTrackOption(
+                id: Self.customVoiceTrackID,
+                title: BirthdayAudioPlayer.customTitle,
+                subtitle: "本机专属语音祝福（手动播放）",
+                isCustomVoice: true
+            ))
+        }
+        for builtIn in Self.bundledSongCatalog {
+            let url = builtInURL(for: builtIn.id)
+            guard url != nil else { continue }
+            tracks.append(HomeMusicTrackOption(
+                id: builtIn.id,
+                title: builtIn.title,
+                subtitle: builtIn.subtitle,
+                isDefaultBirthdaySong: builtIn.isBirthdayDefault
+            ))
+        }
+        for imported in importedTracks {
+            tracks.append(HomeMusicTrackOption(
+                id: imported.id,
+                title: imported.title,
+                subtitle: "本机导入音频 · 离线保存",
+                isImported: true
+            ))
+        }
+        return tracks
+    }
 
     var statusSummary: String {
         var parts: [String] = [contentSource.displayName]
@@ -68,19 +127,22 @@ final class BirthdayHomeSession {
         wishNotesURL: URL? = nil,
         fallbackAudioURL: URL? = Bundle.main.url(forResource: "music-box", withExtension: "m4a", subdirectory: "Music"),
         bundledDirectory: URL? = nil,
-        siblingImportDirectory: URL? = nil
+        siblingImportDirectory: URL? = nil,
+        homeMusicDirectory: URL? = nil
     ) {
         self.directory = directory
         self.bundledDirectory = bundledDirectory
         self.siblingImportDirectory = siblingImportDirectory
         self.defaults = defaults
         self.homeMusicAutoplay = defaults.object(forKey: Self.homeMusicAutoplayKey) as? Bool ?? true
+        self.selectedTrackID = defaults.string(forKey: Self.selectedTrackIDKey) ?? Self.defaultBirthdayTrackID
         self.fixedDay = fixedDay
         self.fallbackAudioURL = fallbackAudioURL
-        let defaultWishFile = directory
-            .deletingLastPathComponent()
-            .appending(path: "WishNotes/wish-notes.json", directoryHint: .notDirectory)
+        let baseParent = directory.deletingLastPathComponent()
+        let defaultWishFile = baseParent.appending(path: "WishNotes/wish-notes.json", directoryHint: .notDirectory)
         self.wishArchive = WishNoteArchive(fileURL: wishNotesURL ?? defaultWishFile)
+        self.homeMusicDirectory = homeMusicDirectory ?? baseParent.appending(path: "HomeMusic", directoryHint: .isDirectory)
+        loadImportedTracks()
         reload()
         loadWishNotes()
     }
@@ -119,7 +181,6 @@ final class BirthdayHomeSession {
         return previous != day
     }
 
-    /// Manual fullscreen birthday mode is intentionally open on any date.
     func canPresentManually() -> Bool {
         true
     }
@@ -165,7 +226,7 @@ final class BirthdayHomeSession {
     }
 
     func playHomeMusicIfEnabled() {
-        guard homeMusicAutoplay, !audioPlayer.isCustomAudio, !audioPlayer.isPlaying else { return }
+        guard !isQQMusicConnected, homeMusicAutoplay, !audioPlayer.isCustomAudio, !audioPlayer.isPlaying else { return }
         audioPlayer.play()
     }
 
@@ -180,15 +241,120 @@ final class BirthdayHomeSession {
     }
 
     func toggleAudio() {
+        if isQQMusicConnected {
+            deactivateQQMusic()
+        }
         audioPlayer.togglePlayback()
     }
 
     func replayAudio() {
+        if isQQMusicConnected {
+            deactivateQQMusic()
+        }
         audioPlayer.replay()
     }
 
     func stopAudio() {
         audioPlayer.stop()
+    }
+
+    /// Switches homepage song (bundled birthday song, other bundled tracks, imported local tracks, or custom voice)
+    /// and persists selection across restarts. Automatically pauses QQ Music mode if active.
+    @discardableResult
+    func selectMusicTrack(id: String, autoPlayNow: Bool = true) -> Bool {
+        isQQMusicConnected = false
+        let wasPlaying = audioPlayer.isPlaying
+        let shouldPlay = autoPlayNow || wasPlaying
+
+        if id == Self.customVoiceTrackID, let customURL = resolvedCustomVoiceURL {
+            if audioPlayer.configureTrack(url: customURL, title: BirthdayAudioPlayer.customTitle, isCustomVoice: true, loops: false) {
+                selectedTrackID = id
+                defaults.set(id, forKey: Self.selectedTrackIDKey)
+                if autoPlayNow { audioPlayer.play() }
+                return true
+            }
+            return false
+        }
+
+        if let builtIn = Self.bundledSongCatalog.first(where: { $0.id == id }),
+           let url = builtInURL(for: builtIn.id) {
+            if audioPlayer.configureTrack(url: url, title: builtIn.title, isCustomVoice: false, loops: true) {
+                selectedTrackID = id
+                defaults.set(id, forKey: Self.selectedTrackIDKey)
+                if shouldPlay { audioPlayer.play() }
+                return true
+            }
+        }
+
+        if let imported = importedTracks.first(where: { $0.id == id }) {
+            let fileURL = homeMusicDirectory.appending(path: imported.fileName, directoryHint: .notDirectory)
+            if audioPlayer.configureTrack(url: fileURL, title: imported.title, isCustomVoice: false, loops: true) {
+                selectedTrackID = id
+                defaults.set(id, forKey: Self.selectedTrackIDKey)
+                if shouldPlay { audioPlayer.play() }
+                return true
+            }
+        }
+
+        return false
+    }
+
+    /// Imports a user-selected local audio file (`.m4a`/`.mp3`/`.wav`/`.aac`/`.aiff`/`.flac`) into offline `HomeMusic/`
+    /// and selects it immediately for homepage playback.
+    @discardableResult
+    func importLocalMusicTrack(from sourceURL: URL, autoPlayNow: Bool = true) -> ImportedHomeTrack? {
+        let scoped = sourceURL.startAccessingSecurityScopedResource()
+        defer { if scoped { sourceURL.stopAccessingSecurityScopedResource() } }
+
+        guard BirthdayAudioPlayer.validatedDuration(for: sourceURL) != nil else {
+            musicImportNotice = String(localized: "无法解码所选音频文件，请选择有效的 M4A / MP3 / WAV / AAC 音频。")
+            return nil
+        }
+
+        do {
+            try FileManager.default.createDirectory(at: homeMusicDirectory, withIntermediateDirectories: true)
+            let ext = sourceURL.pathExtension.isEmpty ? "m4a" : sourceURL.pathExtension.lowercased()
+            let id = "imported:\(UUID().uuidString)"
+            let fileName = "track-\(UUID().uuidString).\(ext)"
+            let destURL = homeMusicDirectory.appending(path: fileName, directoryHint: .notDirectory)
+            try FileManager.default.copyItem(at: sourceURL, to: destURL)
+            let rawTitle = sourceURL.deletingPathExtension().lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
+            let title = rawTitle.isEmpty ? String(localized: "本机导入歌曲") : rawTitle
+            let record = ImportedHomeTrack(id: id, title: title, fileName: fileName, addedAt: .now)
+            importedTracks.insert(record, at: 0)
+            try saveImportedTracks()
+            musicImportNotice = String(localized: "已添加本机歌曲「\(title)」。")
+            _ = selectMusicTrack(id: record.id, autoPlayNow: autoPlayNow)
+            return record
+        } catch {
+            musicImportNotice = String(localized: "导入本机歌曲失败，请检查存储权限。")
+            return nil
+        }
+    }
+
+    func removeImportedMusicTrack(id: String) {
+        guard let index = importedTracks.firstIndex(where: { $0.id == id }) else { return }
+        let removed = importedTracks.remove(at: index)
+        let fileURL = homeMusicDirectory.appending(path: removed.fileName, directoryHint: .notDirectory)
+        try? FileManager.default.removeItem(at: fileURL)
+        try? saveImportedTracks()
+        if selectedTrackID == id {
+            _ = selectMusicTrack(id: Self.defaultBirthdayTrackID, autoPlayNow: false)
+        }
+    }
+
+    /// Activates on-demand official QQ Music web playback mode and immediately pauses local AVFoundation audio
+    /// to guarantee mutual exclusion (ADR-0009).
+    func activateQQMusic() {
+        isQQMusicConnected = true
+        audioPlayer.pause()
+    }
+
+    func deactivateQQMusic(resumeLocalIfAutoplay: Bool = false) {
+        isQQMusicConnected = false
+        if resumeLocalIfAutoplay {
+            playHomeMusicIfEnabled()
+        }
     }
 
     func reload() {
@@ -212,6 +378,8 @@ final class BirthdayHomeSession {
             manifest = configuration
             wishes = message
             easterEgg = egg
+            resolvedCustomVoiceURL = resolvedAudioURL
+            customVoiceValidationError = audioFileInvalid
             if let loaded {
                 contentSource = loaded.root.standardizedFileURL == directory.standardizedFileURL
                     ? .localApplicationSupport
@@ -220,13 +388,11 @@ final class BirthdayHomeSession {
                 contentSource = .defaultBuiltIn
             }
             reloadFailed = false
-            audioPlayer.configure(
-                customURL: resolvedAudioURL,
-                customValidationError: audioFileInvalid,
-                fallbackURL: fallbackAudioURL
-            )
+            configureActiveAudioSource()
         } catch {
             reloadFailed = true
+            resolvedCustomVoiceURL = nil
+            customVoiceValidationError = false
             if !audioPlayer.isAvailable {
                 audioPlayer.configure(
                     customURL: nil,
@@ -237,9 +403,67 @@ final class BirthdayHomeSession {
         }
     }
 
-    /// Validates and imports a user-selected local gift folder (containing `memories.json`,
-    /// or a parent folder containing `content-private/` / `拾光簿祝福/`) into local Application Support,
-    /// then reloads immediately without requiring Terminal commands.
+    private func configureActiveAudioSource() {
+        // Priority 1: Private custom voice greeting (or broken voice fallback notice) preserves T-0304/T-0806 contract.
+        if resolvedCustomVoiceURL != nil || customVoiceValidationError {
+            audioPlayer.configure(
+                customURL: resolvedCustomVoiceURL,
+                customValidationError: customVoiceValidationError,
+                fallbackURL: fallbackAudioURL
+            )
+            return
+        }
+
+        // Priority 2: User's previously selected homepage song (defaults to ONLY our birthday song `builtin:music-box`).
+        if selectedTrackID != Self.defaultBirthdayTrackID,
+           selectMusicTrack(id: selectedTrackID, autoPlayNow: false) {
+            return
+        }
+
+        // Default: Built-in Birthday Song (`music-box.m4a`)
+        selectedTrackID = Self.defaultBirthdayTrackID
+        audioPlayer.configure(
+            customURL: nil,
+            customValidationError: false,
+            fallbackURL: fallbackAudioURL
+        )
+    }
+
+    private func builtInURL(for trackID: String) -> URL? {
+        if trackID == Self.defaultBirthdayTrackID {
+            return fallbackAudioURL
+        }
+        guard let item = Self.bundledSongCatalog.first(where: { $0.id == trackID }) else { return nil }
+        return Bundle.main.url(forResource: item.resource, withExtension: "m4a", subdirectory: "Music")
+    }
+
+    private var importedTracksIndexURL: URL {
+        homeMusicDirectory.appending(path: "tracks.json", directoryHint: .notDirectory)
+    }
+
+    private func loadImportedTracks() {
+        guard let data = try? Data(contentsOf: importedTracksIndexURL) else {
+            importedTracks = []
+            return
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = (try? decoder.decode([ImportedHomeTrack].self, from: data)) ?? []
+        importedTracks = decoded.filter { track in
+            let url = homeMusicDirectory.appending(path: track.fileName, directoryHint: .notDirectory)
+            return FileManager.default.fileExists(atPath: url.path)
+        }
+    }
+
+    private func saveImportedTracks() throws {
+        try FileManager.default.createDirectory(at: homeMusicDirectory, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(importedTracks)
+        try data.write(to: importedTracksIndexURL, options: .atomic)
+    }
+
     @discardableResult
     func importGiftFolder(from selectedFolder: URL) -> Bool {
         let scoped = selectedFolder.startAccessingSecurityScopedResource()
@@ -256,7 +480,6 @@ final class BirthdayHomeSession {
             let manifestData = try Data(contentsOf: sourceManifestURL)
             let parsed = try JSONDecoder().decode(GiftManifest.self, from: manifestData)
 
-            // Validate referenced text files before mutating local destination.
             if let wishesPath = parsed.wishesPath {
                 _ = try readText(wishesPath, in: sourceRoot)
             }
@@ -327,8 +550,6 @@ final class BirthdayHomeSession {
         return nil
     }
 
-    /// Automatically copies a validated sibling `content-private/` gift folder next to the app
-    /// into local Application Support on first launch so testing requires zero terminal commands.
     private func importSiblingContentIfNeeded() {
         let localManifest = directory.appending(path: "memories.json", directoryHint: .notDirectory)
         guard !FileManager.default.fileExists(atPath: localManifest.path),

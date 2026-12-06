@@ -38,6 +38,9 @@ targets:
       - path: Resources/AssetPacks
         type: folder
         buildPhase: resources
+      - path: Resources/StageCore
+        type: folder
+        buildPhase: resources
       - path: Resources/Assets.xcassets
         buildPhase: resources
     dependencies:

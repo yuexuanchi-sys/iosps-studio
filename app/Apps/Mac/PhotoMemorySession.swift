@@ -213,22 +213,35 @@ final class PhotoMemorySession {
         selectedMemoryID = nil
     }
 
+    /// Active sequence for detail previous/next stepping: honors `showFavoritesOnly` when active
+    /// so filtered browsing never jumps outside the favorited set.
+    var activeDetailItems: [ResolvedPhotoMemory] {
+        guard showFavoritesOnly,
+              let selectedMemoryID,
+              visibleItems.contains(where: { $0.id == selectedMemoryID }) else {
+            return showFavoritesOnly && !visibleItems.isEmpty ? visibleItems : items
+        }
+        return visibleItems
+    }
+
     func canSelectAdjacentDetail(offset: Int) -> Bool {
+        let sequence = activeDetailItems
         guard let selectedMemoryID,
-              let index = items.firstIndex(where: { $0.id == selectedMemoryID }) else {
+              let index = sequence.firstIndex(where: { $0.id == selectedMemoryID }) else {
             return false
         }
-        return items.indices.contains(index + offset)
+        return sequence.indices.contains(index + offset)
     }
 
     func selectAdjacentDetail(offset: Int) {
+        let sequence = activeDetailItems
         guard let selectedMemoryID,
-              let index = items.firstIndex(where: { $0.id == selectedMemoryID }) else {
+              let index = sequence.firstIndex(where: { $0.id == selectedMemoryID }) else {
             return
         }
         let target = index + offset
-        guard items.indices.contains(target) else { return }
-        let nextID = items[target].id
+        guard sequence.indices.contains(target) else { return }
+        let nextID = sequence[target].id
         self.selectedMemoryID = nextID
         self.lastOpenedMemoryID = nextID
     }

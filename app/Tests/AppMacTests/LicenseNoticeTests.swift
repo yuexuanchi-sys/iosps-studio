@@ -19,6 +19,8 @@ final class LicenseNoticeTests: XCTestCase {
             "fluentui-emoji",
             "noto-emoji",
             "gtg-color-grading",
+            "rhinelab-ui",
+            "threejs",
         ])
         XCTAssertTrue(notices.allSatisfy { $0.source.scheme == "https" && $0.source.host == "github.com" })
         for notice in notices[0...10] {
@@ -54,6 +56,12 @@ final class LicenseNoticeTests: XCTestCase {
         XCTAssertTrue(notices[12].source.path.contains("62fe12d95099b6ce4b0e495e80a13b3f85e23017"))
         XCTAssertTrue(notices[12].text.contains("CC0 1.0 Universal"))
         XCTAssertTrue(notices[12].text.contains("gtg-color-science.cube"))
+        XCTAssertTrue(notices[13].source.path.contains("12cc5e4013acb9408f753ff71de6b8492299b7c8"))
+        XCTAssertTrue(notices[13].text.contains("Copyright (c) 2026 LBEILC"))
+        XCTAssertTrue(notices[13].text.contains("Permission is hereby granted"))
+        XCTAssertTrue(notices[14].source.path.contains("r174"))
+        XCTAssertTrue(notices[14].text.contains("three.js authors"))
+        XCTAssertTrue(notices[14].text.contains("Permission is hereby granted"))
     }
 
     @MainActor

@@ -4,8 +4,12 @@ import Foundation
 import GiftKit
 import SwiftUI
 
-/// Immersive fullscreen birthday celebration view with warm offline confetti,
-/// starlight, candlelight ambience, and strict Reduce Motion static fallback.
+/// V2 Borderless Widescreen Cinema Fullscreen Birthday Celebration Stage.
+/// Replaces the legacy centered white box with an atmospheric optical bokeh & golden starlight stage,
+/// editorial Songti SC typography & milestone coordinates on the left, interactive sculpted glowing
+/// candle-cake altar on the right (with animated flicker, blow-out smoke, bokeh ripple, and optional
+/// 1-click wish-wall save), hairline bottom audio strip, and a bespoke gold-foil static print edition
+/// under Reduce Motion / Static Eye Care.
 @MainActor
 public struct BirthdayCelebrationView: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -20,6 +24,7 @@ public struct BirthdayCelebrationView: View {
     private let audio: BirthdayAudioStatus?
     private let onToggleAudio: (() -> Void)?
     private let onReplayAudio: (() -> Void)?
+    private let onSaveWish: ((String) -> Void)?
     private let onDismiss: () -> Void
 
     @State private var revealed = false
@@ -27,6 +32,10 @@ public struct BirthdayCelebrationView: View {
     @State private var wishCount = 0
     @State private var ripplePhase: CGFloat = 0
     @State private var showsRipple = false
+    @State private var smokePhase: CGFloat = 0
+    @State private var showsSmoke = false
+    @State private var quickWishDraft = ""
+    @State private var quickWishSaved = false
 
     public init(
         wishes: String? = nil,
@@ -36,6 +45,7 @@ public struct BirthdayCelebrationView: View {
         audio: BirthdayAudioStatus? = nil,
         onToggleAudio: (() -> Void)? = nil,
         onReplayAudio: (() -> Void)? = nil,
+        onSaveWish: ((String) -> Void)? = nil,
         onDismiss: @escaping () -> Void
     ) {
         self.wishes = wishes
@@ -45,412 +55,594 @@ public struct BirthdayCelebrationView: View {
         self.audio = audio
         self.onToggleAudio = onToggleAudio
         self.onReplayAudio = onReplayAudio
+        self.onSaveWish = onSaveWish
         self.onDismiss = onDismiss
     }
 
     public var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .keepsake, eyeCareTone: eyeCareTone)
         ZStack {
-            WarmAlbumBackdrop()
+            // Borderless optical plaster / obsidian cinema backdrop
+            ArchivalPaperBackdrop(surface: .keepsake)
                 .ignoresSafeArea()
 
-            CelebrationAmbienceLayer(palette: palette, reduceMotion: reduceMotion)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            CelebrationOpticalBokehLayer(
+                palette: palette,
+                candlesLit: candlesLit,
+                reduceMotion: reduceMotion
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
 
-            VStack(spacing: 22) {
-                celebrationCard(palette: palette)
+            // Static commemorative edition gold-foil outer framing rules (Reduce Motion / Static Eye Care)
+            if reduceMotion {
+                Rectangle()
+                    .strokeBorder(palette.goldLeaf.opacity(0.34), lineWidth: 1)
+                    .padding(22)
+                    .overlay {
+                        Rectangle()
+                            .strokeBorder(palette.goldLeaf.opacity(0.18), lineWidth: 0.6)
+                            .padding(28)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
-            .padding(36)
-            .opacity(reduceMotion || revealed ? 1 : 0.01)
-            .scaleEffect(reduceMotion || revealed ? 1 : 0.96)
-        }
-        .overlay(alignment: .bottomTrailing) {
-            Button("返回主页", action: onDismiss)
-                .buttonStyle(.borderedProminent)
-                .tint(palette.buttonTint)
-                .keyboardShortcut(.cancelAction)
-                .controlSize(.large)
-                .padding(32)
-                .accessibilityIdentifier(reduceMotion ? "birthday-celebration-static-close" : "birthday-celebration-close")
+
+            VStack(spacing: 0) {
+                // Top hairline cinema header
+                HStack(spacing: 12) {
+                    Button(action: onDismiss) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.left")
+                                .font(.caption.weight(.semibold))
+                            Text("返回主页")
+                                .font(.subheadline.weight(.medium))
+                            Text("ESC")
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .strokeBorder(palette.border, lineWidth: 0.8)
+                                }
+                        }
+                        .foregroundStyle(palette.ink)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(palette.paper.opacity(0.62), in: Capsule())
+                        .overlay { Capsule().strokeBorder(palette.subtleBorder, lineWidth: 0.8) }
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier(reduceMotion ? "birthday-celebration-static-close" : "birthday-celebration-close")
+
+                    Spacer()
+
+                    HStack(spacing: 10) {
+                        if reduceMotion {
+                            Label("静态烫金典藏版式", systemImage: "sparkles")
+                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                .foregroundStyle(palette.accent)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .overlay {
+                                    Capsule().strokeBorder(palette.goldLeaf.opacity(0.45), lineWidth: 0.8)
+                                }
+                                .accessibilityIdentifier("birthday-celebration-static-badge")
+                        }
+                        Text(verbatim: milestoneHeaderCode)
+                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .tracking(1.6)
+                            .foregroundStyle(palette.secondaryInk)
+                    }
+                }
+                .padding(.horizontal, 44)
+                .padding(.top, 30)
+
+                Spacer(minLength: 12)
+
+                // Borderless widescreen two-column editorial stage (NO heavy card box!)
+                HStack(alignment: .center, spacing: 56) {
+                    editorialTypographyColumn(palette: palette)
+                        .frame(maxWidth: 480, alignment: .leading)
+
+                    sculptedCandleStage(palette: palette)
+                        .frame(width: 340)
+                }
+                .padding(.horizontal, 56)
+                .opacity(reduceMotion || revealed ? 1 : 0.01)
+                .offset(y: reduceMotion || revealed ? 0 : 14)
+
+                Spacer(minLength: 16)
+
+                // Bottom hairline optical audio & ritual status bar
+                VStack(spacing: 10) {
+                    Rectangle()
+                        .fill(palette.subtleBorder)
+                        .frame(height: 0.75)
+
+                    HStack(spacing: 16) {
+                        if let audio, let onToggleAudio, let onReplayAudio {
+                            BirthdayAudioBar(
+                                status: audio,
+                                onTogglePlayback: onToggleAudio,
+                                onReplay: onReplayAudio
+                            )
+                            .frame(maxWidth: 480)
+                        } else {
+                            Text("拾光簿 · 光学典藏庆生舞台（纯离线）")
+                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                .foregroundStyle(palette.secondaryInk)
+                        }
+
+                        Spacer()
+
+                        Text(candlesLit ? "轻点右侧烛火或按钮 · 吹灭三支蜡烛许愿" : "烛焰化作微光 · 愿这一岁平安顺遂")
+                            .font(.caption)
+                            .foregroundStyle(palette.secondaryInk)
+                    }
+                }
+                .padding(.horizontal, 44)
+                .padding(.bottom, 26)
+            }
         }
         .onAppear {
             if reduceMotion {
                 revealed = true
             } else {
-                withAnimation(.easeOut(duration: 0.55)) {
+                withAnimation(.easeOut(duration: 0.65)) {
                     revealed = true
                 }
             }
         }
     }
 
-    private func celebrationCard(palette: WarmAlbumPalette) -> some View {
-        HStack(spacing: 36) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 8) {
-                    Capsule()
-                        .fill(palette.gold)
-                        .frame(width: 28, height: 4)
-                    Text("拾光簿 · 生日欢庆")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(palette.accent)
-                }
-
-                Text("生日快乐")
-                    .font(.system(size: 52, weight: .semibold, design: .serif))
-                    .foregroundStyle(palette.ink)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("birthday-celebration-title")
-
-                Text(verbatim: resolvedWish)
-                    .font(.system(size: 20))
-                    .foregroundStyle(palette.secondaryInk)
-                    .lineSpacing(6)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("birthday-celebration-wishes")
-
-                commemorativeBadges(palette: palette)
-
-                HStack(spacing: 12) {
-                    Button {
-                        toggleCandleWish()
-                    } label: {
-                        Label(
-                            candlesLit ? "吹灭蜡烛许个愿" : "重新点亮蜡烛",
-                            systemImage: candlesLit ? "wind" : "flame.fill"
-                        )
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(palette.buttonTint)
-                    .controlSize(.large)
-                    .accessibilityIdentifier("birthday-celebration-wish-button")
-
-                    if reduceMotion {
-                        Label("静态欢庆版式", systemImage: "sparkles")
-                            .font(.footnote)
-                            .foregroundStyle(palette.secondaryInk)
-                            .accessibilityIdentifier("birthday-celebration-static-badge")
-                    }
-                }
-
-                if !candlesLit {
-                    Text(verbatim: GiftCandleBlessing.message(forWishIndex: max(0, wishCount - 1)))
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(palette.accent)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(palette.surfaceTint, in: RoundedRectangle(cornerRadius: 12))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12)
-                                .strokeBorder(palette.border, lineWidth: 1)
-                        }
-                        .accessibilityIdentifier("birthday-celebration-wish-banner")
-                }
-
-                if let audio, let onToggleAudio, let onReplayAudio {
-                    BirthdayAudioBar(
-                        status: audio,
-                        onTogglePlayback: onToggleAudio,
-                        onReplay: onReplayAudio
-                    )
-                }
+    private func editorialTypographyColumn(palette: WarmAlbumPalette) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 10) {
+                Rectangle()
+                    .fill(palette.goldLeaf)
+                    .frame(width: 28, height: 1.5)
+                    .accessibilityHidden(true)
+                Text("SHIGUANGBU · CELEBRATION STAGE")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .tracking(2.0)
+                    .foregroundStyle(palette.accent)
             }
-            .frame(maxWidth: 460, alignment: .leading)
 
-            VStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [
-                                    (candlesLit ? palette.gold : palette.artGlow).opacity(candlesLit ? 0.45 : 0.25),
-                                    palette.paper.opacity(0),
-                                ],
-                                center: .center,
-                                startRadius: 8,
-                                endRadius: 135
-                            )
-                        )
-                        .frame(width: 260, height: 260)
+            Text("生日快乐")
+                .font(.system(size: 58, weight: .regular, design: .serif))
+                .foregroundStyle(palette.ink)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("birthday-celebration-title")
 
-                    if let artwork = Self.artwork {
-                        Image(nsImage: artwork)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 224, height: 224)
-                            .saturation(candlesLit ? 1.04 : 0.90)
+            // Single-line architectural milestone strip
+            milestoneLine(palette: palette)
+
+            Rectangle()
+                .fill(palette.ink.opacity(0.22))
+                .frame(height: 1)
+
+            Text(verbatim: resolvedWish)
+                .font(.system(size: 19, weight: .regular, design: .serif))
+                .foregroundStyle(palette.ink.opacity(0.86))
+                .lineSpacing(8)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("birthday-celebration-wishes")
+
+            HStack(spacing: 14) {
+                Button {
+                    toggleCandleWish()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: candlesLit ? "wind" : "flame.fill")
+                            .font(.subheadline)
+                        Text(candlesLit ? "吹灭蜡烛许个愿" : "重新点亮烛火")
+                            .font(.subheadline.weight(.medium))
                     }
+                    .foregroundStyle(palette.navigationInk)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .background(palette.navigationSelection, in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("birthday-celebration-wish-button")
+            }
 
-                    CandleGlowOverlay(lit: candlesLit, reduceMotion: reduceMotion, palette: palette)
-                        .frame(width: 224, height: 224)
-                        .allowsHitTesting(false)
-
-                    if showsRipple && !reduceMotion {
+            if !candlesLit {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
                         Circle()
-                            .strokeBorder(palette.goldLeaf.opacity(max(0, 1.0 - ripplePhase)), lineWidth: 2.5)
-                            .frame(width: 60 + ripplePhase * 195, height: 60 + ripplePhase * 195)
-                            .allowsHitTesting(false)
+                            .fill(palette.goldLeaf)
+                            .frame(width: 6, height: 6)
+                        Text(verbatim: GiftCandleBlessing.message(forWishIndex: max(0, wishCount - 1)))
+                            .font(.system(size: 14, weight: .medium, design: .serif))
+                            .foregroundStyle(palette.accent)
+                            .accessibilityIdentifier("birthday-celebration-wish-banner")
+                    }
+
+                    if let onSaveWish {
+                        HStack(spacing: 8) {
+                            TextField("顺手记下此刻的心愿，收进亚麻手札墙…", text: $quickWishDraft)
+                                .textFieldStyle(.plain)
+                                .font(.subheadline)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(palette.paper.opacity(0.72), in: RoundedRectangle(cornerRadius: 5))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .strokeBorder(palette.subtleBorder, lineWidth: 0.8)
+                                }
+                                .accessibilityIdentifier("birthday-celebration-quick-wish-input")
+
+                            Button(quickWishSaved ? "已入墙 ✓" : "记入心愿墙") {
+                                let trimmed = quickWishDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard !trimmed.isEmpty else { return }
+                                onSaveWish(trimmed)
+                                quickWishDraft = ""
+                                quickWishSaved = true
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(quickWishDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .accessibilityIdentifier("birthday-celebration-quick-wish-save")
+                        }
                     }
                 }
-                .accessibilityHidden(true)
-
-                Text(candlesLit ? "烛光正暖，许个心愿吧" : "心愿已点亮，愿你岁岁欢喜")
-                    .font(.footnote)
-                    .foregroundStyle(palette.secondaryInk)
+                .padding(.top, 2)
+                .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.horizontal, 42)
-        .padding(.vertical, 36)
-        .background(palette.paper.opacity(0.95), in: RoundedRectangle(cornerRadius: 28))
-        .overlay {
-            RoundedRectangle(cornerRadius: 28)
-                .strokeBorder(palette.border, lineWidth: 1.5)
-                .allowsHitTesting(false)
+    }
+
+    private func sculptedCandleStage(palette: WarmAlbumPalette) -> some View {
+        VStack(spacing: 16) {
+            ZStack {
+                // Soft optical amber halo behind sculpted candle altar
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                (candlesLit ? palette.goldLeaf : palette.artGlow).opacity(candlesLit ? 0.36 : 0.16),
+                                palette.goldLeaf.opacity(0.06),
+                                Color.clear,
+                            ],
+                            center: .center,
+                            startRadius: 10,
+                            endRadius: 165
+                        )
+                    )
+                    .frame(width: 330, height: 330)
+
+                // Fine concentric optical lens rings framing the altar
+                Circle()
+                    .strokeBorder(palette.goldLeaf.opacity(0.24), lineWidth: 0.8)
+                    .frame(width: 276, height: 276)
+                Circle()
+                    .strokeBorder(style: StrokeStyle(lineWidth: 0.7, dash: [4, 6]))
+                    .foregroundStyle(palette.subtleBorder)
+                    .frame(width: 244, height: 244)
+
+                // Sculpted minimal architectural cake & interactive triple candles
+                SculptedCandleAltarCanvas(
+                    lit: candlesLit,
+                    reduceMotion: reduceMotion,
+                    smokePhase: showsSmoke ? smokePhase : 0,
+                    palette: palette
+                )
+                .frame(width: 240, height: 240)
+
+                // Expanding golden optical ripples on blow-out
+                if showsRipple && !reduceMotion {
+                    Circle()
+                        .strokeBorder(palette.goldLeaf.opacity(max(0, 0.9 - ripplePhase)), lineWidth: 1.8)
+                        .frame(width: 60 + ripplePhase * 240, height: 60 + ripplePhase * 240)
+                        .allowsHitTesting(false)
+                    Circle()
+                        .strokeBorder(palette.copperGlow.opacity(max(0, 0.55 - ripplePhase * 0.75)), lineWidth: 1.0)
+                        .frame(width: 90 + ripplePhase * 260, height: 90 + ripplePhase * 260)
+                        .allowsHitTesting(false)
+                }
+            }
+            .contentShape(Circle())
+            .onTapGesture {
+                toggleCandleWish()
+            }
+            .accessibilityHidden(true)
+
+            Text(candlesLit ? "轻触烛光 · 吹灭蜡烛许愿" : "三支烛火已化作星光")
+                .font(.system(size: 12, weight: .medium, design: .serif))
+                .foregroundStyle(palette.secondaryInk)
         }
-        .shadow(color: palette.shadow, radius: 28, x: 0, y: 14)
-        .frame(maxWidth: 880)
     }
 
     @ViewBuilder
-    private func commemorativeBadges(palette: WarmAlbumPalette) -> some View {
+    private func milestoneLine(palette: WarmAlbumPalette) -> some View {
         let milestones = GiftMilestone.milestones(birthday: birthday, metrics: metrics)
         if !milestones.isEmpty {
-            HStack(spacing: 10) {
-                ForEach(milestones.prefix(2)) { item in
+            HStack(spacing: 16) {
+                ForEach(milestones.prefix(3)) { item in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: item.label)
-                            .font(.caption)
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(palette.secondaryInk)
                         Text(verbatim: item.value)
-                            .font(.headline.weight(.semibold))
+                            .font(.system(size: 16, weight: .semibold, design: .monospaced))
                             .foregroundStyle(palette.ink)
-                        Text(verbatim: item.detail)
-                            .font(.caption2)
-                            .foregroundStyle(palette.secondaryInk)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(palette.surfaceTint, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(palette.subtleBorder, lineWidth: 1)
+                    if item.id != milestones.prefix(3).last?.id {
+                        Rectangle()
+                            .fill(palette.subtleBorder)
+                            .frame(width: 0.75, height: 26)
                     }
                 }
             }
         }
+    }
+
+    private var milestoneHeaderCode: String {
+        if let birthday {
+            return String(format: "%02d · %02d  ·  ARCHIVE CELEBRATION", birthday.month, birthday.day)
+        }
+        return "SHIGUANGBU · ARCHIVE CELEBRATION"
     }
 
     private var resolvedWish: String {
         if let wishes, !wishes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return wishes
         }
-        return "愿新的一岁，有好天气，也有值得珍藏的小日子。"
+        return "愿这一刻的微光穿过漫长岁月，为你照亮所有寻常晨昏。\n闭上眼睛许个愿吧，把今年的欢喜好好的装进拾光簿。"
     }
 
     private func toggleCandleWish() {
-        let update = {
-            if candlesLit {
-                candlesLit = false
-                wishCount += 1
-            } else {
-                candlesLit = true
-            }
-        }
+        let nextLit = !candlesLit
         if reduceMotion {
-            update()
-        } else {
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) {
-                update()
+            candlesLit = nextLit
+            if !nextLit {
+                wishCount += 1
+                quickWishSaved = false
             }
-            if !candlesLit {
+        } else {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.80)) {
+                candlesLit = nextLit
+                if !nextLit {
+                    wishCount += 1
+                    quickWishSaved = false
+                }
+            }
+            if !nextLit {
                 ripplePhase = 0
                 showsRipple = true
-                withAnimation(.easeOut(duration: 0.85)) {
+                smokePhase = 0
+                showsSmoke = true
+                withAnimation(.easeOut(duration: 0.95)) {
                     ripplePhase = 1.0
                 }
+                withAnimation(.easeOut(duration: 1.8)) {
+                    smokePhase = 1.0
+                }
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(880))
+                    try? await Task.sleep(for: .milliseconds(980))
                     showsRipple = false
+                    try? await Task.sleep(for: .milliseconds(900))
+                    showsSmoke = false
                 }
             }
         }
     }
 }
 
-/// Pure offline SwiftUI Canvas rendering drifting warm ribbons, twinkling gold starlight,
-/// and soft candlelight bokeh. Switches to a calm static frame when Reduce Motion is enabled.
-private struct CelebrationAmbienceLayer: View {
-    let palette: WarmAlbumPalette
-    let reduceMotion: Bool
+/// Sculpted architectural dual-tier optical birthday cake with 3 dynamic flickering flames & curling smoke trails.
+@MainActor
+public struct SculptedCandleAltarCanvas: View {
+    public let lit: Bool
+    public let reduceMotion: Bool
+    public let smokePhase: CGFloat
+    public let palette: WarmAlbumPalette
 
-    private struct Particle: Sendable {
-        let x: Double
-        let y: Double
-        let size: Double
-        let speed: Double
-        let phase: Double
-        let sway: Double
-        let kind: Int
-        let colorIndex: Int
+    public init(lit: Bool, reduceMotion: Bool, smokePhase: CGFloat = 0, palette: WarmAlbumPalette) {
+        self.lit = lit
+        self.reduceMotion = reduceMotion
+        self.smokePhase = smokePhase
+        self.palette = palette
     }
 
-    private static let particles: [Particle] = (0..<42).map { index in
-        let seed = Double(index + 1)
-        let x = (sin(seed * 12.9898) * 43758.5453).truncatingRemainder(dividingBy: 1.0)
-        let y = (sin(seed * 78.233) * 19341.123).truncatingRemainder(dividingBy: 1.0)
-        let normX = x < 0 ? x + 1 : x
-        let normY = y < 0 ? y + 1 : y
-        return Particle(
-            x: normX,
-            y: normY,
-            size: 6.0 + Double(index % 5) * 2.8,
-            speed: 0.025 + Double(index % 7) * 0.006,
-            phase: seed * 1.37,
-            sway: 14.0 + Double(index % 4) * 7.0,
-            kind: index % 3,
-            colorIndex: index % 5
+    public var body: some View {
+        if reduceMotion {
+            drawAltar(phase: 0)
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                drawAltar(phase: context.date.timeIntervalSinceReferenceDate)
+            }
+        }
+    }
+
+    private func drawAltar(phase: TimeInterval) -> some View {
+        Canvas { context, size in
+            let cx = size.width * 0.5
+            let baseY = size.height * 0.78
+            let lineColor = palette.accent.opacity(palette.isDarkTheme ? 0.85 : 0.75)
+            let tierFill = palette.paperElevated.opacity(palette.isDarkTheme ? 0.88 : 0.94)
+
+            // Porcelain platter shadow ellipse
+            let plateRect = CGRect(x: cx - 78, y: baseY - 8, width: 156, height: 22)
+            context.fill(Path(ellipseIn: plateRect), with: .color(palette.surfaceTint.opacity(0.92)))
+            context.stroke(Path(ellipseIn: plateRect), with: .color(lineColor.opacity(0.65)), lineWidth: 1.1)
+
+            // Lower cake tier (sculpted cylindrical silhouette)
+            let lowerRect = CGRect(x: cx - 60, y: baseY - 50, width: 120, height: 48)
+            let lowerBody = Path(roundedRect: lowerRect, cornerRadius: 8)
+            context.fill(lowerBody, with: .color(tierFill))
+            context.stroke(lowerBody, with: .color(lineColor), lineWidth: 1.2)
+            let lowerTop = CGRect(x: cx - 60, y: baseY - 56, width: 120, height: 14)
+            context.fill(Path(ellipseIn: lowerTop), with: .color(palette.paper))
+            context.stroke(Path(ellipseIn: lowerTop), with: .color(lineColor.opacity(0.8)), lineWidth: 1.0)
+
+            // Upper cake tier
+            let upperRect = CGRect(x: cx - 42, y: baseY - 82, width: 84, height: 34)
+            let upperBody = Path(roundedRect: upperRect, cornerRadius: 7)
+            context.fill(upperBody, with: .color(tierFill))
+            context.stroke(upperBody, with: .color(lineColor), lineWidth: 1.15)
+            let upperTop = CGRect(x: cx - 42, y: baseY - 87, width: 84, height: 11)
+            context.fill(Path(ellipseIn: upperTop), with: .color(palette.paper))
+            context.stroke(Path(ellipseIn: upperTop), with: .color(lineColor.opacity(0.8)), lineWidth: 1.0)
+
+            // Three slim brushed-brass candles
+            let candles: [(dx: CGFloat, h: CGFloat, freq: Double)] = [
+                (-22, 34, 4.1),
+                (0, 42, 3.6),
+                (22, 34, 4.5),
+            ]
+            for (idx, c) in candles.enumerated() {
+                let x = cx + c.dx
+                let topY = baseY - 84 - c.h
+                let stem = CGRect(x: x - 2.2, y: topY, width: 4.4, height: c.h)
+                context.fill(Path(roundedRect: stem, cornerRadius: 2), with: .color(palette.goldLeaf.opacity(0.88)))
+
+                // Tiny wick
+                var wick = Path()
+                wick.move(to: CGPoint(x: x, y: topY))
+                wick.addLine(to: CGPoint(x: x, y: topY - 4))
+                context.stroke(wick, with: .color(palette.ink.opacity(0.7)), lineWidth: 1)
+
+                if lit {
+                    let sway = reduceMotion ? 0.0 : sin(phase * c.freq + Double(idx) * 1.4) * 2.2
+                    let stretch = reduceMotion ? 1.0 : 0.94 + 0.12 * sin(phase * (c.freq + 1.8) + Double(idx))
+                    let flameCenter = CGPoint(x: x + sway * 0.5, y: topY - 12 * stretch)
+
+                    // Soft golden bokeh halo around each candle flame
+                    let haloR: CGFloat = 26 * CGFloat(stretch)
+                    let haloRect = CGRect(x: flameCenter.x - haloR, y: flameCenter.y - haloR, width: haloR * 2, height: haloR * 2)
+                    context.fill(
+                        Path(ellipseIn: haloRect),
+                        with: .radialGradient(
+                            Gradient(colors: [
+                                palette.goldLeaf.opacity(0.45),
+                                palette.copperGlow.opacity(0.16),
+                                Color.clear,
+                            ]),
+                            center: flameCenter,
+                            startRadius: 2,
+                            endRadius: haloR
+                        )
+                    )
+
+                    // Sculpted teardrop flame outer (warm amber-vermilion)
+                    var outerFlame = Path()
+                    let tip = CGPoint(x: x + sway, y: topY - 22 * CGFloat(stretch))
+                    outerFlame.move(to: CGPoint(x: x, y: topY - 4))
+                    outerFlame.addQuadCurve(to: tip, control: CGPoint(x: x - 7, y: topY - 11))
+                    outerFlame.addQuadCurve(to: CGPoint(x: x, y: topY - 4), control: CGPoint(x: x + 7, y: topY - 11))
+                    context.fill(outerFlame, with: .color(palette.vermilion.opacity(0.88)))
+
+                    // Bright incandescent white-gold inner core
+                    var innerFlame = Path()
+                    let innerTip = CGPoint(x: x + sway * 0.65, y: topY - 16 * CGFloat(stretch))
+                    innerFlame.move(to: CGPoint(x: x, y: topY - 5))
+                    innerFlame.addQuadCurve(to: innerTip, control: CGPoint(x: x - 3.6, y: topY - 10))
+                    innerFlame.addQuadCurve(to: CGPoint(x: x, y: topY - 5), control: CGPoint(x: x + 3.6, y: topY - 10))
+                    context.fill(innerFlame, with: .color(Color(red: 1.0, green: 0.96, blue: 0.80)))
+                } else if smokePhase > 0.01 && smokePhase < 0.99 {
+                    // Rising curling smoke wisp after blowing candles out!
+                    let opacity = Double(1.0 - smokePhase) * 0.55
+                    var smoke = Path()
+                    let rise = smokePhase * 42.0
+                    let startY = topY - 5 - rise * 0.25
+                    smoke.move(to: CGPoint(x: x, y: startY))
+                    smoke.addCurve(
+                        to: CGPoint(x: x + sin(smokePhase * 5.0 + CGFloat(idx)) * 11, y: startY - rise),
+                        control1: CGPoint(x: x - 8, y: startY - rise * 0.35),
+                        control2: CGPoint(x: x + 10, y: startY - rise * 0.72)
+                    )
+                    context.stroke(
+                        smoke,
+                        with: .color(palette.secondaryInk.opacity(opacity)),
+                        style: StrokeStyle(lineWidth: 1.6, lineCap: .round)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/// Atmospheric optical golden bokeh & slow rising dust motes for the widescreen celebration stage.
+private struct CelebrationOpticalBokehLayer: View {
+    private struct Orb: Sendable {
+        let nx: Double
+        let ny: Double
+        let radius: Double
+        let speed: Double
+        let phase: Double
+        let warmGold: Bool
+    }
+
+    private static let orbs: [Orb] = (0..<24).map { i in
+        let s = Double(i + 1)
+        return Orb(
+            nx: ((sin(s * 17.31) * 43758.5453).truncatingRemainder(dividingBy: 1.0) + 1.0).truncatingRemainder(dividingBy: 1.0),
+            ny: ((sin(s * 41.17) * 19283.1234).truncatingRemainder(dividingBy: 1.0) + 1.0).truncatingRemainder(dividingBy: 1.0),
+            radius: 18 + Double(i % 6) * 20,
+            speed: 0.012 + Double(i % 5) * 0.005,
+            phase: s * 0.9,
+            warmGold: i.isMultiple(of: 2)
         )
     }
 
+    let palette: WarmAlbumPalette
+    let candlesLit: Bool
+    let reduceMotion: Bool
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: reduceMotion)) { timeline in
-            let elapsed = reduceMotion ? 0.0 : timeline.date.timeIntervalSinceReferenceDate
-            Canvas { context, size in
-                let colors: [Color] = [
-                    palette.gold.opacity(0.75),
-                    palette.accent.opacity(0.68),
-                    Color(red: 0.96, green: 0.72, blue: 0.56).opacity(0.72),
-                    Color(red: 0.98, green: 0.87, blue: 0.64).opacity(0.78),
-                    Color(red: 0.86, green: 0.50, blue: 0.48).opacity(0.60),
-                ]
-
-                // Soft warm candlelight corner bokeh halos
-                let bokehCenters: [(CGFloat, CGFloat, CGFloat)] = [
-                    (size.width * 0.12, size.height * 0.16, 130),
-                    (size.width * 0.88, size.height * 0.20, 150),
-                    (size.width * 0.16, size.height * 0.84, 140),
-                    (size.width * 0.86, size.height * 0.82, 120),
-                ]
-                for (index, item) in bokehCenters.enumerated() {
-                    let pulse = reduceMotion ? 1.0 : (0.86 + 0.14 * sin(elapsed * 1.1 + Double(index)))
-                    let rect = CGRect(
-                        x: item.0 - item.2,
-                        y: item.1 - item.2,
-                        width: item.2 * 2,
-                        height: item.2 * 2
-                    )
-                    context.fill(
-                        Path(ellipseIn: rect),
-                        with: .radialGradient(
-                            Gradient(colors: [
-                                palette.gold.opacity(0.20 * pulse),
-                                palette.gold.opacity(0),
-                            ]),
-                            center: CGPoint(x: item.0, y: item.1),
-                            startRadius: 4,
-                            endRadius: item.2
-                        )
-                    )
-                }
-
-                for particle in Self.particles {
-                    let driftY = reduceMotion
-                        ? particle.y
-                        : (particle.y + elapsed * particle.speed).truncatingRemainder(dividingBy: 1.0)
-                    let px = particle.x * size.width + (reduceMotion ? 0 : sin(elapsed * 1.4 + particle.phase) * particle.sway)
-                    let py = driftY * size.height
-                    let color = colors[particle.colorIndex]
-
-                    if particle.kind == 0 {
-                        // Gently tumbling warm paper confetti ribbon
-                        let angle = reduceMotion ? particle.phase : elapsed * 1.2 + particle.phase
-                        var ribbon = Path(roundedRect: CGRect(
-                            x: -particle.size * 0.7,
-                            y: -particle.size * 0.28,
-                            width: particle.size * 1.4,
-                            height: particle.size * 0.56
-                        ), cornerRadius: 2)
-                        let transform = CGAffineTransform(translationX: px, y: py)
-                            .rotated(by: angle)
-                        ribbon = ribbon.applying(transform)
-                        context.fill(ribbon, with: .color(color))
-                    } else if particle.kind == 1 {
-                        // Four-point warm gold starlight sparkle
-                        let twinkle = reduceMotion ? 0.85 : (0.45 + 0.55 * abs(sin(elapsed * 1.8 + particle.phase)))
-                        let star = fourPointStarPath(center: CGPoint(x: px, y: py), outer: particle.size * 0.72, inner: particle.size * 0.22)
-                        context.fill(star, with: .color(palette.gold.opacity(twinkle)))
-                    } else {
-                        // Soft floating warm dust mote
-                        let radius = particle.size * 0.34
-                        let circle = Path(ellipseIn: CGRect(x: px - radius, y: py - radius, width: radius * 2, height: radius * 2))
-                        context.fill(circle, with: .color(color.opacity(0.75)))
-                    }
-                }
+        if reduceMotion {
+            render(t: 0)
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
+                render(t: context.date.timeIntervalSinceReferenceDate)
             }
         }
     }
 
-    private func fourPointStarPath(center: CGPoint, outer: Double, inner: Double) -> Path {
-        var path = Path()
-        for step in 0..<8 {
-            let angle = Double(step) * (.pi / 4.0) - (.pi / 2.0)
-            let radius = step.isMultiple(of: 2) ? outer : inner
-            let point = CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
-            if step == 0 {
-                path.move(to: point)
-            } else {
-                path.addLine(to: point)
+    private func render(t: TimeInterval) -> some View {
+        Canvas { context, size in
+            let energy = candlesLit ? 1.0 : 1.25
+            for orb in Self.orbs {
+                let yProgress = reduceMotion ? orb.ny : (orb.ny - t * orb.speed).truncatingRemainder(dividingBy: 1.0)
+                let ny = yProgress < 0 ? yProgress + 1.0 : yProgress
+                let xDrift = reduceMotion ? 0.0 : sin(t * 0.55 + orb.phase) * 0.025
+                let pt = CGPoint(x: (orb.nx + xDrift) * size.width, y: ny * size.height)
+                let r = CGFloat(orb.radius)
+                let rect = CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)
+                let color = orb.warmGold ? palette.goldLeaf : palette.copperGlow
+                let alpha = (palette.isDarkTheme ? 0.14 : 0.12) * energy
+                context.fill(
+                    Path(ellipseIn: rect),
+                    with: .radialGradient(
+                        Gradient(colors: [color.opacity(alpha), color.opacity(0)]),
+                        center: pt,
+                        startRadius: 2,
+                        endRadius: r
+                    )
+                )
             }
         }
-        path.closeSubpath()
-        return path
     }
 }
 
-/// Subtle candle flame shimmer overlay used on both Birthday Home and Fullscreen Celebration.
-struct CandleGlowOverlay: View {
-    let lit: Bool
-    let reduceMotion: Bool
-    let palette: WarmAlbumPalette
+/// Kept public for backwards compatibility with any external references.
+@MainActor
+public struct CandleGlowOverlay: View {
+    public let lit: Bool
+    public let reduceMotion: Bool
+    public let palette: WarmAlbumPalette
 
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 10.0, paused: reduceMotion || !lit)) { timeline in
-            let t = reduceMotion ? 0.0 : timeline.date.timeIntervalSinceReferenceDate
-            Canvas { context, size in
-                if lit {
-                    let flicker = reduceMotion ? 1.0 : (0.90 + 0.10 * sin(t * 6.4))
-                    let glowCenter = CGPoint(x: size.width * 0.50, y: size.height * 0.22)
-                    let radius = size.width * 0.16 * flicker
-                    let rect = CGRect(x: glowCenter.x - radius, y: glowCenter.y - radius, width: radius * 2, height: radius * 2)
-                    context.fill(
-                        Path(ellipseIn: rect),
-                        with: .radialGradient(
-                            Gradient(colors: [
-                                Color(red: 1.0, green: 0.94, blue: 0.66).opacity(0.65 * flicker),
-                                palette.gold.opacity(0.24 * flicker),
-                                palette.gold.opacity(0),
-                            ]),
-                            center: glowCenter,
-                            startRadius: 2,
-                            endRadius: radius
-                        )
-                    )
-                } else {
-                    // Subtle warm golden sparkles after making a wish
-                    let offsets: [(CGFloat, CGFloat, CGFloat)] = [
-                        (0.42, 0.18, 6),
-                        (0.54, 0.13, 8),
-                        (0.60, 0.21, 5),
-                    ]
-                    for (fx, fy, r) in offsets {
-                        let center = CGPoint(x: size.width * fx, y: size.height * fy)
-                        let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-                        context.fill(Path(ellipseIn: rect), with: .color(palette.gold.opacity(0.55)))
-                    }
-                }
-            }
-        }
+    public init(lit: Bool, reduceMotion: Bool, palette: WarmAlbumPalette) {
+        self.lit = lit
+        self.reduceMotion = reduceMotion
+        self.palette = palette
+    }
+
+    public var body: some View {
+        SculptedCandleAltarCanvas(lit: lit, reduceMotion: reduceMotion, palette: palette)
     }
 }

@@ -76,5 +76,17 @@
     "title": "GTG Color Grading 电影 LUT · 62fe12d",
     "license": "CC0-1.0",
     "source": "https://github.com/darkyboys/gtg-color-grading/blob/62fe12d95099b6ce4b0e495e80a13b3f85e23017/LICENSE"
+  },
+  {
+    "id": "rhinelab-ui",
+    "title": "RhineLabUI 光学与空间物理算法 · 12cc5e4",
+    "license": "MIT",
+    "source": "https://github.com/LBEILC/RhineLabUI/blob/12cc5e4013acb9408f753ff71de6b8492299b7c8/LICENSE"
+  },
+  {
+    "id": "threejs",
+    "title": "Three.js r174 离线三维渲染引擎",
+    "license": "MIT",
+    "source": "https://github.com/mrdoob/three.js/blob/r174/LICENSE"
   }
 ]

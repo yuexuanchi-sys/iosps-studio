@@ -60,7 +60,33 @@ final class AtelierRedesignUITests: XCTestCase {
         let nextCounter = textValue(of: chapterCounter)
         XCTAssertNotEqual(nextCounter, initialCounter, "Circular chapter step should update rolling counter")
         window.buttons["home-chapter-prev"].click()
-        attach(window, as: "b8-home-hall-light-960x640")
+        attach(window, as: "b9-home-hall-light-960x640")
+
+        // 1b. Extracted Reference-Screenshot Archive Intro view + inline Archive Search + Music Switcher Popover.
+        window.buttons["home-extract-archive"].click()
+        XCTAssertTrue(window.staticTexts["archive-intro-title"].fastExists(timeout: 6), window.debugDescription)
+        attach(window, as: "b9-archive-intro-module-light-960x640")
+        window.buttons["archive-intro-tab-1"].click()
+        window.buttons["archive-intro-tab-2"].click()
+        window.buttons["home-archive-overview-back"].click()
+        XCTAssertTrue(window.staticTexts["birthday-title"].fastExists(timeout: 6))
+
+        window.buttons["home-archive-search-toggle"].click()
+        let archiveSearchInput = window.textFields["home-archive-search-input"]
+        XCTAssertTrue(archiveSearchInput.fastExists(timeout: 6))
+        UITestFastIO.replaceText(in: archiveSearchInput, with: "修图", app: app)
+        let photoBoxHit = window.buttons["home-archive-search-item-module-photo"]
+        XCTAssertTrue(photoBoxHit.fastExists(timeout: 6))
+        photoBoxHit.click()
+        XCTAssertTrue(window.staticTexts["archive-intro-title"].fastExists(timeout: 6))
+        window.buttons["home-archive-overview-back"].click()
+
+        let musicSwitcher = window.buttons["birthday-music-switcher"]
+        if musicSwitcher.fastExists(timeout: 4) {
+            musicSwitcher.click()
+            XCTAssertTrue(app.buttons["music-open-qqmusic"].fastExists(timeout: 5), app.debugDescription)
+            app.typeKey(.escape, modifierFlags: [])
+        }
 
         // 2. 360° Interactive 6-Layer Keepsake Box (Material switch, Explode, Rotate, Zoom, Layer CTA -> Egg 3D Slip).
         window.buttons["home-open-3d-box"].click()
@@ -151,18 +177,52 @@ final class AtelierRedesignUITests: XCTestCase {
         waitForCleanTab("b8-b", in: window)
         attach(window, as: "b8-photo-darkroom-960x640")
 
-        // 6. Works & Memories: Favorite star + Gallery Strip ("光影横卷") + Dock index + Extracted Darkroom Detail.
+        // 6. Works & Memories: Make Custom Memory LightBox -> Jump directly to Homepage 3D Archive Intro & 360° Box!
         window.toolbars.buttons["memories-entry"].click()
         XCTAssertTrue(window.buttons["memory-card-0"].fastExists(timeout: 15))
         window.buttons["memory-favorite-0"].click()
+
+        let makeLightBoxBtn = window.buttons["memory-make-lightbox-0"]
+        XCTAssertTrue(makeLightBoxBtn.fastExists(timeout: 8), window.debugDescription)
+        makeLightBoxBtn.click()
+        let composerTitle = app.textFields["lightbox-composer-title"]
+        XCTAssertTrue(composerTitle.fastExists(timeout: 8), app.debugDescription)
+        UITestFastIO.replaceText(in: composerTitle, with: "夏日日落拾光", app: app)
+        let composerStory = app.textViews["lightbox-composer-story"]
+        if composerStory.fastExists(timeout: 4) {
+            composerStory.click()
+            composerStory.typeText("海边晚风里的金色光线，装进专属拾光盒。")
+        }
+        app.buttons["lightbox-composer-save-and-open"].click()
+        XCTAssertTrue(composerTitle.fastGone(timeout: 8))
+
+        // Verify immediate linkage to Homepage 3D Archive Intro page with our custom title & story!
+        let introTitle = window.staticTexts["archive-intro-title"]
+        XCTAssertTrue(introTitle.fastExists(timeout: 10), window.debugDescription)
+        XCTAssertTrue(textContains("夏日日落拾光", in: introTitle), introTitle.debugDescription)
+        attach(window, as: "b9-home-memory-lightbox-intro-light-960x640")
+
+        // Open 360° view of this exact custom Memory LightBox & verify unified entity!
+        window.buttons["home-open-3d-box"].click()
+        XCTAssertTrue(window.staticTexts["keepsake-box-title"].fastExists(timeout: 8))
+        window.buttons["keepsake-box-explode-toggle"].click()
+        attach(window, as: "b9-memory-3dbox-exploded-light-960x640")
+        window.buttons["keepsake-box-close"].click()
+        if window.buttons["home-archive-overview-back"].fastExists(timeout: 4) {
+            window.buttons["home-archive-overview-back"].click()
+        }
+
+        // Return to Works & Memories for Gallery Strip + Darkroom Detail + Movie handoff.
+        window.toolbars.buttons["memories-entry"].click()
+        XCTAssertTrue(window.buttons["memory-card-0"].fastExists(timeout: 12))
         window.buttons["memories-view-mode-strip"].click()
         XCTAssertTrue(window.staticTexts["memories-strip-counter"].fastExists(timeout: 8))
         XCTAssertTrue(window.buttons["memories-dock-item-0"].fastExists(timeout: 8))
-        attach(window, as: "b8-memories-strip-light-960x640")
+        attach(window, as: "b9-memories-strip-light-960x640")
 
         window.buttons["memories-strip-extract"].click()
         XCTAssertTrue(window.staticTexts["memories-detail-title"].fastExists(timeout: 8))
-        attach(window, as: "b8-memories-detail-light-960x640")
+        attach(window, as: "b9-memories-detail-light-960x640")
 
         // Send to Memory Movie from extracted detail.
         window.buttons["memories-make-movie"].click()
@@ -184,13 +244,22 @@ final class AtelierRedesignUITests: XCTestCase {
         app.buttons["asset-library-close"].click()
         XCTAssertTrue(app.staticTexts["asset-library-title"].fastGone(timeout: 6))
 
-        // 9. Settings Visual Control Center (Mini Eye-Care Preview Cards, Scale Ruler, Motion & Sound) + About Ex Libris.
+        // 9. Settings Visual Control Center (Mini Eye-Care Preview Cards, Scale Ruler, Motion, 3D Quality & GPU Release) + About Ex Libris (15 licenses).
         window.toolbars.buttons["settings-entry"].click()
         XCTAssertTrue(app.staticTexts["settings-title"].fastExists(timeout: 8))
         XCTAssertTrue(app.buttons["settings-motion-lite"].fastExists(timeout: 6))
         app.buttons["settings-motion-lite"].click()
         XCTAssertTrue(textContains("轻量流畅", in: app.staticTexts["settings-motion-status"]))
-        attach(window, as: "b8-settings-light-960x640")
+        let qualityBalanced = app.buttons["settings-stage-quality-balanced"]
+        if qualityBalanced.fastExists(timeout: 4) {
+            qualityBalanced.click()
+        }
+        let releaseGPUBtn = app.buttons["settings-stage-release-gpu"]
+        if releaseGPUBtn.fastExists(timeout: 4) {
+            releaseGPUBtn.click()
+            XCTAssertTrue(app.staticTexts["settings-stage-release-notice"].fastExists(timeout: 4))
+        }
+        attach(window, as: "b9-settings-light-960x640")
 
         app.buttons["settings-open-about"].click()
         let aboutWindow = app.windows["关于拾光簿"]

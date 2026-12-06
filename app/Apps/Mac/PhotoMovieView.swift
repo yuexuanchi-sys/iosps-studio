@@ -34,31 +34,25 @@ struct PhotoMovieView: View {
 
     var body: some View {
         let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery, eyeCareTone: eyeCareTone)
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             header(palette: palette)
-            ViewThatFits(in: .vertical) {
-                HStack(alignment: .top, spacing: 14) {
-                    previewAndTemplates(palette: palette)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    photoRail(palette: palette)
-                        .frame(minWidth: 210, idealWidth: 244, maxWidth: 280)
+            Rectangle().fill(palette.subtleBorder).frame(height: 0.75)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    screeningMonitor(palette: palette)
+                    filmstripPhotoSequence(palette: palette)
                         .disabled(busy)
+                    templateStrip(palette: palette)
+                        .disabled(busy)
+                    captionAndMusicRow(palette: palette)
                 }
-                ScrollView {
-                    HStack(alignment: .top, spacing: 14) {
-                        previewAndTemplates(palette: palette)
-                            .frame(maxWidth: .infinity)
-                        photoRail(palette: palette)
-                            .frame(minWidth: 204, idealWidth: 236, maxWidth: 272)
-                            .disabled(busy)
-                    }
-                }
+                .padding(.vertical, 2)
             }
             feedback(palette: palette)
         }
         .padding(.horizontal, 18)
-        .padding(.top, 14)
-        .padding(.bottom, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 14)
         .frame(minWidth: 700, minHeight: 460)
         .background { ArchivalPaperBackdrop(surface: .gallery) }
         .onAppear { clampSelection() }
@@ -116,15 +110,15 @@ struct PhotoMovieView: View {
         .disabled(busy)
     }
 
-    private func previewAndTemplates(palette: WarmAlbumPalette) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Darkroom Screening Room Bezel (outer copper rim only; interior stays strictly neutral StudioPalette.canvas)
+    private func screeningMonitor(palette: WarmAlbumPalette) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Centered Widescreen Neutral Darkroom Screening Room Bezel (zero color cast on preview)
             ZStack {
-                RoundedRectangle(cornerRadius: 14)
+                RoundedRectangle(cornerRadius: 10)
                     .fill(dropTargeted && !session.hasPreview ? StudioPalette.panel : StudioPalette.canvas)
                 if session.hasPreview {
                     PhotoMoviePlayerView(player: session.player)
-                        .clipShape(RoundedRectangle(cornerRadius: 11))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
                         .padding(4)
                 } else {
                     VStack(spacing: 8) {
@@ -132,23 +126,24 @@ struct PhotoMovieView: View {
                             .font(.system(size: 28, weight: .light))
                             .foregroundStyle(StudioPalette.accent)
                             .accessibilityHidden(true)
-                        Text(hasPhotos ? "点击「生成并播放预览」查看短片效果" : "添加或拖入照片，一键生成回忆短片")
+                        Text(hasPhotos ? "点击下方「生成并播放预览」观赏 1080p 短片" : "添加或拖入照片，一键生成回忆短片")
                             .font(.subheadline)
                             .foregroundStyle(StudioPalette.caption)
                             .multilineTextAlignment(.center)
-                        Text("暗房放映银幕 · 1080p 中性色彩渲染")
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(StudioPalette.caption.opacity(0.65))
+                        Text("SCREENING ROOM · 1080p 中性色彩渲染")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .tracking(1.2)
+                            .foregroundStyle(StudioPalette.caption.opacity(0.62))
                     }
-                    .padding(12)
+                    .padding(14)
                 }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(dropTargeted ? StudioPalette.accent : StudioPalette.border, lineWidth: dropTargeted ? 1.8 : 1.1)
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(dropTargeted ? StudioPalette.accent : StudioPalette.border, lineWidth: dropTargeted ? 1.8 : 0.9)
                     .allowsHitTesting(false)
             }
-            .shadow(color: palette.copperGlow.opacity(palette.isDarkTheme ? 0.16 : 0.12), radius: 14, x: 0, y: 5)
+            .shadow(color: Color.black.opacity(palette.isDarkTheme ? 0.34 : 0.14), radius: 14, x: 0, y: 6)
             .overlay {
                 if !session.hasPreview {
                     FinderDropTarget(acceptsDrops: !busy && !showsPicker, isTargeted: $dropTargeted) { files in
@@ -159,7 +154,7 @@ struct PhotoMovieView: View {
                     .accessibilityHidden(true)
                 }
             }
-            .frame(minHeight: 156, maxHeight: .infinity)
+            .frame(minHeight: 196, idealHeight: 238, maxHeight: 280)
 
             HStack(spacing: 8) {
                 Button("生成并播放预览", systemImage: "play.rectangle") {
@@ -181,7 +176,7 @@ struct PhotoMovieView: View {
                         .foregroundStyle(palette.accent)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2.5)
-                        .background(palette.surfaceTint, in: Capsule())
+                        .background(palette.surfaceTint, in: RoundedRectangle(cornerRadius: 4))
                         .accessibilityIdentifier("photo-movie-timecode")
                     Text("预计时长 \(session.estimatedDurationSeconds, format: .number.precision(.fractionLength(2))) 秒")
                         .font(.caption.monospacedDigit())
@@ -189,27 +184,178 @@ struct PhotoMovieView: View {
                         .accessibilityIdentifier("photo-movie-duration")
                 }
             }
+        }
+    }
 
-            templateStrip(palette: palette)
-                .disabled(busy)
-
+    // Horizontal 35mm Sprocket Filmstrip Photo Sequence beneath the Screening Monitor
+    private func filmstripPhotoSequence(palette: WarmAlbumPalette) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text("片头祝福")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.secondaryInk)
-                TextField(
-                    "选填，留空使用模板默认文案",
-                    text: Binding(
-                        get: { session.customOpeningCaption },
-                        set: { session.setOpeningCaption($0) }
-                    )
-                )
-                .textFieldStyle(.roundedBorder)
-                .disabled(busy)
-                .accessibilityIdentifier("photo-movie-opening-caption")
+                Text("35mm 胶片照片带")
+                    .font(.system(size: 13, weight: .semibold, design: .serif))
+                    .foregroundStyle(palette.ink)
+                KineticNumberText("\(session.photos.count) 帧", font: .caption.monospaced().weight(.semibold), color: palette.accent)
+                Spacer()
+                if hasPhotos {
+                    HStack(spacing: 6) {
+                        Button("前移") { move(by: -1) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                            .disabled(selection <= 0)
+                            .accessibilityIdentifier("photo-movie-move-up")
+                        Button("后移") { move(by: 1) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                            .disabled(selection >= session.photos.count - 1)
+                            .accessibilityIdentifier("photo-movie-move-down")
+                        Button("移除", role: .destructive) {
+                            session.removePhoto(at: selection)
+                            clampSelection()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                        .accessibilityIdentifier("photo-movie-remove")
+                    }
+                }
             }
 
-            musicBar(palette: palette)
+            VStack(spacing: 4) {
+                sprocketPerforations(palette: palette)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        if session.photos.isEmpty {
+                            Button {
+                                presentPicker(.photos)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "plus.rectangle.on.rectangle")
+                                        .foregroundStyle(palette.accent)
+                                    Text("还没有照片，点击添加或直接拖入上方银幕")
+                                        .font(.caption)
+                                        .foregroundStyle(palette.secondaryInk)
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 16)
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            ForEach(session.photos.indices, id: \.self) { index in
+                                let item = session.photos[index]
+                                let active = index == selection
+                                Button {
+                                    session.selectedPhotoIndex = index
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        ZStack(alignment: .topLeading) {
+                                            photoThumbnail(for: item)
+                                                .frame(width: 78, height: 52)
+                                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                                            Text(String(format: "%02d", index + 1))
+                                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                                .foregroundStyle(.white)
+                                                .padding(.horizontal, 4)
+                                                .padding(.vertical, 1)
+                                                .background(Color.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 2))
+                                                .padding(3)
+                                        }
+                                        Text(verbatim: item.name)
+                                            .font(.system(size: 10, weight: active ? .semibold : .regular))
+                                            .foregroundStyle(active ? palette.accent : palette.ink)
+                                            .lineLimit(1)
+                                            .frame(width: 78, alignment: .leading)
+                                    }
+                                    .padding(4)
+                                    .background(active ? palette.surfaceTint : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .strokeBorder(active ? palette.accent : palette.subtleBorder, lineWidth: active ? 1.5 : 0.7)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("photo-movie-photo-\(index)")
+                            }
+
+                            Button {
+                                presentPicker(.photos)
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Image(systemName: "plus")
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(palette.accent)
+                                    Text("添加照片")
+                                        .font(.system(size: 9.5))
+                                        .foregroundStyle(palette.secondaryInk)
+                                }
+                                .frame(width: 68, height: 68)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .strokeBorder(palette.subtleBorder, style: StrokeStyle(lineWidth: 0.9, dash: [3, 3]))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 6)
+                    .animation(ShiguangbuMotion.tactileSnap(for: motionLevel), value: session.photos.map(\.id))
+                }
+                .accessibilityLabel("照片顺序")
+
+                sprocketPerforations(palette: palette)
+            }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 6)
+            .background(palette.paper.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(palette.subtleBorder, lineWidth: 0.8)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func sprocketPerforations(palette: WarmAlbumPalette) -> some View {
+        HStack(spacing: 12) {
+            ForEach(0..<28, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(palette.secondaryInk.opacity(0.22))
+                    .frame(width: 7, height: 3)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .accessibilityHidden(true)
+    }
+
+    private func captionAndMusicRow(palette: WarmAlbumPalette) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                openingCaptionField(palette: palette)
+                musicBar(palette: palette)
+                    .frame(maxWidth: 340)
+            }
+            VStack(spacing: 8) {
+                openingCaptionField(palette: palette)
+                musicBar(palette: palette)
+            }
+        }
+    }
+
+    private func openingCaptionField(palette: WarmAlbumPalette) -> some View {
+        HStack(spacing: 8) {
+            Text("片头祝福")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(palette.secondaryInk)
+            TextField(
+                "选填，留空使用模板默认文案",
+                text: Binding(
+                    get: { session.customOpeningCaption },
+                    set: { session.setOpeningCaption($0) }
+                )
+            )
+            .textFieldStyle(.roundedBorder)
+            .disabled(busy)
+            .accessibilityIdentifier("photo-movie-opening-caption")
         }
     }
 
@@ -352,110 +498,6 @@ struct PhotoMovieView: View {
         .background(palette.paper, in: RoundedRectangle(cornerRadius: 10))
         .overlay {
             RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(palette.border, lineWidth: 1)
-        }
-    }
-
-    // Sprocket Filmstrip Photo Sequence Rail
-    private func photoRail(palette: WarmAlbumPalette) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("胶片素材序列")
-                    .font(.headline)
-                    .foregroundStyle(palette.ink)
-                Spacer()
-                KineticNumberText("\(session.photos.count) 张", font: .caption.weight(.semibold), color: palette.accent)
-            }
-            ScrollView {
-                VStack(spacing: 5) {
-                    if session.photos.isEmpty {
-                        Text("还没有照片，点上方「添加照片…」选择多张照片。")
-                            .font(.subheadline)
-                            .foregroundStyle(palette.secondaryInk)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(8)
-                    } else {
-                        ForEach(session.photos.indices, id: \.self) { index in
-                            let item = session.photos[index]
-                            Button {
-                                session.selectedPhotoIndex = index
-                            } label: {
-                                HStack(spacing: 8) {
-                                    // Subtle film sprocket edge dots
-                                    VStack(spacing: 4) {
-                                        ForEach(0..<3, id: \.self) { _ in
-                                            RoundedRectangle(cornerRadius: 1)
-                                                .fill(index == selection ? palette.accent : palette.secondaryInk.opacity(0.35))
-                                                .frame(width: 3, height: 5)
-                                        }
-                                    }
-                                    .accessibilityHidden(true)
-
-                                    photoThumbnail(for: item)
-                                        .frame(width: 46, height: 34)
-                                        .clipShape(RoundedRectangle(cornerRadius: 5))
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 5)
-                                                .strokeBorder(palette.subtleBorder, lineWidth: 0.6)
-                                        }
-                                        .accessibilityHidden(true)
-
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(verbatim: item.name)
-                                            .foregroundStyle(palette.ink)
-                                            .lineLimit(1)
-                                            .truncationMode(.middle)
-                                        Text(String(format: "#%02d · 第 %d 张", index + 1, index + 1))
-                                            .font(.caption2.monospacedDigit())
-                                            .foregroundStyle(palette.secondaryInk)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(6)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(
-                                    index == selection ? palette.surfaceTint : .clear,
-                                    in: RoundedRectangle(cornerRadius: 9)
-                                )
-                                .overlay {
-                                    if index == selection {
-                                        RoundedRectangle(cornerRadius: 9)
-                                            .strokeBorder(palette.accent.opacity(0.75), lineWidth: 1.2)
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("photo-movie-photo-\(index)")
-                        }
-                    }
-                }
-                .animation(ShiguangbuMotion.tactileSnap(for: motionLevel), value: session.photos.map(\.id))
-            }
-            .frame(minHeight: 110, maxHeight: .infinity)
-            .accessibilityLabel("照片顺序")
-
-            if hasPhotos {
-                HStack(spacing: 8) {
-                    Button("上移") { move(by: -1) }
-                        .disabled(selection <= 0)
-                        .accessibilityIdentifier("photo-movie-move-up")
-                    Button("下移") { move(by: 1) }
-                        .disabled(selection >= session.photos.count - 1)
-                        .accessibilityIdentifier("photo-movie-move-down")
-                    Spacer()
-                    Button("移除", role: .destructive) {
-                        session.removePhoto(at: selection)
-                        clampSelection()
-                    }
-                    .accessibilityIdentifier("photo-movie-remove")
-                }
-            }
-        }
-        .padding(12)
-        .background(palette.paper, in: RoundedRectangle(cornerRadius: 14))
-        .overlay {
-            RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(palette.border, lineWidth: 1)
         }
     }

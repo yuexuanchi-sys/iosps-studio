@@ -33,6 +33,7 @@ struct PhotoMemoryTimelineView: View {
     @Environment(\.shiguangbuMotionLevel) private var motionLevel
     @Environment(\.shiguangbuSoundFeedbackEnabled) private var soundEnabled
     let session: PhotoMemorySession
+    let lightBoxes: MemoryLightBoxSession?
     let largeText: Bool
     let onGoToEditor: () -> Void
     let onContinueEditing: (PhotoProjectReference) -> Void
@@ -40,6 +41,7 @@ struct PhotoMemoryTimelineView: View {
     let onSendToEditor: (ImportedMedia, String) -> Void
     let onMakeMovieBatch: ([(media: ImportedMedia, title: String)]) -> Void
     let onSendToEditorBatch: ([(media: ImportedMedia, title: String)]) -> Void
+    let onOpenLightBoxInHome: ((UUID) -> Void)?
 
     @FocusState private var focusedMemoryID: ProjectID?
     @State private var viewMode: ViewMode = .list
@@ -47,7 +49,37 @@ struct PhotoMemoryTimelineView: View {
     @State private var hoveredDockIndex: Int?
     @State private var stripRibbonCompacted = false
     @State private var stripSettleTask: Task<Void, Never>?
+    @State private var composerMemory: ResolvedPhotoMemory?
+    @State private var draftTitle = ""
+    @State private var draftCategory = "旅途拾光"
+    @State private var draftStory = ""
     @Namespace private var viewModeNamespace
+
+    private static let presetCategories = ["旅途拾光", "生日瞬间", "日常微光", "自然光影", "好友合影"]
+
+    init(
+        session: PhotoMemorySession,
+        lightBoxes: MemoryLightBoxSession? = nil,
+        largeText: Bool,
+        onGoToEditor: @escaping () -> Void,
+        onContinueEditing: @escaping (PhotoProjectReference) -> Void,
+        onMakeMovie: @escaping (ImportedMedia, String) -> Void,
+        onSendToEditor: @escaping (ImportedMedia, String) -> Void,
+        onMakeMovieBatch: @escaping ([(media: ImportedMedia, title: String)]) -> Void,
+        onSendToEditorBatch: @escaping ([(media: ImportedMedia, title: String)]) -> Void,
+        onOpenLightBoxInHome: ((UUID) -> Void)? = nil
+    ) {
+        self.session = session
+        self.lightBoxes = lightBoxes
+        self.largeText = largeText
+        self.onGoToEditor = onGoToEditor
+        self.onContinueEditing = onContinueEditing
+        self.onMakeMovie = onMakeMovie
+        self.onSendToEditor = onSendToEditor
+        self.onMakeMovieBatch = onMakeMovieBatch
+        self.onSendToEditorBatch = onSendToEditorBatch
+        self.onOpenLightBoxInHome = onOpenLightBoxInHome
+    }
 
     private var flatIndexByID: [ProjectID: Int] {
         Dictionary(uniqueKeysWithValues: session.visibleItems.enumerated().map { ($0.element.id, $0.offset) })
@@ -88,6 +120,9 @@ struct PhotoMemoryTimelineView: View {
             if oldValue != nil, newValue == nil {
                 restoreListFocus()
             }
+        }
+        .sheet(item: $composerMemory) { target in
+            makeLightBoxSheet(for: target, palette: palette)
         }
     }
 
@@ -299,6 +334,20 @@ struct PhotoMemoryTimelineView: View {
                 .tint(isFav ? palette.goldLeaf : palette.accent)
                 .controlSize(.small)
                 .accessibilityIdentifier("memories-strip-favorite")
+
+                if lightBoxes != nil {
+                    let existingBox = lightBoxes?.lightBox(for: current.id)
+                    Button {
+                        openLightBoxComposer(for: current)
+                    } label: {
+                        Label(existingBox != nil ? "已成拾光盒" : "制成拾光盒", systemImage: existingBox != nil ? "cube.fill" : "cube.transparent")
+                            .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(existingBox != nil ? palette.accent : palette.secondaryInk)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("memories-strip-make-lightbox")
+                }
 
                 Button("抽出端详", systemImage: "arrow.up.left.and.arrow.down.right") {
                     AtelierSoundFeedback.play(.unfold, enabled: soundEnabled)
@@ -677,6 +726,16 @@ struct PhotoMemoryTimelineView: View {
                                     .foregroundStyle(palette.goldLeaf)
                                     .accessibilityHidden(true)
                             }
+                            if lightBoxes?.contains(memoryID: item.id) == true {
+                                Text("拾光盒")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundStyle(palette.accent)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .overlay {
+                                        Capsule().strokeBorder(palette.accent.opacity(0.55), lineWidth: 0.75)
+                                    }
+                            }
                         }
                         Text("\(item.entry.pixelWidth) × \(item.entry.pixelHeight) 像素 · \(formattedTime(item.entry.savedAt))")
                             .font(.caption)
@@ -713,6 +772,20 @@ struct PhotoMemoryTimelineView: View {
                 .accessibilityLabel(Text(favorite ? "取消收藏 \(item.entry.title)" : "收藏 \(item.entry.title)"))
                 .accessibilityIdentifier("memory-favorite-\(index)")
 
+                if lightBoxes != nil {
+                    let linkedBox = lightBoxes?.lightBox(for: item.id)
+                    Button {
+                        openLightBoxComposer(for: item)
+                    } label: {
+                        Label(linkedBox != nil ? "编辑拾光盒" : "制成拾光盒", systemImage: linkedBox != nil ? "cube.fill" : "cube.transparent")
+                            .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(linkedBox != nil ? palette.accent : nil)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("memory-make-lightbox-\(index)")
+                }
+
                 if item.canReopenProject {
                     Button("继续编辑") {
                         onContinueEditing(PhotoProjectReference(projectID: item.id, fileURL: item.projectURL))
@@ -744,7 +817,9 @@ struct PhotoMemoryTimelineView: View {
     // Physical-extraction Darkroom Exhibition Detail Stage
     private func extractedDetailStage(for item: ResolvedPhotoMemory, palette: WarmAlbumPalette) -> some View {
         let isFav = session.isFavorite(item.id)
-        let position = (session.items.firstIndex(where: { $0.id == item.id }) ?? 0) + 1
+        let activeList = session.activeDetailItems
+        let position = (activeList.firstIndex(where: { $0.id == item.id }) ?? 0) + 1
+        let linkedBox = lightBoxes?.lightBox(for: item.id)
 
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
@@ -770,7 +845,7 @@ struct PhotoMemoryTimelineView: View {
                 .accessibilityIdentifier("memories-next")
 
                 KineticNumberText(
-                    String(format: "%02d / %02d", position, max(1, session.items.count)),
+                    String(format: "%02d / %02d", position, max(1, activeList.count)),
                     font: .caption.weight(.semibold),
                     color: palette.accent
                 )
@@ -780,6 +855,16 @@ struct PhotoMemoryTimelineView: View {
                 .accessibilityIdentifier("memories-detail-counter")
 
                 Spacer()
+
+                if lightBoxes != nil {
+                    Button {
+                        openLightBoxComposer(for: item)
+                    } label: {
+                        Label(linkedBox != nil ? "编辑拾光盒" : "制成拾光盒", systemImage: linkedBox != nil ? "cube.fill" : "cube.transparent")
+                    }
+                    .tint(palette.accent)
+                    .accessibilityIdentifier("memories-detail-make-lightbox")
+                }
 
                 Button {
                     AtelierSoundFeedback.play(.bookmark, enabled: soundEnabled)
@@ -849,18 +934,43 @@ struct PhotoMemoryTimelineView: View {
                 .shadow(color: Color.black.opacity(0.28), radius: 20, x: 0, y: 10)
 
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: item.entry.title)
-                            .font(.headline)
-                            .foregroundStyle(palette.ink)
-                            .accessibilityIdentifier("memories-detail-title")
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 8) {
+                            Text(verbatim: item.entry.title)
+                                .font(.headline)
+                                .foregroundStyle(palette.ink)
+                                .accessibilityIdentifier("memories-detail-title")
+                            if let linkedBox {
+                                Text("已制成主页拾光盒 · \(linkedBox.category)")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(palette.accent)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(palette.surfaceTint, in: Capsule())
+                            }
+                        }
                         Text("\(item.entry.pixelWidth) × \(item.entry.pixelHeight) 像素 · 保存于 \(formattedDateTime(item.entry.savedAt))")
                             .font(.caption)
                             .foregroundStyle(palette.secondaryInk)
                             .monospacedDigit()
                             .accessibilityIdentifier("memories-detail-meta")
+                        if let linkedBox, !linkedBox.story.isEmpty {
+                            Text("“\(linkedBox.story)”")
+                                .font(.caption)
+                                .foregroundStyle(palette.ink.opacity(0.82))
+                                .lineLimit(2)
+                        }
                     }
                     Spacer()
+                    if let linkedBox, let onOpenLightBoxInHome {
+                        Button("去主页典藏端详 ↗") {
+                            onOpenLightBoxInHome(linkedBox.id)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(palette.accent)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("memories-detail-open-in-home")
+                    }
                     if let notice = healthNotice(for: item.health) {
                         Text(verbatim: notice)
                             .font(.caption)
@@ -914,6 +1024,183 @@ struct PhotoMemoryTimelineView: View {
             focusedMemoryID = last
         } else {
             focusedMemoryID = session.items.first?.id
+        }
+    }
+
+    // MARK: - Make LightBox Composer Sheet ("制成拾光盒")
+
+    private func openLightBoxComposer(for item: ResolvedPhotoMemory) {
+        AtelierSoundFeedback.play(.tap, enabled: soundEnabled)
+        if let existing = lightBoxes?.lightBox(for: item.id) {
+            draftTitle = existing.title
+            draftCategory = existing.category
+            draftStory = existing.story
+        } else {
+            draftTitle = item.entry.title
+            draftCategory = Self.presetCategories.first ?? "旅途拾光"
+            draftStory = ""
+        }
+        composerMemory = item
+    }
+
+    private func makeLightBoxSheet(for item: ResolvedPhotoMemory, palette: WarmAlbumPalette) -> some View {
+        let existing = lightBoxes?.lightBox(for: item.id)
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("SHIGUANGBU · ARCHIVE LIGHTBOX")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(1.4)
+                        .foregroundStyle(palette.accent)
+                    Text(existing != nil ? "编辑典藏拾光盒" : "将这帧作品回忆制成拾光盒")
+                        .font(.system(size: 20, weight: .semibold, design: .serif))
+                        .foregroundStyle(palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("lightbox-composer-heading")
+                }
+                Spacer()
+                Button("取消") { composerMemory = nil }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("lightbox-composer-cancel")
+            }
+
+            Rectangle().fill(palette.ink.opacity(0.65)).frame(height: 1)
+
+            HStack(alignment: .top, spacing: 18) {
+                // Neutral darkroom preview showing how the photo frames inside the LightBox cover
+                VStack(alignment: .leading, spacing: 8) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(StudioPalette.canvas)
+                        if let url = item.previewImageURL ?? item.previewThumbnailURL,
+                           let image = NSImage(contentsOf: url) {
+                            Image(nsImage: image)
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .padding(10)
+                        } else {
+                            Image(systemName: "photo")
+                                .font(.title)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(width: 210, height: 158)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(palette.goldLeaf.opacity(0.55), lineWidth: 1)
+                    }
+
+                    Text("将同步呈现在主页 3D 典藏波浪封面、抽出档案介绍页与 360° 六层结构中。")
+                        .font(.caption2)
+                        .foregroundStyle(palette.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: 210, alignment: .leading)
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("拾光盒标题")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.secondaryInk)
+                        TextField("给这件拾光盒起一个温柔的名字…", text: $draftTitle)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier("lightbox-composer-title")
+                    }
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("典藏分类")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.secondaryInk)
+                        HStack(spacing: 5) {
+                            ForEach(Self.presetCategories, id: \.self) { preset in
+                                let active = draftCategory == preset
+                                Button(preset) { draftCategory = preset }
+                                    .buttonStyle(.plain)
+                                    .font(.caption2.weight(active ? .semibold : .regular))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .foregroundStyle(active ? palette.navigationInk : palette.ink)
+                                    .background(active ? palette.navigationSelection : palette.surfaceTint, in: Capsule())
+                            }
+                        }
+                        TextField("或输入自定义分类标签", text: $draftCategory)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier("lightbox-composer-category")
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("图片文字说明（印刻在档案介绍页与背板手记）")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.secondaryInk)
+                        TextEditor(text: $draftStory)
+                            .font(.subheadline)
+                            .frame(height: 92)
+                            .padding(5)
+                            .background(palette.paperElevated, in: RoundedRectangle(cornerRadius: 6))
+                            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(palette.border, lineWidth: 0.8) }
+                            .accessibilityIdentifier("lightbox-composer-story")
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+
+            HStack(spacing: 10) {
+                if let existing, let onOpenLightBoxInHome {
+                    Button("直接去主页端详 ↗") {
+                        composerMemory = nil
+                        onOpenLightBoxInHome(existing.id)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("lightbox-composer-open-existing")
+                }
+
+                Spacer()
+
+                Button("保存至主页典藏") {
+                    saveComposedLightBox(for: item, openInHomeAfter: false)
+                }
+                .buttonStyle(.bordered)
+                .disabled(draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("lightbox-composer-save")
+
+                if onOpenLightBoxInHome != nil {
+                    Button("保存并去主页典藏端详 ↗") {
+                        saveComposedLightBox(for: item, openInHomeAfter: true)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(palette.buttonTint)
+                    .disabled(draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("lightbox-composer-save-and-open")
+                }
+            }
+        }
+        .padding(22)
+        .frame(width: 590)
+        .background { ArchivalPaperBackdrop(surface: .gallery) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("lightbox-composer-sheet")
+    }
+
+    private func saveComposedLightBox(for item: ResolvedPhotoMemory, openInHomeAfter: Bool) {
+        guard let lightBoxes else { return }
+        let title = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let category = draftCategory.trimmingCharacters(in: .whitespacesAndNewlines)
+        let story = draftStory.trimmingCharacters(in: .whitespacesAndNewlines)
+        let subtitle = "\(item.entry.pixelWidth) × \(item.entry.pixelHeight) px · \(formattedDateTime(item.entry.savedAt))"
+        AtelierSoundFeedback.play(.confirm, enabled: soundEnabled)
+        Task {
+            if let saved = await lightBoxes.saveLightBox(
+                for: item,
+                title: title.isEmpty ? item.entry.title : title,
+                subtitle: subtitle,
+                category: category.isEmpty ? "回忆拾光" : category,
+                story: story
+            ) {
+                composerMemory = nil
+                if openInHomeAfter {
+                    onOpenLightBoxInHome?(saved.id)
+                }
+            }
         }
     }
 
