@@ -412,7 +412,7 @@ final class StudioExtensionsTests: XCTestCase {
         let workspace = ProjectWorkspace()
         await workspace.receive([photoURL])
         let photoSession = workspace.current.session
-        photoSession.viewport.zoom = 2.5
+        photoSession.viewport.setZoom(2.5, anchoredAt: .zero, documentSize: CGSize(width: 200, height: 150))
 
         let mediaLib = MediaLibrary(directory: root.appendingPathComponent("Media", isDirectory: true))
         let editor = EditorState(library: mediaLib, draftDirectory: root.appendingPathComponent("Drafts", isDirectory: true))
