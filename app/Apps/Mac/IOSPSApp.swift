@@ -178,7 +178,9 @@ struct IOSPSApp: App {
         #endif
         return BirthdayHomeSession(
             directory: applicationDirectory.appending(path: "content/private", directoryHint: .isDirectory),
-            wishNotesURL: wishNotesURL
+            wishNotesURL: wishNotesURL,
+            bundledDirectory: BirthdayHomeSession.defaultBundledGiftDirectory(),
+            siblingImportDirectory: BirthdayHomeSession.defaultSiblingGiftDirectory()
         )
     }
 }

@@ -73,6 +73,68 @@ final class GiftExperienceSessionTests: XCTestCase {
     }
 
     @MainActor
+    func testAutoImportsSiblingPrivateFolderAndFallsBackToBundledGiftContent() throws {
+        let root = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let domain = "org.iosps.gift-import.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+
+        // 1. Sibling `content-private/` next to the app auto-imports into local Application Support on first launch.
+        let siblingDir = root.appendingPathComponent("content-private", isDirectory: true)
+        try FileManager.default.createDirectory(at: siblingDir, withIntermediateDirectories: true)
+        try Data("合成同目录祝福正文。".utf8).write(to: siblingDir.appendingPathComponent("wishes.txt"))
+        try Data("第一签测试\n---\n第二签测试".utf8).write(to: siblingDir.appendingPathComponent("easter-egg.txt"))
+        try Data(#"{"schemaVersion":1,"birthday":"2001-05-01","wishesPath":"wishes.txt","easterEggPath":"easter-egg.txt","memories":[]}"#.utf8)
+            .write(to: siblingDir.appendingPathComponent("memories.json"))
+
+        let appSupportPrivate = root.appendingPathComponent("AppSupport/content/private", isDirectory: true)
+        let imported = BirthdayHomeSession(
+            directory: appSupportPrivate,
+            defaults: defaults,
+            fixedDay: try LocalDay(isoDate: "2026-06-01"),
+            wishNotesURL: root.appendingPathComponent("WishNotes/import.json"),
+            bundledDirectory: nil,
+            siblingImportDirectory: siblingDir
+        )
+        XCTAssertFalse(imported.reloadFailed)
+        XCTAssertEqual(imported.wishes, "合成同目录祝福正文。")
+        XCTAssertEqual(imported.birthday, try LocalDay(isoDate: "2001-05-01"))
+        XCTAssertEqual(imported.easterEggSlips.map(\.body), ["第一签测试", "第二签测试"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: appSupportPrivate.appendingPathComponent("memories.json").path))
+
+        // 2. Embedded `Contents/Resources/GiftContent/` loads automatically when Application Support is empty,
+        //    and local Application Support overrides bundled content once present.
+        let bundledDir = root.appendingPathComponent("BundleResources/GiftContent", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundledDir, withIntermediateDirectories: true)
+        try Data("包内内置祝福正文。".utf8).write(to: bundledDir.appendingPathComponent("wishes.txt"))
+        try Data("包内彩蛋一\n---\n包内彩蛋二".utf8).write(to: bundledDir.appendingPathComponent("easter-egg.txt"))
+        try Data(#"{"schemaVersion":1,"birthday":"2002-08-08","wishesPath":"wishes.txt","easterEggPath":"easter-egg.txt","memories":[]}"#.utf8)
+            .write(to: bundledDir.appendingPathComponent("memories.json"))
+
+        let emptyLocal = root.appendingPathComponent("FreshAppSupport/content/private", isDirectory: true)
+        let fromBundle = BirthdayHomeSession(
+            directory: emptyLocal,
+            defaults: defaults,
+            fixedDay: try LocalDay(isoDate: "2026-06-01"),
+            wishNotesURL: root.appendingPathComponent("WishNotes/bundle.json"),
+            bundledDirectory: bundledDir,
+            siblingImportDirectory: nil
+        )
+        XCTAssertFalse(fromBundle.reloadFailed)
+        XCTAssertEqual(fromBundle.wishes, "包内内置祝福正文。")
+        XCTAssertEqual(fromBundle.birthday, try LocalDay(isoDate: "2002-08-08"))
+        XCTAssertEqual(fromBundle.easterEggSlips.map(\.body), ["包内彩蛋一", "包内彩蛋二"])
+
+        try FileManager.default.createDirectory(at: emptyLocal, withIntermediateDirectories: true)
+        try Data("本地覆盖祝福。".utf8).write(to: emptyLocal.appendingPathComponent("wishes.txt"))
+        try Data(#"{"schemaVersion":1,"birthday":"2002-08-08","wishesPath":"wishes.txt","memories":[]}"#.utf8)
+            .write(to: emptyLocal.appendingPathComponent("memories.json"))
+        fromBundle.reload()
+        XCTAssertEqual(fromBundle.wishes, "本地覆盖祝福。")
+    }
+
+    @MainActor
     func testMemoryMultiSelectBatchHandoffToMovieAndVideoEditor() async throws {
         let root = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

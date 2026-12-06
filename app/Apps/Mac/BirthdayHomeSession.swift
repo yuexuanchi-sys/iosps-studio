@@ -8,6 +8,8 @@ import Observation
 final class BirthdayHomeSession {
     private static let celebrationDayKey = "lastAutomaticBirthdayCelebration"
     private let directory: URL
+    private let bundledDirectory: URL?
+    private let siblingImportDirectory: URL?
     private let defaults: UserDefaults
     private let fixedDay: LocalDay?
     private let wishArchive: WishNoteArchive
@@ -33,9 +35,13 @@ final class BirthdayHomeSession {
         defaults: UserDefaults = .standard,
         fixedDay: LocalDay? = nil,
         wishNotesURL: URL? = nil,
-        fallbackAudioURL: URL? = Bundle.main.url(forResource: "music-box", withExtension: "m4a", subdirectory: "Music")
+        fallbackAudioURL: URL? = Bundle.main.url(forResource: "music-box", withExtension: "m4a", subdirectory: "Music"),
+        bundledDirectory: URL? = nil,
+        siblingImportDirectory: URL? = nil
     ) {
         self.directory = directory
+        self.bundledDirectory = bundledDirectory
+        self.siblingImportDirectory = siblingImportDirectory
         self.defaults = defaults
         self.fixedDay = fixedDay
         self.fallbackAudioURL = fallbackAudioURL
@@ -45,6 +51,25 @@ final class BirthdayHomeSession {
         self.wishArchive = WishNoteArchive(fileURL: wishNotesURL ?? defaultWishFile)
         reload()
         loadWishNotes()
+    }
+
+    static func defaultBundledGiftDirectory(bundle: Bundle = .main) -> URL? {
+        bundle.resourceURL?.appending(path: "GiftContent", directoryHint: .isDirectory)
+    }
+
+    static func defaultSiblingGiftDirectory(bundle: Bundle = .main) -> URL? {
+        let parent = bundle.bundleURL.deletingLastPathComponent()
+        for folderName in ["content-private", "拾光簿祝福"] {
+            let candidate = parent.appending(path: folderName, directoryHint: .isDirectory)
+            let manifestURL = candidate.appending(path: "memories.json", directoryHint: .notDirectory)
+            var isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: candidate.path, isDirectory: &isDir),
+               isDir.boolValue,
+               FileManager.default.fileExists(atPath: manifestURL.path) {
+                return candidate
+            }
+        }
+        return nil
     }
 
     func day(at date: Date = .now) -> LocalDay? {
@@ -121,14 +146,17 @@ final class BirthdayHomeSession {
 
     func reload() {
         audioPlayer.stop()
+        importSiblingContentIfNeeded()
         do {
-            let configuration = try loadManifest()
-            let message = try configuration?.wishesPath.flatMap(readText)
-            let egg = configuration?.easterEggPath.flatMap { try? readText($0) }
+            let loaded = try loadManifest()
+            let configuration = loaded?.manifest
+            let root = loaded?.root ?? directory
+            let message = try configuration?.wishesPath.flatMap { try readText($0, in: root) }
+            let egg = configuration?.easterEggPath.flatMap { try? readText($0, in: root) }
             var resolvedAudioURL: URL?
             var audioFileInvalid = false
             if let audioPath = configuration?.audioPath {
-                if let checked = try? checkedFile(audioPath.value) {
+                if let checked = try? checkedFile(audioPath.value, in: root) {
                     resolvedAudioURL = checked
                 } else {
                     audioFileInvalid = true
@@ -155,24 +183,73 @@ final class BirthdayHomeSession {
         }
     }
 
-    private func readText(_ path: GiftFilePath) throws -> String? {
-        let text = try String(contentsOf: checkedFile(path.value), encoding: .utf8)
+    /// Automatically copies a validated sibling `content-private/` gift folder next to the app
+    /// into local Application Support on first launch so testing requires zero terminal commands.
+    private func importSiblingContentIfNeeded() {
+        let localManifest = directory.appending(path: "memories.json", directoryHint: .notDirectory)
+        guard !FileManager.default.fileExists(atPath: localManifest.path),
+              let sourceRoot = siblingImportDirectory,
+              sourceRoot.standardizedFileURL != directory.standardizedFileURL,
+              let sourceManifestURL = try? checkedFile("memories.json", in: sourceRoot),
+              let manifestData = try? Data(contentsOf: sourceManifestURL),
+              let parsed = try? JSONDecoder().decode(GiftManifest.self, from: manifestData) else {
+            return
+        }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let relativePaths = [
+                parsed.wishesPath?.value,
+                parsed.easterEggPath?.value,
+                parsed.audioPath?.value,
+                parsed.featuredPhoto?.value,
+            ].compactMap { $0 }
+            for rel in relativePaths {
+                guard let sourceFile = try? checkedFile(rel, in: sourceRoot) else { continue }
+                let destFile = directory.appending(path: rel, directoryHint: .notDirectory)
+                try FileManager.default.createDirectory(
+                    at: destFile.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                if FileManager.default.fileExists(atPath: destFile.path) {
+                    try FileManager.default.removeItem(at: destFile)
+                }
+                try FileManager.default.copyItem(at: sourceFile, to: destFile)
+            }
+            try manifestData.write(to: localManifest, options: .atomic)
+        } catch {
+            // Leave local directory untouched on copy failure; fallback lookup remains available.
+        }
+    }
+
+    private func readText(_ path: GiftFilePath, in root: URL) throws -> String? {
+        let text = try String(contentsOf: checkedFile(path.value, in: root), encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
     }
 
-    private func loadManifest() throws -> GiftManifest? {
+    private func loadManifest() throws -> (manifest: GiftManifest, root: URL)? {
+        if let local = try decodeManifestIfPresent(in: directory) {
+            return (local, directory)
+        }
+        if let bundledDirectory,
+           let bundled = try? decodeManifestIfPresent(in: bundledDirectory) {
+            return (bundled, bundledDirectory)
+        }
+        return nil
+    }
+
+    private func decodeManifestIfPresent(in root: URL) throws -> GiftManifest? {
         let url: URL
         do {
-            url = try checkedFile("memories.json")
+            url = try checkedFile("memories.json", in: root)
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             return nil
         }
         return try JSONDecoder().decode(GiftManifest.self, from: Data(contentsOf: url))
     }
 
-    private func checkedFile(_ relativePath: String) throws -> URL {
-        var url = directory
+    private func checkedFile(_ relativePath: String, in root: URL) throws -> URL {
+        var url = root
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
         let components = relativePath.split(separator: "/")
         for (index, name) in components.enumerated() {
