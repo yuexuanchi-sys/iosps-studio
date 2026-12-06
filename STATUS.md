@@ -4,7 +4,7 @@
 
 - **最后更新**：2026-12-05
 - **当前阶段**：M0–M3 既有核心已验收，私人素材和语音留到最后。M4、M6 已按 2026-12-02 全仓审查彻底对齐开源底座复用与去包袱原则：**修图线**先完成 Compositor 开源底座恢复（T-0409–T-0420）与 PS 核心功能补齐（T-0425–T-0429），再完成全量简体中文化清偿、内部易上手改造、轻量引导及旧跑偏代码重构／删除（T-0421–T-0424 → T-0430）；**视频剪辑线**随后直接恢复完整 NovaCut 原生可视化多轨时间轴工作区、100% 汉化原西班牙语界面、兼容手机 VFR 并删除旧手填帧号表单（T-0608 → T-0603–T-0606 → T-0609）；M5 一键回忆短片 8 套中文模板已完备验收。
-- **当前任务**：[T-0104 生日祝福与彩蛋素材收集](tasks/T-0104-gift-content-checklist.md)（唯一余留的用户本机私人装填项）。**全部开发与交付批次（B1–B6，M0–M8 共 84 张卡）均已验收收官，远端仓库已按 `T-0805` 恢复为私有（Private）**；用户仅需按 [礼物交付校验与生日当天惊喜预案](docs/workflow/gift-delivery-runbook.md) 在本机将个人祝福文案、彩蛋与可选语音放入 `~/Library/Application Support/org.iosps.birthday/content/private/` 即可送出最终版「拾光簿」。
+- **当前任务**：无（首版全部 85 张有效任务卡已验收收官，进入用户自测与按需润色阶段）。**M0–M8 全部 6 个交付批次（B1–B6）及 [T-0104](tasks/T-0104-gift-content-checklist.md) 本机素材确认已全部 `done`**，远端仓库已按 [T-0805](tasks/T-0805-restore-private-repository.md) 恢复为私有（Private）。
 - **B6 最终发行与收官证据**　已验收关闭 T-0304、T-0803、T-0804、T-0805。候选 `d4a686f62e6e5883c560c75625ec00914e253092`（分支 `codex/t-0304-final-delivery`）通过最终精简 [`release_gate` 47607275813](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47607275813)（`21m07s`，**84 SwiftPM + 120 `AppMacTests` + 9 `AppMacUITests` = 213/213**，零失败零跳过）。独立回读 `artifacts/final-batch-b6/47607275813/windows-readback.json`（`verify_b6_release.py` 退出码 0）：最终 Release `IOSPS.app.zip`（`13,926,899` B，74 项零 `content/private/`，SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7`）、`CFBundleDisplayName == "拾光簿"`、`CFBundleName == "拾光簿"`、`AppIcon.icns`/`Assets.car`、4 首 CC0 原创音乐与全部许可齐全；Mach-O 为 `arm64` / `minos 26.0` / `adhoc`（2,535 页逐页校验，SHA-256 `a00521d28340c2a147a104fc1a59dea8255d4297146b40dfb2ed3bba0670b826`）、空权限 `{}`、无旧参数实启哈希一致；并逐张目视验视内置八音盒、定制合成语音、损坏音频优雅回退、浅深色全屏与 760×640 紧凑布局等全部原图。已产出 [礼物交付预案](docs/workflow/gift-delivery-runbook.md) 与新版 [图文安装说明](docs/workflow/mac-install-guide.md)，并执行 `T-0805` 将 `yuexuanchi-sys/iosps-studio` 恢复为 `PRIVATE`（`isPrivate: true`）。
 - **B5 与 M7 收官证据**　已验收关闭 T-0705、T-0707–T-0709，M7 增强与礼物体验全部 9 卡清零。候选 `4fc26c2ff45a673426606911eb8098e622a20663`（分支 `codex/t-0705-gift-experience`）通过精简 [`release_gate` 47569597437](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47569597437)（`19m07s`，**84 SwiftPM + 117 `AppMacTests` + 8 `AppMacUITests` = 209/209**，零失败零跳过）。已物理删除 `MediaImportView.swift`、落地「拾光簿」正式名称与原创高清 `AppIcon.icns`/`Assets.car`（登记 `iosps-original-app-icon` CC0 许可）、首页四大中文直达卡与固定 5 项中文顶栏导航、全屏生日欢庆氛围（含 Reduce Motion 静态版）、吹蜡烛许愿/多签悄悄话/离线心愿便签及跨模块批量流转；`verify_b5_release.py` 独立回读 Release `IOSPS.app.zip`（13,888,360 B，SHA-256 `818e1ce4a2492b5344e379d0a976d8e511d447d461a8aa6b246a3c37deba061f`，74 项零隐私文件）、arm64／minos 26.0／adhoc（2,525 页逐页校验）／空权限 `{}`、实启 Mach-O 哈希 `0491f60c9806880573a89213da02149551b34ca49cb95bb2e23b318cd5a69e50`，并逐张目视验视全部 16 张浅深色 960×640／760×640 及全屏/关于原生截图。证据位于 `artifacts/gift-batch-b5/47569597437/`。
 - **B4 与 M6 收官证据**　已验收关闭 T-0608、T-0603–T-0606、T-0609，M6 视频剪辑整线全部 9 卡清零。候选 `03b6738c8f79d3430e4b9025e9b9b13397c12bd6`（分支 `codex/t-0608-novacut-full-workspace-chinese`）通过精简 [`release_gate` 47559820545](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47559820545)（`23m18s`，**80 SwiftPM + 113 `AppMacTests` + 8 `AppMacUITests` = 201/201**，零失败零跳过）。已物理删除旧 `VideoEditorView.swift`、`VideoEditingSession.swift`、`VideoEditorUITests.swift`；`verify_release.py` 独立回读 Release `IOSPS.app.zip`（12,918,881 B，SHA-256 `9f4b5ac59a4b08e1d78f11869bdd8ec521abea0c4ed192f09b3aa03797b5021a`，71 项零隐私文件）、arm64／minos 26.0／adhoc（2,453 页逐页核验）／空权限 `{}`、无旧参数实启 Mach-O 哈希 `3c6fa62b97807278869b7553f07be478f8ed4b28b9f0ba4c5335ceff258f8cde`、实际导出 `b4-native-export.mp4`（H.264 1920×1080 170 帧严格递增 PTS + AAC 48kHz 272,320 samples peak `0.9207`，SHA-256 `776fd37f5a76fb7d357c59275e2fa6ff11217313c8c6c8fb84e88c2787f6c7ee`），并逐张目视验视全部 13 张浅深色 960×640／760×640 原生截图。证据位于 `artifacts/novacut-batch-b4/47559820545/`。
@@ -16,7 +16,7 @@
 
 ## 新对话接续入口
 
-以 `D:/IOSPS` 根工作区的本文件、[最新交接](logs/HANDOFF.md)、[图文安装说明](docs/workflow/mac-install-guide.md)、[礼物交付预案](docs/workflow/gift-delivery-runbook.md)和[看板](tasks/BOARD.md)为准。**全部六个集中交付批次（B1–B6）均已验收收官**，最终签名交付包归档于 `artifacts/final-batch-b6/47607275813/iosps-macos-build/IOSPS.app.zip`（SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7`，分支 `codex/t-0304-final-delivery`），远端仓库已按 `T-0805` 恢复为私有；仅余 [T-0104](tasks/T-0104-gift-content-checklist.md) 待用户按交付预案在本机放入私人祝福素材。
+以 `D:/IOSPS` 根工作区的本文件、[最新交接](logs/HANDOFF.md)、[图文安装说明](docs/workflow/mac-install-guide.md)、[礼物交付预案](docs/workflow/gift-delivery-runbook.md)和[看板](tasks/BOARD.md)为准。**全部 85 张有效任务卡（B1–B6 及本机私人素材确认 `T-0104`）均已验收收官**，最终签名交付包归档于 `artifacts/final-batch-b6/47607275813/iosps-macos-build/IOSPS.app.zip`（SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7`，最新代码基线分支 `codex/t-0304-final-delivery`），远端仓库已恢复为私有；后续润色可直接从 `codex/t-0304-final-delivery` 开新工作树推进。
 
 ## 下一步（六大集中联调批次路线，告别单切片一小时慢测）
 
@@ -47,9 +47,7 @@
 
 ## 阻塞
 
-（全部 AI 开发、全功能最终签名包验收、交付预案与私有仓库恢复均已完成；唯一保留的用户本机操作项如下：）
-
-- **个人生日素材本机装填（用户专属）**：[T-0104](tasks/T-0104-gift-content-checklist.md) AC2 仅待用户按 [礼物交付校验与生日当天惊喜预案](docs/workflow/gift-delivery-runbook.md) 在本机放入真实祝福、彩蛋悄悄话与可选语音文件（严格不入库、无需再跑 CI）。
+（无。全部首版功能开发、最终签名包验收、交付预案、私有仓库恢复及本机私人素材确认均已完成；个人素材仅存本地 `.gitignore` 忽略目录，未入库。）
 
 ## 环境和边界
 

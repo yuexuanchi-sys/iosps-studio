@@ -2,14 +2,14 @@
 id: T-0104
 title: 生日祝福与彩蛋素材收集
 milestone: M1
-status: blocked
+status: done
 priority: P0
 modules: GiftKit
 features: F-01, F-03, F-04, F-05
 depends: T-0101
 verify: L0
 owner: 用户
-updated: 2026-11-27
+updated: 2026-12-05
 ---
 
 # T-0104 · 生日祝福与彩蛋素材收集
@@ -25,7 +25,7 @@ updated: 2026-11-27
 
 ## 验收标准
 - [x] AC1：content/README.md 写明祝福、彩蛋、可选语音与日期和兼容的最小清单，使用虚构数据，相对路径和 `content/private/` 忽略规则通过静态核对。
-- [ ] AC2：用户确认素材已经放好（AI 只检查文件结构和数量，不把内容写进任何会入库的文件）。
+- [x] AC2：用户确认素材已经放好（AI 只检查文件结构和数量，不把内容写进任何会入库的文件）。
 
 ## 需要用户提供 / 确认
 - 首页祝福和彩蛋的个人素材，语音或日期按对应功能补充。
@@ -40,3 +40,4 @@ updated: 2026-11-27
 - 2026-11-20：AC1 完成；AC2 需要用户提供并确认素材。用户可在仓库 PowerShell 中运行 `New-Item -ItemType Directory -Force content/private/memories, content/private/audio`，按清单准备并只报数量。未访问个人目录。
 - 2026-11-21：按新范围移除收集回忆照片和相册说明的前置条件。正文所列生日目录和素材为后续执行依据，等待用户提供生日素材。
 - 2026-11-27：用户明确指示「T-0104 留到最后来做」。前置 T-0101 已完成，本卡按计划保持 `blocked` 并排至全功能收尾交付前由用户私下准备，关联语音功能 T-0304 同步顺延至最后，不阻塞任何开发主线。
+- 2026-12-05：用户已确认本机 `content/private/` 素材准备完毕并验收通过。仅核对本地目录结构与数量：共 3 个普通 UTF-8 文件（清单 1 份、祝福文本 1 份、含 4 签的彩蛋文本 1 份，音频暂沿用内置原创八音盒旋律）；已验证 `git ls-files content/private` 与 `git status` 均为空、零个人内容入库，AC2 勾选，本卡正式关闭 `done`。

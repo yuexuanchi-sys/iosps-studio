@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-05 · `T-0104` 本地素材确认关闭，首版全部 85 张有效任务卡圆满收官
+
+- **关闭项**：`T-0104`（生日祝福与彩蛋素材收集）经用户确认本机 `content/private/` 目录结构与数量无误（清单 1 份、祝福文本 1 份、4 签彩蛋文本 1 份，音乐暂沿用内置原创八音盒旋律；零私人内容写入任何 Git 追踪文件，`git ls-files content/private` 与 `git status` 均为空）。
+- **本地交付合集**：已在 `.gitignore` 忽略目录 `artifacts/gift-delivery-ready/` 整理好最终签名 `IOSPS.app.zip`（SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7`）、本地素材副本、Mac 一键安装私人祝福脚本 `安装私人祝福.command` 及安装/交付文档，便于用户拷到 Mac 上直接自测与交付。
+- **全仓状态**：双工作区 `python tools/check_repo.py` 0 error（85 张有效卡全部 `done`，1 张历史 `dropped`），远端 `yuexuanchi-sys/iosps-studio` 为 `PRIVATE`。后续若用户自测后需要界面/文案/交互微调润色，请从 `codex/t-0304-final-delivery` 最新提交开出新工作树继续。
+
+---
+
 ## 2026-12-05 · 批次 B6 最终交付收官（`T-0304`、`T-0803`–`T-0805` 完成，仓库恢复私有）
 
 - **最终验收候选与门禁**　任务分支 `codex/t-0304-final-delivery`，精确候选 `d4a686f62e6e5883c560c75625ec00914e253092` 的最终精简 [`release_gate` 47607275813](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47607275813)（过滤器 `AppMacUITests/GiftExperienceUITests,AppMacUITests/BirthdayAudioUITests`，耗时 `21m07s`）全绿通过：**84 SwiftPM + 120 `AppMacTests` + 9 `AppMacUITests` = 213/213**，零失败零跳过。

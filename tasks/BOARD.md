@@ -26,7 +26,7 @@
 | [T-0101](T-0101-finalize-prd.md) | PRD 定稿 | done | P0 | docs | T-0003 | 全部 |
 | [T-0102](T-0102-ux-flows-and-wireframes.md) | 交互流程与线框图 | done | P0 | docs | T-0101 | 全部 |
 | [T-0103](T-0103-visual-style-and-assets-policy.md) | 视觉风格、命名图标、素材规范 | done | P0 | DesignSystem, Assets | T-0101 | F-26 |
-| [T-0104](T-0104-gift-content-checklist.md) | 生日祝福与彩蛋素材收集 | blocked | P0 | GiftKit | T-0101 | F-01, F-03, F-04, F-05 |
+| [T-0104](T-0104-gift-content-checklist.md) | 生日祝福与彩蛋素材收集 | done | P0 | GiftKit | T-0101 | F-01, F-03, F-04, F-05 |
 
 ## M2 工程骨架与 CI
 
