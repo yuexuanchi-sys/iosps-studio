@@ -2,7 +2,7 @@
 id: T-0714
 title: 「拾光簿」光影典藏室设计底座、动效引擎、全局检索与设置/关于页升级
 milestone: M7
-status: ready
+status: done
 priority: P1
 modules: DesignSystem, AppMac
 features: F-01, F-26, F-35, F-36
@@ -33,8 +33,8 @@ updated: 2026-12-06
 - 不修改画布、监视器与媒体导出色彩管线。
 
 ## 验收标准
-- [ ] AC1（L2）：宿主单测验证 `MotionLevel` 与轻音偏好跨重启持久化、系统 Reduce Motion 强制静默联动、离线合成 WAV 声纹合法性及全局 `⌘K` 目录检索引擎分类命中。
-- [ ] AC2（L3）：原生 UI 验收 `⌘K` 浮层检索与直达、设置页护眼迷你预览卡与动效/轻音切换、藏书票「关于拾光簿」许可搜索与折叠，以及 `960×640` / `760×640`（100% 与 125% 缩放）零溢出。
+- [x] AC1（L2）：宿主单测验证 `MotionLevel` 与轻音偏好跨重启持久化、系统 Reduce Motion 强制静默联动、离线合成 WAV 声纹合法性及全局 `⌘K` 目录检索引擎分类命中。
+- [x] AC2（L3）：原生 UI 验收 `⌘K` 浮层检索与直达、设置页护眼迷你预览卡与动效/轻音切换、藏书票「关于拾光簿」许可搜索与折叠，以及 `960×640` / `760×640`（100% 与 125% 缩放）零溢出。
 
 ## 实施要点
 - `AppDisplaySettings` 扩充 `motionLevel` 与 `interactionSoundEnabled` 持久化键；环境值注入 `shiguangbuMotionLevel` 与 `shiguangbuSoundFeedbackEnabled`。
@@ -45,3 +45,4 @@ updated: 2026-12-06
 
 ## 进度日志
 - 2026-12-06：创建批次 B8 首卡，开始实现设计底座与全站 Chrome 升级。
+- 2026-12-06：落地 `ShiguangbuMotion.swift`（4 套物理弹簧、3 档 `MotionLevel` 持久化与 Reduce Motion 联动、`AtelierSoundFeedback` 纯离线 44.1kHz PCM WAV 合成微音）、`AtelierVisualKit.swift`（程序化宣纸与夜馆暗房微肌理、`KineticNumberText`、`SpineRibbonHeader`、`TactilePressButtonStyle`、`HoverTilt3DModifier`、`CopperShimmerPlaceholder`）、`GlobalSearchPaletteView.swift`（全局 `⌘K` 拾光目录检索浮层）、顶栏 `matchedGeometryEffect` 滑动暖铜胶囊以及新版「拾光簿设置」与藏书票「关于拾光簿」。精确代码提交 `917672f81c8cbe41c5ffa907850e303351ed8bfa` 通过完整 [`release_gate` 47652837523](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47652837523)（`AtelierRedesignTests` 5/5 宿主单测 + `AtelierRedesignUITests` 2/2 + `LicenseNoticeUITests` 全绿），并逐张目视核验 `artifacts/shiguangbu-b8/47652837523/screenshots/` 中浅色/夜间护眼及 960×640 / 760×640（100% 与 125% 缩放）设置页、全局检索与藏书票关于页原图。

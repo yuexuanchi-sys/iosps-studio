@@ -2,7 +2,7 @@
 id: T-0716
 title: 作品回忆立体展册、回忆短片暗房放映室与素材库抽屉全面升级
 milestone: M7
-status: ready
+status: done
 priority: P1
 modules: DesignSystem, MediaIO, AppMac
 features: F-02, F-15, F-34
@@ -31,8 +31,8 @@ updated: 2026-12-06
 - 不破坏短片 8 套内置模板文案、照片排序/预览/导出行为或素材库既有离线/在线零自动联网契约。
 
 ## 验收标准
-- [ ] AC1（L2）：宿主单测验证回忆收藏星标原子持久化、重启保留、仅看收藏筛选与缺失条目清理。
-- [ ] AC2（L3）：原生 UI 验收作品回忆横卷视图/收藏/抽出详情、回忆短片暗房银幕框与模板匣架、素材库抽屉与在线骨架屏界面，全部既有 `PhotoMemoryUITests` / `PhotoMovieUITests` / `StudioExtensionsUITests` 零回归。
+- [x] AC1（L2）：宿主单测验证回忆收藏星标原子持久化、重启保留、仅看收藏筛选与缺失条目清理。
+- [x] AC2（L3）：原生 UI 验收作品回忆横卷视图/收藏/抽出详情、回忆短片暗房银幕框与模板匣架、素材库抽屉与在线骨架屏界面，全部既有 `PhotoMemoryUITests` / `PhotoMovieUITests` / `StudioExtensionsUITests` 零回归。
 
 ## 实施要点
 - 在 `PhotoMemoryStore` 增设原子 `loadFavoriteIDs` / `saveFavoriteIDs`，由 `PhotoMemorySession` 统一管理并驱动 `PhotoMemoryTimelineView` 与全局 `⌘K` 检索。
@@ -42,3 +42,4 @@ updated: 2026-12-06
 
 ## 进度日志
 - 2026-12-06：创建任务卡，准备按批次 B8 连续推进。
+- 2026-12-06：升级 `PhotoMemoryStore.swift`（原子落盘 `favorites.json`）与 `PhotoMemorySession.swift`，重构 `PhotoMemoryTimelineView.swift`（按日展册 + 新增「光影横卷」视图、等宽滚轮页码、Dock 缩略索引带、实体抽出暗房展台、收藏星标筛选与立体相框空态），升级 `PhotoMovieView.swift`（暗房银幕框 + 机械时间码、色板胶片模板匣架、齿孔素材轨与流体光带导出进度条）及 `StudioAssetLibraryView.swift`（磨砂典藏抽屉、双层滑动胶囊、悬停微抬与在线 CC0 骨架屏/下载环）。提交 `917672f81c8cbe41c5ffa907850e303351ed8bfa` 通过 [`release_gate` 47652837523](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47652837523)（含 `PhotoMemoryUITests`、`PhotoMovieUITests`、`AtelierRedesignUITests`）与 `47647032247`（`StudioExtensionsUITests.testAssetLibraryTemplatesEyeCareScalingPersistenceAndCompactLayouts`），并逐张目视核验横卷、暗房展台、放映室与全行零裁切素材库抽屉截图。

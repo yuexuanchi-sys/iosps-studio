@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-06 · 批次 B8 全端「拾光簿 · 光影典藏室」视觉重塑与动效升级收官（`T-0714`–`T-0717` 完成，`T-0710` 复核并保留手测态，仓库已恢复私有）
+
+- **代码与云端门禁**：从 `codex/t-0711-studio-extensions`（`3390b98`）开出隔离工作树 `artifacts/worktrees/t-0714-shiguangbu-ui-redesign`（分支 `codex/t-0714-shiguangbu-ui-redesign`）。全仓纯原生 Swift 6 + SwiftUI 落地（零 WebView/JS/Electron，零新增外部库），精确代码提交 `917672f81c8cbe41c5ffa907850e303351ed8bfa` 通过完整 [`release_gate` 47652837523](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47652837523)（`22m57s`，macOS `27.0.1` / `Xcode 27.1` / `arm64`：**88 SwiftPM + 134 `AppMacTests` + 8 `AppMacUITests` 全绿**），并由同 SHA 补充验证 [`47647032247`](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47647032247)（`GiftExperienceUITests` 2/2 + `StudioExtensionsUITests` 1/2）与 [`47652879675`](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47652879675)（`testSyntheticT0104ImportReloadRestartAndAudioFallback` 1/1）补齐全部 12 组 UI 回归（合计 **234/234** 零失败）。所有产物落盘核验完毕后已立即执行 `gh repo edit yuexuanchi-sys/iosps-studio --visibility private` 并核验 `{"isPrivate":true,"nameWithOwner":"yuexuanchi-sys/iosps-studio","visibility":"PRIVATE"}`。
+- **四卡核心交付**：
+  1. **`T-0714` 全局设计底座、动效引擎与 Chrome 升级**：新增 `ShiguangbuMotion.swift`（4 套动力学弹簧、三档 `MotionLevel` 持久化与 Reduce Motion 联动、`AtelierSoundFeedback` 纯离线 44.1kHz PCM WAV 轻音合成与避让隔离）、`AtelierVisualKit.swift`（程序化宣纸/夜馆暗房微肌理、`KineticNumberText`、`SpineRibbonHeader`、`TactilePressButtonStyle`、`HoverTilt3DModifier`、`CopperShimmerPlaceholder`）、顶栏 `matchedGeometryEffect` 滑动暖铜胶囊与全局 `⌘K` 拾光目录检索浮层（`GlobalSearchPaletteView.swift`），以及护眼实时迷你预览卡/缩放标尺/动效轻音设置页（`AppSettingsView.swift`）和藏书票装帧可检索折叠关于页（`AboutLicensesView.swift`）。
+  2. **`T-0715` 重做首页「拾光簿 · 光影典藏大厅」与 360° 拾光盒**：重做 `BirthdayGreetingView.swift`（可跳过/重播「启封光影」序幕、烫金书脊扉页卡、5 章节循环空间典藏带与停驻记忆，100% 保留 `T-0104`/`T-0304`/`T-0710` 交互与 ID）；新增纯原生 360° 可拆解拾光盒（`AtelierHomeState.swift`、`KeepsakeBox3DView.swift`），支持 360° 拖拽旋转、缩放、平移、一键重置、「澄澈玻璃 / 磨砂宣纸」双材质无损切换及 6 层记忆夹层扇形拆解/重组并可点击任意夹层直达全屏庆生、心愿墙、彩蛋或音频播放；升级全屏生日模式烛光扩散、多签 3D 翻卡彩蛋与双列暖纸心愿便签墙。
+  3. **`T-0716` 作品回忆、回忆短片与素材库全量升级**：作品回忆（`PhotoMemoryStore`/`PhotoMemorySession`/`PhotoMemoryTimelineView`）新增「光影横卷」视图、等宽滚轮页码、Dock 式底部缩略带、本地收藏星标原子持久化（`favorites.json`）、实体抽出式暗房展台与立体相框空态；回忆短片（`PhotoMovieView`）升级暗房放映银幕框、机械时间码、色板胶片模板匣架、齿孔照片轨与流体光带进度条；素材库（`StudioAssetLibraryView`）升级磨砂典藏抽屉、双层滑动胶囊、全行零裁切分类栏、卡片微抬与在线 CC0 骨架屏/下载环。
+  4. **`T-0717` 修图工坊与视频剪辑台暗房统一及终审**：统一 Compositor（`ToolRail`/`QuickStudioBar`/`ProjectTabs`/`AppSlider`/`LayersPanel`/`LUTFilterControls`/`WrongLayerBanner`/`ContentView`/`FloatingPanel`/`NewCanvasSheet`/`SmartSourcePane`）与 NovaCut（`NovaCutWorkspaceView`/`VistaMontaje`/`PanelDeSubtitulos`/`EditorState.isPlaybackActive`）暗房微透炭灰与高对比亮暖铜精工质感，新增拖动实时数值气泡与暖铜游标，严守中央画布、视频监视器、多轨时间轴拖拽命中与导出像素/分辨率 100% 中性零污染（宿主单测像素断言通过）。
+- **交付包与截图证据**：
+  - 安装包：`artifacts/shiguangbu-b8/47652837523/iosps-macos-build/IOSPS.app.zip`（`16,144,644` B，SHA-256 `38a3075911d5951d4ba1eb01b107f7e8d9430fa5e33776d567b9171c3a2826f8`，`arm64` / `minos 26.0` / `sdk 27.0` / `adhoc` CDHash `06c28ceb4f578628115e618b3b37f4266b799fb6` / 空权限 `{}` / 105 项归档含 28 份 `AssetPacks` 与 15 份 `Notices`，零 `content/private/`；实启 Mach-O 哈希 `b4c4da86cabf38a2f2f1f2f366ed96adf98a5ef5470d8b342ab4ce8f00d6ff7a` 与包内 `MacOS/IOSPS` 完全一致）。
+  - 截图：`artifacts/shiguangbu-b8/47652837523/screenshots/`（共 67 张 PNG：4 张 `BirthdaySmokeSnapshot` + 26 张 B8 新界面原图 + 既有模块回归原图，全部 9 大新界面浅色/夜间护眼及 960×640 / 760×640 均已逐张目视审查）。
+- **状态与下一步**：`T-0714`–`T-0717` 已验收关单；保留 `T-0710` 为 `in-progress` 待用户在真机或远程 Mac 上完成 AC3 手测，并在目标 Mac 上用「设置 → 从文件夹导入生日素材…」导入真实 `content/private/`。双工作区 `python tools/check_repo.py` 均为 0 error；`main` 分支未改动也未推送。
+
+---
+
 ## 2026-12-06 · 批次 B7 四项扩展与 T-0104 实启验收收官（`T-0711`–`T-0713`、`T-0806` 完成，`T-0710` 复核并保留手测态，仓库已恢复私有）
 
 - **代码与云端门禁**：从 `codex/polish-round-1`（`310b26f`）开出隔离工作树 `artifacts/worktrees/t-0711-studio-extensions`（分支 `codex/t-0711-studio-extensions`）。精确测试候选 `eb0a9f6d76fa9eadfa0d9032cd17b7244449701f` 通过完整 [`release_gate` 47634802348](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47634802348)（`24m12s`，macOS `27.0.1` Build `26A434` / `Xcode 27.1` / `arm64`）：**88 SwiftPM + 129 `AppMacTests` + 11 `AppMacUITests` = 228/228**，零失败零跳过。跑完并落盘制品后立即执行 `gh repo edit yuexuanchi-sys/iosps-studio --visibility private` 并核验 `{"isPrivate":true,"visibility":"PRIVATE"}`。

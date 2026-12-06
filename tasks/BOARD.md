@@ -142,10 +142,10 @@ D-13 确认优先直接采用开源视频剪辑底座改造。以下 6 张待办
 | [T-0711](T-0711-asset-library-import-templates.md) | 统一素材库、合规开源素材扩展、本机导入与跨模块模板复用 | done | P1 | TemplateKit, MediaIO, ImageEngine, VideoEngine, AppMac, Assets | T-0422, T-0424, T-0506, T-0609, T-0706 | F-34 |
 | [T-0712](T-0712-day-night-eye-care-settings.md) | 日间与夜间护眼模式设置及色彩像素隔离 | done | P1 | DesignSystem, AppMac | T-0707 | F-35 |
 | [T-0713](T-0713-global-interface-scaling.md) | 全局界面缩放、剪辑缩放统一与两档窗口适配 | done | P1 | DesignSystem, VideoEngine, AppMac | T-0707, T-0609 | F-36 |
-| [T-0714](T-0714-atelier-design-system-and-chrome.md) | 「拾光簿」光影典藏室设计底座、动效引擎、全局检索与设置/关于页升级 | ready | P1 | DesignSystem, AppMac | T-0707, T-0712, T-0713 | F-01, F-26, F-35, F-36 |
-| [T-0715](T-0715-home-atelier-hall-and-3d-keepsake-box.md) | 重做首页「拾光簿 · 光影典藏大厅」、360° 可拆解拾光盒及庆生/彩蛋/便签动效 | ready | P1 | DesignSystem, AppMac | T-0714, T-0705, T-0709, T-0304 | F-01, F-03, F-04, F-05, F-25, F-27 |
-| [T-0716](T-0716-memories-movie-asset-library-upgrade.md) | 作品回忆立体展册、回忆短片暗房放映室与素材库抽屉全面升级 | ready | P1 | DesignSystem, MediaIO, AppMac | T-0714, T-0302, T-0506, T-0711 | F-02, F-15, F-34 |
-| [T-0717](T-0717-editors-darkroom-unification-and-release.md) | 修图工坊与视频剪辑台暗房质感统一、流畅弹出动效与全量云端 release_gate 终审 | ready | P1 | ImageEngine, VideoEngine, AppMac, infra | T-0714, T-0715, T-0716, T-0430, T-0609, T-0806 | F-07, F-08, F-16, F-31, F-32, F-35, F-36 |
+| [T-0714](T-0714-atelier-design-system-and-chrome.md) | 「拾光簿」光影典藏室设计底座、动效引擎、全局检索与设置/关于页升级 | done | P1 | DesignSystem, AppMac | T-0707, T-0712, T-0713 | F-01, F-26, F-35, F-36 |
+| [T-0715](T-0715-home-atelier-hall-and-3d-keepsake-box.md) | 重做首页「拾光簿 · 光影典藏大厅」、360° 可拆解拾光盒及庆生/彩蛋/便签动效 | done | P1 | DesignSystem, AppMac | T-0714, T-0705, T-0709, T-0304 | F-01, F-03, F-04, F-05, F-25, F-27 |
+| [T-0716](T-0716-memories-movie-asset-library-upgrade.md) | 作品回忆立体展册、回忆短片暗房放映室与素材库抽屉全面升级 | done | P1 | DesignSystem, MediaIO, AppMac | T-0714, T-0302, T-0506, T-0711 | F-02, F-15, F-34 |
+| [T-0717](T-0717-editors-darkroom-unification-and-release.md) | 修图工坊与视频剪辑台暗房质感统一、流畅弹出动效与全量云端 release_gate 终审 | done | P1 | ImageEngine, VideoEngine, AppMac, infra | T-0714, T-0715, T-0716, T-0430, T-0609, T-0806 | F-07, F-08, F-16, F-31, F-32, F-35, F-36 |
 
 ## M8 打包分发与交付
 
