@@ -216,7 +216,7 @@ final class StudioExtensionsUITests: XCTestCase {
         }
 
         let syntheticVoiceURL = syntheticAudioDir.appendingPathComponent("synthetic-voice.m4a")
-        try await writeSyntheticM4A(to: syntheticVoiceURL)
+        try await Self.writeSyntheticM4A(to: syntheticVoiceURL)
 
         try Data("合成验收祝福：愿新的一岁平安喜乐，岁岁常明。".utf8)
             .write(to: syntheticPrivate.appendingPathComponent("wishes.txt"))
@@ -450,7 +450,7 @@ final class StudioExtensionsUITests: XCTestCase {
         XCTAssertTrue(CGImageDestinationFinalize(dest))
     }
 
-    private func writeSyntheticM4A(to url: URL) async throws {
+    private static func writeSyntheticM4A(to url: URL) async throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .m4a)
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
