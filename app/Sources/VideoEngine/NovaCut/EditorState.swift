@@ -187,7 +187,7 @@ enum ModoDeMonitor: String, CaseIterable, Identifiable {
 public final class EditorState: ObservableObject {
     @AppStorage("iosps.video.proxyCacheLimitGB") var limiteDeProxiesGB = 20.0
     @Published private(set) var media: [MediaItem] = []
-    @Published private(set) var montaje = LineaDeTiempo.nueva(timebase: .p30)
+    @Published var montaje = LineaDeTiempo.nueva(timebase: .p30)
     private var medios: [UUID: MedioResuelto] = [:]
     private var mediosOriginales: [UUID: MedioResuelto] = [:]
     private var proxyURLs: [UUID: URL] = [:]
@@ -237,7 +237,7 @@ public final class EditorState: ObservableObject {
     private var exportTask: Task<Void, Never>?
     @Published private(set) var exportQueueCount = 0
     @Published var normalizacionDeExportacion: ObjetivoDeSonoridad = .ninguno
-    @Published var status = "导入视频或音频，开始剪辑。"
+    @Published public internal(set) var status = "导入视频或音频，开始剪辑。"
     private var tareaDeConformado: Task<Void, Never>?
     private var tareaDeProxies: Task<Void, Never>?
     private var generacionDeProxies = 0
