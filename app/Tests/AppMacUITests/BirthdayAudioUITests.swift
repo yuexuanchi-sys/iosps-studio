@@ -61,7 +61,7 @@ final class BirthdayAudioUITests: XCTestCase {
         // 2. Custom synthetic local M4A audio (dark mode): loads custom voice, plays in Home & Fullscreen, auto-stops on leave.
         do {
             let customAudio = customAudioDir.appendingPathComponent("wish.m4a")
-            try writeSyntheticM4A(to: customAudio, durationSeconds: 3.0, frequency: 523.25)
+            try writeSyntheticM4A(to: customAudio, durationSeconds: 18.0, frequency: 523.25)
             try Data("录了一段专属生日语音，愿你听见时嘴角上扬。".utf8)
                 .write(to: customGift.appendingPathComponent("wishes.txt"))
             try Data(#"{"schemaVersion":1,"birthday":"2000-06-15","metOn":"2023-01-01","wishesPath":"wishes.txt","audioPath":"audio/wish.m4a","memories":[]}"#.utf8)
