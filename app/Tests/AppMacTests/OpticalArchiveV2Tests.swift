@@ -126,13 +126,14 @@ final class OpticalArchiveV2Tests: XCTestCase {
         let boxDir = root.appendingPathComponent("MemoryLightBoxes", isDirectory: true)
         let boxSession = MemoryLightBoxSession(store: MemoryLightBoxStore(directory: boxDir))
         let resolvedA = try XCTUnwrap(memSession.items.first(where: { $0.id == idA }))
-        let created = try XCTUnwrap(await boxSession.saveLightBox(
+        let createdBox = await boxSession.saveLightBox(
             for: resolvedA,
             title: "京都樱花下午茶",
             subtitle: "320 × 240 px",
             category: "旅途拾光",
             story: "在木质廊檐下听雨喝抹茶的那个安静下午"
-        ))
+        )
+        let created = try XCTUnwrap(createdBox)
         XCTAssertTrue(boxSession.contains(memoryID: idA))
 
         // Unified Homepage 3D Archive Catalog appends NO.006 with verified stage photo cover URL.
