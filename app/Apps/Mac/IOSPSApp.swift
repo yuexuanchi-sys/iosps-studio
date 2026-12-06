@@ -1095,7 +1095,11 @@ private struct MainWindow: View {
 
     private func navigate(to target: MainNavigationPage) {
         eggTrigger = EasterEggTrigger()
-        AtelierSoundFeedback.play(.tap, enabled: displaySettings.interactionSoundEnabled, mutedByActivePlayback: birthday.audioStatus.isPlaying || editor.isPlaying)
+        AtelierSoundFeedback.play(
+            .tap,
+            enabled: displaySettings.interactionSoundEnabled,
+            mutedByActivePlayback: birthday.audioStatus.isPlaying || photoMovie.isPlaying || editor.isPlaybackActive
+        )
         if showsSettings {
             if let anim = ShiguangbuMotion.tactileSnap(for: effectiveMotionLevel) {
                 withAnimation(anim) { showsSettings = false }

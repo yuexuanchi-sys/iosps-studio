@@ -213,6 +213,8 @@ public final class EditorState: ObservableObject {
     @Published private(set) var entradaDeOrigen: [UUID: Int64] = [:]
     @Published private(set) var salidaDeOrigen: [UUID: Int64] = [:]
     @Published var isPlaying = false
+    /// Read-only playback status exposed to the host shell so optional UI micro-sounds never overlap video playback.
+    public var isPlaybackActive: Bool { isPlaying || isPlayingOrigen }
     @Published private(set) var playbackRate: Float = 0
     @Published var scrubbing = false
     @Published var zoomDeMonitor: Double = 1
