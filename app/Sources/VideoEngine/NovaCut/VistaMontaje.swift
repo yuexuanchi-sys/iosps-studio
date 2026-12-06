@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 struct VistaMontaje: View {
 
     @ObservedObject var editor: EditorState
+    let appearance: NovaCutWorkspaceView.Appearance
 
     @StateObject private var scrollController = TimelineScrollController()
     @State private var panOrigin: CGFloat?
@@ -50,7 +51,7 @@ struct VistaMontaje: View {
                 }
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(appearance.surface)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("时间轴")
         .accessibilityIdentifier("novacut-timeline")
@@ -74,7 +75,7 @@ struct VistaMontaje: View {
                     VStack(spacing: 5) {
                         Image(systemName: "arrow.down.circle")
                             .font(.system(size: 19))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(appearance.accent)
                         Text("把素材拖到时间轴")
                             .font(.callout.weight(.semibold))
                         Text("也可在素材箱选择素材，再点「添加到时间轴」")
@@ -116,7 +117,7 @@ struct VistaMontaje: View {
             playhead
             if let frame = editor.frameDeSuelta {
                 Rectangle()
-                    .fill(Color.accentColor)
+                    .fill(appearance.accent)
                     .frame(width: 2)
                     .offset(x: CGFloat(frame) * pointsPerFrame)
                     .allowsHitTesting(false)
@@ -157,7 +158,7 @@ struct VistaMontaje: View {
                     Image(systemName: tool.icono)
                         .frame(width: 22, height: 20)
                         .background(
-                            editor.herramienta == tool ? Color.accentColor.opacity(0.25) : .clear,
+                            editor.herramienta == tool ? appearance.accent.opacity(0.25) : .clear,
                             in: RoundedRectangle(cornerRadius: 4)
                         )
                 }
@@ -176,7 +177,7 @@ struct VistaMontaje: View {
                 editor.timelineHasFocus = true
             } label: {
                 Image(systemName: editor.imanActivo ? "magnet.fill" : "magnet")
-                    .foregroundStyle(editor.imanActivo ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(editor.imanActivo ? appearance.accent : Color.secondary)
             }
             .buttonStyle(.plain)
             .help("磁吸对齐剪切点和标记（S）")
@@ -294,7 +295,7 @@ struct VistaMontaje: View {
         }
         .font(.system(size: 12))
         .padding(.horizontal, 10).frame(height: 30)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(appearance.panel)
     }
 
 
@@ -308,7 +309,7 @@ struct VistaMontaje: View {
         }
         .frame(width: Self.headerWidth)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(appearance.panel)
     }
 
     private func trackHeader(_ pista: Pista) -> some View {
@@ -370,9 +371,9 @@ struct VistaMontaje: View {
         }
         .padding(.horizontal, 6)
         .frame(width: Self.headerWidth, height: pista.altura, alignment: .leading)
-        .background(activa ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.04))
+        .background(activa ? appearance.accent.opacity(0.16) : Color.primary.opacity(0.04))
         .overlay(alignment: .leading) {
-            Rectangle().fill(activa ? Color.accentColor : .clear).frame(width: 2)
+            Rectangle().fill(activa ? appearance.accent : .clear).frame(width: 2)
         }
         .contentShape(Rectangle())
         .onTapGesture { editor.pistaActiva = pista.id }

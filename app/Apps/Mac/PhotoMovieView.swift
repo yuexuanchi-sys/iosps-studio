@@ -26,7 +26,7 @@ struct PhotoMovieView: View {
     private var selection: Int { session.selectedPhotoIndex }
 
     var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery)
         VStack(alignment: .leading, spacing: 12) {
             header(palette: palette)
             HStack(alignment: .top, spacing: 14) {
@@ -42,7 +42,7 @@ struct PhotoMovieView: View {
         .padding(.top, 14)
         .padding(.bottom, 16)
         .frame(minWidth: 740, minHeight: 480)
-        .background { WarmAlbumBackdrop() }
+        .background { WarmAlbumBackdrop(surface: .gallery) }
         .onAppear { clampSelection() }
         .onChange(of: session.photos.count) { clampSelection() }
         .onDisappear(perform: session.pausePreview)
@@ -57,7 +57,7 @@ struct PhotoMovieView: View {
     private func header(palette: WarmAlbumPalette) -> some View {
         HStack(spacing: 8) {
             Text("回忆短片")
-                .font(.title2.weight(.semibold))
+                .font(.system(size: 22, weight: .semibold, design: .serif))
                 .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("photo-movie-title")
@@ -82,11 +82,7 @@ struct PhotoMovieView: View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack {
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(
-                        session.hasPreview
-                            ? Color.black
-                            : (dropTargeted ? palette.accent.opacity(0.16) : palette.paper)
-                    )
+                    .fill(dropTargeted && !session.hasPreview ? StudioPalette.panel : StudioPalette.canvas)
                 if session.hasPreview {
                     PhotoMoviePlayerView(player: session.player)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -94,10 +90,10 @@ struct PhotoMovieView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "film.stack")
                             .font(.title)
-                            .foregroundStyle(palette.accent)
+                            .foregroundStyle(StudioPalette.accent)
                             .accessibilityHidden(true)
                         Text(hasPhotos ? "点击「生成并播放预览」查看短片效果" : "添加或拖入照片，一键生成回忆短片")
-                            .foregroundStyle(palette.secondaryInk)
+                            .foregroundStyle(StudioPalette.caption)
                             .multilineTextAlignment(.center)
                     }
                     .padding(12)
@@ -105,7 +101,7 @@ struct PhotoMovieView: View {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(dropTargeted ? palette.accent : palette.border, lineWidth: 1)
+                    .strokeBorder(dropTargeted ? StudioPalette.accent : StudioPalette.border, lineWidth: 1)
                     .allowsHitTesting(false)
             }
             .overlay {

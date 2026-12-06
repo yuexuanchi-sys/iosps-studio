@@ -51,7 +51,7 @@ struct AboutLicensesView: View {
     }
 
     var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery)
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
                 if let icon = NSApp.applicationIconImage {
@@ -131,6 +131,6 @@ struct AboutLicensesView: View {
         }
         .padding(18)
         .frame(minWidth: 520, minHeight: 420)
-        .background { WarmAlbumBackdrop() }
+        .background { WarmAlbumBackdrop(surface: .gallery) }
     }
 }

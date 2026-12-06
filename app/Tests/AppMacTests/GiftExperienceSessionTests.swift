@@ -1,3 +1,4 @@
+import AppKit
 import BirthdayCore
 import CoreGraphics
 import DesignSystem
@@ -5,6 +6,7 @@ import Foundation
 import GiftKit
 import ImageIO
 import MediaIO
+import SwiftUI
 import UniformTypeIdentifiers
 @testable import VideoEngine
 import XCTest
@@ -21,6 +23,46 @@ final class GiftExperienceSessionTests: XCTestCase {
         )
         XCTAssertFalse(MainNavigationPage.allCases.map(\.accessibilityIdentifier).contains("shared-media-entry"))
         XCTAssertEqual(HomeDestination.allCases.map(\.title), ["修图工坊", "视频剪辑", "回忆短片", "作品回忆"])
+    }
+
+    @MainActor
+    func testSharedNavigationAndWorkspacePaletteKeepsNeutralSurfacesAndReadableControls() throws {
+        func rgb(_ color: Color) throws -> NSColor {
+            try XCTUnwrap(NSColor(color).usingColorSpace(.sRGB))
+        }
+
+        func luminance(_ color: Color) throws -> Double {
+            let color = try rgb(color)
+            func linearize(_ value: CGFloat) -> Double {
+                let channel = Double(value)
+                return channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linearize(color.redComponent)
+                + 0.7152 * linearize(color.greenComponent)
+                + 0.0722 * linearize(color.blueComponent)
+        }
+
+        func contrast(_ foreground: Color, _ background: Color) throws -> Double {
+            let ink = try luminance(foreground)
+            let surface = try luminance(background)
+            return (max(ink, surface) + 0.05) / (min(ink, surface) + 0.05)
+        }
+
+        for scheme in [ColorScheme.light, .dark] {
+            let gallery = WarmAlbumPalette(colorScheme: scheme, surface: .gallery)
+            XCTAssertGreaterThanOrEqual(try contrast(gallery.ink, gallery.paper), 4.5)
+            XCTAssertGreaterThanOrEqual(try contrast(gallery.secondaryInk, gallery.paper), 4.5)
+            XCTAssertGreaterThanOrEqual(try contrast(gallery.navigationInk, gallery.navigationSelection), 4.5)
+            XCTAssertGreaterThanOrEqual(try contrast(gallery.navigationAccent, gallery.navigationSelection), 3.0)
+        }
+
+        for surface in [StudioPalette.surface, StudioPalette.panel, StudioPalette.canvas] {
+            let color = try rgb(surface)
+            XCTAssertEqual(color.redComponent, color.greenComponent, accuracy: 0.001)
+            XCTAssertEqual(color.greenComponent, color.blueComponent, accuracy: 0.001)
+        }
+        XCTAssertGreaterThanOrEqual(try contrast(StudioPalette.caption, StudioPalette.canvas), 4.5)
+        XCTAssertGreaterThanOrEqual(try contrast(.white, StudioPalette.action), 4.5)
     }
 
     @MainActor

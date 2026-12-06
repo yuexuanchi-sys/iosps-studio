@@ -32,9 +32,38 @@ struct PlayerView: NSViewRepresentable {
     }
 }
 public struct NovaCutWorkspaceView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var editor: EditorState
 
     private let filters: [FilterChoice]
+    private let appearance: Appearance
+
+    /// Workbench colors supplied by the host, separate from media and timeline clip colors.
+    public struct Appearance: Sendable {
+        let surface: Color
+        let panel: Color
+        let canvas: Color
+        let accent: Color
+        let action: Color
+
+        public init(surface: Color, panel: Color, canvas: Color, accent: Color, action: Color) {
+            self.surface = surface
+            self.panel = panel
+            self.canvas = canvas
+            self.accent = accent
+            self.action = action
+        }
+
+        public static var system: Self {
+            Self(
+                surface: Color(nsColor: .windowBackgroundColor),
+                panel: Color(nsColor: .controlBackgroundColor),
+                canvas: .black,
+                accent: .accentColor,
+                action: .accentColor
+            )
+        }
+    }
 
     public struct FilterChoice: Identifiable, Sendable {
         public let id: String
@@ -46,9 +75,10 @@ public struct NovaCutWorkspaceView: View {
         }
     }
 
-    public init(editor: EditorState, filters: [FilterChoice]) {
+    public init(editor: EditorState, filters: [FilterChoice], appearance: Appearance = .system) {
         self.editor = editor
         self.filters = filters
+        self.appearance = appearance
     }
 
     private enum Workbench: String, Identifiable {
@@ -83,7 +113,8 @@ public struct NovaCutWorkspaceView: View {
             minHeight: Self.altoMinimoDelLienzo * escalaDeInterfaz
         )
         .clipped()
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(appearance.surface)
+        .tint(appearance.action)
         .onDeleteCommand { deleteSelection() }
         .dropDestination(for: URL.self) { urls, _ in
             editor.importURLs(urls)
@@ -190,7 +221,7 @@ public struct NovaCutWorkspaceView: View {
                 .padding(.horizontal, 10)
         }
         .frame(height: 40)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(appearance.panel)
     }
 
     private var barraSuperior: some View {
@@ -555,7 +586,7 @@ public struct NovaCutWorkspaceView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .background(appearance.panel)
             HStack(spacing: 5) {
                 Menu("筛选") {
                     Picker("素材类型", selection: $editor.filtroDeMedio) {
@@ -747,7 +778,7 @@ public struct NovaCutWorkspaceView: View {
             .accessibilityIdentifier("novacut-monitor-mode")
             .padding(.horizontal, 10)
             .frame(height: 34)
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background(appearance.surface)
 
             if editor.monitorActual == .programa {
                 programaMonitor
@@ -760,10 +791,10 @@ public struct NovaCutWorkspaceView: View {
     private var programaMonitor: some View {
         VStack(spacing: 0) {
             ZStack {
-                Color.black
+                appearance.canvas
                 PlayerView(player: editor.player)
                     .scaleEffect(editor.zoomDeMonitor)
-                    .animation(.easeInOut(duration: 0.15), value: editor.zoomDeMonitor)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: editor.zoomDeMonitor)
                 if editor.duracionEnFrames == 0 {
                     monitorMessage(
                         icon: "play.rectangle",
@@ -899,7 +930,7 @@ public struct NovaCutWorkspaceView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 3))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 3)
-                                    .stroke(esActivo ? Color.accentColor : Color(nsColor: .separatorColor), lineWidth: esActivo ? 2 : 1)
+                                    .stroke(esActivo ? appearance.accent : Color(nsColor: .separatorColor), lineWidth: esActivo ? 2 : 1)
                             )
                             HStack(spacing: 3) {
                                 Text(nombre).font(.system(size: 9)).lineLimit(1)
@@ -912,7 +943,7 @@ public struct NovaCutWorkspaceView: View {
                             .frame(width: 110)
                         }
                         .padding(4)
-                        .background(esActivo ? Color.accentColor.opacity(0.15) : Color.clear)
+                        .background(esActivo ? appearance.accent.opacity(0.15) : Color.clear)
                         .cornerRadius(5)
                     }
                     .buttonStyle(.plain)
@@ -978,7 +1009,7 @@ public struct NovaCutWorkspaceView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(appearance.surface)
         .onAppear {
             editor.prepararVisorMultiAngulo(visor)
         }
@@ -996,7 +1027,7 @@ public struct NovaCutWorkspaceView: View {
     private var origenMonitor: some View {
         VStack(spacing: 0) {
             ZStack {
-                Color.black
+                appearance.canvas
                 if let item = editor.selectedMedia {
                     if item.isPhoto, let photo = editor.miniatura(for: item) {
                         Image(decorative: photo, scale: 1).resizable().scaledToFit()
@@ -1828,7 +1859,7 @@ public struct NovaCutWorkspaceView: View {
         }
     }
 
-    private var timeline: some View { VistaMontaje(editor: editor) }
+    private var timeline: some View { VistaMontaje(editor: editor, appearance: appearance) }
 
     private var historiaDeEdicion: some View {
         DisclosureGroup(isExpanded: $historiaExpandida) {
@@ -1904,6 +1935,7 @@ public struct NovaCutWorkspaceView: View {
             }
         }
         .font(.system(size: 10)).padding(.horizontal, 12).frame(height: 28)
+        .background(appearance.panel)
     }
 
     private func panelTitle(_ title: String, count: Int?) -> some View {
@@ -1913,7 +1945,7 @@ public struct NovaCutWorkspaceView: View {
             Spacer()
         }
         .padding(.horizontal, 12).frame(height: 34)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(appearance.panel)
     }
 }
 

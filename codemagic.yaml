@@ -30,18 +30,25 @@ workflows:
           cd app
           "$xcodegen" generate
 
-      - name: 验证彩蛋和首页音频
+      - name: 验证首页反馈与全软件界面
         script: |
           set -euo pipefail
           test_dir="$(mktemp -d)"
           cd app
           xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Debug \
             -destination 'platform=macOS,arch=arm64' -derivedDataPath "$test_dir" \
-            -parallel-testing-enabled NO \
+            -parallel-testing-enabled NO -resultBundlePath "$test_dir/Visuals.xcresult" \
             -only-testing:AppMacTests/BirthdayAudioPlayerTests \
+            -only-testing:AppMacTests/GiftExperienceSessionTests/testSharedNavigationAndWorkspacePaletteKeepsNeutralSurfacesAndReadableControls \
+            -only-testing:AppMacUITests/GiftExperienceUITests \
             -only-testing:AppMacUITests/BirthdayAudioUITests \
             -only-testing:AppMacUITests/BirthdayCelebrationUITests/testEggRequiresThreeClicksAndKeyboardCanOpenIt \
             test
+          screenshot_dir="$HOME/Desktop/拾光簿自测/界面截图"
+          mkdir -p "$screenshot_dir"
+          if ! xcrun xcresulttool export attachments --path "$test_dir/Visuals.xcresult" --output-path "$screenshot_dir"; then
+            printf '无法提取界面截图，仍可从远程桌面查看各页面。\n'
+          fi
 
       - name: 构建拾光簿并准备桌面测试素材
         script: |

@@ -1,4 +1,5 @@
 import AppKit
+import DesignSystem
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -113,7 +114,7 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(Color(red: 0.17, green: 0.22, blue: 0.28))
+                    .background(StudioPalette.panel)
                     .accessibilityIdentifier("sample-guide-banner")
                     Divider()
                 }
@@ -221,7 +222,7 @@ struct ContentView: View {
     // Split again for 1.1: the chain outgrew the type checker once more.
     @ViewBuilder private var editorChrome: some View {
         editorStack
-        .background(Color(white: 0.14))
+        .background(StudioPalette.surface)
         .frame(minWidth: 720, minHeight: 464)
         .coordinateSpace(name: "editor")
         .onDrop(of: [UTType.fileURL.identifier, UTType.image.identifier, ProjectWorkspace.layerType],

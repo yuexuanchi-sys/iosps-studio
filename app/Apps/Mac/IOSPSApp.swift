@@ -405,6 +405,8 @@ private struct MainWindow: View {
             } else {
                 ProgressView("正在准备修图工作区…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(StudioPalette.surface)
+                    .environment(\.colorScheme, .dark)
             }
         case .movie:
             PhotoMovieView(
@@ -429,9 +431,18 @@ private struct MainWindow: View {
                 }
             )
         case .video:
-            NovaCutWorkspaceView(editor: editor, filters: PhotoFilterPreset.allCases.map {
-                .init(id: $0.rawValue, name: $0.displayName)
-            })
+            NovaCutWorkspaceView(
+                editor: editor,
+                filters: PhotoFilterPreset.allCases.map { .init(id: $0.rawValue, name: $0.displayName) },
+                appearance: .init(
+                    surface: StudioPalette.surface,
+                    panel: StudioPalette.panel,
+                    canvas: StudioPalette.canvas,
+                    accent: StudioPalette.accent,
+                    action: StudioPalette.action
+                )
+            )
+            .environment(\.colorScheme, .dark)
         case .birthday:
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 greeting(at: context.date)
@@ -673,6 +684,7 @@ private struct MainWindow: View {
                             Image(systemName: item.symbolName)
                                 .font(.system(size: 11, weight: .semibold))
                                 .frame(width: 14)
+                                .foregroundStyle(active ? palette.navigationAccent : palette.secondaryInk)
                             Text(verbatim: item.title)
                                 .font(.system(size: 12, weight: active ? .semibold : .medium))
                                 .lineLimit(1)
@@ -681,9 +693,9 @@ private struct MainWindow: View {
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
-                        .foregroundStyle(active ? Color.white : Color.primary)
+                        .foregroundStyle(active ? palette.navigationInk : palette.ink)
                         .background(
-                            active ? palette.buttonTint : Color.clear,
+                            active ? palette.navigationSelection : Color.clear,
                             in: Capsule()
                         )
                         .contentShape(Capsule())
@@ -697,7 +709,12 @@ private struct MainWindow: View {
             }
             .fixedSize(horizontal: true, vertical: false)
             .padding(2)
-            .background(Color.secondary.opacity(0.11), in: Capsule())
+            .background(palette.navigationRail, in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(palette.subtleBorder, lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
         }
     }
 

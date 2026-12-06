@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 /// Always-visible single-row Chinese quick-action bar above the tool header strip.
@@ -141,7 +142,7 @@ struct QuickStudioBar: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 36)
-        .background(Color(white: 0.165))
+        .background(StudioPalette.panel)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("常用快捷修图栏")
         .accessibilityIdentifier("quick-studio-bar")

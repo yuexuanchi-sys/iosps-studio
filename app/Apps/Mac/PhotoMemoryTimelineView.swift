@@ -23,7 +23,7 @@ struct PhotoMemoryTimelineView: View {
     }
 
     var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery)
         Group {
             if let detail = session.selectedMemory {
                 detailView(for: detail, palette: palette)
@@ -34,7 +34,7 @@ struct PhotoMemoryTimelineView: View {
         .font(.system(size: largeText ? 18 : 14))
         .controlSize(largeText ? .large : .regular)
         .frame(minWidth: 740, minHeight: 480)
-        .background { WarmAlbumBackdrop() }
+        .background { WarmAlbumBackdrop(surface: .gallery) }
         .task {
             await session.reload()
             restoreListFocus()
@@ -66,10 +66,16 @@ struct PhotoMemoryTimelineView: View {
                         LazyVStack(alignment: .leading, spacing: 18) {
                             ForEach(session.daySections) { section in
                                 VStack(alignment: .leading, spacing: 10) {
-                                    Text(verbatim: section.title)
-                                        .font(.system(size: largeText ? 21 : 15, weight: .semibold))
-                                        .foregroundStyle(palette.secondaryInk)
-                                        .accessibilityAddTraits(.isHeader)
+                                    HStack(spacing: 8) {
+                                        Capsule()
+                                            .fill(palette.accent)
+                                            .frame(width: 14, height: 2)
+                                            .accessibilityHidden(true)
+                                        Text(verbatim: section.title)
+                                            .font(.system(size: largeText ? 21 : 15, weight: .semibold))
+                                            .foregroundStyle(palette.secondaryInk)
+                                            .accessibilityAddTraits(.isHeader)
+                                    }
                                     ForEach(section.items) { item in
                                         let index = flatIndexByID[item.id] ?? 0
                                         memoryRow(item, index: index, palette: palette)

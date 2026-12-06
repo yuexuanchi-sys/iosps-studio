@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
@@ -12,33 +13,36 @@ struct ProjectWorkspaceView: View {
         let tab = workspace.current
         VStack(spacing: 0) {
             if !tab.session.canvasOnly {
-                documentBar.disabled(workspace.isManaging)
-                Divider()
-                if tab.controller.conflictingDraftSource != nil {
-                    Text("当前编辑与磁盘工程不一致。保存时请选择新位置，磁盘工程会保留。")
-                        .font(.callout)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                }
-                if let message = recovery?.recoveryMessage {
-                    Text(message)
-                        .font(.callout)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                }
-                if let recovery, let message = recovery.errorMessage {
-                    HStack {
-                        Text(message)
-                        Spacer()
-                        Button("重试草稿保存") { Task { await recovery.flush() } }
-                            .disabled(workspace.isManaging)
+                Group {
+                    documentBar.disabled(workspace.isManaging)
+                    Divider()
+                    if tab.controller.conflictingDraftSource != nil {
+                        Text("当前编辑与磁盘工程不一致。保存时请选择新位置，磁盘工程会保留。")
+                            .font(.callout)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5)
                     }
-                    .font(.callout)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
+                    if let message = recovery?.recoveryMessage {
+                        Text(message)
+                            .font(.callout)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5)
+                    }
+                    if let recovery, let message = recovery.errorMessage {
+                        HStack {
+                            Text(message)
+                            Spacer()
+                            Button("重试草稿保存") { Task { await recovery.flush() } }
+                                .disabled(workspace.isManaging)
+                        }
+                        .font(.callout)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                    }
                 }
+                .environment(\.colorScheme, .dark)
             }
             ContentView(session: tab.session, workspace: workspace)
                 .id(tab.id)
@@ -46,6 +50,8 @@ struct ProjectWorkspaceView: View {
                 .psdConversionSheet(tab.session)
                 .rawDevelopSheet(tab.session)
         }
+        .background(StudioPalette.surface)
+        .tint(StudioPalette.action)
         .focusedSceneValue(\.compositorWorkspace, workspace)
     }
 
@@ -83,6 +89,7 @@ struct ProjectWorkspaceView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 3)
+        .background(StudioPalette.panel)
     }
 
     private func chooseImages() async {
@@ -461,8 +468,12 @@ private struct ProjectTabButton: View {
             }
         }
         .frame(height: 28)
-        .background(targeted ? Color.accentColor.opacity(0.3) : Color.primary.opacity(active ? 0.12 : 0.035), in: Capsule())
-        .overlay(Capsule().strokeBorder(targeted ? Color.accentColor : Color.primary.opacity(active ? 0.22 : 0.08), lineWidth: targeted ? 2 : 1))
+        .background(StudioPalette.accent.opacity(targeted ? 0.26 : active ? 0.15 : 0), in: Capsule())
+        .overlay {
+            Capsule()
+                .strokeBorder(StudioPalette.accent.opacity(targeted ? 1 : active ? 0.48 : 0.16), lineWidth: targeted ? 2 : 1)
+                .allowsHitTesting(false)
+        }
         .help(targeted ? "添加到 \(tab.title)" : tab.title)
         .onDrop(of: [UTType.fileURL.identifier, UTType.image.identifier, ProjectWorkspace.layerType], delegate:
             ProjectTabDropDelegate(workspace: workspace, destination: tab.id, targeted: $targeted))

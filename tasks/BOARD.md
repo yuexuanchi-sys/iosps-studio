@@ -138,7 +138,7 @@ D-13 确认优先直接采用开源视频剪辑底座改造。以下 6 张待办
 | [T-0707](T-0707-visual-unification-and-navigation.md) | 整体功能验收后的全局导航优化、调试页清理与视觉统一 | done | P2 | DesignSystem, AppMac | T-0302, T-0430, T-0506, T-0609, T-0705 | F-01, F-02, F-15, F-16, F-32 |
 | [T-0708](T-0708-module-transitions-and-handoff.md) | 模块切换过渡动画、跨模块联动与焦点连贯 | done | P2 | DesignSystem, AppMac | T-0707 | F-02, F-15, F-16, F-32 |
 | [T-0709](T-0709-gift-personalization-and-branding.md) | 礼物专属小功能、纪念互动与正式命名图标终审 | done | P2 | GiftKit, DesignSystem, AppMac, Assets | T-0303, T-0708 | F-01, F-03, F-27 |
-| [T-0710](T-0710-birthday-home-polish.md) | 首页彩蛋与自动播放润色 | in-progress | P1 | DesignSystem, AppMac, infra | T-0303, T-0304, T-0709 | F-03, F-04 |
+| [T-0710](T-0710-birthday-home-polish.md) | 首轮界面统一与首页润色 | in-progress | P1 | DesignSystem, AppMac, VideoEngine, infra | T-0303, T-0304, T-0707, T-0709 | F-01, F-02, F-03, F-04, F-15, F-16 |
 
 ## M8 打包分发与交付
 

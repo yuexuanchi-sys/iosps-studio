@@ -190,6 +190,7 @@ final class GiftExperienceUITests: XCTestCase {
         XCTAssertTrue(persistedWish.fastExists(timeout: 8))
         XCTAssertTrue(textContains("今年一起去看海", in: persistedWish), persistedWish.debugDescription)
         app.buttons["birthday-wish-close"].click()
+        captureCompactNavigation(relaunchedWindow, appearance: "light")
     }
 
     @MainActor
@@ -278,6 +279,27 @@ final class GiftExperienceUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["birthday-title"].fastExists(timeout: 10))
         setWidth(760, of: window)
         attach(window, as: "b5-home-dark-760x640")
+        captureCompactNavigation(window, appearance: "dark")
+    }
+
+    @MainActor
+    private func captureCompactNavigation(_ window: XCUIElement, appearance: String) {
+        setWidth(760, of: window)
+        XCTAssertEqual(window.frame.width, 760, accuracy: 5)
+        let pages: [(tab: String, title: String, control: XCUIElement)] = [
+            ("birthday-home-entry", "home", window.staticTexts["birthday-title"]),
+            ("memories-entry", "memories", window.staticTexts["memories-title"]),
+            ("photo-editor-entry", "photo", window.buttons["compositor-workspace-import"]),
+            ("photo-movie-entry", "movie", window.buttons["photo-movie-export"]),
+            ("video-editor-entry", "video", window.buttons["novacut-export"]),
+        ]
+        for page in pages {
+            window.toolbars.buttons[page.tab].click()
+            XCTAssertTrue(page.control.fastExists(timeout: 12), window.debugDescription)
+            let bounds = window.frame.insetBy(dx: -1, dy: -1)
+            XCTAssertTrue(bounds.contains(page.control.frame), "Clipped control on \(page.title)")
+            attach(window, as: "polish-\(page.title)-\(appearance)-760x640")
+        }
     }
 
     @MainActor
