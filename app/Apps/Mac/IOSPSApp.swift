@@ -723,6 +723,7 @@ private struct MainWindow: View {
             isArchiveExtracted: extractedBinding,
             stageBackdrop: backdropView,
             stageUsesLive3D: stageLive,
+            stageIsReady: stageBridge.isReady && stageBridge.lastError == nil,
             musicTracks: birthday.availableMusicTracks,
             activeMusicTrackID: birthday.selectedTrackID,
             isQQMusicConnected: birthday.isQQMusicConnected,

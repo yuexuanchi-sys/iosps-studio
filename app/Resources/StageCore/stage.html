@@ -6,17 +6,24 @@
   <title>Shiguangbu Optical Stage Core V2</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body, #stage { width: 100%; height: 100%; overflow: hidden; background: #EAE4DC; user-select: none; -webkit-user-select: none; }
+    html, body, #stage {
+      width: 100%;
+      height: 100%;
+      overflow: hidden !important;
+      background: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      scrollbar-width: none;
+    }
+    html::-webkit-scrollbar, body::-webkit-scrollbar, #stage::-webkit-scrollbar { display: none; }
     canvas { display: block; width: 100%; height: 100%; outline: none; }
   </style>
 </head>
 <body>
   <div id="stage"></div>
-  <script src="./stage-core.js"></script>
+  <script src="shiguangbu-stage://app/stage-core.js"></script>
   <script>
     (function () {
-      var host = document.getElementById('stage');
-      if (!window.ShiguangbuStage) return;
       var post = function (payload) {
         try {
           if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.shiguangbuStage) {
@@ -24,6 +31,17 @@
           }
         } catch (_) {}
       };
+      window.addEventListener('error', function (e) {
+        post({ type: 'error', message: 'JS error: ' + String(e && e.message ? e.message : e) });
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        post({ type: 'error', message: 'Promise rejection: ' + String(e && e.reason ? e.reason : e) });
+      });
+      var host = document.getElementById('stage');
+      if (!window.ShiguangbuStage) {
+        post({ type: 'error', message: 'ShiguangbuStage global missing after stage-core.js load' });
+        return;
+      }
       try {
         var stage = window.ShiguangbuStage.mount(host, {
           theme: 'light',

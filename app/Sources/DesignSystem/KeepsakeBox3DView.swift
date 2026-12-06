@@ -555,7 +555,7 @@ public struct KeepsakeBox3DView: View {
                     }
                     .frame(width: 268 * state.zoom, height: 186 * state.zoom)
                     .offset(x: item.offsetX, y: item.offsetY)
-                    .zIndex(item.depthZ)
+                    .zIndex(isFocal ? item.depthZ + 1000 : item.depthZ)
             }
         }
         .contentShape(Rectangle())

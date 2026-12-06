@@ -70,6 +70,7 @@ public struct BirthdayGreetingView: View {
     private let isArchiveExtracted: Binding<Bool>?
     private let stageBackdrop: AnyView?
     private let stageUsesLive3D: Bool
+    private let stageIsReady: Bool
     private let musicTracks: [HomeMusicTrackOption]
     private let activeMusicTrackID: String
     private let isQQMusicConnected: Bool
@@ -141,6 +142,7 @@ public struct BirthdayGreetingView: View {
         isArchiveExtracted: Binding<Bool>? = nil,
         stageBackdrop: AnyView? = nil,
         stageUsesLive3D: Bool = false,
+        stageIsReady: Bool = true,
         musicTracks: [HomeMusicTrackOption] = [],
         activeMusicTrackID: String = "",
         isQQMusicConnected: Bool = false,
@@ -190,6 +192,7 @@ public struct BirthdayGreetingView: View {
         self.isArchiveExtracted = isArchiveExtracted
         self.stageBackdrop = stageBackdrop
         self.stageUsesLive3D = stageUsesLive3D
+        self.stageIsReady = stageIsReady
         self.musicTracks = musicTracks
         self.activeMusicTrackID = activeMusicTrackID
         self.isQQMusicConnected = isQQMusicConnected
@@ -281,20 +284,28 @@ public struct BirthdayGreetingView: View {
         GeometryReader { geo in
             let isCompact = geo.size.width < 820 || interfaceScale >= 1.2
             ZStack {
-                // Full-bleed Stage Backdrop (live WebGL2 OpticalStageWebView OR crisp pure-SwiftUI architectural static frame)
+                // Full-bleed Stage Backdrop (live WebGL2 OpticalStageWebView with instant architectural underlay until ready)
                 if let stageBackdrop, isInteractiveAppHall, stageUsesLive3D, !prefersReducedMotion {
                     ZStack {
-                        ArchivalPaperBackdrop(surface: .gallery)
-                            .ignoresSafeArea()
+                        ArchitecturalStaticStageBackdrop(
+                            activeItem: activeItem,
+                            isExtracted: hallMode == .hall && extracted
+                        )
+                        .ignoresSafeArea()
+                        .opacity(stageIsReady ? 0.0 : 1.0)
+
                         stageBackdrop
                             .ignoresSafeArea()
+                            .opacity(stageIsReady ? 1.0 : 0.01)
                     }
+                    .zIndex(0)
                 } else {
                     ArchitecturalStaticStageBackdrop(
                         activeItem: activeItem,
                         isExtracted: isInteractiveAppHall && hallMode == .hall && extracted
                     )
                     .ignoresSafeArea()
+                    .zIndex(0)
                 }
 
                 if !isInteractiveAppHall {
@@ -311,7 +322,7 @@ public struct BirthdayGreetingView: View {
                         birthday: birthday,
                         metrics: metrics,
                         audio: audio,
-                        usesLiveWebGLStage: stageUsesLive3D && !prefersReducedMotion,
+                        usesLiveWebGLStage: stageUsesLive3D && stageIsReady && !prefersReducedMotion,
                         liveYawDegrees: boxTelemetry?.yaw,
                         liveZoomPercent: boxTelemetry?.zoom,
                         onStageCommand: onStageBoxCommand,
@@ -319,12 +330,15 @@ public struct BirthdayGreetingView: View {
                         onClose: { setHallMode(.hall) }
                     )
                     .transition(prefersReducedMotion ? .identity : .opacity)
+                    .zIndex(5)
                 } else if extracted {
                     archiveIntroOverlay(palette: palette, isCompact: isCompact)
                         .transition(prefersReducedMotion ? .identity : .opacity.combined(with: .move(edge: .trailing)))
+                        .zIndex(5)
                 } else {
                     archiveHallOverviewHUD(palette: palette, isCompact: isCompact)
                         .transition(.opacity)
+                        .zIndex(5)
                 }
 
                 // Inline Archive LightBox Search Overlay (triggered from top-right "检索拾光盒")
@@ -674,105 +688,110 @@ public struct BirthdayGreetingView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
 
             // RIGHT 48%: Swiss Editorial Archive Introduction Sheet (matching reference screenshot!)
+            // Keep metadata & sub-tabs directly outside ScrollView so hit-testing over live WKWebView is 100% crisp.
             VStack(alignment: .leading, spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        // Top eyebrow pair
-                        HStack {
-                            Text("BOX \(activeItem.code)")
-                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                .tracking(1.4)
-                                .foregroundStyle(palette.accent)
-                            Spacer()
-                            Text("光影典藏档案")
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .tracking(1.2)
-                                .foregroundStyle(palette.secondaryInk)
-                        }
-
-                        // Headline & subtitle
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: activeItem.title)
-                                .font(.system(size: isCompact ? 24 : 30, weight: .semibold, design: .serif))
-                                .foregroundStyle(palette.ink)
-                                .accessibilityIdentifier("archive-intro-title")
-                            Text(verbatim: activeItem.subtitle)
-                                .font(.subheadline)
-                                .foregroundStyle(palette.secondaryInk)
-                        }
-
-                        // Crisp 1px architectural divider rule
-                        Rectangle()
-                            .fill(palette.ink.opacity(0.75))
-                            .frame(height: 1.2)
-
-                        // 2x2 Structured Metadata Grid (matching screenshot DEPARTMENT / COLLECTION / RELATED / STATUS)
-                        VStack(spacing: 12) {
-                            HStack(alignment: .top, spacing: 16) {
-                                metadataCell(label: "CATEGORY / 分类", value: activeItem.category, palette: palette)
-                                metadataCell(label: "COLLECTION / 典藏合集", value: activeItem.collectionName, palette: palette)
-                            }
-                            HStack(alignment: .top, spacing: 16) {
-                                metadataCell(
-                                    label: activeItem.resolutionLabel != nil ? "SPEC / 影像规格" : "ARCHIVE / 档案标识",
-                                    value: activeItem.resolutionLabel ?? activeItem.dateLabel,
-                                    palette: palette
-                                )
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("STATUS / 状态")
-                                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                                        .foregroundStyle(palette.secondaryInk)
-                                    HStack(spacing: 5) {
-                                        Circle()
-                                            .fill(palette.accent)
-                                            .frame(width: 6, height: 6)
-                                        Text(activeItem.kind == .memory ? "已封存 · 可端详编辑" : "已归档 · 可直达")
-                                            .font(.subheadline.weight(.medium))
-                                            .foregroundStyle(palette.ink)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-
-                        // 3 Underlined Editorial Sub-Tabs (matching 01 概述 / 02 研究记录 / 03 访问日志)
-                        HStack(spacing: 18) {
-                            ForEach(ArchiveDetailTab.allCases) { tab in
-                                let selected = activeDetailTab == tab
-                                Button {
-                                    AtelierSoundFeedback.play(.tap, enabled: soundEnabled)
-                                    activeDetailTab = tab
-                                    isEditingStory = false
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Text(verbatim: tab.code)
-                                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                            .foregroundStyle(selected ? palette.accent : palette.secondaryInk)
-                                        Text(verbatim: tab.title)
-                                            .font(.system(size: 12.5, weight: selected ? .semibold : .regular))
-                                            .foregroundStyle(selected ? palette.ink : palette.secondaryInk)
-                                    }
-                                    .padding(.bottom, 6)
-                                    .overlay(alignment: .bottom) {
-                                        if selected {
-                                            Rectangle().fill(palette.ink).frame(height: 1.5)
-                                        }
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("archive-intro-tab-\(tab.rawValue)")
-                            }
-                            Spacer()
-                        }
-                        .overlay(alignment: .bottom) {
-                            Rectangle().fill(palette.subtleBorder).frame(height: 0.75)
-                        }
-
-                        // Sub-Tab Content
-                        archiveDetailTabBody(palette: palette)
+                VStack(alignment: .leading, spacing: 14) {
+                    // Top eyebrow pair
+                    HStack {
+                        Text("BOX \(activeItem.code)")
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .tracking(1.4)
+                            .foregroundStyle(palette.accent)
+                        Spacer()
+                        Text("光影典藏档案")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .tracking(1.2)
+                            .foregroundStyle(palette.secondaryInk)
                     }
-                    .padding(isCompact ? 18 : 26)
+
+                    // Headline & subtitle
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: activeItem.title)
+                            .font(.system(size: isCompact ? 24 : 30, weight: .semibold, design: .serif))
+                            .foregroundStyle(palette.ink)
+                            .accessibilityIdentifier("archive-intro-title")
+                        Text(verbatim: activeItem.subtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(palette.secondaryInk)
+                    }
+
+                    // Crisp 1px architectural divider rule
+                    Rectangle()
+                        .fill(palette.ink.opacity(0.75))
+                        .frame(height: 1.2)
+
+                    // 2x2 Structured Metadata Grid (matching screenshot DEPARTMENT / COLLECTION / RELATED / STATUS)
+                    VStack(spacing: 12) {
+                        HStack(alignment: .top, spacing: 16) {
+                            metadataCell(label: "CATEGORY / 分类", value: activeItem.category, palette: palette)
+                            metadataCell(label: "COLLECTION / 典藏合集", value: activeItem.collectionName, palette: palette)
+                        }
+                        HStack(alignment: .top, spacing: 16) {
+                            metadataCell(
+                                label: activeItem.resolutionLabel != nil ? "SPEC / 影像规格" : "ARCHIVE / 档案标识",
+                                value: activeItem.resolutionLabel ?? activeItem.dateLabel,
+                                palette: palette
+                            )
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("STATUS / 状态")
+                                    .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(palette.secondaryInk)
+                                HStack(spacing: 5) {
+                                    Circle()
+                                        .fill(palette.accent)
+                                        .frame(width: 6, height: 6)
+                                    Text(activeItem.kind == .memory ? "已封存 · 可端详编辑" : "已归档 · 可直达")
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(palette.ink)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+
+                    // 3 Underlined Editorial Sub-Tabs (matching 01 概述 / 02 研究记录 / 03 访问日志)
+                    HStack(spacing: 18) {
+                        ForEach(ArchiveDetailTab.allCases) { tab in
+                            let selected = activeDetailTab == tab
+                            Button {
+                                AtelierSoundFeedback.play(.tap, enabled: soundEnabled)
+                                activeDetailTab = tab
+                                isEditingStory = false
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(verbatim: tab.code)
+                                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(selected ? palette.accent : palette.secondaryInk)
+                                    Text(verbatim: tab.title)
+                                        .font(.system(size: 12.5, weight: selected ? .semibold : .regular))
+                                        .foregroundStyle(selected ? palette.ink : palette.secondaryInk)
+                                }
+                                .padding(.bottom, 6)
+                                .overlay(alignment: .bottom) {
+                                    if selected {
+                                        Rectangle().fill(palette.ink).frame(height: 1.5)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("archive-intro-tab-\(tab.rawValue)")
+                        }
+                        Spacer()
+                    }
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(palette.subtleBorder).frame(height: 0.75)
+                    }
                 }
+                .padding(.horizontal, isCompact ? 18 : 26)
+                .padding(.top, isCompact ? 18 : 24)
+
+                // Scrollable Sub-Tab Body
+                ScrollView {
+                    archiveDetailTabBody(palette: palette)
+                        .padding(.horizontal, isCompact ? 18 : 26)
+                        .padding(.vertical, 14)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 // Bottom Action Bar (matching reference screenshot's bold dark CTA bar + secondary action)
                 VStack(spacing: 10) {

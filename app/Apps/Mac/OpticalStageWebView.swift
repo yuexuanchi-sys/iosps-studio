@@ -97,13 +97,29 @@ final class OpticalStageSchemeHandler: NSObject, WKURLSchemeHandler {
             return
         }
 
-        let response = URLResponse(
+        let headers: [String: String] = [
+            "Content-Type": resolved.mimeType,
+            "Content-Length": "\(data.count)",
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "no-store",
+        ]
+        if let httpResponse = HTTPURLResponse(
             url: requestURL,
-            mimeType: resolved.mimeType,
-            expectedContentLength: data.count,
-            textEncodingName: resolved.mimeType.contains("utf-8") ? "utf-8" : nil
-        )
-        urlSchemeTask.didReceive(response)
+            statusCode: 200,
+            httpVersion: "HTTP/1.1",
+            headerFields: headers
+        ) {
+            urlSchemeTask.didReceive(httpResponse)
+        } else {
+            let pureMime = resolved.mimeType.split(separator: ";").first.map(String.init) ?? "application/octet-stream"
+            let response = URLResponse(
+                url: requestURL,
+                mimeType: pureMime,
+                expectedContentLength: data.count,
+                textEncodingName: resolved.mimeType.contains("utf-8") ? "utf-8" : nil
+            )
+            urlSchemeTask.didReceive(response)
+        }
         urlSchemeTask.didReceive(data)
         urlSchemeTask.didFinish()
     }
@@ -347,6 +363,7 @@ final class OpticalStageBridge: NSObject {
         case "ready":
             isReady = true
             lastError = nil
+            NSLog("[OpticalStage] Ready (version=%@)", (dict["version"] as? String) ?? "unknown")
             let payload = pendingCatalog.map(StageCatalogPayloadItem.init(from:))
             lastCatalogSignature = Self.catalogSignature(for: payload)
             pushCatalog(payload)
@@ -388,10 +405,18 @@ final class OpticalStageBridge: NSObject {
                 onBoxLayerPicked?(layerID)
             }
         case "error":
-            lastError = dict["message"] as? String ?? "WebGL stage unavailable"
+            let message = dict["message"] as? String ?? "WebGL stage unavailable"
+            lastError = message
+            NSLog("[OpticalStage] JS error: %@", message)
         default:
             break
         }
+    }
+
+    func markNavigationError(_ error: any Error) {
+        lastError = error.localizedDescription
+        isReady = false
+        NSLog("[OpticalStage] Navigation failed: %@", error.localizedDescription)
     }
 
     private func pushCatalog(_ payload: [StageCatalogPayloadItem]) {
@@ -478,6 +503,23 @@ struct OpticalStageWebView: NSViewRepresentable {
         ) async -> WKNavigationActionPolicy {
             // Strictly allow ONLY our local offline `shiguangbu-stage://` scheme!
             navigationAction.request.url?.scheme == OpticalStageSchemeHandler.scheme ? .allow : .cancel
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            NSLog("[OpticalStage] WKWebView didFinish: %@", webView.url?.absoluteString ?? "nil")
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+            bridge.markNavigationError(error)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+            bridge.markNavigationError(error)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            NSLog("[OpticalStage] WebContent process terminated; falling back gracefully.")
+            bridge.detach()
         }
     }
 
