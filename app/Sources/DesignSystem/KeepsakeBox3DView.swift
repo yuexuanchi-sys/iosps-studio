@@ -508,42 +508,52 @@ public struct KeepsakeBox3DView: View {
 
     /// Pure-SwiftUI fallback view rendered only when WebGL stage is disabled (Static Eye Care / Reduce Motion).
     private func staticFallbackStage(palette: WarmAlbumPalette) -> some View {
-        let projected = state.projectedLayers(separation: state.isExploded ? 36.0 : 5.0)
+        let projected = state.projectedLayers(separation: state.isExploded ? 40.0 : 5.0)
+        let focalLayer = state.selectedLayer ?? projected.last?.layer
         return ZStack {
             ForEach(projected, id: \.layer) { item in
                 let isSelected = state.selectedLayer == item.layer
+                let isFocal = item.layer == focalLayer
                 let meta = layerDisplayMeta(for: item.layer)
                 RoundedRectangle(cornerRadius: 10)
                     .fill(
                         item.layer == .outerHaloGlass
-                            ? palette.paperElevated.opacity(state.material == .clearGlass ? 0.35 : 0.78)
-                            : palette.paperElevated.opacity(0.92)
+                            ? palette.paperElevated.opacity(state.material == .clearGlass ? 0.30 : 0.88)
+                            : palette.paperElevated.opacity(isFocal ? 0.98 : 0.94)
                     )
                     .overlay {
                         RoundedRectangle(cornerRadius: 10)
                             .strokeBorder(isSelected ? palette.accent : palette.goldLeaf.opacity(0.55), lineWidth: isSelected ? 2 : 1)
                     }
-                    .overlay {
-                        VStack(spacing: 6) {
-                            Text(verbatim: "\(item.layer.code) · \(meta.title)")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(palette.ink)
-                            if item.layer == .candleWishArt, let url = activeItem.photoURL, let nsImage = NSImage(contentsOf: url) {
-                                Image(nsImage: nsImage)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(maxHeight: 110)
-                            } else {
-                                Text(verbatim: meta.liveDetail)
-                                    .font(.caption2)
-                                    .foregroundStyle(palette.secondaryInk)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(3)
-                                    .padding(.horizontal, 12)
+                    .overlay(alignment: isFocal ? .center : .bottomLeading) {
+                        if isFocal {
+                            VStack(spacing: 6) {
+                                Text(verbatim: "\(item.layer.code) · \(meta.title)")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(palette.ink)
+                                if item.layer == .candleWishArt, let url = activeItem.photoURL, let nsImage = NSImage(contentsOf: url) {
+                                    Image(nsImage: nsImage)
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(maxHeight: 110)
+                                } else {
+                                    Text(verbatim: meta.liveDetail)
+                                        .font(.caption2)
+                                        .foregroundStyle(palette.secondaryInk)
+                                        .multilineTextAlignment(.center)
+                                        .lineLimit(3)
+                                        .padding(.horizontal, 14)
+                                }
                             }
+                        } else if state.isExploded {
+                            Text(verbatim: "\(item.layer.code) · \(meta.title)")
+                                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                                .foregroundStyle(palette.secondaryInk)
+                                .padding(.horizontal, 10)
+                                .padding(.bottom, 6)
                         }
                     }
-                    .frame(width: 260 * state.zoom, height: 186 * state.zoom)
+                    .frame(width: 268 * state.zoom, height: 186 * state.zoom)
                     .offset(x: item.offsetX, y: item.offsetY)
                     .zIndex(item.depthZ)
             }

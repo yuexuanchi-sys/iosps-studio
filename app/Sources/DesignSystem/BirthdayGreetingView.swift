@@ -214,7 +214,7 @@ public struct BirthdayGreetingView: View {
     }
 
     private var prefersReducedMotion: Bool {
-        if let override = reduceMotionOverride, override { return true }
+        if let override = reduceMotionOverride { return override }
         if systemReduceMotion { return true }
         return envMotionLevel == .staticEyeCare
     }
@@ -283,8 +283,12 @@ public struct BirthdayGreetingView: View {
             ZStack {
                 // Full-bleed Stage Backdrop (live WebGL2 OpticalStageWebView OR crisp pure-SwiftUI architectural static frame)
                 if let stageBackdrop, isInteractiveAppHall, stageUsesLive3D, !prefersReducedMotion {
-                    stageBackdrop
-                        .ignoresSafeArea()
+                    ZStack {
+                        ArchivalPaperBackdrop(surface: .gallery)
+                            .ignoresSafeArea()
+                        stageBackdrop
+                            .ignoresSafeArea()
+                    }
                 } else {
                     ArchitecturalStaticStageBackdrop(
                         activeItem: activeItem,
@@ -1672,6 +1676,7 @@ public struct BirthdayGreetingView: View {
         if let openAccessibleEgg {
             control
                 .focusable()
+                .focusEffectDisabled()
                 .focused($eggFocused)
                 .accessibilityFocused($accessibleEggFocused)
                 .accessibilityAction(.default, openAccessibleEgg)

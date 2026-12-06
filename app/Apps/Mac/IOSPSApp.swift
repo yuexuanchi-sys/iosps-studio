@@ -1092,20 +1092,14 @@ private struct MainWindow: View {
 
     private func flipEggSlip(to nextIndex: Int, direction: Double) {
         AtelierSoundFeedback.play(.chapterTick, enabled: displaySettings.interactionSoundEnabled, mutedByActivePlayback: birthday.audioStatus.isPlaying)
+        selectedEggSlipIndex = nextIndex
         guard !prefersReducedMotion else {
-            selectedEggSlipIndex = nextIndex
+            eggFlipDegrees = 0
             return
         }
-        withAnimation(.easeIn(duration: 0.12)) {
-            eggFlipDegrees = direction * 14
-        }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(110))
-            selectedEggSlipIndex = nextIndex
-            eggFlipDegrees = -direction * 14
-            withAnimation(ShiguangbuMotion.ceremonialUnfold(for: effectiveMotionLevel)) {
-                eggFlipDegrees = 0
-            }
+        eggFlipDegrees = -direction * 12
+        withAnimation(ShiguangbuMotion.ceremonialUnfold(for: effectiveMotionLevel)) {
+            eggFlipDegrees = 0
         }
     }
 
