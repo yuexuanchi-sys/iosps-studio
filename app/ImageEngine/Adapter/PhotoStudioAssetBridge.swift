@@ -369,15 +369,16 @@ extension ProjectWorkspace {
         if !resolvedHeading.isEmpty {
             let color = PhotoLayoutLayers.components(valid.inkRGB)
             let frame = resolve(valid.headingFrame)
+            let boxSize = CGSize(width: max(16, frame.width), height: max(16, frame.height))
             var cfg = PhotoTextConfiguration()
             cfg.content = resolvedHeading
             cfg.font = .pingFangSemibold
-            cfg.fontSize = min(frame.height * 0.56, (frame.width - 2 * LayerTextStyle.padding) / CGFloat(max(1, resolvedHeading.count)))
+            cfg.fontSize = max(8, min(boxSize.height * 0.56, max(8, (boxSize.width - 2 * LayerTextStyle.padding) / CGFloat(max(1, resolvedHeading.count)))))
             cfg.red = Double(color.red)
             cfg.green = Double(color.green)
             cfg.blue = Double(color.blue)
             var style = cfg.makeLayerTextStyle()
-            style.boxSize = frame.size
+            style.boxSize = boxSize
             let image = try EditorSession.textImage(style)
             var textLayer = try PhotoLayoutLayers.imageLayer(image, name: EditorSession.layerName(for: resolvedHeading),
                                                              frame: CGRect(origin: frame.origin, size: CGSize(width: image.width, height: image.height)))
@@ -389,15 +390,16 @@ extension ProjectWorkspace {
         if !resolvedMessage.isEmpty {
             let color = PhotoLayoutLayers.components(valid.inkRGB)
             let frame = resolve(valid.messageFrame)
+            let boxSize = CGSize(width: max(16, frame.width), height: max(16, frame.height))
             var cfg = PhotoTextConfiguration()
             cfg.content = resolvedMessage
             cfg.font = .pingFangRegular
-            cfg.fontSize = min(frame.height * 0.30, (frame.width - 2 * LayerTextStyle.padding) / 11.0)
+            cfg.fontSize = max(6, min(boxSize.height * 0.30, max(6, (boxSize.width - 2 * LayerTextStyle.padding) / 11.0)))
             cfg.red = Double(color.red)
             cfg.green = Double(color.green)
             cfg.blue = Double(color.blue)
             var style = cfg.makeLayerTextStyle()
-            style.boxSize = frame.size
+            style.boxSize = boxSize
             let image = try EditorSession.textImage(style)
             var textLayer = try PhotoLayoutLayers.imageLayer(image, name: EditorSession.layerName(for: resolvedMessage),
                                                              frame: CGRect(origin: frame.origin, size: CGSize(width: image.width, height: image.height)))
