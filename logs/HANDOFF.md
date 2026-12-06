@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-05 · 按用户要求取消云打包 47613886004 并将仓库改回 Private
+
+- **操作与回读**：已取消云端 CI run `47613886004` 并终止本地监听任务；执行 `gh repo edit yuexuanchi-sys/iosps-studio --visibility private`，回读确认 `{"isPrivate":true,"nameWithOwner":"yuexuanchi-sys/iosps-studio","visibility":"PRIVATE"}`。
+- **当前可用包与源码状态**：
+  - 本地已验收且可直接安装的最终签名包仍为 `47607275813`（候选 `d4a686f`，位于 `artifacts/final-batch-b6/47607275813/iosps-macos-build/IOSPS.app.zip` 与 `artifacts/gift-delivery-ready/IOSPS.app.zip`，SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7`），配套 `安装私人祝福.command` 导入本机私人祝福；
+  - 任务分支 `codex/t-0304-final-delivery` 上的提交 `6a14fac` 已包含「同目录 `content-private/` 自动导入 + 包内 `Contents/Resources/GiftContent/` 读取」代码及对应单测（因云打包已取消，待后续在本地 Mac 或下次打包时编入安装包，已从 `gift-delivery-ready/` 移除未匹配旧包的单文件封装脚本以防误用）。
+
+---
+
 ## 2026-12-05 · 应用户自测润色需要，经零隐私审计将仓库临时切回 Public
 
 - **背景与审计**：首版验收并恢复私有仓后，用户计划在 Mac 上自测「拾光簿」并进行后续润色修改，明确授权先将远端仓库切回公开以保留云端 macOS CI 构建能力。切回前已再次复核 `git ls-files content/private artifacts` 为空且全仓追踪文件零个人信息泄露。
