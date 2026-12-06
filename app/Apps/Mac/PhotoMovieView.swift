@@ -191,9 +191,16 @@ struct PhotoMovieView: View {
                     .font(.headline)
                     .foregroundStyle(palette.ink)
                 Spacer()
-                Text("共 \(session.allTemplates.count) 套模板")
-                    .font(.caption)
-                    .foregroundStyle(palette.secondaryInk)
+                HStack(spacing: 4) {
+                    Text("共 \(session.catalog.count) 套内置模板")
+                        .font(.caption)
+                        .foregroundStyle(palette.secondaryInk)
+                    if !session.extraTemplates.isEmpty {
+                        Text("· +\(session.extraTemplates.count) 扩展/自定")
+                            .font(.caption)
+                            .foregroundStyle(palette.accent)
+                    }
+                }
             }
             ScrollView(.horizontal, showsIndicators: true) {
                 HStack(spacing: 8) {
