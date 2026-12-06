@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-05 · 应用户自测润色需要，经零隐私审计将仓库临时切回 Public
+
+- **背景与审计**：首版验收并恢复私有仓后，用户计划在 Mac 上自测「拾光簿」并进行后续润色修改，明确授权先将远端仓库切回公开以保留云端 macOS CI 构建能力。切回前已再次复核 `git ls-files content/private artifacts` 为空且全仓追踪文件零个人信息泄露。
+- **回读结果**：`gh repo edit yuexuanchi-sys/iosps-studio --visibility public` → `{"isPrivate":false,"nameWithOwner":"yuexuanchi-sys/iosps-studio","visibility":"PUBLIC"}`。后续全部润色构建完成后须再次改回 `private`。
+
+---
+
 ## 2026-12-05 · `T-0104` 本地素材确认关闭，首版全部 85 张有效任务卡圆满收官
 
 - **关闭项**：`T-0104`（生日祝福与彩蛋素材收集）经用户确认本机 `content/private/` 目录结构与数量无误（清单 1 份、祝福文本 1 份、4 签彩蛋文本 1 份，音乐暂沿用内置原创八音盒旋律；零私人内容写入任何 Git 追踪文件，`git ls-files content/private` 与 `git status` 均为空）。
