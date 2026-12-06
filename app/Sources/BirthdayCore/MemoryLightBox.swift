@@ -112,10 +112,10 @@ public struct MemoryLightBoxCollection: Equatable, Codable, Sendable {
     }
 
     @discardableResult
-    public mutating func toggleFavorite(id: UUID, at date: Date = .now) -> Bool {
+    public mutating func toggleFavorite(id: UUID) -> Bool {
         guard let idx = items.firstIndex(where: { $0.id == id }) else { return false }
         items[idx].isFavorite.toggle()
-        items[idx].updatedAt = date
+        items.sort(by: Self.isOrderedBefore)
         return items[idx].isFavorite
     }
 
