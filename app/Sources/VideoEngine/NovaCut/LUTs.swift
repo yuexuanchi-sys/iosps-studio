@@ -29,11 +29,14 @@ enum ParseadorDeCubes {
         }
         guard referencia == (referencia as NSString).lastPathComponent,
               (referencia as NSString).pathExtension.lowercased() == "cube" else { return nil }
-        return Bundle.main.url(
-            forResource: (referencia as NSString).deletingPathExtension,
-            withExtension: "cube",
-            subdirectory: "LUTs"
-        )?.path
+        let stem = (referencia as NSString).deletingPathExtension
+        if let builtin = Bundle.main.url(forResource: stem, withExtension: "cube", subdirectory: "LUTs") {
+            return builtin.path
+        }
+        if let gtg = Bundle.main.url(forResource: stem, withExtension: "cube", subdirectory: "AssetPacks/gtg-color-grading") {
+            return gtg.path
+        }
+        return nil
     }
 
     static func cargar(ruta: String) -> CuboDeLUT? {
@@ -89,9 +92,14 @@ enum ParseadorDeCubes {
         if let n = tamano3D, n > 0 {
             let esperadas = n * n * n * 3
             guard valores.count >= esperadas else { return nil }
+            let trimmed = Array(valores.prefix(esperadas))
+            if n == 65 {
+                return remuestrearCubo3D(trimmed, desde: 65, hasta: 33, minimo: minimo, maximo: maximo)
+            }
+            guard n <= 64 else { return nil }
             return CuboDeLUT(
                 tamano: n,
-                datos: datosRGBA(Array(valores.prefix(esperadas)), tamano: n, minimo: minimo, maximo: maximo)
+                datos: datosRGBA(trimmed, tamano: n, minimo: minimo, maximo: maximo)
             )
         }
         if let n = tamano1D, n > 0, !valores.isEmpty {
@@ -170,5 +178,57 @@ enum ParseadorDeCubes {
             i += 3
         }
         return datos
+    }
+
+    private static func remuestrearCubo3D(
+        _ valores: [Double],
+        desde dim: Int,
+        hasta objetivo: Int,
+        minimo: (Double, Double, Double),
+        maximo: (Double, Double, Double)
+    ) -> CuboDeLUT {
+        let escalaR = maximo.0 - minimo.0 > 0 ? 1.0 / (maximo.0 - minimo.0) : 1.0
+        let escalaG = maximo.1 - minimo.1 > 0 ? 1.0 / (maximo.1 - minimo.1) : 1.0
+        let escalaB = maximo.2 - minimo.2 > 0 ? 1.0 / (maximo.2 - minimo.2) : 1.0
+        func muestra(_ r: Int, _ g: Int, _ b: Int, _ ch: Int) -> Double {
+            let raw = valores[(r + dim * (g + dim * b)) * 3 + ch]
+            switch ch {
+            case 0: return min(max((raw - minimo.0) * escalaR, 0), 1)
+            case 1: return min(max((raw - minimo.1) * escalaG, 0), 1)
+            default: return min(max((raw - minimo.2) * escalaB, 0), 1)
+            }
+        }
+        var datos = Data(capacity: objetivo * objetivo * objetivo * 4 * MemoryLayout<Float>.size)
+        let paso = Double(dim - 1) / Double(objetivo - 1)
+        for bi in 0..<objetivo {
+            let bf = Double(bi) * paso
+            let b0 = Int(bf.rounded(.down))
+            let b1 = min(dim - 1, b0 + 1)
+            let bt = bf - Double(b0)
+            for gi in 0..<objetivo {
+                let gf = Double(gi) * paso
+                let g0 = Int(gf.rounded(.down))
+                let g1 = min(dim - 1, g0 + 1)
+                let gt = gf - Double(g0)
+                for ri in 0..<objetivo {
+                    let rf = Double(ri) * paso
+                    let r0 = Int(rf.rounded(.down))
+                    let r1 = min(dim - 1, r0 + 1)
+                    let rt = rf - Double(r0)
+                    for ch in 0..<3 {
+                        let c00 = muestra(r0, g0, b0, ch) * (1 - rt) + muestra(r1, g0, b0, ch) * rt
+                        let c10 = muestra(r0, g1, b0, ch) * (1 - rt) + muestra(r1, g1, b0, ch) * rt
+                        let c01 = muestra(r0, g0, b1, ch) * (1 - rt) + muestra(r1, g0, b1, ch) * rt
+                        let c11 = muestra(r0, g1, b1, ch) * (1 - rt) + muestra(r1, g1, b1, ch) * rt
+                        let c0 = c00 * (1 - gt) + c10 * gt
+                        let c1 = c01 * (1 - gt) + c11 * gt
+                        let val = Float(min(max(c0 * (1 - bt) + c1 * bt, 0), 1))
+                        datos.append(contentsOf: withUnsafeBytes(of: val) { Array($0) })
+                    }
+                    datos.append(contentsOf: withUnsafeBytes(of: Float(1)) { Array($0) })
+                }
+            }
+        }
+        return CuboDeLUT(tamano: objetivo, datos: datos)
     }
 }

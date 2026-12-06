@@ -5,7 +5,11 @@ import SwiftUI
 /// Provides one-click entry into the most common everyday photo workflows while sharing
 /// the exact same underlying `EditorSession` document, layers, selection, and undo stack.
 struct QuickStudioBar: View {
+    @Environment(\.eyeCareTone) private var eyeCareTone
+    @Environment(\.iospsInterfaceScale) private var interfaceScale
     @Bindable var session: EditorSession
+    var onOpenAssetLibrary: (() -> Void)? = nil
+    var onSaveAsTemplate: (() -> Void)? = nil
 
     private var hasDocument: Bool { session.document != nil }
 
@@ -90,6 +94,19 @@ struct QuickStudioBar: View {
                         session.showsCollage = true
                     }
 
+                    if let onOpenAssetLibrary {
+                        quickButton("素材库", systemImage: "square.grid.2x2", id: "quick-bar-asset-library",
+                                    help: "浏览内置、开源与本机导入贴纸、LUT、特效预设和模板",
+                                    action: onOpenAssetLibrary)
+                    }
+
+                    if let onSaveAsTemplate {
+                        quickButton("存为模板", systemImage: "square.and.arrow.down.on.square", id: "quick-bar-save-template",
+                                    help: "将当前修图版式与调色保存为可复用模板（使用占位保护原图）",
+                                    action: onSaveAsTemplate)
+                            .disabled(!hasDocument)
+                    }
+
                     Divider().frame(height: 16).padding(.horizontal, 2)
 
                     quickButton("对比原图", systemImage: "rectangle.split.2x1", id: "quick-bar-compare",
@@ -141,8 +158,8 @@ struct QuickStudioBar: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: 36)
-        .background(StudioPalette.panel)
+        .frame(height: max(36, (36 * min(1.3, max(0.9, interfaceScale))).rounded()))
+        .background(StudioPalette.panel(for: eyeCareTone))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("常用快捷修图栏")
         .accessibilityIdentifier("quick-studio-bar")

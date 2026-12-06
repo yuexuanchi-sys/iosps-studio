@@ -1,6 +1,7 @@
 import AVFoundation
 import BirthdayCore
 import CoreGraphics
+import CoreImage
 import CoreMedia
 import CoreText
 import CoreVideo
@@ -94,12 +95,13 @@ public enum PhotoMovieRenderer {
     private static let samplesPerVideoFrame = audioSampleRate / VideoTiming.framesPerSecond
     private static let motionScale: CGFloat = 1.12
 
-    /// Publishes an H.264 movie (with optional AAC music) after every frame encodes cleanly.
+    /// Publishes an H.264 movie (with optional AAC music and scene LUT grading) after every frame encodes cleanly.
     public static func write(
         photos: [PhotoMovieInput],
         template: MemoryTemplate,
         music: PhotoMovieMusic? = nil,
         pacing: MusicPacingPlan? = nil,
+        lutResolver: (@Sendable (String) -> URL?)? = nil,
         to destination: URL,
         progress: (@Sendable (Double) -> Void)? = nil
     ) async throws {
@@ -154,6 +156,7 @@ public enum PhotoMovieRenderer {
                 scenes: scenes,
                 shotFrames: shotFrames,
                 timeline: timeline,
+                lutResolver: lutResolver,
                 to: videoURL,
                 progressRange: 0.0...0.8,
                 progress: progress
@@ -175,6 +178,7 @@ public enum PhotoMovieRenderer {
                 scenes: scenes,
                 shotFrames: shotFrames,
                 timeline: timeline,
+                lutResolver: lutResolver,
                 to: staging,
                 progressRange: 0.0...1.0,
                 progress: progress
@@ -190,6 +194,7 @@ public enum PhotoMovieRenderer {
         scenes: [TemplateScene],
         shotFrames: [Int],
         timeline: Timeline,
+        lutResolver: (@Sendable (String) -> URL?)?,
         to outputURL: URL,
         progressRange: ClosedRange<Double>,
         progress: (@Sendable (Double) -> Void)?
@@ -239,10 +244,12 @@ public enum PhotoMovieRenderer {
                 return next
             }()
             if loadedImages[primaryIndex] == nil {
-                loadedImages[primaryIndex] = try readPhoto(photos[primaryIndex])
+                let raw = try readPhoto(photos[primaryIndex])
+                loadedImages[primaryIndex] = applyFilterIfNeeded(raw, filterID: scenes[primaryIndex].filterID, lutResolver: lutResolver)
             }
             if let secondaryIndex, loadedImages[secondaryIndex] == nil {
-                loadedImages[secondaryIndex] = try readPhoto(photos[secondaryIndex])
+                let raw = try readPhoto(photos[secondaryIndex])
+                loadedImages[secondaryIndex] = applyFilterIfNeeded(raw, filterID: scenes[secondaryIndex].filterID, lutResolver: lutResolver)
             }
             guard let primaryImage = loadedImages[primaryIndex] else {
                 throw Failure.unreadablePhoto(photos[primaryIndex].id)
@@ -476,6 +483,37 @@ public enum PhotoMovieRenderer {
             throw Failure.unreadablePhoto(photo.id)
         }
         return image
+    }
+
+    private nonisolated(unsafe) static let filterCIContext = CIContext(options: [
+        .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB) as Any,
+        .outputColorSpace: CGColorSpace(name: CGColorSpace.sRGB) as Any,
+    ])
+
+    private static func applyFilterIfNeeded(
+        _ image: CGImage,
+        filterID: String?,
+        lutResolver: (@Sendable (String) -> URL?)?
+    ) -> CGImage {
+        guard let rawID = filterID?.trimmingCharacters(in: .whitespacesAndNewlines), !rawID.isEmpty else {
+            return image
+        }
+        let resolvedPath: String? = {
+            if let url = lutResolver?(rawID), FileManager.default.isReadableFile(atPath: url.path) {
+                return url.path
+            }
+            let fileName = rawID.hasSuffix(".cube") ? rawID : "\(rawID).cube"
+            return ParseadorDeCubes.rutaLocal(fileName) ?? ParseadorDeCubes.rutaLocal(rawID)
+        }()
+        guard let resolvedPath, let cube = ParseadorDeCubes.cargar(ruta: resolvedPath) else {
+            return image
+        }
+        let input = CIImage(cgImage: image)
+        let filtered = input.applyingFilter("CIColorCube", parameters: [
+            "inputCubeDimension": cube.tamano,
+            "inputCubeData": cube.datos,
+        ]).cropped(to: input.extent)
+        return filterCIContext.createCGImage(filtered, from: input.extent) ?? image
     }
 
     private static func makeFrame(

@@ -6,6 +6,8 @@ import SwiftUI
 @MainActor
 public struct BirthdayGreetingView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.eyeCareTone) private var eyeCareTone
+    @Environment(\.iospsInterfaceScale) private var interfaceScale
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @FocusState private var eggFocused: Bool
     @AccessibilityFocusState private var accessibleEggFocused: Bool
@@ -88,7 +90,7 @@ public struct BirthdayGreetingView: View {
     }
 
     public var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
         ViewThatFits(in: .vertical) {
             homeStack(palette: palette)
             ScrollView {
@@ -163,13 +165,13 @@ public struct BirthdayGreetingView: View {
                 }
             }
             Text("生日快乐", bundle: .module)
-                .font(.system(size: enlargedText ? 50 : 38, weight: .semibold, design: .serif))
+                .font(.system(size: enlargedText ? 50 : AppInterfaceScale.scaledFont(38, by: interfaceScale, minSize: 28, maxSize: 52), weight: .semibold, design: .serif))
                 .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("birthday-title")
                 .accessibilityFocused($accessibleTitleFocused)
             greetingWish
-                .font(.system(size: enlargedText ? 19 : 15))
+                .font(.system(size: enlargedText ? 19 : AppInterfaceScale.scaledFont(15, by: interfaceScale, minSize: 13, maxSize: 23)))
                 .foregroundStyle(palette.secondaryInk)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
@@ -364,7 +366,7 @@ public struct BirthdayGreetingView: View {
                     Text("已相识 \(days) 天", bundle: .module)
                 }
             }
-            .font(.system(size: enlargedText ? 15 : 13))
+            .font(.system(size: enlargedText ? 15 : AppInterfaceScale.scaledFont(13, by: interfaceScale, minSize: 11, maxSize: 19)))
             .foregroundStyle(palette.secondaryInk)
         } else if onSelectDestination != nil {
             let milestones = GiftMilestone.milestones(birthday: birthday, metrics: metrics)
@@ -389,12 +391,14 @@ public struct BirthdayGreetingView: View {
 
     private func destinationStrip(palette: WarmAlbumPalette, action: @escaping (HomeDestination) -> Void) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                ForEach(HomeDestination.allCases) { destination in
-                    destinationCard(destination, palette: palette, action: action)
+            if interfaceScale <= 1.16 {
+                HStack(spacing: 10) {
+                    ForEach(HomeDestination.allCases) { destination in
+                        destinationCard(destination, palette: palette, action: action)
+                    }
                 }
+                .frame(minWidth: 680)
             }
-            .frame(minWidth: 680)
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(HomeDestination.allCases) { destination in
@@ -415,13 +419,13 @@ public struct BirthdayGreetingView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: destination.symbolName)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: AppInterfaceScale.scaledFont(14, by: interfaceScale, minSize: 12, maxSize: 20), weight: .semibold))
                         .foregroundStyle(palette.accent)
                         .frame(width: 28, height: 28)
                         .background(palette.surfaceTint, in: RoundedRectangle(cornerRadius: 8))
                         .accessibilityHidden(true)
                     Text(verbatim: destination.title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: AppInterfaceScale.scaledFont(14, by: interfaceScale, minSize: 12, maxSize: 20), weight: .semibold))
                         .foregroundStyle(palette.ink)
                         .lineLimit(1)
                     Spacer(minLength: 0)
@@ -429,7 +433,7 @@ public struct BirthdayGreetingView: View {
                 Text(verbatim: destination.subtitle)
                     .font(.caption)
                     .foregroundStyle(palette.secondaryInk)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .truncationMode(.tail)
             }
             .padding(12)

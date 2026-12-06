@@ -58,5 +58,23 @@
     "title": "拾光簿原创应用图标",
     "license": "CC0-1.0 / MIT",
     "source": "https://github.com/yuexuanchi-sys/iosps-studio"
+  },
+  {
+    "id": "fluentui-emoji",
+    "title": "Microsoft Fluent Emoji 3D 贴纸精选 · 1ffb34c",
+    "license": "MIT",
+    "source": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE"
+  },
+  {
+    "id": "noto-emoji",
+    "title": "Google Noto Emoji 贴纸精选 · 99701e0",
+    "license": "Apache-2.0 / OFL-1.1",
+    "source": "https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/LICENSE"
+  },
+  {
+    "id": "gtg-color-grading",
+    "title": "GTG Color Grading 电影 LUT · 62fe12d",
+    "license": "CC0-1.0",
+    "source": "https://github.com/darkyboys/gtg-color-grading/blob/62fe12d95099b6ce4b0e495e80a13b3f85e23017/LICENSE"
   }
 ]

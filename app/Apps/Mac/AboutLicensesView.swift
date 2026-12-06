@@ -35,6 +35,7 @@ nonisolated struct LicenseNotice: Identifiable, Sendable {
 
 struct AboutLicensesView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.eyeCareTone) private var eyeCareTone
     private let notices: [LicenseNotice]
     @State private var selection: LicenseNotice.ID?
 
@@ -51,7 +52,7 @@ struct AboutLicensesView: View {
     }
 
     var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery, eyeCareTone: eyeCareTone)
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
                 if let icon = NSApp.applicationIconImage {

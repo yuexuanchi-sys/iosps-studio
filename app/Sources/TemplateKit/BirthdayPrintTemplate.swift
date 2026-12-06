@@ -1,13 +1,20 @@
 import Foundation
 
 /// A rectangle measured from the upper left in fractions of the template canvas.
-public struct BirthdayPrintFrame: Decodable, Equatable, Sendable {
+public struct BirthdayPrintFrame: Codable, Equatable, Sendable {
     public let x: Double
     public let y: Double
     public let width: Double
     public let height: Double
 
-    fileprivate var isValid: Bool {
+    public init(x: Double, y: Double, width: Double, height: Double) {
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+    }
+
+    public var isValid: Bool {
         [x, y, width, height].allSatisfy(\.isFinite) && x >= 0 && y >= 0
             && width > 0 && height > 0 && x + width <= 1.000_001 && y + height <= 1.000_001
     }

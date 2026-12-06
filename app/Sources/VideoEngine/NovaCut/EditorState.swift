@@ -4282,7 +4282,7 @@ public final class EditorState: ObservableObject {
                      ordenDeSeleccionClips: ordenDeSeleccionClips)
     }
 
-    private func performEdit(keepPosition: Bool = false, _ mutation: () -> Void) {
+    func performEdit(keepPosition: Bool = false, _ mutation: () -> Void) {
         let before = snapshot()
         mutation()
         guard before.media != media || before.montaje != montaje else { return }

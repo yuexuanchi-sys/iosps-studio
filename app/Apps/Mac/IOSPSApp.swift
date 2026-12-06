@@ -4,6 +4,7 @@ import Foundation
 import GiftKit
 import MediaIO
 import SwiftUI
+import TemplateKit
 import VideoEngine
 
 enum MainNavigationPage: String, CaseIterable, Identifiable, Sendable {
@@ -66,6 +67,8 @@ struct IOSPSApp: App {
     @State private var compositorRecovery: CompositorWorkspaceRecovery
     @State private var birthday: BirthdayHomeSession
     @State private var celebration = BirthdayCelebrationPanel()
+    @State private var displaySettings: AppDisplaySettings
+    @State private var assetLibrary: StudioAssetLibrary
 
     init() {
         let local = Self.localDataDirectory()
@@ -75,8 +78,14 @@ struct IOSPSApp: App {
             library: library
         )
         let photoMemories = PhotoMemorySession(store: memoryStore)
+        let assetLibrary = StudioAssetLibrary(directory: local.appending(path: "AssetLibrary", directoryHint: .isDirectory))
+        let photoMovie = PhotoMovieSession(library: library)
+        photoMovie.setExtraTemplates(assetLibrary.extraMovieDescriptors)
+        photoMovie.setLUTResolver { id in
+            StudioLUTRegistry.resolveURL(id: id, path: nil)
+        }
         _photoMemories = State(wrappedValue: photoMemories)
-        _photoMovie = State(wrappedValue: PhotoMovieSession(library: library))
+        _photoMovie = State(wrappedValue: photoMovie)
         _editor = State(wrappedValue: EditorState(
             library: library, draftDirectory: local.appending(path: "NovaCutDrafts", directoryHint: .isDirectory)
         ))
@@ -85,6 +94,8 @@ struct IOSPSApp: App {
             legacyDirectory: local.appending(path: "PhotoDrafts", directoryHint: .isDirectory)
         ))
         _birthday = State(wrappedValue: Self.makeBirthdaySession(localDataDirectory: local))
+        _displaySettings = State(wrappedValue: Self.makeDisplaySettings())
+        _assetLibrary = State(wrappedValue: assetLibrary)
     }
 
     var body: some Scene {
@@ -95,6 +106,7 @@ struct IOSPSApp: App {
         .commands {
             BirthdayCommands(reload: birthday.reload)
             AboutCommands()
+            StudioWindowCommands()
             CompositorWorkspaceCommands()
         }
         Window("关于拾光簿", id: "about") {
@@ -106,39 +118,60 @@ struct IOSPSApp: App {
 
     @ViewBuilder
     private var aboutContent: some View {
-        let view = AboutLicensesView()
-        #if DEBUG
-        if let appearance = ProcessInfo.processInfo.environment["IOSPS_TEST_APPEARANCE"] {
-            view.preferredColorScheme(appearance == "dark" ? .dark : .light)
-        } else {
-            view
-        }
-        #else
-        view
-        #endif
+        let tone = displaySettings.resolvedTone()
+        let scheme = resolvedPreferredColorScheme(at: .now)
+        AboutLicensesView()
+            .preferredColorScheme(scheme)
+            .environment(\.eyeCareTone, tone)
+            .environment(\.iospsInterfaceScale, displaySettings.interfaceScale)
+            .environment(\.dynamicTypeSize, AppInterfaceScale.dynamicTypeSize(for: displaySettings.interfaceScale))
     }
 
     @ViewBuilder
     private var mainContent: some View {
-        let window = MainWindow(
-            photoMemories: photoMemories,
-            photoMovie: photoMovie,
-            editor: editor,
-            birthday: birthday,
-            celebration: celebration,
-            appDelegate: appDelegate,
-            compositorRecovery: compositorRecovery,
-            largeText: Self.prefersLargeText()
-        )
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let date = displaySettings.autoScheduleByLocalTime ? context.date : Date.now
+            let tone = displaySettings.resolvedTone(at: date)
+            let scheme = resolvedPreferredColorScheme(at: date)
+            MainWindow(
+                photoMemories: photoMemories,
+                photoMovie: photoMovie,
+                editor: editor,
+                birthday: birthday,
+                celebration: celebration,
+                appDelegate: appDelegate,
+                compositorRecovery: compositorRecovery,
+                displaySettings: displaySettings,
+                assetLibrary: assetLibrary,
+                largeText: Self.prefersLargeText()
+            )
+            .preferredColorScheme(scheme)
+            .environment(\.eyeCareTone, tone)
+            .environment(\.iospsInterfaceScale, displaySettings.interfaceScale)
+            .environment(\.dynamicTypeSize, AppInterfaceScale.dynamicTypeSize(for: displaySettings.interfaceScale))
+        }
+    }
+
+    private func resolvedPreferredColorScheme(at date: Date) -> ColorScheme? {
+        if let override = displaySettings.preferredColorScheme(at: date) {
+            return override
+        }
         #if DEBUG
         if let appearance = ProcessInfo.processInfo.environment["IOSPS_TEST_APPEARANCE"] {
-            window.preferredColorScheme(appearance == "dark" ? .dark : .light)
-        } else {
-            window
+            return appearance == "dark" ? .dark : .light
         }
-        #else
-        window
         #endif
+        return nil
+    }
+
+    private static func makeDisplaySettings() -> AppDisplaySettings {
+        #if DEBUG
+        if let suite = ProcessInfo.processInfo.environment["IOSPS_TEST_DISPLAY_DEFAULTS"],
+           let defaults = UserDefaults(suiteName: suite) {
+            return AppDisplaySettings(defaults: defaults)
+        }
+        #endif
+        return AppDisplaySettings(defaults: .standard)
     }
 
     private static func prefersLargeText() -> Bool {
@@ -168,11 +201,15 @@ struct IOSPSApp: App {
         if let directory = environment["IOSPS_TEST_GIFT_DIRECTORY"],
            let suite = environment["IOSPS_TEST_GIFT_DEFAULTS"],
            let defaults = UserDefaults(suiteName: suite) {
+            let sibling = environment["IOSPS_TEST_GIFT_SIBLING_DIRECTORY"].map {
+                URL(fileURLWithPath: $0, isDirectory: true)
+            }
             return BirthdayHomeSession(
                 directory: URL(fileURLWithPath: directory, isDirectory: true),
                 defaults: defaults,
                 fixedDay: environment["IOSPS_TEST_GIFT_DATE"].flatMap { try? LocalDay(isoDate: $0) },
-                wishNotesURL: wishNotesURL
+                wishNotesURL: wishNotesURL,
+                siblingImportDirectory: sibling
             )
         }
         #endif
@@ -252,6 +289,8 @@ private struct AboutCommands: Commands {
 private struct MainWindow: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.eyeCareTone) private var eyeCareTone
+    @Environment(\.openWindow) private var openWindow
     let photoMemories: PhotoMemorySession
     let photoMovie: PhotoMovieSession
     let editor: EditorState
@@ -259,9 +298,16 @@ private struct MainWindow: View {
     let celebration: BirthdayCelebrationPanel
     let appDelegate: IOSPSAppDelegate
     let compositorRecovery: CompositorWorkspaceRecovery
+    @Bindable var displaySettings: AppDisplaySettings
+    let assetLibrary: StudioAssetLibrary
     let largeText: Bool
     @State private var compositorWorkspace: ProjectWorkspace?
     @State private var pageSelection = MainNavigationPage.birthday
+    @State private var showsSettings = false
+    @State private var showsAssetLibrary = false
+    @State private var assetLibraryCategory: StudioAssetCategory = .stickers
+    @State private var quickSaveTemplateSource: MainNavigationPage?
+    @State private var quickSaveTemplateName = ""
     @State private var showsEasterEggNotice = false
     @State private var selectedEggSlipIndex = 0
     @State private var showsWishNotesSheet = false
@@ -282,14 +328,31 @@ private struct MainWindow: View {
 
     var body: some View {
         ZStack {
-            page
-                .id(pageSelection)
+            if showsSettings {
+                AppSettingsView(
+                    displaySettings: displaySettings,
+                    birthday: birthday,
+                    assetLibrary: assetLibrary,
+                    onOpenAssetLibrary: {
+                        showsSettings = false
+                        openAssetLibrary(for: pageSelection)
+                    },
+                    onOpenAbout: { openWindow(id: "about") },
+                    onClose: { showsSettings = false }
+                )
+                .id("settings")
                 .transition(prefersReducedMotion ? .identity : .opacity)
+            } else {
+                page
+                    .id(pageSelection)
+                    .transition(prefersReducedMotion ? .identity : .opacity)
+            }
         }
         .animation(prefersReducedMotion ? nil : .easeInOut(duration: 0.18), value: pageSelection)
+        .animation(prefersReducedMotion ? nil : .easeInOut(duration: 0.16), value: showsSettings)
         .background {
             if let compositorWorkspace {
-                ProjectWindowBridge(workspace: compositorWorkspace, showsEditor: pageSelection == .photo)
+                ProjectWindowBridge(workspace: compositorWorkspace, showsEditor: !showsSettings && pageSelection == .photo)
                     .frame(width: 0, height: 0)
             }
         }
@@ -336,18 +399,32 @@ private struct MainWindow: View {
             pauseInactiveModules(leaving: pageSelection)
             scheduleCompositorDraft()
         }
+        .onChange(of: assetLibrary.revision) { _, _ in
+            photoMovie.setExtraTemplates(assetLibrary.extraMovieDescriptors)
+        }
         .focusedSceneValue(\.birthdayActions, BirthdayActions(
             openEgg: openEasterEgg,
             openWishNotes: openWishNotes,
             enterFullscreenCelebration: enterFullscreenCelebration,
             replay: replay,
-            canReplay: pageSelection == .birthday && birthday.day().map { birthday.metrics(on: $0).isBirthday } == true
+            importGiftFolder: { Task { await pickAndImportGiftFolder() } },
+            canReplay: !showsSettings && pageSelection == .birthday && birthday.day().map { birthday.metrics(on: $0).isBirthday } == true
+        ))
+        .focusedSceneValue(\.studioWindowActions, StudioWindowActions(
+            openSettings: { showsSettings = true },
+            openAssetLibrary: { openAssetLibrary(for: pageSelection) }
         ))
         .sheet(isPresented: $showsEasterEggNotice, onDismiss: { eggFocusRequest += 1 }) {
             eggSheet
         }
         .sheet(isPresented: $showsWishNotesSheet, onDismiss: { titleFocusRequest += 1 }) {
             wishNotesSheet
+        }
+        .sheet(isPresented: $showsAssetLibrary) {
+            assetLibrarySheet
+        }
+        .sheet(item: $quickSaveTemplateSource) { sourcePage in
+            quickSaveTemplateSheet(for: sourcePage)
         }
         .toolbar { navigationToolbar }
     }
@@ -401,11 +478,16 @@ private struct MainWindow: View {
             )
         case .photo:
             if let compositorWorkspace {
-                ProjectWorkspaceView(workspace: compositorWorkspace, recovery: compositorRecovery)
+                ProjectWorkspaceView(
+                    workspace: compositorWorkspace,
+                    recovery: compositorRecovery,
+                    onOpenAssetLibrary: { openAssetLibrary(for: .photo) },
+                    onSaveAsTemplate: { openQuickSaveTemplate(for: .photo) }
+                )
             } else {
                 ProgressView("正在准备修图工作区…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(StudioPalette.surface)
+                    .background(StudioPalette.surface(for: eyeCareTone))
                     .environment(\.colorScheme, .dark)
             }
         case .movie:
@@ -428,19 +510,24 @@ private struct MainWindow: View {
                         }
                         navigate(to: .video)
                     }
-                }
+                },
+                onOpenAssetLibrary: { openAssetLibrary(for: .movie) },
+                onSaveAsTemplate: { openQuickSaveTemplate(for: .movie) }
             )
         case .video:
             NovaCutWorkspaceView(
                 editor: editor,
-                filters: PhotoFilterPreset.allCases.map { .init(id: $0.rawValue, name: $0.displayName) },
+                filters: assetLibrary.videoFilterChoices,
                 appearance: .init(
-                    surface: StudioPalette.surface,
-                    panel: StudioPalette.panel,
+                    surface: StudioPalette.surface(for: eyeCareTone),
+                    panel: StudioPalette.panel(for: eyeCareTone),
                     canvas: StudioPalette.canvas,
                     accent: StudioPalette.accent,
                     action: StudioPalette.action
-                )
+                ),
+                interfaceScale: $displaySettings.interfaceScale,
+                onOpenAssetLibrary: { openAssetLibrary(for: .video) },
+                onSaveAsTemplate: { openQuickSaveTemplate(for: .video) }
             )
             .environment(\.colorScheme, .dark)
         case .birthday:
@@ -507,7 +594,7 @@ private struct MainWindow: View {
     }
 
     private var eggSheet: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
         let slips = birthday.easterEggSlips
         let currentIndex = min(max(0, selectedEggSlipIndex), max(0, slips.count - 1))
         let slip = slips[currentIndex]
@@ -578,7 +665,7 @@ private struct MainWindow: View {
     }
 
     private var wishNotesSheet: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -670,13 +757,81 @@ private struct MainWindow: View {
         .background { WarmAlbumBackdrop() }
     }
 
+    private var assetLibrarySheet: some View {
+        StudioAssetLibraryView(
+            library: assetLibrary,
+            initialCategory: assetLibraryCategory,
+            activeModuleName: pageSelection.title,
+            canSaveCurrentWork: canSaveCurrentModuleTemplate(for: pageSelection),
+            onApplySticker: { sticker in
+                applyStickerFromLibrary(sticker)
+            },
+            onApplyLUT: { lut in
+                applyLUTFromLibrary(lut)
+            },
+            onApplyEffect: { preset in
+                applyEffectFromLibrary(preset)
+            },
+            onApplyPhotoTemplate: { template in
+                applyPhotoTemplateFromLibrary(template)
+            },
+            onApplyMovieTemplate: { template in
+                applyMovieTemplateFromLibrary(template)
+            },
+            onApplyVideoTemplate: { template in
+                applyVideoTemplateFromLibrary(template)
+            },
+            onSaveCurrentTemplate: { name in
+                saveCurrentModuleTemplate(for: pageSelection, named: name)
+            },
+            onClose: { showsAssetLibrary = false }
+        )
+    }
+
+    private func quickSaveTemplateSheet(for sourcePage: MainNavigationPage) -> some View {
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery, eyeCareTone: eyeCareTone)
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("将当前「\(sourcePage.title)」存为可复用模板")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(palette.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text("保存后重启应用仍可在「素材与模板库」中找到并套用到新工程；模板仅保留参数与素材占位，绝不包含原工程路径或个人媒体。")
+                .font(.caption)
+                .foregroundStyle(palette.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField("输入模板名称…", text: $quickSaveTemplateName)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("quick-save-template-name")
+            HStack {
+                Spacer()
+                Button("取消") { quickSaveTemplateSource = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button("保存模板") {
+                    let message = saveCurrentModuleTemplate(for: sourcePage, named: quickSaveTemplateName)
+                    quickSaveTemplateSource = nil
+                    if message != nil {
+                        assetLibraryCategory = defaultTemplateCategory(for: sourcePage)
+                        showsAssetLibrary = true
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(palette.buttonTint)
+                .disabled(quickSaveTemplateName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("quick-save-template-confirm")
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+        .background { WarmAlbumBackdrop(surface: .gallery) }
+    }
+
     @ToolbarContentBuilder
     private var navigationToolbar: some ToolbarContent {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
         ToolbarItem(placement: .principal) {
             HStack(spacing: 2) {
                 ForEach(MainNavigationPage.allCases) { item in
-                    let active = pageSelection == item
+                    let active = !showsSettings && pageSelection == item
                     Button {
                         navigate(to: item)
                     } label: {
@@ -716,10 +871,87 @@ private struct MainWindow: View {
                     .allowsHitTesting(false)
             }
         }
+
+        ToolbarItem(placement: .primaryAction) {
+            HStack(spacing: 4) {
+                Button {
+                    openAssetLibrary(for: pageSelection)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.grid.2x2")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("素材库")
+                            .font(.system(size: 12, weight: .medium))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .foregroundStyle(palette.ink)
+                    .background(palette.navigationRail, in: Capsule())
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(palette.subtleBorder, lineWidth: 1)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("素材库")
+                .accessibilityIdentifier("asset-library-entry")
+                .help("打开素材与模板库 (⌘⇧L)")
+
+                Button {
+                    if prefersReducedMotion {
+                        showsSettings.toggle()
+                    } else {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            showsSettings.toggle()
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(showsSettings ? palette.navigationAccent : palette.secondaryInk)
+                        Text("设置")
+                            .font(.system(size: 12, weight: showsSettings ? .semibold : .medium))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .foregroundStyle(showsSettings ? palette.navigationInk : palette.ink)
+                    .background(
+                        showsSettings ? palette.navigationSelection : palette.navigationRail,
+                        in: Capsule()
+                    )
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(palette.subtleBorder, lineWidth: 1)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("设置")
+                .accessibilityAddTraits(showsSettings ? .isSelected : [])
+                .accessibilityIdentifier("settings-entry")
+                .help("日间夜间护眼与全局界面缩放设置 (⌘,)")
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
     }
 
     private func navigate(to target: MainNavigationPage) {
         eggTrigger = EasterEggTrigger()
+        if showsSettings {
+            if prefersReducedMotion {
+                showsSettings = false
+            } else {
+                withAnimation(.easeInOut(duration: 0.16)) {
+                    showsSettings = false
+                }
+            }
+        }
         if target == .memories, pageSelection != .memories {
             photoMemories.closeDetail()
         }
@@ -731,6 +963,221 @@ private struct MainWindow: View {
             withAnimation(.easeInOut(duration: 0.18)) {
                 pageSelection = target
             }
+        }
+    }
+
+    private func defaultCategory(for page: MainNavigationPage) -> StudioAssetCategory {
+        switch page {
+        case .photo: .stickers
+        case .movie: .movieTemplates
+        case .video: .videoTemplates
+        case .birthday, .memories: .stickers
+        }
+    }
+
+    private func defaultTemplateCategory(for page: MainNavigationPage) -> StudioAssetCategory {
+        switch page {
+        case .photo: .photoTemplates
+        case .movie: .movieTemplates
+        case .video: .videoTemplates
+        case .birthday, .memories: .photoTemplates
+        }
+    }
+
+    private func openAssetLibrary(for page: MainNavigationPage) {
+        assetLibraryCategory = defaultCategory(for: page)
+        showsAssetLibrary = true
+    }
+
+    private func openQuickSaveTemplate(for page: MainNavigationPage) {
+        quickSaveTemplateName = "\(page.title)自定模板"
+        quickSaveTemplateSource = page
+    }
+
+    private func canSaveCurrentModuleTemplate(for page: MainNavigationPage) -> Bool {
+        switch page {
+        case .photo:
+            compositorWorkspace?.current.session.document != nil
+        case .movie:
+            photoMovie.effectiveTemplate != nil
+        case .video:
+            true
+        case .birthday, .memories:
+            false
+        }
+    }
+
+    private func applyStickerFromLibrary(_ sticker: StudioStickerAsset) -> String? {
+        guard !sticker.isBrokenReference, let url = sticker.fileURL else {
+            return "无法应用贴纸「\(sticker.name)」：贴纸文件已缺失。"
+        }
+        guard let workspace = compositorWorkspace else {
+            return "修图工作区仍在准备中，请稍候重试。"
+        }
+        guard workspace.current.session.document != nil else {
+            return "请先在「修图」中选取照片或新建画布，再添加贴纸。"
+        }
+        if pageSelection != .photo {
+            navigate(to: .photo)
+        }
+        guard workspace.current.session.insertExternalSticker(at: url, displayName: sticker.name) != nil else {
+            return "无法添加贴纸「\(sticker.name)」，请检查当前图层是否处于可编辑状态。"
+        }
+        showsAssetLibrary = false
+        return "已将贴纸「\(sticker.name)」添加到当前修图画布。"
+    }
+
+    private func applyLUTFromLibrary(_ lut: StudioLUTAsset) -> String? {
+        guard !lut.isBrokenReference else {
+            return "无法应用滤镜「\(lut.name)」：滤镜文件已缺失。"
+        }
+        switch pageSelection {
+        case .movie:
+            photoMovie.applyLUTFilter(id: lut.id)
+            showsAssetLibrary = false
+            return "已将滤镜「\(lut.name)」应用到回忆短片。"
+        case .video:
+            guard let ref = lut.videoLUTReference else {
+                return "无法解析视频滤镜「\(lut.name)」的文件引用。"
+            }
+            if editor.applyLUTReference(ref) {
+                showsAssetLibrary = false
+                return "已将滤镜「\(lut.name)」应用到当前剪辑片段。"
+            }
+            return editor.status
+        case .photo, .birthday, .memories:
+            guard let workspace = compositorWorkspace, workspace.current.session.document != nil else {
+                return "请先在「修图」打开照片，或切换到「回忆短片 / 视频剪辑」后再应用滤镜。"
+            }
+            if pageSelection != .photo {
+                navigate(to: .photo)
+            }
+            if workspace.current.session.applyLUTAsset(id: lut.id, name: lut.name, url: lut.fileURL) != nil {
+                showsAssetLibrary = false
+                return "已将滤镜「\(lut.name)」添加到修图调色图层。"
+            }
+            return "无法应用滤镜「\(lut.name)」，请确认当前没有正在进行的弹窗编辑。"
+        }
+    }
+
+    private func applyEffectFromLibrary(_ preset: StudioEffectPreset) -> String? {
+        let preferVideo = preset.target == .video || (pageSelection == .video && preset.video != nil)
+        if preferVideo, let videoParams = preset.video {
+            if pageSelection != .video {
+                navigate(to: .video)
+            }
+            let lutRef = assetLibrary.resolveVideoLUTReference(id: videoParams.lutID)
+            if editor.applyVideoEffectPreset(videoParams, lutReference: lutRef) {
+                showsAssetLibrary = false
+                return "已将剪辑特效预设「\(preset.name)」应用到时间轴。"
+            }
+            return editor.status
+        }
+        if preset.photo != nil {
+            guard let workspace = compositorWorkspace, workspace.current.session.document != nil else {
+                return "请先在「修图」中打开照片，再应用修图特效预设。"
+            }
+            if pageSelection != .photo {
+                navigate(to: .photo)
+            }
+            if workspace.current.session.applyPhotoEffectPreset(preset, lutResolver: assetLibrary.resolveLUT(id:)) {
+                showsAssetLibrary = false
+                return "已将修图特效预设「\(preset.name)」应用到当前画布。"
+            }
+            return "无法应用修图特效预设「\(preset.name)」。"
+        }
+        return "该特效预设与当前模块不匹配。"
+    }
+
+    private func applyPhotoTemplateFromLibrary(_ template: StudioPhotoTemplateDefinition) -> String? {
+        guard let workspace = compositorWorkspace else {
+            return "修图工作区仍在准备中，请稍候重试。"
+        }
+        let source = workspace.current.session.cutoutBaseLayer?.asset?.image
+        do {
+            _ = try workspace.openStudioPhotoTemplate(
+                template,
+                source: source,
+                stickerResolver: assetLibrary.resolveStickerURL(id:),
+                lutResolver: assetLibrary.resolveLUT(id:)
+            )
+            navigate(to: .photo)
+            showsAssetLibrary = false
+            return "已新建修图模板工程「\(template.name)」。"
+        } catch {
+            return "无法应用修图模板「\(template.name)」：\(error.localizedDescription)"
+        }
+    }
+
+    private func applyMovieTemplateFromLibrary(_ template: StudioMovieTemplateDefinition) -> String? {
+        photoMovie.setExtraTemplates(assetLibrary.extraMovieDescriptors)
+        photoMovie.selectTemplate(id: template.template.id)
+        navigate(to: .movie)
+        showsAssetLibrary = false
+        return "已切换到回忆短片模板「\(template.name)」。"
+    }
+
+    private func applyVideoTemplateFromLibrary(_ template: StudioVideoTemplateDefinition) -> String? {
+        let lutRef = assetLibrary.resolveVideoLUTReference(id: template.defaultLUTID)
+        guard editor.applyVideoTemplate(template, lutReference: lutRef) else {
+            return editor.status
+        }
+        navigate(to: .video)
+        showsAssetLibrary = false
+        return editor.status
+    }
+
+    private func saveCurrentModuleTemplate(for page: MainNavigationPage, named rawName: String) -> String? {
+        let cleanName = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else {
+            return "请先输入模板名称。"
+        }
+        do {
+            switch page {
+            case .photo:
+                guard let session = compositorWorkspace?.current.session,
+                      let captured = session.captureStudioPhotoTemplate(
+                        name: cleanName,
+                        stickerIDResolver: assetLibrary.stickerID(forLayerName:)
+                      ) else {
+                    return "请先在「修图」中打开一张照片或画布，再存为模板。"
+                }
+                _ = try assetLibrary.savePhotoTemplate(captured)
+                return "已将当前修图作品存为模板「\(cleanName)」。"
+            case .movie:
+                guard let captured = photoMovie.captureCurrentTemplate(name: cleanName) else {
+                    return "当前回忆短片模板无效，无法保存。"
+                }
+                _ = try assetLibrary.saveMovieTemplate(captured)
+                photoMovie.setExtraTemplates(assetLibrary.extraMovieDescriptors)
+                return "已将当前回忆短片方案存为模板「\(cleanName)」。"
+            case .video:
+                let captured = editor.captureVideoTemplate(name: cleanName)
+                _ = try assetLibrary.saveVideoTemplate(captured)
+                return "已将当前视频剪辑方案存为模板「\(cleanName)」。"
+            case .birthday, .memories:
+                return "请先切换到「修图」「回忆短片」或「视频剪辑」再保存当前作品为模板。"
+            }
+        } catch {
+            return "保存模板失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func pickAndImportGiftFolder() async {
+        let panel = NSOpenPanel()
+        panel.title = "选择本地专属生日素材文件夹（content-private）"
+        panel.prompt = "导入并生效"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        let response: NSApplication.ModalResponse = if let window = NSApp.keyWindow {
+            await panel.beginSheetModal(for: window)
+        } else {
+            await panel.begin()
+        }
+        guard response == .OK, let folder = panel.url else { return }
+        if birthday.importGiftFolder(from: folder) {
+            navigate(to: .birthday)
         }
     }
 
@@ -806,6 +1253,8 @@ private struct BirthdayCommands: Commands {
             Button("我的心愿便签") { actions?.openWishNotes() }
                 .disabled(actions == nil)
             Divider()
+            Button("从文件夹导入生日素材…") { actions?.importGiftFolder() }
+                .disabled(actions == nil)
             Button("重新加载生日素材", action: reload)
         }
     }
@@ -816,6 +1265,7 @@ private struct BirthdayActions {
     let openWishNotes: () -> Void
     let enterFullscreenCelebration: () -> Void
     let replay: () -> Void
+    let importGiftFolder: () -> Void
     let canReplay: Bool
 }
 
@@ -823,9 +1273,40 @@ private struct BirthdayActionsKey: FocusedValueKey {
     typealias Value = BirthdayActions
 }
 
+private struct StudioWindowCommands: Commands {
+    @FocusedValue(\.studioWindowActions) private var actions
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("设置…") { actions?.openSettings() }
+                .keyboardShortcut(",", modifiers: .command)
+                .disabled(actions == nil)
+        }
+        CommandGroup(after: .appSettings) {
+            Button("素材与模板库…") { actions?.openAssetLibrary() }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(actions == nil)
+        }
+    }
+}
+
+private struct StudioWindowActions {
+    let openSettings: () -> Void
+    let openAssetLibrary: () -> Void
+}
+
+private struct StudioWindowActionsKey: FocusedValueKey {
+    typealias Value = StudioWindowActions
+}
+
 private extension FocusedValues {
     var birthdayActions: BirthdayActions? {
         get { self[BirthdayActionsKey.self] }
         set { self[BirthdayActionsKey.self] = newValue }
+    }
+
+    var studioWindowActions: StudioWindowActions? {
+        get { self[StudioWindowActionsKey.self] }
+        set { self[StudioWindowActionsKey.self] = newValue }
     }
 }

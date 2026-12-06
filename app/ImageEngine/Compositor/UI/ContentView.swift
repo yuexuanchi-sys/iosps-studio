@@ -5,11 +5,14 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Environment(\.colorScheme) private var hostColorScheme
+    @Environment(\.eyeCareTone) private var eyeCareTone
     /// The Layers panel's width, remembered across launches.
     @AppStorage("layersPanelWidth") private var layersPanelWidth = 261.0
     @AppStorage("navigator.visible") private var showsNavigator = false
     @Bindable var session: EditorSession
     let workspace: ProjectWorkspace
+    var onOpenAssetLibrary: (() -> Void)? = nil
+    var onSaveAsTemplate: (() -> Void)? = nil
     @State private var canvasFrame: CGRect = .zero
     @State private var levelsPanel = FloatingPanelController(name: "levelsPanel", sharing: "editPanel")
     @State private var adjustmentPanel = FloatingPanelController(name: "adjustmentPanel", sharing: "editPanel")
@@ -80,7 +83,11 @@ struct ContentView: View {
     @ViewBuilder private var editorStack: some View {
         VStack(spacing: 0) {
             if !session.canvasOnly {
-                QuickStudioBar(session: session)
+                QuickStudioBar(
+                    session: session,
+                    onOpenAssetLibrary: onOpenAssetLibrary,
+                    onSaveAsTemplate: onSaveAsTemplate
+                )
                 Divider()
                 toolHeaders
                 if session.wrongLayerBannerActive, !session.wrongLayerBannerDismissed, let guidance = session.wrongLayerGuidance {
@@ -222,8 +229,8 @@ struct ContentView: View {
     // Split again for 1.1: the chain outgrew the type checker once more.
     @ViewBuilder private var editorChrome: some View {
         editorStack
-        .background(StudioPalette.surface)
-        .frame(minWidth: 720, minHeight: 464)
+        .background(StudioPalette.surface(for: eyeCareTone))
+        .frame(minWidth: 700, minHeight: 460)
         .coordinateSpace(name: "editor")
         .onDrop(of: [UTType.fileURL.identifier, UTType.image.identifier, ProjectWorkspace.layerType],
                 delegate: EditorDropDelegate(session: session, targeted: $isDropTargeted) { providers, location in

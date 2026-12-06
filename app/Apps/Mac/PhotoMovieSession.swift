@@ -51,11 +51,14 @@ final class PhotoMovieSession {
     private let library: MediaLibrary
     private let previewDirectory: URL
     private let musicResolver: @Sendable (String) -> URL?
+    private var lutResolver: (@Sendable (String) -> URL?)?
     private var task: Task<Void, Never>?
 
     let player = AVPlayer()
     let catalog: [BuiltInTemplateDescriptor]
+    private(set) var extraTemplates: [BuiltInTemplateDescriptor] = []
     private(set) var selectedTemplateID: String
+    private(set) var selectedLUTID: String?
     private(set) var photos: [PhotoItem] = []
     var selectedPhotoIndex: Int = 0
     private(set) var musicMode: MusicMode = .templateDefault
@@ -69,12 +72,16 @@ final class PhotoMovieSession {
     private(set) var importIssues: [ImportIssue] = []
     private(set) var lastExportURL: URL?
 
+    var allTemplates: [BuiltInTemplateDescriptor] {
+        catalog + extraTemplates
+    }
+
     var templates: [MemoryTemplate] {
-        catalog.map(\.template)
+        allTemplates.map(\.template)
     }
 
     var selectedDescriptor: BuiltInTemplateDescriptor? {
-        catalog.first { $0.template.id == selectedTemplateID } ?? catalog.first
+        allTemplates.first { $0.template.id == selectedTemplateID } ?? catalog.first
     }
 
     var selectedTemplate: MemoryTemplate? {
@@ -82,7 +89,12 @@ final class PhotoMovieSession {
     }
 
     var effectiveTemplate: MemoryTemplate? {
-        selectedTemplate?.withOpeningCaption(customOpeningCaption)
+        guard let base = selectedTemplate else { return nil }
+        let captioned = base.withOpeningCaption(customOpeningCaption)
+        if let selectedLUTID, !selectedLUTID.isEmpty {
+            return captioned.withFilterID(selectedLUTID)
+        }
+        return captioned
     }
 
     var music: MusicSelection? {
@@ -224,10 +236,63 @@ final class PhotoMovieSession {
     }
 
     func selectTemplate(id: String) {
-        guard operation == nil, id != selectedTemplateID, catalog.contains(where: { $0.template.id == id }) else { return }
+        guard operation == nil, id != selectedTemplateID, allTemplates.contains(where: { $0.template.id == id }) else { return }
         selectedTemplateID = id
+        selectedLUTID = nil
         invalidatePreview()
         message = nil
+    }
+
+    func setExtraTemplates(_ descriptors: [BuiltInTemplateDescriptor]) {
+        extraTemplates = descriptors
+        if !allTemplates.contains(where: { $0.template.id == selectedTemplateID }) {
+            selectedTemplateID = catalog.first?.template.id ?? ""
+        }
+    }
+
+    func setLUTResolver(_ resolver: (@Sendable (String) -> URL?)?) {
+        lutResolver = resolver
+    }
+
+    func applyLUTFilter(id: String?) {
+        guard operation == nil else { return }
+        let cleaned = id?.trimmingCharacters(in: .whitespacesAndNewlines)
+        selectedLUTID = (cleaned?.isEmpty == false) ? cleaned : nil
+        invalidatePreview()
+        message = selectedLUTID == nil ? String(localized: "已恢复模板默认色调。") : String(localized: "已为回忆短片应用滤镜。")
+    }
+
+    /// Captures the current movie pacing, opening caption, filter, and soundtrack reference as a
+    /// reusable privacy-safe `StudioMovieTemplateDefinition` (never embeds personal photos).
+    func captureCurrentTemplate(name: String, subtitle: String = "从当前回忆短片保存") -> StudioMovieTemplateDefinition? {
+        guard let current = effectiveTemplate else { return nil }
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { return nil }
+        let newID = "user-movie-tpl-\(UUID().uuidString.prefix(8).lowercased())"
+        let musicSpec: TemplateMusic? = switch musicMode {
+        case .muted: nil
+        case .templateDefault, .custom: current.music
+        }
+        guard let validated = try? MemoryTemplate.validated(
+            id: newID,
+            name: cleanName,
+            scenes: current.scenes,
+            music: musicSpec
+        ) else {
+            return nil
+        }
+        let musicName = musicSpec.map { BuiltInMemoryTemplateCatalog.musicDisplayTitle(for: $0.assetID) } ?? "静音"
+        return StudioMovieTemplateDefinition(
+            id: newID,
+            name: cleanName,
+            subtitle: subtitle,
+            sourceID: StudioAssetSourceID.userImported.rawValue,
+            license: "用户自备",
+            template: validated,
+            musicDisplayName: musicName,
+            usesPlaceholderMedia: true,
+            createdAt: Date()
+        )
     }
 
     func setOpeningCaption(_ text: String) {
@@ -391,11 +456,13 @@ final class PhotoMovieSession {
                 session.progress = max(session.progress, clamped)
             }
         }
+        let resolver = lutResolver
         let worker = Task.detached(priority: .userInitiated) {
             try await PhotoMovieRenderer.write(
                 photos: photos,
                 template: template,
                 music: music,
+                lutResolver: resolver,
                 to: destination,
                 progress: onProgress
             )

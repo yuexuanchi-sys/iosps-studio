@@ -37,6 +37,9 @@ public struct NovaCutWorkspaceView: View {
 
     private let filters: [FilterChoice]
     private let appearance: Appearance
+    private let externalInterfaceScale: Binding<Double>?
+    private let onOpenAssetLibrary: (() -> Void)?
+    private let onSaveAsTemplate: (() -> Void)?
 
     /// Workbench colors supplied by the host, separate from media and timeline clip colors.
     public struct Appearance: Sendable {
@@ -68,17 +71,29 @@ public struct NovaCutWorkspaceView: View {
     public struct FilterChoice: Identifiable, Sendable {
         public let id: String
         public let name: String
+        public let reference: String
 
-        public init(id: String, name: String) {
+        public init(id: String, name: String, reference: String? = nil) {
             self.id = id
             self.name = name
+            self.reference = reference ?? (id + ".cube")
         }
     }
 
-    public init(editor: EditorState, filters: [FilterChoice], appearance: Appearance = .system) {
+    public init(
+        editor: EditorState,
+        filters: [FilterChoice],
+        appearance: Appearance = .system,
+        interfaceScale: Binding<Double>? = nil,
+        onOpenAssetLibrary: (() -> Void)? = nil,
+        onSaveAsTemplate: (() -> Void)? = nil
+    ) {
         self.editor = editor
         self.filters = filters
         self.appearance = appearance
+        self.externalInterfaceScale = interfaceScale
+        self.onOpenAssetLibrary = onOpenAssetLibrary
+        self.onSaveAsTemplate = onSaveAsTemplate
     }
 
     private enum Workbench: String, Identifiable {
@@ -94,27 +109,50 @@ public struct NovaCutWorkspaceView: View {
     @State private var exportPreset = PresetExportacion.mp4
     @State private var shareRequest = 0
 
-    @AppStorage("iosps.video.interfaceScale") private var escalaDeInterfaz = 1.0
+    @AppStorage("iosps.ui.interfaceScale") private var fallbackInterfaceScale = 1.0
     @State private var historiaExpandida = false
     @State private var borradorLote = AjustesLote.vacio
 
-    public var body: some View {
-        GeometryReader { geo in
-            contenido
-                .frame(
-                    width: geo.size.width / escalaDeInterfaz,
-                    height: geo.size.height / escalaDeInterfaz,
-                    alignment: .topLeading
-                )
-                .scaleEffect(escalaDeInterfaz, anchor: .topLeading)
-        }
-        .frame(
-            minWidth: Self.anchoMinimoDelLienzo * escalaDeInterfaz,
-            minHeight: Self.altoMinimoDelLienzo * escalaDeInterfaz
+    private var escalaDeInterfaz: Double {
+        let raw = externalInterfaceScale?.wrappedValue ?? fallbackInterfaceScale
+        return min(1.5, max(0.85, raw.isFinite ? raw : 1.0))
+    }
+
+    private var escalaBinding: Binding<Double> {
+        Binding(
+            get: { escalaDeInterfaz },
+            set: { value in
+                let clamped = min(1.5, max(0.85, (value * 100.0).rounded() / 100.0))
+                if let externalInterfaceScale {
+                    externalInterfaceScale.wrappedValue = clamped
+                } else {
+                    fallbackInterfaceScale = clamped
+                    UserDefaults.standard.set(clamped, forKey: "iosps.video.interfaceScale")
+                }
+            }
         )
-        .clipped()
-        .background(appearance.surface)
-        .tint(appearance.action)
+    }
+
+    private var resolvedDynamicTypeSize: DynamicTypeSize {
+        switch escalaDeInterfaz {
+        case ..<0.92: return .small
+        case ..<1.08: return .medium
+        case ..<1.20: return .large
+        case ..<1.32: return .xLarge
+        case ..<1.45: return .xxLarge
+        default: return .xxxLarge
+        }
+    }
+
+    public var body: some View {
+        contenido
+            .environment(\.dynamicTypeSize, resolvedDynamicTypeSize)
+            .frame(
+                minWidth: Self.anchoMinimoDelLienzo,
+                minHeight: Self.altoMinimoDelLienzo
+            )
+            .background(appearance.surface)
+            .tint(appearance.action)
         .onDeleteCommand { deleteSelection() }
         .dropDestination(for: URL.self) { urls, _ in
             editor.importURLs(urls)
@@ -184,43 +222,45 @@ public struct NovaCutWorkspaceView: View {
 
     private var controlesDeTamano: some View {
         Menu {
-            Picker("界面大小", selection: $escalaDeInterfaz) {
-                ForEach([0.8, 0.9, 1.0, 1.15, 1.3, 1.5], id: \.self) { valor in
-                    Text(valor == 1.0 ? "100%（原始大小）" : String(format: "%.0f %%", valor * 100))
+            Picker("全局界面缩放", selection: escalaBinding) {
+                ForEach([0.85, 0.90, 1.0, 1.15, 1.25, 1.35, 1.50], id: \.self) { valor in
+                    Text(valor == 1.0 ? "100%（默认）" : String(format: "%.0f %%", valor * 100))
                         .tag(valor)
                 }
             }
             .pickerStyle(.inline)
             .accessibilityIdentifier("novacut-interface-size-picker")
             Divider()
-            Button("放大") { ajustarEscala(0.1) }
+            Button("放大界面") { ajustarEscala(0.1) }
                 .accessibilityIdentifier("novacut-interface-enlarge")
-            Button("缩小") { ajustarEscala(-0.1) }
+            Button("缩小界面") { ajustarEscala(-0.1) }
                 .accessibilityIdentifier("novacut-interface-reduce")
+            Button("恢复 100%") { escalaBinding.wrappedValue = 1.0 }
+                .accessibilityIdentifier("novacut-interface-reset")
         } label: {
-            Label(String(format: "%.0f %%", escalaDeInterfaz * 100), systemImage: "textformat.size")
+            Label(String(format: "全局界面 %.0f %%", escalaDeInterfaz * 100), systemImage: "textformat.size")
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .help("调整剪辑工作区的显示大小")
-        .accessibilityLabel("界面大小")
+        .help("与「设置」中的全局界面缩放同步（不影响监视器与时间轴缩放）")
+        .accessibilityLabel("全局界面缩放")
         .accessibilityIdentifier("novacut-interface-size")
     }
 
     private func ajustarEscala(_ delta: Double) {
-        escalaDeInterfaz = min(max(escalaDeInterfaz + delta, 0.7), 1.8)
+        escalaBinding.wrappedValue = min(max(escalaDeInterfaz + delta, 0.85), 1.5)
     }
 
     private var topBar: some View {
         HStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
-                barraSuperior.padding(.horizontal, 8).frame(height: 40)
+                barraSuperior.padding(.horizontal, 8).frame(height: max(40, (40 * escalaDeInterfaz).rounded()))
             }
             Divider()
             exportButton
                 .padding(.horizontal, 10)
         }
-        .frame(height: 40)
+        .frame(height: max(40, (40 * escalaDeInterfaz).rounded()))
         .background(appearance.panel)
     }
 
@@ -245,6 +285,12 @@ public struct NovaCutWorkspaceView: View {
             }
             action("字幕", icon: "captions.bubble", id: "subtitles", help: "添加、编辑或导入字幕") {
                 editor.mostrarSubtitulos = true
+            }
+            if let onOpenAssetLibrary {
+                action("素材库", icon: "square.grid.2x2", id: "asset-library", help: "浏览和应用 LUT、剪辑特效预设与剪辑模板", onOpenAssetLibrary)
+            }
+            if let onSaveAsTemplate {
+                action("存为模板", icon: "square.and.arrow.down.on.square", id: "save-template", help: "将当前剪辑节奏、画幅与调色保存为可复用模板（自动使用素材占位）", onSaveAsTemplate)
             }
             action("撤销", icon: "arrow.uturn.backward", id: "undo", help: "撤销上一步", editor.undo)
                 .disabled(!editor.canUndo)
@@ -1161,7 +1207,7 @@ public struct NovaCutWorkspaceView: View {
             )) {
                 Text("恢复原色").tag(Optional<String>.none)
                 ForEach(filters) { option in
-                    Text(option.name).tag(Optional(option.id + ".cube"))
+                    Text(option.name).tag(Optional(option.reference))
                 }
             }
             .accessibilityIdentifier("novacut-filter")

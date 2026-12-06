@@ -13,6 +13,7 @@
 | [ADR-0005](ADR-0005-distribution.md) | macOS 礼物分发 | Accepted | 2026-11-20 |
 | [ADR-0006](ADR-0006-shared-core-architecture.md) | 跨平台核心 + 薄平台壳的分层架构 | Accepted | 2026-11-20 |
 | [ADR-0007](ADR-0007-open-source-editor-reuse.md) | 优先复用开源编辑器底座 | Accepted | 2026-11-21 |
+| [ADR-0008](ADR-0008-optional-online-cc0-catalog.md) | 允许用户主动触发的在线 CC0 素材只读检索 | Accepted | 2026-12-06 |
 
 ## 状态含义
 

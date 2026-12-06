@@ -50,6 +50,7 @@ public struct BirthdayAudioStatus: Equatable, Sendable {
 @MainActor
 public struct BirthdayAudioBar: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.eyeCareTone) private var eyeCareTone
     private let status: BirthdayAudioStatus
     private let onTogglePlayback: () -> Void
     private let onReplay: () -> Void
@@ -68,7 +69,7 @@ public struct BirthdayAudioBar: View {
     }
 
     public var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, eyeCareTone: eyeCareTone)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Button(action: onTogglePlayback) {

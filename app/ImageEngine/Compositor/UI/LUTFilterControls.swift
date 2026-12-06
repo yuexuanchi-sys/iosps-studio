@@ -19,17 +19,37 @@ struct LUTFilterControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if settings.hasExternalLUT, let externalName = settings.resolvedDisplayName {
+                HStack(spacing: 6) {
+                    Image(systemName: "cube.transparent")
+                        .foregroundStyle(Color.accentColor)
+                    Text("当前使用扩展 LUT 滤镜：\(externalName)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+            }
+
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 8) {
                     presetTile(title: "原图", swatch: (0.45, 0.45, 0.48), image: baseThumbnail,
-                               selected: settings.preset == nil, id: "lut-preset-original") {
+                               selected: settings.preset == nil && !settings.hasExternalLUT, id: "lut-preset-original") {
                         settings.preset = nil
+                        settings.externalLUTID = nil
+                        settings.externalLUTName = nil
+                        settings.externalLUTPath = nil
                         previews = true
                     }
                     ForEach(PhotoFilterPreset.allCases) { preset in
                         presetTile(title: preset.displayName, swatch: preset.swatchRGB, image: thumbnails[preset],
                                    selected: settings.preset == preset, id: "lut-preset-\(preset.rawValue)") {
                             settings.preset = preset
+                            settings.externalLUTID = nil
+                            settings.externalLUTName = nil
+                            settings.externalLUTPath = nil
                             if settings.intensity <= 0 { settings.intensity = 1.0 }
                             previews = true
                         }
@@ -47,7 +67,7 @@ struct LUTFilterControls: View {
                 AppSlider(value: Binding(get: { settings.intensity * 100 },
                                          set: { settings.intensity = min(1, max(0, $0 / 100)) }),
                           in: 0...100, step: 1)
-                    .disabled(settings.preset == nil)
+                    .disabled(settings.preset == nil && !settings.hasExternalLUT)
                     .accessibilityLabel("滤镜强度")
                     .accessibilityIdentifier("lut-intensity-slider")
                 Text("\(settings.intensityPercentage)%")

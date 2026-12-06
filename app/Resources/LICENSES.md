@@ -1,6 +1,6 @@
 # 许可与素材登记
 
-当前 App 使用系统界面字体和 Swift、Apple SDK，安装包没有第三方捆绑素材。项目源码的公开许可由仓库维护者决定。内置素材的登记字段见 [视觉规范](../../docs/product/visual-style.md)。
+当前 App 使用系统界面字体、Swift 与 Apple SDK，随包收录的所有原创及第三方宽松许可素材包（Fluent Emoji MIT、Noto Emoji Apache-2.0 / OFL-1.1、GTG Color Grading CC0-1.0）均逐项登记了固定版本、上游来源、SHA-256 与完整许可原文。项目源码的公开许可由仓库维护者决定。内置素材的登记字段见 [视觉规范](../../docs/product/visual-style.md)。
 
 「关于拾光簿」可离线查看开源组件与工具的固定版本、上游来源、版权和许可原文。随包资源在 [Notices](Notices/licenses.json)，用于致谢。
 
@@ -21,6 +21,22 @@
 | IOSPS 12 枚原创透明 PNG 生日贴纸包（`app/Resources/Stickers/*.png`：`birthday-cake`、`candle-glow`、`party-balloons`、`gift-box`、`golden-crown`、`warm-heart`、`star-sparkle`、`party-hat`、`cupcake`、`confetti-burst`、`flower-blossom`、`birthday-badge`） | F-11 修图内置生日贴纸包 | 2026-11-29 由项目确定性脚本 `tools/generate_stickers.py` 以纯数学 SDF 抗锯齿算法原创合成，无任何第三方素材；CC0-1.0 / MIT，完整 12 枚 SHA-256 清单见 [许可说明](Notices/iosps-original-stickers.txt) | 是 |
 | IOSPS 两套生日海报和两套生日贺卡布局（`app/Resources/PrintTemplates/birthday-print-templates.json`） | F-22 平面模板 | 2026-11-29 IOSPS 项目原创布局、颜色与文字样例，复用已登记贴纸与系统字体。CC0-1.0 / MIT，见 [许可与哈希](Notices/iosps-original-print-templates.txt) | 是 |
 | 拾光簿原创 macOS 应用图标（`app/Resources/Assets.xcassets/AppIcon.appiconset/`） | F-26 / T-0709 正式应用图标 | 2026-12-05 由项目确定性脚本 `tools/generate_app_icon.py` 原创合成（2048×2048 超采样至全套 macOS 图标规格），零外部素材；CC0-1.0 / MIT，主图 `icon_512x512@2x.png` SHA-256 `b8761389c36571b14668417e7ccd0765186c91f5b14767f5d0e74015a0295e2e`，完整清单见 [许可与哈希](Notices/iosps-original-app-icon.txt) | 是 |
+| Microsoft Fluent Emoji 3D 贴纸精选（12 枚，`app/Resources/AssetPacks/fluentui-emoji/*.png`） | F-34 / T-0711 统一素材库贴纸扩展 | [固定源码 1ffb34c](https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc) · [MIT 原文与哈希](Notices/fluentui-emoji.txt)（Copyright (c) Microsoft Corporation）。原样离线随包分发，不含微软商标与品牌徽标，再分发保留版权声明与 MIT 许可原文 | 是 |
+| Google Noto Emoji 2D 512px 贴纸精选（8 枚，`app/Resources/AssetPacks/noto-emoji/*.png`） | F-34 / T-0711 统一素材库贴纸扩展 | [固定源码 99701e0](https://github.com/googlefonts/noto-emoji/tree/99701e07d3d1fe1bdbcdb14964547f0fd592966f) · [Apache-2.0 / OFL-1.1 原文与哈希](Notices/noto-emoji.txt)。上游 README 将图像资源（`2D/png/`）归属 Apache-2.0，固定提交根 `LICENSE` 为 SIL OFL 1.1；两份宽松许可原文均已随包保留，原样离线随包分发 | 是 |
+| GTG Color Grading 电影 3D LUT（3 套，`app/Resources/AssetPacks/gtg-color-grading/*.cube`） | F-34 / T-0711 统一素材库跨模块 LUT 扩展（修图 / 回忆短片 / 视频剪辑） | [固定源码 62fe12d](https://github.com/darkyboys/gtg-color-grading/tree/62fe12d95099b6ce4b0e495e80a13b3f85e23017) · [CC0-1.0 原文与哈希](Notices/gtg-color-grading.txt)。上游 64³ 公有领域 CC0-1.0 `.cube` 经 `tools/fetch_open_assets.py` 确定性三线性重采样为 17³ 适配 macOS `CIColorCube` 与离线包体积，登记上游与输出双 SHA-256 | 是 |
+
+## 已核查但保持隔离的外部素材来源（不随包分发、不接入未授权接口）
+
+| 来源 | 核查日期 | 许可 / 条款缺口与隔离原因 |
+|---|---|---|
+| Pixabay API | 2026-12-05 | 需开发者 API Key；自定义 Pixabay Content License 禁止独立再分发素材库及 24 小时外热链缓存冲突，且非标准宽松开源许可（MIT/BSD/Apache-2.0/CC0）。 |
+| Pexels API | 2026-12-05 | 需申请 API Key；自定义 Pexels License 禁止以独立素材包形式再分发或构建近似素材库，需强制站内署名回链。 |
+| Unsplash API | 2026-12-05 | 需注册开发者应用并获取 Access Key；API 条款强制热链 CDN URL 且限制离线本地自托管，与离线桌面礼物模式冲突。 |
+| Freesound API | 2026-12-05 | 需 API Key / OAuth；素材混杂 CC-BY / CC-BY-NC（含非商用限制），且 API 条款限制缓存与批量再分发。 |
+| OpenMoji | 2026-12-05 | 图像采用 CC BY-SA 4.0（相同方式共享条款），不符合本仓宽松许可（MIT / BSD / Apache-2.0 / OFL / CC0）红线。 |
+| Twemoji | 2026-12-05 | 图像采用 CC-BY 4.0（需署名），本仓优先选用更清晰的 MIT（Fluent Emoji）与 Apache-2.0（Noto Emoji）开源贴纸。 |
+| Openverse API (`api.openverse.org/v1/`) | 2026-12-06 | 已依据 [ADR-0008](../../docs/decisions/ADR-0008-optional-online-cc0-catalog.md) 接入为**仅由用户主动触发**的免 Key 只读检索源；强制 `license=cc0,pdm` 与单页 ≤ 20，并在客户端二次过滤仅保留 CC0 / PDM，下载后本地 PNG 离线复用；应用不随包预打包其远程素材。 |
+| Wikimedia Commons API (`commons.wikimedia.org/w/api.php`) | 2026-12-06 | 已依据 [ADR-0008](../../docs/decisions/ADR-0008-optional-online-cc0-catalog.md) 接入为**仅由用户主动触发**的免 Key 只读检索源；携带合规 `User-Agent`，并在客户端逐条核验 `extmetadata.LicenseShortName` 仅放行 CC0 / Public domain，严格剔除 CC BY-SA / CC BY；下载后本地 PNG 离线复用。 |
 
 
 ## 修图离线算法

@@ -141,9 +141,9 @@ extension EditorSession {
             activeLayerID = insertion.previousLayerID
         } else {
             updateAdjustment(id, value: commit ? value : original)
-            if commit, value.kind == .lutFilter, let preset = value.lutFilter.preset,
+            if commit, value.kind == .lutFilter, let displayName = value.lutFilter.resolvedDisplayName,
                let index = document?.layers.firstIndex(where: { $0.id == id }) {
-                document?.layers[index].name = "滤镜 · \(preset.displayName)"
+                document?.layers[index].name = "滤镜 · \(displayName)"
             }
             if commit, value != original, value.isValid { recordedPhotoEdit = .adjustment(value) }
         }

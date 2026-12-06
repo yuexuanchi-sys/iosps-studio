@@ -5,8 +5,11 @@ import AppKit
 import Combine
 
 struct ProjectWorkspaceView: View {
+    @Environment(\.eyeCareTone) private var eyeCareTone
     let workspace: ProjectWorkspace
     let recovery: CompositorWorkspaceRecovery?
+    var onOpenAssetLibrary: (() -> Void)? = nil
+    var onSaveAsTemplate: (() -> Void)? = nil
     @State private var choosingImages = false
 
     var body: some View {
@@ -44,13 +47,18 @@ struct ProjectWorkspaceView: View {
                 }
                 .environment(\.colorScheme, .dark)
             }
-            ContentView(session: tab.session, workspace: workspace)
+            ContentView(
+                session: tab.session,
+                workspace: workspace,
+                onOpenAssetLibrary: onOpenAssetLibrary,
+                onSaveAsTemplate: onSaveAsTemplate
+            )
                 .id(tab.id)
                 .disabled(workspace.isManaging)
                 .psdConversionSheet(tab.session)
                 .rawDevelopSheet(tab.session)
         }
-        .background(StudioPalette.surface)
+        .background(StudioPalette.surface(for: eyeCareTone))
         .tint(StudioPalette.action)
         .focusedSceneValue(\.compositorWorkspace, workspace)
     }
@@ -89,7 +97,7 @@ struct ProjectWorkspaceView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 3)
-        .background(StudioPalette.panel)
+        .background(StudioPalette.panel(for: eyeCareTone))
     }
 
     private func chooseImages() async {

@@ -35,6 +35,9 @@ targets:
       - path: Resources/PrintTemplates
         type: folder
         buildPhase: resources
+      - path: Resources/AssetPacks
+        type: folder
+        buildPhase: resources
       - path: Resources/Assets.xcassets
         buildPhase: resources
     dependencies:

@@ -13,9 +13,13 @@ struct PhotoMovieView: View {
     }
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.eyeCareTone) private var eyeCareTone
+    @Environment(\.iospsInterfaceScale) private var interfaceScale
     let session: PhotoMovieSession
     let onSendToEditor: () -> Void
     let onSendExportedMovieToEditor: (URL) -> Void
+    var onOpenAssetLibrary: (() -> Void)? = nil
+    var onSaveAsTemplate: (() -> Void)? = nil
     @State private var pickerKind = PickerKind.photos
     @State private var showsPicker = false
     @State private var dropTargeted = false
@@ -26,22 +30,33 @@ struct PhotoMovieView: View {
     private var selection: Int { session.selectedPhotoIndex }
 
     var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery, eyeCareTone: eyeCareTone)
         VStack(alignment: .leading, spacing: 12) {
             header(palette: palette)
-            HStack(alignment: .top, spacing: 14) {
-                previewAndTemplates(palette: palette)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                photoRail(palette: palette)
-                    .frame(minWidth: 224, idealWidth: 248, maxWidth: 276)
-                    .disabled(busy)
+            ViewThatFits(in: .vertical) {
+                HStack(alignment: .top, spacing: 14) {
+                    previewAndTemplates(palette: palette)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    photoRail(palette: palette)
+                        .frame(minWidth: 210, idealWidth: 240, maxWidth: 276)
+                        .disabled(busy)
+                }
+                ScrollView {
+                    HStack(alignment: .top, spacing: 14) {
+                        previewAndTemplates(palette: palette)
+                            .frame(maxWidth: .infinity)
+                        photoRail(palette: palette)
+                            .frame(minWidth: 204, idealWidth: 232, maxWidth: 268)
+                            .disabled(busy)
+                    }
+                }
             }
             feedback(palette: palette)
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
         .padding(.bottom, 16)
-        .frame(minWidth: 740, minHeight: 480)
+        .frame(minWidth: 700, minHeight: 460)
         .background { WarmAlbumBackdrop(surface: .gallery) }
         .onAppear { clampSelection() }
         .onChange(of: session.photos.count) { clampSelection() }
@@ -57,21 +72,35 @@ struct PhotoMovieView: View {
     private func header(palette: WarmAlbumPalette) -> some View {
         HStack(spacing: 8) {
             Text("回忆短片")
-                .font(.system(size: 22, weight: .semibold, design: .serif))
+                .font(.system(size: AppInterfaceScale.scaledFont(22, by: interfaceScale, minSize: 18, maxSize: 30), weight: .semibold, design: .serif))
                 .foregroundStyle(palette.ink)
+                .fixedSize(horizontal: true, vertical: false)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("photo-movie-title")
-            Spacer()
-            Button("添加照片…") { presentPicker(.photos) }
-                .accessibilityIdentifier("photo-movie-add-photos")
-            Button("自定义配乐…") { presentPicker(.music) }
-                .accessibilityIdentifier("photo-movie-select-music")
-            Button("送去剪辑", action: onSendToEditor)
-                .disabled(!hasPhotos)
-                .accessibilityIdentifier("photo-movie-send-to-video")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    Button("添加照片…") { presentPicker(.photos) }
+                        .accessibilityIdentifier("photo-movie-add-photos")
+                    if let onOpenAssetLibrary {
+                        Button("素材库", systemImage: "square.grid.2x2", action: onOpenAssetLibrary)
+                            .accessibilityIdentifier("photo-movie-asset-library")
+                    }
+                    if let onSaveAsTemplate {
+                        Button("存为模板", action: onSaveAsTemplate)
+                            .accessibilityIdentifier("photo-movie-save-template")
+                    }
+                    Button("自定义配乐…") { presentPicker(.music) }
+                        .accessibilityIdentifier("photo-movie-select-music")
+                    Button("送去剪辑", action: onSendToEditor)
+                        .disabled(!hasPhotos)
+                        .accessibilityIdentifier("photo-movie-send-to-video")
+                }
+                .padding(.vertical, 2)
+            }
             Button("导出 MP4…", action: chooseExportDestination)
                 .buttonStyle(.borderedProminent)
                 .tint(palette.buttonTint)
+                .fixedSize(horizontal: true, vertical: false)
                 .disabled(!hasPhotos)
                 .accessibilityIdentifier("photo-movie-export")
         }
@@ -162,14 +191,14 @@ struct PhotoMovieView: View {
                     .font(.headline)
                     .foregroundStyle(palette.ink)
                 Spacer()
-                Text("共 \(session.catalog.count) 套内置模板")
+                Text("共 \(session.allTemplates.count) 套模板")
                     .font(.caption)
                     .foregroundStyle(palette.secondaryInk)
             }
             ScrollView(.horizontal, showsIndicators: true) {
                 HStack(spacing: 8) {
-                    ForEach(session.catalog.indices, id: \.self) { index in
-                        let descriptor = session.catalog[index]
+                    ForEach(session.allTemplates.indices, id: \.self) { index in
+                        let descriptor = session.allTemplates[index]
                         let template = descriptor.template
                         let selected = template.id == session.selectedTemplateID
                         Button {

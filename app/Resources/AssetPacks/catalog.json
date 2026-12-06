@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "iosps-builtin",
+      "name": "拾光簿内置",
+      "license": "CC0-1.0 / MIT",
+      "version": "2026-12-05",
+      "upstreamURL": "https://github.com/yuexuanchi-sys/iosps-studio",
+      "summary": "拾光簿原创生日贴纸、12 套调色 LUT、短片与贺卡模板及 4 首原创配乐。"
+    },
+    {
+      "id": "fluentui-emoji",
+      "name": "Fluent 3D 表情贴纸",
+      "license": "MIT",
+      "version": "1ffb34c752ec",
+      "upstreamURL": "https://github.com/microsoft/fluentui-emoji/tree/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc",
+      "summary": "Microsoft 开源 MIT 3D 透明贴纸精选（12 枚），离线随包可用。"
+    },
+    {
+      "id": "noto-emoji",
+      "name": "Noto 彩色表情贴纸",
+      "license": "Apache-2.0",
+      "version": "99701e07d3d1",
+      "upstreamURL": "https://github.com/googlefonts/noto-emoji/tree/99701e07d3d1fe1bdbcdb14964547f0fd592966f",
+      "summary": "Google Noto Emoji 开源 Apache-2.0 高清贴纸精选（8 枚），离线随包可用。"
+    },
+    {
+      "id": "gtg-color-grading",
+      "name": "GTG 电影级 LUT",
+      "license": "CC0-1.0",
+      "version": "62fe12d95099",
+      "upstreamURL": "https://github.com/darkyboys/gtg-color-grading/tree/62fe12d95099b6ce4b0e495e80a13b3f85e23017",
+      "summary": "公有领域 CC0-1.0 电影感 3D LUT（3 套），修图、回忆短片与视频剪辑通用。"
+    }
+  ],
+  "stickers": [
+    {
+      "id": "fluent-party-popper",
+      "name": "拉花礼炮",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-party-popper.png",
+      "license": "MIT",
+      "sha256": "70a8e2f9daf1646be9e773751b7f3b6b281a2415cf29c3c3aeebd9c923cdc3e0"
+    },
+    {
+      "id": "fluent-sparkles",
+      "name": "闪耀星芒",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-sparkles.png",
+      "license": "MIT",
+      "sha256": "e4490c9ff74a3fd73a8f99c760d65b6ed51b8a3e4ad28da137fec050b77e1058"
+    },
+    {
+      "id": "fluent-wrapped-gift",
+      "name": "蝴蝶结礼物",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-wrapped-gift.png",
+      "license": "MIT",
+      "sha256": "fc9c446401c9fb347f4e9f47e6023247208126047d9ec32059d5e14e127fb562"
+    },
+    {
+      "id": "fluent-balloon",
+      "name": "红气球",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-balloon.png",
+      "license": "MIT",
+      "sha256": "1f3ae11652b440750cfd3e724888b3827d8e9349367cea80e57e33fd45588215"
+    },
+    {
+      "id": "fluent-confetti-ball",
+      "name": "彩球礼花",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-confetti-ball.png",
+      "license": "MIT",
+      "sha256": "92dc91f0566a3e103c71bf8e96ef693aa7509cf810b239203ae2d8b66a11bf0b"
+    },
+    {
+      "id": "fluent-glowing-star",
+      "name": "许愿星星",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-glowing-star.png",
+      "license": "MIT",
+      "sha256": "a8041e122bfebbc72ff85c294568561ae77dc97ae322f747292c082901a3bef7"
+    },
+    {
+      "id": "fluent-camera-flash",
+      "name": "闪光相机",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-camera-flash.png",
+      "license": "MIT",
+      "sha256": "fabe124e007add8f59f1312760b0f634deafe039e81a640f91e9dba3582d7a80"
+    },
+    {
+      "id": "fluent-clapper-board",
+      "name": "电影场记板",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-clapper-board.png",
+      "license": "MIT",
+      "sha256": "1a6e2d6681865c8834b29576398f82045b170177e4e745d7bce210e80cc98561"
+    },
+    {
+      "id": "fluent-cherry-blossom",
+      "name": "粉嫩樱花",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-cherry-blossom.png",
+      "license": "MIT",
+      "sha256": "e911aad0884966bbeb2a3feda131d5b5aa2fb3d70284e97b9cc1e94a75f953c0"
+    },
+    {
+      "id": "fluent-sun-face",
+      "name": "暖阳笑脸",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-sun-face.png",
+      "license": "MIT",
+      "sha256": "f8a161586bf6eb7635845ec8ad7bdf0672fa97947ab4ece4fdfdc1f3f671730a"
+    },
+    {
+      "id": "fluent-sparkling-heart",
+      "name": "闪光爱心",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-sparkling-heart.png",
+      "license": "MIT",
+      "sha256": "c458860ef79e7baedd7346104fb1f6cd27f2be165200c94fb3d7781c75269ae7"
+    },
+    {
+      "id": "fluent-rainbow",
+      "name": "晴空彩虹",
+      "sourceID": "fluentui-emoji",
+      "relativePath": "fluentui-emoji/fluent-rainbow.png",
+      "license": "MIT",
+      "sha256": "81c60a96369047dd287b9fb54d02d29fe1e9b7fe3f00924330037e861b1fbd81"
+    },
+    {
+      "id": "noto-birthday-cake",
+      "name": "庆生蛋糕",
+      "sourceID": "noto-emoji",
+      "relativePath": "noto-emoji/noto-birthday-cake.png",
+      "license": "Apache-2.0 / OFL-1.1",
+      "sha256": "eb27b26bba451c0b82d9058ed25adcc46a2c66651952570438db5817bacd9538"
+    },
+    {
+      "id": "noto-wrapped-gift",
+      "name": "惊喜礼盒",
+      "sourceID": "noto-emoji",
+      "relativePath": "noto-emoji/noto-wrapped-gift.png",
+      "license": "Apache-2.0 / OFL-1.1",
+      "sha256": "dd1eba4840c7c226937b998640dabfff33bbd9eb204948fa4be3686b471779b0"
+    },
+    {
+      "id": "noto-balloon",
+      "name": "节日气球",
+      "sourceID": "noto-emoji",
+      "relativePath": "noto-emoji/noto-balloon.png",
+      "license": "Apache-2.0 / OFL-1.1",
+      "sha256": "67a619920620d7778b3929faf4f941ebb274dbe005daf9e471fe5d0c164023e5"
+    },
+    {
+      "id": "noto-party-popper",
+      "name": "庆祝礼花",
+      "sourceID": "noto-emoji",
+      "relativePath": "noto-emoji/noto-party-popper.png",
+      "license": "Apache-2.0 / OFL-1.1",
+      "sha256": "ef246b8111cc01763eafa4baf3ce30dac8449a1935a8096d646feb2e7e5461b4"
+    },
+    {
+      "id": "noto-cherry-blossom",
+      "name": "春日花瓣",
+      "sourceID": "noto-emoji",
+      "relativePath": "noto-emoji/noto-cherry-blossom.png",
+      "license": "Apache-2.0 / OFL-1.1",
+      "sha256": "e87dddb11bb9fbe79c2efb549275be5368e47143670455a5f4d639458d22f669"
+    },
+    {
+      "id": "noto-glowing-star",
+      "name": "金色星辰",
+      "sourceID": "noto-emoji",
+      "relativePath": "noto-emoji/noto-glowing-star.png",
+      "license": "Apache-2.0 / OFL-1.1",
+      "sha256": "e0edf48467b8613c5633b15321c8b8af1f48764a80f03daa7e2b57c1aee1c95c"
+    },
+    {
+      "id": "noto-clapper-board",
+      "name": "剪辑场记",
+      "sourceID": "noto-emoji",
+      "relativePath": "noto-emoji/noto-clapper-board.png",
+      "license": "Apache-2.0 / OFL-1.1",
+      "sha256": "dd9adba6c60a338fc6f85e154acec4b7f8b775ff4946831295093818b9ee72d6"
+    },
+    {
+      "id": "noto-musical-note",
+      "name": "跃动音符",
+      "sourceID": "noto-emoji",
+      "relativePath": "noto-emoji/noto-musical-note.png",
+      "license": "Apache-2.0 / OFL-1.1",
+      "sha256": "9239a4b47246cd2abc5a04dccd681c3ca81cee1112daf56878f42751e7ca12db"
+    }
+  ],
+  "luts": [
+    {
+      "id": "gtg-color-science",
+      "name": "电影青橙",
+      "subtitle": "柔和青橙色调与自然肤色过渡，适合日常人像与旅拍",
+      "sourceID": "gtg-color-grading",
+      "relativePath": "gtg-color-grading/gtg-color-science.cube",
+      "license": "CC0-1.0",
+      "swatchRGB": [
+        0.25,
+        0.54,
+        0.56
+      ],
+      "sha256": "0e6d25eab7a572c4d136e9413e0e932fdd40a62c4bc203f9177f3830fb9d49f6",
+      "upstreamSHA256": "54a90cbb94711d6ea1701852996cc1ed4a74acef1e4e0f416c6d8128a314eb51"
+    },
+    {
+      "id": "gtg-color-science-v2",
+      "name": "雨夜胶片",
+      "subtitle": "高光偏清冷电影感，适合阴雨街拍与夜间回忆",
+      "sourceID": "gtg-color-grading",
+      "relativePath": "gtg-color-grading/gtg-color-science-v2.cube",
+      "license": "CC0-1.0",
+      "swatchRGB": [
+        0.34,
+        0.48,
+        0.64
+      ],
+      "sha256": "931cff3878b67b874815fcfa2c23ff4ac44369b7730fff97edd583f2c23a79fb",
+      "upstreamSHA256": "7264d3123642c93e5a2b4976fa58cd74d4f7a27c095dd209cf95c73ab4eec167"
+    },
+    {
+      "id": "gtg-desaturator",
+      "name": "暖色留彩",
+      "subtitle": "低饱和压静背景并保留温暖橙金色调，突出烛光与人像",
+      "sourceID": "gtg-color-grading",
+      "relativePath": "gtg-color-grading/gtg-desaturator.cube",
+      "license": "CC0-1.0",
+      "swatchRGB": [
+        0.72,
+        0.55,
+        0.42
+      ],
+      "sha256": "1d136de751512beeaca76635bd0c3fdd95da7872dccbff86d4331c25d8d803b3",
+      "upstreamSHA256": "46e5445b921f12ffe1b2708d0b7dfc6551ca131ff8a9dc9847ec06ad05682cd1"
+    }
+  ]
+}

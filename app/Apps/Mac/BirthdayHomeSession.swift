@@ -6,9 +6,23 @@ import Observation
 @MainActor
 @Observable
 final class BirthdayHomeSession {
+    enum ContentSource: Equatable, Sendable {
+        case localApplicationSupport
+        case bundledInApp
+        case defaultBuiltIn
+
+        var displayName: String {
+            switch self {
+            case .localApplicationSupport: "本机专属素材"
+            case .bundledInApp: "随包专属素材"
+            case .defaultBuiltIn: "默认通用示例"
+            }
+        }
+    }
+
     private static let celebrationDayKey = "lastAutomaticBirthdayCelebration"
     private static let homeMusicAutoplayKey = "birthdayHomeMusicAutoplay"
-    private let directory: URL
+    let directory: URL
     private let bundledDirectory: URL?
     private let siblingImportDirectory: URL?
     private let defaults: UserDefaults
@@ -19,6 +33,8 @@ final class BirthdayHomeSession {
     private var manifest: GiftManifest?
     private(set) var wishes: String?
     private(set) var easterEgg: String?
+    private(set) var contentSource: ContentSource = .defaultBuiltIn
+    private(set) var lastImportNotice: String?
     private(set) var reloadFailed = false
     private(set) var homeMusicAutoplay: Bool
     private(set) var wishNotes: [WishNote] = []
@@ -27,6 +43,19 @@ final class BirthdayHomeSession {
     var birthday: LocalDay? { manifest?.birthday }
     var metOn: LocalDay? { manifest?.metOn }
     var audioStatus: BirthdayAudioStatus { audioPlayer.status }
+    var hasCustomWishes: Bool { wishes != nil }
+    var hasCustomEasterEgg: Bool { easterEgg != nil }
+    var customEasterEggSlipCount: Int { easterEggSlips.filter(\.isCustom).count }
+
+    var statusSummary: String {
+        var parts: [String] = [contentSource.displayName]
+        if hasCustomWishes { parts.append("专属祝福") }
+        if customEasterEggSlipCount > 0 { parts.append("\(customEasterEggSlipCount) 签悄悄话") }
+        if birthday != nil { parts.append("生日日期") }
+        if metOn != nil { parts.append("相识纪念日") }
+        if audioStatus.isCustomAudio { parts.append("专属语音") }
+        return parts.joined(separator: " · ")
+    }
 
     var easterEggSlips: [GiftEasterEggSlip] {
         GiftEasterEggSlip.parseSlips(from: easterEgg)
@@ -183,6 +212,13 @@ final class BirthdayHomeSession {
             manifest = configuration
             wishes = message
             easterEgg = egg
+            if let loaded {
+                contentSource = loaded.root.standardizedFileURL == directory.standardizedFileURL
+                    ? .localApplicationSupport
+                    : .bundledInApp
+            } else {
+                contentSource = .defaultBuiltIn
+            }
             reloadFailed = false
             audioPlayer.configure(
                 customURL: resolvedAudioURL,
@@ -199,6 +235,96 @@ final class BirthdayHomeSession {
                 )
             }
         }
+    }
+
+    /// Validates and imports a user-selected local gift folder (containing `memories.json`,
+    /// or a parent folder containing `content-private/` / `拾光簿祝福/`) into local Application Support,
+    /// then reloads immediately without requiring Terminal commands.
+    @discardableResult
+    func importGiftFolder(from selectedFolder: URL) -> Bool {
+        let scoped = selectedFolder.startAccessingSecurityScopedResource()
+        defer { if scoped { selectedFolder.stopAccessingSecurityScopedResource() } }
+
+        let resolvedRoot = Self.resolveGiftFolderCandidate(from: selectedFolder)
+        guard let sourceRoot = resolvedRoot else {
+            lastImportNotice = String(localized: "所选文件夹中未找到有效的 memories.json 清单，请直接选择 content-private 文件夹。")
+            return false
+        }
+
+        do {
+            let sourceManifestURL = try checkedFile("memories.json", in: sourceRoot)
+            let manifestData = try Data(contentsOf: sourceManifestURL)
+            let parsed = try JSONDecoder().decode(GiftManifest.self, from: manifestData)
+
+            // Validate referenced text files before mutating local destination.
+            if let wishesPath = parsed.wishesPath {
+                _ = try readText(wishesPath, in: sourceRoot)
+            }
+            if let eggPath = parsed.easterEggPath {
+                _ = try readText(eggPath, in: sourceRoot)
+            }
+
+            if sourceRoot.standardizedFileURL != directory.standardizedFileURL {
+                let staging = directory
+                    .deletingLastPathComponent()
+                    .appendingPathComponent("private-staging-\(UUID().uuidString)", isDirectory: true)
+                defer { try? FileManager.default.removeItem(at: staging) }
+                try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+
+                let memoryPhotos = parsed.memories.flatMap { $0.photos.map(\.value) }
+                let relativePaths = Array(Set([
+                    parsed.wishesPath?.value,
+                    parsed.easterEggPath?.value,
+                    parsed.audioPath?.value,
+                    parsed.featuredPhoto?.value,
+                ].compactMap { $0 } + memoryPhotos))
+
+                for rel in relativePaths {
+                    if let sourceFile = try? checkedFile(rel, in: sourceRoot) {
+                        let destFile = staging.appending(path: rel, directoryHint: .notDirectory)
+                        try FileManager.default.createDirectory(
+                            at: destFile.deletingLastPathComponent(),
+                            withIntermediateDirectories: true
+                        )
+                        try FileManager.default.copyItem(at: sourceFile, to: destFile)
+                    }
+                }
+                try manifestData.write(to: staging.appending(path: "memories.json", directoryHint: .notDirectory), options: .atomic)
+
+                try FileManager.default.createDirectory(at: directory.deletingLastPathComponent(), withIntermediateDirectories: true)
+                if FileManager.default.fileExists(atPath: directory.path) {
+                    _ = try FileManager.default.replaceItemAt(directory, withItemAt: staging)
+                } else {
+                    try FileManager.default.moveItem(at: staging, to: directory)
+                }
+            }
+
+            reload()
+            guard !reloadFailed else {
+                lastImportNotice = String(localized: "导入后的生日素材未能通过校验，已保留之前内容。")
+                return false
+            }
+            lastImportNotice = String(localized: "已导入并生效：\(statusSummary)。")
+            return true
+        } catch {
+            lastImportNotice = String(localized: "无法导入生日素材：请确认 memories.json 格式正确、相对路径有效且不包含符号链接。")
+            return false
+        }
+    }
+
+    private static func resolveGiftFolderCandidate(from folder: URL) -> URL? {
+        let directManifest = folder.appending(path: "memories.json", directoryHint: .notDirectory)
+        if FileManager.default.fileExists(atPath: directManifest.path) {
+            return folder
+        }
+        for child in ["content-private", "拾光簿祝福", "private"] {
+            let candidate = folder.appending(path: child, directoryHint: .isDirectory)
+            let manifest = candidate.appending(path: "memories.json", directoryHint: .notDirectory)
+            if FileManager.default.fileExists(atPath: manifest.path) {
+                return candidate
+            }
+        }
+        return nil
     }
 
     /// Automatically copies a validated sibling `content-private/` gift folder next to the app

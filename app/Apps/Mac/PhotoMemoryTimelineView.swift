@@ -7,6 +7,8 @@ import SwiftUI
 
 struct PhotoMemoryTimelineView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.eyeCareTone) private var eyeCareTone
+    @Environment(\.iospsInterfaceScale) private var interfaceScale
     let session: PhotoMemorySession
     let largeText: Bool
     let onGoToEditor: () -> Void
@@ -23,7 +25,7 @@ struct PhotoMemoryTimelineView: View {
     }
 
     var body: some View {
-        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery)
+        let palette = WarmAlbumPalette(colorScheme: colorScheme, surface: .gallery, eyeCareTone: eyeCareTone)
         Group {
             if let detail = session.selectedMemory {
                 detailView(for: detail, palette: palette)
@@ -31,9 +33,9 @@ struct PhotoMemoryTimelineView: View {
                 listView(palette: palette)
             }
         }
-        .font(.system(size: largeText ? 18 : 14))
-        .controlSize(largeText ? .large : .regular)
-        .frame(minWidth: 740, minHeight: 480)
+        .font(.system(size: largeText ? 18 : AppInterfaceScale.scaledFont(14, by: interfaceScale, minSize: 12, maxSize: 21)))
+        .controlSize(largeText || interfaceScale >= 1.25 ? .large : .regular)
+        .frame(minWidth: 700, minHeight: 460)
         .background { WarmAlbumBackdrop(surface: .gallery) }
         .task {
             await session.reload()

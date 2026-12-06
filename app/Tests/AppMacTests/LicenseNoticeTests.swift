@@ -16,9 +16,14 @@ final class LicenseNoticeTests: XCTestCase {
             "iosps-original-stickers",
             "iosps-original-print-templates",
             "iosps-original-app-icon",
+            "fluentui-emoji",
+            "noto-emoji",
+            "gtg-color-grading",
         ])
         XCTAssertTrue(notices.allSatisfy { $0.source.scheme == "https" && $0.source.host == "github.com" })
-        XCTAssertTrue(notices.allSatisfy { $0.text.contains("Permission is hereby granted") })
+        for notice in notices[0...10] {
+            XCTAssertTrue(notice.text.contains("Permission is hereby granted"))
+        }
         XCTAssertTrue(notices[0].text.contains("Copyright (c) 2018 Yonas Kolb"))
         for notice in notices[1...2] {
             XCTAssertTrue(notice.text.contains("Copyright (c) 2018 GitHub, Inc. and contributors"))
@@ -40,6 +45,15 @@ final class LicenseNoticeTests: XCTestCase {
         XCTAssertTrue(notices[9].source.path.contains("iosps-studio"))
         XCTAssertTrue(notices[9].text.contains("CC0 1.0 Universal"))
         XCTAssertTrue(notices[9].text.contains("icon_512x512@2x.png"))
+        XCTAssertTrue(notices[10].source.path.contains("1ffb34c752ecf5d402f04cfb4b392c77f57c54bc"))
+        XCTAssertTrue(notices[10].text.contains("Copyright (c) Microsoft Corporation"))
+        XCTAssertTrue(notices[11].source.path.contains("99701e07d3d1fe1bdbcdb14964547f0fd592966f"))
+        XCTAssertTrue(notices[11].text.contains("SIL OPEN FONT LICENSE Version 1.1"))
+        XCTAssertTrue(notices[11].text.contains("Apache License"))
+        XCTAssertTrue(notices[11].text.contains("Version 2.0"))
+        XCTAssertTrue(notices[12].source.path.contains("62fe12d95099b6ce4b0e495e80a13b3f85e23017"))
+        XCTAssertTrue(notices[12].text.contains("CC0 1.0 Universal"))
+        XCTAssertTrue(notices[12].text.contains("gtg-color-science.cube"))
     }
 
     @MainActor
