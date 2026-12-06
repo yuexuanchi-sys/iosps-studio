@@ -120,8 +120,8 @@ final class StudioExtensionsTests: XCTestCase {
             lutResolver: { id in StudioLUTRegistry.resolveURL(id: id, path: nil) },
             to: gradedMovieURL
         )
-        let plainFrame = try await extractMidFrameRGBA(from: plainMovieURL)
-        let gradedFrame = try await extractMidFrameRGBA(from: gradedMovieURL)
+        let plainFrame = try await Self.extractMidFrameRGBA(from: plainMovieURL)
+        let gradedFrame = try await Self.extractMidFrameRGBA(from: gradedMovieURL)
         XCTAssertNotEqual(plainFrame, gradedFrame, "GTG CC0 LUT must visibly grade rendered Memory Movie frames")
 
         movieSession.applyLUTFilter(id: firstGTG.id)
@@ -660,17 +660,21 @@ final class StudioExtensionsTests: XCTestCase {
         return try await ImageExporter.shared.render(snapshot).image
     }
 
-    private func extractMidFrameRGBA(from movieURL: URL) async throws -> Data {
+    private static func extractMidFrameRGBA(from movieURL: URL) async throws -> Data {
         let asset = AVURLAsset(url: movieURL)
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
         let (cgImage, _) = try await generator.image(at: CMTime(value: 7, timescale: 30))
-        return try rgbaBytes(of: cgImage)
+        return try Self.rgbaBytes(of: cgImage)
     }
 
     private func rgbaBytes(of image: CGImage) throws -> Data {
+        try Self.rgbaBytes(of: image)
+    }
+
+    private static func rgbaBytes(of image: CGImage) throws -> Data {
         let width = image.width
         let height = image.height
         let bytesPerRow = width * 4
