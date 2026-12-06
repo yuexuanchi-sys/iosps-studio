@@ -11,12 +11,12 @@ struct AppSettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.eyeCareTone) private var eyeCareTone
     @Environment(\.iospsInterfaceScale) private var interfaceScale
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.shiguangbuMotionLevel) private var effectiveMotionLevel
 
     @Bindable var displaySettings: AppDisplaySettings
     let birthday: BirthdayHomeSession
     let assetLibrary: StudioAssetLibrary
+    let systemReduceMotionActive: Bool
     let onOpenAssetLibrary: () -> Void
     let onOpenAbout: () -> Void
     let onClose: () -> Void
@@ -376,11 +376,11 @@ struct AppSettingsView: View {
                 }
 
                 HStack(spacing: 6) {
-                    Image(systemName: systemReduceMotion ? "figure.walk.motion" : "wand.and.stars")
+                    Image(systemName: systemReduceMotionActive ? "figure.walk.motion" : "wand.and.stars")
                         .foregroundStyle(palette.accent)
                         .accessibilityHidden(true)
                     Text(
-                        systemReduceMotion
+                        systemReduceMotionActive
                             ? "系统已开启「减弱动态效果」，当前自动强制生效：静态护眼。"
                             : "当前生效动效等级：\(effectiveMotionLevel.displayName)。"
                     )

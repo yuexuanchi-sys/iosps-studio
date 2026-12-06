@@ -1,4 +1,5 @@
 import AppKit
+import DesignSystem
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -15,6 +16,7 @@ struct SmartSourceButton: View {
             }
         }
         .accessibilityIdentifier("smart-source-open")
+        .tint(StudioPalette.accent)
         .disabled(!session.canEditLayers || (session.activeLayer?.smartSource == nil && !session.canCreateSmartSource))
     }
 }

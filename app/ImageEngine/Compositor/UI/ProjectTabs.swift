@@ -98,6 +98,7 @@ struct ProjectWorkspaceView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 3)
         .background(StudioPalette.panel(for: eyeCareTone))
+        .tint(StudioPalette.accent)
     }
 
     private func chooseImages() async {

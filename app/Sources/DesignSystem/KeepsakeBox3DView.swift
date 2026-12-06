@@ -195,8 +195,11 @@ public struct KeepsakeBox3DView: View {
             // 6 Depth-Sorted Interactive 3D Memory Layers
             ZStack {
                 ForEach(projected, id: \.layer) { item in
+                    let isSelected = state.selectedLayer == item.layer
+                    let fanBoost: CGFloat = state.isExploded ? 1.32 : 1.0
+                    let liftY: CGFloat = (state.isExploded && isSelected) ? (-8 * state.zoom) : 0
                     layerPlane(item, palette: palette)
-                        .offset(x: item.offsetX, y: item.offsetY)
+                        .offset(x: item.offsetX * fanBoost, y: item.offsetY * fanBoost + liftY)
                         .zIndex(item.depthZ)
                 }
             }

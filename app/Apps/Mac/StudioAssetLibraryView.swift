@@ -117,7 +117,7 @@ struct StudioAssetLibraryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(16)
-        .frame(minWidth: 640, idealWidth: 740, minHeight: 440, idealHeight: 550)
+        .frame(minWidth: 640, idealWidth: 760, minHeight: 440, idealHeight: 550)
         .background { ArchivalPaperBackdrop(surface: .gallery) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("studio-asset-library-view")
@@ -419,7 +419,7 @@ struct StudioAssetLibraryView: View {
     private func categoryAndActionStrip(palette: WarmAlbumPalette) -> some View {
         HStack(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     ForEach(StudioAssetCategory.allCases) { category in
                         let selected = selectedCategory == category
                         Button {
@@ -432,7 +432,7 @@ struct StudioAssetLibraryView: View {
                         } label: {
                             Label(category.displayName, systemImage: category.symbolName)
                                 .font(.caption.weight(selected ? .semibold : .medium))
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, 8)
                                 .padding(.vertical, 6)
                                 .foregroundStyle(selected ? Color.white : palette.ink)
                                 .background {

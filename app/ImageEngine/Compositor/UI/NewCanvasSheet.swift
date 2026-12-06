@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 import AppKit
 import ImageIO
@@ -164,8 +165,10 @@ struct NewCanvasSheet: View {
             }
             HStack(spacing: 10) {
                 Button("打开工程") { onOpen?() }.buttonStyle(.bordered)
+                    .tint(StudioPalette.accent)
                     .accessibilityIdentifier("openProjectFromCanvas")
                 Button("导入照片") { session.showsImporter = true }.buttonStyle(.bordered)
+                    .tint(StudioPalette.accent)
                     .accessibilityIdentifier("importFromCanvas")
                 Spacer()
                 Button("创建画布") {
@@ -175,6 +178,7 @@ struct NewCanvasSheet: View {
                     lastHeight = h
                 }
                 .configuredNativeShortcut(.return).buttonStyle(.borderedProminent)
+                .tint(StudioPalette.action)
                 .disabled(!valid).accessibilityIdentifier("createCanvas")
             }
             if onSample != nil {
@@ -199,6 +203,7 @@ struct NewCanvasSheet: View {
                             session.showsQuickGuide = true
                         }
                         .buttonStyle(.link)
+                        .foregroundStyle(StudioPalette.accent)
                         .font(.callout)
                         .accessibilityIdentifier("welcome-quick-guide")
                     }

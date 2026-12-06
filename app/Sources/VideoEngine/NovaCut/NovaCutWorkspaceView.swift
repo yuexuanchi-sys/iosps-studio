@@ -207,10 +207,12 @@ public struct NovaCutWorkspaceView: View {
             VSplitView {
                 HSplitView {
                     mediaPanel
+                        .tint(appearance.accent)
                         .frame(minWidth: 145, idealWidth: 190, maxWidth: 460, maxHeight: .infinity, alignment: .top)
                     monitor
                         .frame(minWidth: 230, maxHeight: .infinity, alignment: .top)
                     inspector
+                        .tint(appearance.accent)
                         .frame(minWidth: 175, idealWidth: 230, maxWidth: 460, maxHeight: .infinity, alignment: .top)
                 }
                 .frame(minHeight: 200, maxHeight: .infinity)
@@ -345,6 +347,7 @@ public struct NovaCutWorkspaceView: View {
                 }
                 .accessibilityIdentifier("novacut-advanced")
             }
+            .tint(appearance.accent)
             .accessibilityIdentifier("novacut-more")
         }
         .buttonStyle(.bordered)
@@ -1363,6 +1366,7 @@ public struct NovaCutWorkspaceView: View {
             HStack {
                 Button("应用到选中的片段") { editor.aplicarEdicionLote(borradorLote) }
                     .buttonStyle(.borderedProminent)
+                    .tint(appearance.action)
                     .disabled(!borradorLote.hayCambios)
                     .accessibilityIdentifier("novacut-batch-apply")
                 Button("全部重置") {

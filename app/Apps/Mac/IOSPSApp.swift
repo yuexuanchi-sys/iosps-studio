@@ -350,6 +350,7 @@ private struct MainWindow: View {
                     displaySettings: displaySettings,
                     birthday: birthday,
                     assetLibrary: assetLibrary,
+                    systemReduceMotionActive: systemPrefersReducedMotion,
                     onOpenAssetLibrary: {
                         showsSettings = false
                         openAssetLibrary(for: pageSelection)
