@@ -7,6 +7,7 @@ import Observation
 @Observable
 final class BirthdayHomeSession {
     private static let celebrationDayKey = "lastAutomaticBirthdayCelebration"
+    private static let homeMusicAutoplayKey = "birthdayHomeMusicAutoplay"
     private let directory: URL
     private let bundledDirectory: URL?
     private let siblingImportDirectory: URL?
@@ -19,6 +20,7 @@ final class BirthdayHomeSession {
     private(set) var wishes: String?
     private(set) var easterEgg: String?
     private(set) var reloadFailed = false
+    private(set) var homeMusicAutoplay: Bool
     private(set) var wishNotes: [WishNote] = []
     private(set) var wishNoteError: String?
 
@@ -43,6 +45,7 @@ final class BirthdayHomeSession {
         self.bundledDirectory = bundledDirectory
         self.siblingImportDirectory = siblingImportDirectory
         self.defaults = defaults
+        self.homeMusicAutoplay = defaults.object(forKey: Self.homeMusicAutoplayKey) as? Bool ?? true
         self.fixedDay = fixedDay
         self.fallbackAudioURL = fallbackAudioURL
         let defaultWishFile = directory
@@ -129,6 +132,21 @@ final class BirthdayHomeSession {
             wishNoteError = nil
         } catch {
             wishNoteError = String(localized: "无法删除心愿便签，请重试。")
+        }
+    }
+
+    func playHomeMusicIfEnabled() {
+        guard homeMusicAutoplay, !audioPlayer.isCustomAudio, !audioPlayer.isPlaying else { return }
+        audioPlayer.play()
+    }
+
+    func setHomeMusicAutoplay(_ enabled: Bool) {
+        homeMusicAutoplay = enabled
+        defaults.set(enabled, forKey: Self.homeMusicAutoplayKey)
+        if enabled {
+            playHomeMusicIfEnabled()
+        } else if !audioPlayer.isCustomAudio {
+            stopAudio()
         }
     }
 

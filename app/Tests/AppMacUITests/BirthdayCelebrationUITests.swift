@@ -42,6 +42,8 @@ final class BirthdayCelebrationUITests: XCTestCase {
         let egg = app.buttons["birthday-easter-egg"]
         let message = app.staticTexts["birthday-easter-egg-message"]
         XCTAssertTrue(egg.waitForExistence(timeout: 10))
+        XCTAssertEqual(egg.label, "爱心")
+        XCTAssertFalse(app.staticTexts["连点爱心"].exists)
         XCTAssertFalse(app.buttons["birthday-celebration-replay"].exists)
         egg.doubleClick()
         XCTAssertFalse(message.waitForExistence(timeout: 2.1))

@@ -46,6 +46,40 @@ final class BirthdayAudioPlayerTests: XCTestCase {
     }
 
     @MainActor
+    func testHomeMusicAutoplayStartsByDefaultAndRemembersOptOut() throws {
+        let root = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gift = root.appendingPathComponent("Gift", isDirectory: true)
+        let notes = root.appendingPathComponent("wish-notes.json")
+        let domain = "org.iosps.audio.autoplay.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+
+        let session = BirthdayHomeSession(directory: gift, defaults: defaults, wishNotesURL: notes)
+        XCTAssertTrue(session.homeMusicAutoplay)
+        XCTAssertFalse(session.audioStatus.isPlaying)
+        session.playHomeMusicIfEnabled()
+        XCTAssertTrue(session.audioStatus.isPlaying)
+
+        session.stopAudio()
+        XCTAssertFalse(session.audioStatus.isPlaying)
+        session.playHomeMusicIfEnabled()
+        XCTAssertTrue(session.audioStatus.isPlaying)
+
+        session.setHomeMusicAutoplay(false)
+        XCTAssertFalse(session.audioStatus.isPlaying)
+        session.playHomeMusicIfEnabled()
+        XCTAssertFalse(session.audioStatus.isPlaying)
+
+        let reopened = BirthdayHomeSession(directory: gift, defaults: defaults, wishNotesURL: notes)
+        XCTAssertFalse(reopened.homeMusicAutoplay)
+        reopened.playHomeMusicIfEnabled()
+        XCTAssertFalse(reopened.audioStatus.isPlaying)
+        reopened.setHomeMusicAutoplay(true)
+        XCTAssertTrue(reopened.audioStatus.isPlaying)
+    }
+
+    @MainActor
     func testCustomLocalAudioOverridesBuiltInAndStopsOnReload() throws {
         let root = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -79,6 +113,8 @@ final class BirthdayAudioPlayerTests: XCTestCase {
         XCTAssertGreaterThan(session.audioStatus.durationSeconds, 1.0)
         XCTAssertEqual(session.audioPlayer.activeURL?.standardizedFileURL, customAudio.standardizedFileURL)
 
+        session.playHomeMusicIfEnabled()
+        XCTAssertFalse(session.audioStatus.isPlaying)
         session.toggleAudio()
         XCTAssertTrue(session.audioStatus.isPlaying)
         session.reload()

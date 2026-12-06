@@ -30,6 +30,7 @@ public struct BirthdayGreetingView: View {
     private let audio: BirthdayAudioStatus?
     private let onToggleAudio: (() -> Void)?
     private let onReplayAudio: (() -> Void)?
+    private let homeMusicAutoplay: Binding<Bool>?
     private let onSelectDestination: ((HomeDestination) -> Void)?
     private let eggFocusRequest: Int
     private let titleFocusRequest: Int
@@ -55,6 +56,7 @@ public struct BirthdayGreetingView: View {
         audio: BirthdayAudioStatus? = nil,
         onToggleAudio: (() -> Void)? = nil,
         onReplayAudio: (() -> Void)? = nil,
+        homeMusicAutoplay: Binding<Bool>? = nil,
         onSelectDestination: ((HomeDestination) -> Void)? = nil,
         eggFocusRequest: Int = 0,
         titleFocusRequest: Int = 0
@@ -75,6 +77,7 @@ public struct BirthdayGreetingView: View {
         self.audio = audio
         self.onToggleAudio = onToggleAudio
         self.onReplayAudio = onReplayAudio
+        self.homeMusicAutoplay = homeMusicAutoplay
         self.onSelectDestination = onSelectDestination
         self.eggFocusRequest = eggFocusRequest
         self.titleFocusRequest = titleFocusRequest
@@ -155,6 +158,9 @@ public struct BirthdayGreetingView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.accent)
                 }
+                if let onEasterEgg {
+                    eggButton(onEasterEgg, palette: palette)
+                }
             }
             Text("生日快乐", bundle: .module)
                 .font(.system(size: enlargedText ? 50 : 38, weight: .semibold, design: .serif))
@@ -174,7 +180,8 @@ public struct BirthdayGreetingView: View {
                 BirthdayAudioBar(
                     status: audio,
                     onTogglePlayback: onToggleAudio,
-                    onReplay: onReplayAudio
+                    onReplay: onReplayAudio,
+                    homeMusicAutoplay: homeMusicAutoplay
                 )
             }
             if configurationFailed {
@@ -187,20 +194,15 @@ public struct BirthdayGreetingView: View {
 
     @ViewBuilder
     private func actionButtons(palette: WarmAlbumPalette) -> some View {
-        if onEasterEgg != nil || onEnterFullscreenCelebration != nil || onOpenWishNotes != nil || (replayCelebration != nil && metrics?.isBirthday == true) {
+        if onEnterFullscreenCelebration != nil || onOpenWishNotes != nil || (replayCelebration != nil && metrics?.isBirthday == true) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    if let onEasterEgg {
-                        eggButton(onEasterEgg, palette: palette)
+                if let onEnterFullscreenCelebration {
+                    Button(action: onEnterFullscreenCelebration) {
+                        Label("进入全屏生日模式", systemImage: "sparkles")
                     }
-                    if let onEnterFullscreenCelebration {
-                        Button(action: onEnterFullscreenCelebration) {
-                            Label("进入全屏生日模式", systemImage: "sparkles")
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.regular)
-                        .accessibilityIdentifier("birthday-fullscreen-entry")
-                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.regular)
+                    .accessibilityIdentifier("birthday-fullscreen-entry")
                 }
                 HStack(spacing: 8) {
                     if let onOpenWishNotes {
@@ -231,19 +233,14 @@ public struct BirthdayGreetingView: View {
     @ViewBuilder
     private func eggButton(_ action: @escaping () -> Void, palette: WarmAlbumPalette) -> some View {
         let control = Button(action: action) {
-            Label {
-                if openAccessibleEgg == nil {
-                    Text("打开彩蛋", bundle: .module)
-                } else {
-                    Text("连点爱心", bundle: .module)
-                }
-            } icon: {
-                Image(systemName: "heart")
-            }
+            Image(systemName: "heart")
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.borderedProminent)
-        .tint(palette.buttonTint)
-        .controlSize(.regular)
+        .buttonStyle(.plain)
+        .foregroundStyle(palette.accent)
+        .accessibilityLabel(Text("爱心", bundle: .module))
         .accessibilityIdentifier("birthday-easter-egg")
 
         if let openAccessibleEgg {
@@ -251,8 +248,6 @@ public struct BirthdayGreetingView: View {
                 .focusable()
                 .focused($eggFocused)
                 .accessibilityFocused($accessibleEggFocused)
-                .help(Text("连点三下打开彩蛋", bundle: .module))
-                .accessibilityLabel(Text("打开彩蛋", bundle: .module))
                 .accessibilityAction(.default, openAccessibleEgg)
                 .onKeyPress(.space) {
                     openAccessibleEgg()

@@ -38,9 +38,6 @@ final class BirthdayAudioUITests: XCTestCase {
 
             let playPause = window.buttons["birthday-audio-play-pause"]
             XCTAssertTrue(playPause.fastExists(timeout: 6))
-            XCTAssertTrue(textContains("播放祝福", in: playPause), playPause.debugDescription)
-
-            playPause.click()
             XCTAssertTrue(waitForLabel("暂停祝福", on: playPause, timeout: 6), playPause.debugDescription)
             attach(window, as: "b6-audio-default-light-960x640")
 
@@ -50,12 +47,21 @@ final class BirthdayAudioUITests: XCTestCase {
             window.buttons["birthday-audio-replay"].click()
             XCTAssertTrue(waitForLabel("暂停祝福", on: playPause, timeout: 6), playPause.debugDescription)
 
-            // Leaving Birthday Home to Video Editor must immediately stop birthday audio.
+            let autoplay = window.descendants(matching: .any)["birthday-audio-autoplay"].firstMatch
+            XCTAssertTrue(autoplay.fastExists(timeout: 6))
+            autoplay.click()
+            XCTAssertTrue(waitForLabel("播放祝福", on: playPause, timeout: 6), playPause.debugDescription)
+
+            // A manually started track still stops when leaving while autoplay is disabled.
+            playPause.click()
+            XCTAssertTrue(waitForLabel("暂停祝福", on: playPause, timeout: 6), playPause.debugDescription)
             window.toolbars.buttons["video-editor-entry"].click()
             XCTAssertTrue(app.buttons["novacut-import"].fastExists(timeout: 12))
             window.toolbars.buttons["birthday-home-entry"].click()
             XCTAssertTrue(playPause.fastExists(timeout: 10))
             XCTAssertTrue(waitForLabel("播放祝福", on: playPause, timeout: 6), playPause.debugDescription)
+            autoplay.click()
+            XCTAssertTrue(waitForLabel("暂停祝福", on: playPause, timeout: 6), playPause.debugDescription)
         }
 
         // 2. Custom synthetic local M4A audio (dark mode): loads custom voice, plays in Home & Fullscreen, auto-stops on leave.
@@ -83,6 +89,7 @@ final class BirthdayAudioUITests: XCTestCase {
             XCTAssertTrue(textContains("专属语音祝福", in: source), source.debugDescription)
 
             let playPause = window.buttons["birthday-audio-play-pause"]
+            XCTAssertTrue(waitForLabel("播放祝福", on: playPause, timeout: 6))
             playPause.click()
             XCTAssertTrue(waitForLabel("暂停祝福", on: playPause, timeout: 6))
             attach(window, as: "b6-audio-custom-dark-960x640")

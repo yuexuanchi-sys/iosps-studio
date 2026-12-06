@@ -436,6 +436,11 @@ private struct MainWindow: View {
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 greeting(at: context.date)
             }
+            .onAppear {
+                if pageSelection == .birthday {
+                    birthday.playHomeMusicIfEnabled()
+                }
+            }
         }
     }
 
@@ -461,6 +466,7 @@ private struct MainWindow: View {
     private func greeting(at date: Date) -> BirthdayGreetingView {
         let today = birthday.day(at: date)
         let metrics = today.map { birthday.metrics(on: $0) }
+        let audio = birthday.audioStatus
         return BirthdayGreetingView(
             wishes: birthday.wishes,
             birthday: birthday.birthday,
@@ -474,9 +480,13 @@ private struct MainWindow: View {
             wishNoteCount: birthday.wishNotes.count,
             enableCandleInteraction: true,
             reduceMotionOverride: prefersReducedMotion,
-            audio: birthday.audioStatus,
+            audio: audio,
             onToggleAudio: birthday.toggleAudio,
             onReplayAudio: birthday.replayAudio,
+            homeMusicAutoplay: audio.isAvailable && !audio.isCustomAudio ? Binding(
+                get: { birthday.homeMusicAutoplay },
+                set: { birthday.setHomeMusicAutoplay($0) }
+            ) : nil,
             onSelectDestination: { destination in
                 navigate(to: MainNavigationPage(homeDestination: destination))
             },

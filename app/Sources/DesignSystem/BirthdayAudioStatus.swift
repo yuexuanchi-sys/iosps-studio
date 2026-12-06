@@ -53,15 +53,18 @@ public struct BirthdayAudioBar: View {
     private let status: BirthdayAudioStatus
     private let onTogglePlayback: () -> Void
     private let onReplay: () -> Void
+    private let homeMusicAutoplay: Binding<Bool>?
 
     public init(
         status: BirthdayAudioStatus,
         onTogglePlayback: @escaping () -> Void,
-        onReplay: @escaping () -> Void
+        onReplay: @escaping () -> Void,
+        homeMusicAutoplay: Binding<Bool>? = nil
     ) {
         self.status = status
         self.onTogglePlayback = onTogglePlayback
         self.onReplay = onReplay
+        self.homeMusicAutoplay = homeMusicAutoplay
     }
 
     public var body: some View {
@@ -112,6 +115,17 @@ public struct BirthdayAudioBar: View {
                         .controlSize(.mini)
                         .accessibilityHidden(true)
                 }
+            }
+
+            if let homeMusicAutoplay {
+                Toggle("自动播放", isOn: homeMusicAutoplay)
+                    .font(.caption)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .foregroundStyle(palette.secondaryInk)
+                    .tint(palette.buttonTint)
+                    .accessibilityLabel(Text("首页音乐自动播放"))
+                    .accessibilityIdentifier("birthday-audio-autoplay")
             }
 
             if let notice = status.notice {
