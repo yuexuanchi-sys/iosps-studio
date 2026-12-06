@@ -27,6 +27,9 @@ public struct BirthdayGreetingView: View {
     private let wishNoteCount: Int
     private let enableCandleInteraction: Bool
     private let reduceMotionOverride: Bool?
+    private let audio: BirthdayAudioStatus?
+    private let onToggleAudio: (() -> Void)?
+    private let onReplayAudio: (() -> Void)?
     private let onSelectDestination: ((HomeDestination) -> Void)?
     private let eggFocusRequest: Int
     private let titleFocusRequest: Int
@@ -34,7 +37,7 @@ public struct BirthdayGreetingView: View {
     @State private var candlesLit = true
     @State private var candleWishCount = 0
 
-    /// Renders the greeting, optional civil-day metrics, interactive cake candles, and home quick entries.
+    /// Renders the greeting, optional civil-day metrics, interactive cake candles, offline audio player, and home quick entries.
     public init(
         enlargedText: Bool = false,
         wishes: String? = nil,
@@ -49,6 +52,9 @@ public struct BirthdayGreetingView: View {
         wishNoteCount: Int = 0,
         enableCandleInteraction: Bool = false,
         reduceMotionOverride: Bool? = nil,
+        audio: BirthdayAudioStatus? = nil,
+        onToggleAudio: (() -> Void)? = nil,
+        onReplayAudio: (() -> Void)? = nil,
         onSelectDestination: ((HomeDestination) -> Void)? = nil,
         eggFocusRequest: Int = 0,
         titleFocusRequest: Int = 0
@@ -66,6 +72,9 @@ public struct BirthdayGreetingView: View {
         self.wishNoteCount = wishNoteCount
         self.enableCandleInteraction = enableCandleInteraction
         self.reduceMotionOverride = reduceMotionOverride
+        self.audio = audio
+        self.onToggleAudio = onToggleAudio
+        self.onReplayAudio = onReplayAudio
         self.onSelectDestination = onSelectDestination
         self.eggFocusRequest = eggFocusRequest
         self.titleFocusRequest = titleFocusRequest
@@ -94,7 +103,7 @@ public struct BirthdayGreetingView: View {
     }
 
     private func homeStack(palette: WarmAlbumPalette) -> some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             card(palette: palette)
             if let onSelectDestination, !enlargedText {
                 destinationStrip(palette: palette, action: onSelectDestination)
@@ -102,7 +111,7 @@ public struct BirthdayGreetingView: View {
             }
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 16)
+        .padding(.vertical, 12)
     }
 
     private func card(palette: WarmAlbumPalette) -> some View {
@@ -110,10 +119,10 @@ public struct BirthdayGreetingView: View {
             HStack(spacing: 24) {
                 greetingContent(palette: palette)
                     .frame(idealWidth: 320, maxWidth: .infinity, alignment: .leading)
-                cakeArea(size: enableCandleInteraction ? 186 : 230, palette: palette)
+                cakeArea(size: enableCandleInteraction ? 180 : 230, palette: palette)
             }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 22)
+            .padding(.horizontal, 26)
+            .padding(.vertical, 18)
             .frame(minWidth: 600, maxWidth: 836)
 
             VStack(alignment: .leading, spacing: 14) {
@@ -135,7 +144,7 @@ public struct BirthdayGreetingView: View {
     }
 
     private func greetingContent(palette: WarmAlbumPalette) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 Capsule()
                     .fill(palette.accent)
@@ -161,6 +170,13 @@ public struct BirthdayGreetingView: View {
                 .accessibilityIdentifier("birthday-wishes")
             dateMetrics(palette: palette)
             actionButtons(palette: palette)
+            if let audio, let onToggleAudio, let onReplayAudio {
+                BirthdayAudioBar(
+                    status: audio,
+                    onTogglePlayback: onToggleAudio,
+                    onReplay: onReplayAudio
+                )
+            }
             if configurationFailed {
                 Text("生日素材读取失败，可从「生日」菜单重试。", bundle: .module)
                     .font(.footnote)

@@ -16,6 +16,9 @@ public struct BirthdayCelebrationView: View {
     private let birthday: LocalDay?
     private let metrics: GiftMetrics?
     private let reduceMotion: Bool
+    private let audio: BirthdayAudioStatus?
+    private let onToggleAudio: (() -> Void)?
+    private let onReplayAudio: (() -> Void)?
     private let onDismiss: () -> Void
 
     @State private var revealed = false
@@ -27,12 +30,18 @@ public struct BirthdayCelebrationView: View {
         birthday: LocalDay? = nil,
         metrics: GiftMetrics? = nil,
         reduceMotion: Bool = false,
+        audio: BirthdayAudioStatus? = nil,
+        onToggleAudio: (() -> Void)? = nil,
+        onReplayAudio: (() -> Void)? = nil,
         onDismiss: @escaping () -> Void
     ) {
         self.wishes = wishes
         self.birthday = birthday
         self.metrics = metrics
         self.reduceMotion = reduceMotion
+        self.audio = audio
+        self.onToggleAudio = onToggleAudio
+        self.onReplayAudio = onReplayAudio
         self.onDismiss = onDismiss
     }
 
@@ -135,6 +144,14 @@ public struct BirthdayCelebrationView: View {
                                 .strokeBorder(palette.border, lineWidth: 1)
                         }
                         .accessibilityIdentifier("birthday-celebration-wish-banner")
+                }
+
+                if let audio, let onToggleAudio, let onReplayAudio {
+                    BirthdayAudioBar(
+                        status: audio,
+                        onTogglePlayback: onToggleAudio,
+                        onReplay: onReplayAudio
+                    )
                 }
             }
             .frame(maxWidth: 460, alignment: .leading)

@@ -15,6 +15,7 @@ final class BirthdayCelebrationPanel {
         birthday: LocalDay? = nil,
         metrics: GiftMetrics? = nil,
         reduceMotion: Bool,
+        birthdaySession: BirthdayHomeSession? = nil,
         onDismiss: @escaping () -> Void
     ) -> Bool {
         guard window == nil else { return false }
@@ -32,11 +33,12 @@ final class BirthdayCelebrationPanel {
         panel.hidesOnDeactivate = true
         panel.isReleasedWhenClosed = false
         var rootView: AnyView = AnyView(
-            BirthdayCelebrationView(
+            CelebrationPanelHostView(
                 wishes: wishes,
                 birthday: birthday,
                 metrics: metrics,
-                reduceMotion: reduceMotion
+                reduceMotion: reduceMotion,
+                birthdaySession: birthdaySession
             ) { [weak self, weak previous] in
                 self?.window?.orderOut(nil)
                 self?.window = nil
@@ -61,6 +63,28 @@ final class BirthdayCelebrationPanel {
     func dismiss() {
         window?.orderOut(nil)
         window = nil
+    }
+}
+
+private struct CelebrationPanelHostView: View {
+    let wishes: String?
+    let birthday: LocalDay?
+    let metrics: GiftMetrics?
+    let reduceMotion: Bool
+    let birthdaySession: BirthdayHomeSession?
+    let onDismiss: () -> Void
+
+    var body: some View {
+        BirthdayCelebrationView(
+            wishes: wishes,
+            birthday: birthday,
+            metrics: metrics,
+            reduceMotion: reduceMotion,
+            audio: birthdaySession?.audioStatus,
+            onToggleAudio: birthdaySession.map { session in { session.toggleAudio() } },
+            onReplayAudio: birthdaySession.map { session in { session.replayAudio() } },
+            onDismiss: onDismiss
+        )
     }
 }
 

@@ -445,11 +445,13 @@ private struct MainWindow: View {
 
     private func pauseInactiveModules(leaving page: MainNavigationPage) {
         switch page {
+        case .birthday:
+            birthday.stopAudio()
         case .movie:
             photoMovie.pausePreview()
         case .video:
             editor.pause()
-        case .birthday, .memories, .photo:
+        case .memories, .photo:
             break
         }
     }
@@ -470,6 +472,9 @@ private struct MainWindow: View {
             wishNoteCount: birthday.wishNotes.count,
             enableCandleInteraction: true,
             reduceMotionOverride: prefersReducedMotion,
+            audio: birthday.audioStatus,
+            onToggleAudio: birthday.toggleAudio,
+            onReplayAudio: birthday.replayAudio,
             onSelectDestination: { destination in
                 navigate(to: MainNavigationPage(homeDestination: destination))
             },
@@ -724,7 +729,9 @@ private struct MainWindow: View {
 
     private func enterFullscreenCelebration() {
         guard birthday.canPresentManually() else { return }
-        pauseInactiveModules(leaving: pageSelection)
+        if pageSelection != .birthday {
+            pauseInactiveModules(leaving: pageSelection)
+        }
         _ = presentCelebration()
     }
 
@@ -740,8 +747,12 @@ private struct MainWindow: View {
             wishes: birthday.wishes,
             birthday: birthday.birthday,
             metrics: metrics,
-            reduceMotion: prefersReducedMotion
+            reduceMotion: prefersReducedMotion,
+            birthdaySession: birthday
         ) {
+            if pageSelection != .birthday {
+                birthday.stopAudio()
+            }
             titleFocusRequest += 1
         }
     }

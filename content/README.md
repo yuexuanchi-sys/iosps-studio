@@ -1,41 +1,42 @@
-# 礼物素材与回忆包
+# 本地生日素材
 
-个人素材只放在 `content/private/`。该目录是要私下交付的回忆包根目录，已在项目的 `.gitignore` 中排除。准备好后可在目标 Mac 预先导入，或者由朋友在 App 中选择文件夹。基础 ZIP、CI、截图和测试数据只使用公开或虚构素材。见 [PRD §3](../docs/product/prd.md)。
+组装「拾光簿」的生日祝福、悄悄话彩蛋与专属语音时，个人素材只放在已忽略的 `content/private/`，通过可信的私下渠道在目标 Mac 准备。基础 ZIP、Git、CI、截图和测试数据只使用许可明确或虚构素材。「作品回忆」的时间线来自 App 内成功保存的修图作品，按 [PRD §3](../docs/product/prd.md) 和 [T-0302](../tasks/T-0302-edited-photo-memories.md) 验收。完整三步装填与交付前 5 分钟核对单见 [礼物交付与生日惊喜预案](../docs/workflow/gift-delivery-runbook.md)。
 
 ## 准备清单
 
 | 项 | 推荐准备 | 写到哪里 |
 |---|---|---|
-| 精选照片、时间轴照片 | 先选 3–10 张 JPEG、PNG 或 HEIC，每个事件挑一张代表照 | `memories/`，主图填 `featuredPhoto` |
-| 回忆说明 | 分年份／事件写日期、短标题、一句话说明 | `memories.json` 的 `memories` |
-| 生日祝福 | 自己写一段，UTF-8 纯文本，可换行 | `wishes.txt` |
-| 生日歌或语音祝福 | m4a 或 mp3；自录并确认有分发权 | `audio/` |
-| 彩蛋 | 一段私下的祝福、暗号或梗；首版连点爱心即可打开 | `easter-egg.txt` |
-| 重要日期 | 出生日期和认识的那天，有意留空时可省略相应字段 | `memories.json` 的 `birthday`、`metOn` |
+| 生日祝福 | 首页与全屏生日模式使用的自写文字，UTF-8 纯文本，可换行 | `wishes.txt` |
+| 彩蛋悄悄话 | 私下的祝福、暗号或梗，由首页「连点爱心」3 下或 `⌘⇧E` 打开；支持用单独一行 `---` 分隔多条悄悄话签 | `easter-egg.txt` |
+| 生日歌或语音祝福 | 可选：自录的 `.m4a` 或 `.mp3`；缺省或损坏时自动优雅回退至内置原创八音盒旋律 | `audio/` |
+| 重要日期 | 倒计时、年龄与相识天数纪念标签的可选素材 | `memories.json` 的 `birthday`、`metOn` |
 
-在 PowerShell 中创建目录：
+在 Windows PowerShell 中创建本地暂存目录（已被 `.gitignore` 忽略，严禁入库）：
 
 ```powershell
-New-Item -ItemType Directory -Force content/private/memories, content/private/audio
+New-Item -ItemType Directory -Force content/private, content/private/audio
 ```
 
-## 回忆文件夹结构
+在目标 Mac 上创建「拾光簿」运行时读取目录：
+
+```bash
+mkdir -p "$HOME/Library/Application Support/org.iosps.birthday/content/private/audio"
+```
+
+## 本地素材目录结构
 
 ```text
 content/private/
 ├── memories.json
 ├── wishes.txt
 ├── easter-egg.txt
-├── memories/
-│   └── sample-event/
-│       └── sample-photo.jpg
 └── audio/
     └── sample-wish.m4a
 ```
 
-## 清单 v1
+## 兼容的生日素材清单 v1
 
-这个示例完全虚构。实际使用时在私密目录中另存为 UTF-8 JSON，再替换日期、说明和路径。
+字段和文件名沿用经过验证的 GiftKit v1。以下是虚构数据，生日配置的 `memories` 填空数组。旧原型的合成事件与照片继续用于 [v1 兼容性测试](../app/Tests/GiftKitTests/GiftManifestTests.swift)。
 
 ```json
 {
@@ -45,30 +46,19 @@ content/private/
   "wishesPath": "wishes.txt",
   "audioPath": "audio/sample-wish.m4a",
   "easterEggPath": "easter-egg.txt",
-  "featuredPhoto": "memories/sample-event/sample-photo.jpg",
-  "memories": [
-    {
-      "id": "sample-event",
-      "date": "2024-06-15",
-      "title": "示例公园",
-      "note": "用来说明文件结构的一张示例图。",
-      "photos": [
-        "memories/sample-event/sample-photo.jpg"
-      ]
-    }
-  ]
+  "memories": []
 }
 ```
 
 | 字段 | 约定 |
 |---|---|
-| `schemaVersion`、`memories` | 必填。版本整数 1，`memories` 可为空数组 |
-| `birthday`、`metOn`、`date` | 公历日期 `YYYY-MM-DD`，不带时间或时区；前两者可省略，事件日期必填 |
-| `id`、`title`、`note` | 事件 ID 唯一，推荐小写 ASCII 短横线；标题必填，说明可省略 |
-| `photos` | 每个事件提供至少一张照片，照片显示顺序按数组；事件按日期降序，同日期保持录入顺序 |
-| `wishesPath`、`audioPath`、`easterEggPath`、`featuredPhoto` | 可省略；提供时必须引用存在且类型正确的普通文件 |
+| `schemaVersion`、`memories` | v1 解析器必填。生日配置使用整数 1 和空数组 |
+| `birthday`、`metOn` | 可省略的公历日期 `YYYY-MM-DD` |
+| `wishesPath`、`audioPath`、`easterEggPath` | 可省略，填写时引用存在且类型正确的普通文件（音频支持 `.m4a`/`.mp3`） |
 | 路径 | 以包根目录为基准，用 `/` 分隔。使用真实文件大小写。不得含空段、`.`、`..`、冒号、绝对路径、反斜杠和 ASCII 控制字符；路径组件不可用空格或点结尾。导入层拒绝符号链接和逃逸根目录的解析结果 |
 
-GiftKit 解析清单和字段；Mac 导入层检查路径、类型和文件存在，验证全部引用后才替换当前礼物。无法读取的版本、字段或素材用可操作的错误反馈，保留前一版礼物。缺少可选字段时隐藏相应入口或指标；无回忆时允许使用示例。生日与相识计算由 GiftKit 处理，本机时区下按公历自然日。2 月 29 日在平年以 2 月末预演，交付前可确认该习惯。
+生日素材配置由 GiftKit 解析，Mac 壳检查路径、类型、文件存在与音频可解码性。清单配置失败时保留上一份成功版本；本地音频缺失、损坏或为非法符号链接时，保留完整文字祝福并自动切换至内置原创八音盒旋律且给出温和中文提示。生日与相识计算按本机公历自然日，2 月 29 日沿 D-10 处理。
 
-准备完毕后，只需确认「素材已放好」及照片和录音数量。真实日期、祝福和暗号留在此目录。
+已安装的「拾光簿」从 `~/Library/Application Support/org.iosps.birthday/content/private/` 读取 `memories.json` 及其引用的祝福、彩蛋与语音文件。私下准备或更新素材后，可在顶部「生日」菜单选择 **「重新加载生日素材」** 立即生效。私密素材绝不放进 App 包或 Git 仓库。
+
+准备完毕后，只需确认「生日素材已放好」与素材种类和数量。真实日期、祝福、录音和暗号只留在本地目录。

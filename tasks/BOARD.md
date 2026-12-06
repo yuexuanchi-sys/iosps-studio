@@ -47,7 +47,7 @@
 | [T-0301](T-0301-birthday-home.md) | 生日主页祝福与彩蛋入口 | done | P0 | GiftKit, DesignSystem, AppMac | T-0203, T-0305 | F-01 |
 | [T-0302](T-0302-edited-photo-memories.md) | 回忆时间线：已保存照片作品与工程重开 | done | P0 | BirthdayCore, MediaIO, AppMac | T-0401 | F-02 |
 | [T-0303](T-0303-easter-egg-and-birthday-celebration.md) | 彩蛋 + 生日当天全屏祝福动画 | done | P0 | GiftKit, DesignSystem, AppMac | T-0301, T-0306 | F-03, F-05 |
-| [T-0304](../docs/workflow/gift-task-drafts/T-0304-birthday-voice-and-song.md) | 生日歌与语音祝福离线播放 | backlog | P0 | GiftKit, AppMac, Assets | T-0301, T-0104, T-0306 | F-04 |
+| [T-0304](T-0304-birthday-voice-and-song.md) | 生日歌与语音祝福离线播放 | in-progress | P0 | GiftKit, DesignSystem, AppMac, Assets | T-0301, T-0306 | F-04 |
 
 | [T-0305](T-0305-gift-calendar.md) | GiftKit 公历生日、倒计时与相识自然日 | done | P0 | GiftKit | T-0201 | F-01, F-05 |
 | [T-0306](T-0306-gift-manifest.md) | GiftKit 回忆包清单校验与排序 | done | P0 | GiftKit | T-0201, T-0305 | F-02, F-03, F-04 |
@@ -147,6 +147,6 @@ T-0803 实体真机已按用户 2026-11-27 决定默认通过，不再卡实体�
 |---|---|---|---|---|---|---|
 | [T-0801](T-0801-mac-release-zip.md) | Mac 签名与打包（ZIP，可选公证） | done | P0 | infra | T-0003, T-0202 | — |
 | [T-0802](T-0802-mac-install-guide.md) | 图文安装说明 | done | P0 | docs | T-0801 | — |
-| [T-0803](T-0803-target-mac-acceptance.md) | 目标设备验收（L4 清单） | blocked | P0 | 全部 | T-0801, T-0802, T-0430, T-0609, T-0709, T-0304 | — |
-| [T-0804](../docs/workflow/gift-task-drafts/T-0804-gift-delivery-runbook.md) | 礼物交付校验与生日当天惊喜预案 | backlog | P0 | docs, infra | T-0803 | F-01, F-03, F-04, F-05 |
+| [T-0803](T-0803-target-mac-acceptance.md) | 目标设备验收（L4 清单） | ready | P0 | 全部 | T-0801, T-0802, T-0430, T-0609, T-0709, T-0304 | — |
+| [T-0804](T-0804-gift-delivery-runbook.md) | 礼物交付校验与生日当天惊喜预案 | ready | P0 | docs, infra | T-0803 | F-01, F-03, F-04, F-05 |
 | [T-0805](T-0805-restore-private-repository.md) | 最终验收完成后将 GitHub 仓库恢复为私有 | blocked | P0 | infra | T-0804 | — |

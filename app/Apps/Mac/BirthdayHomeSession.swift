@@ -1,3 +1,4 @@
+import DesignSystem
 import Foundation
 import GiftKit
 import Observation
@@ -10,6 +11,8 @@ final class BirthdayHomeSession {
     private let defaults: UserDefaults
     private let fixedDay: LocalDay?
     private let wishArchive: WishNoteArchive
+    private let fallbackAudioURL: URL?
+    let audioPlayer = BirthdayAudioPlayer()
     private var manifest: GiftManifest?
     private(set) var wishes: String?
     private(set) var easterEgg: String?
@@ -19,6 +22,7 @@ final class BirthdayHomeSession {
 
     var birthday: LocalDay? { manifest?.birthday }
     var metOn: LocalDay? { manifest?.metOn }
+    var audioStatus: BirthdayAudioStatus { audioPlayer.status }
 
     var easterEggSlips: [GiftEasterEggSlip] {
         GiftEasterEggSlip.parseSlips(from: easterEgg)
@@ -28,11 +32,13 @@ final class BirthdayHomeSession {
         directory: URL,
         defaults: UserDefaults = .standard,
         fixedDay: LocalDay? = nil,
-        wishNotesURL: URL? = nil
+        wishNotesURL: URL? = nil,
+        fallbackAudioURL: URL? = Bundle.main.url(forResource: "music-box", withExtension: "m4a", subdirectory: "Music")
     ) {
         self.directory = directory
         self.defaults = defaults
         self.fixedDay = fixedDay
+        self.fallbackAudioURL = fallbackAudioURL
         let defaultWishFile = directory
             .deletingLastPathComponent()
             .appending(path: "WishNotes/wish-notes.json", directoryHint: .notDirectory)
@@ -101,17 +107,51 @@ final class BirthdayHomeSession {
         }
     }
 
+    func toggleAudio() {
+        audioPlayer.togglePlayback()
+    }
+
+    func replayAudio() {
+        audioPlayer.replay()
+    }
+
+    func stopAudio() {
+        audioPlayer.stop()
+    }
+
     func reload() {
+        audioPlayer.stop()
         do {
             let configuration = try loadManifest()
             let message = try configuration?.wishesPath.flatMap(readText)
             let egg = configuration?.easterEggPath.flatMap { try? readText($0) }
+            var resolvedAudioURL: URL?
+            var audioFileInvalid = false
+            if let audioPath = configuration?.audioPath {
+                if let checked = try? checkedFile(audioPath.value) {
+                    resolvedAudioURL = checked
+                } else {
+                    audioFileInvalid = true
+                }
+            }
             manifest = configuration
             wishes = message
             easterEgg = egg
             reloadFailed = false
+            audioPlayer.configure(
+                customURL: resolvedAudioURL,
+                customValidationError: audioFileInvalid,
+                fallbackURL: fallbackAudioURL
+            )
         } catch {
             reloadFailed = true
+            if !audioPlayer.isAvailable {
+                audioPlayer.configure(
+                    customURL: nil,
+                    customValidationError: false,
+                    fallbackURL: fallbackAudioURL
+                )
+            }
         }
     }
 

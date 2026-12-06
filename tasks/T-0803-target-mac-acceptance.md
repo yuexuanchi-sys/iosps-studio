@@ -2,14 +2,14 @@
 id: T-0803
 title: 目标 Mac 首装与离线交付验收
 milestone: M8
-status: blocked
+status: ready
 priority: P0
 modules: 全部
 features: none
 depends: T-0801, T-0802, T-0430, T-0609, T-0709, T-0304
 verify: L0,L2,L3
 owner: AI+用户
-updated: 2026-12-02
+updated: 2026-12-05
 ---
 
 # T-0803 · 目标 Mac 首装与离线交付验收
