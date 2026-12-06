@@ -2,14 +2,14 @@
 id: T-0713
 title: 全局界面缩放、剪辑缩放统一与两档窗口适配
 milestone: M7
-status: ready
+status: done
 priority: P1
 modules: DesignSystem, VideoEngine, AppMac
 features: F-36
 depends: T-0707, T-0609
 verify: L0,L1,L2,L3
 owner: AI
-updated: 2026-12-05
+updated: 2026-12-06
 ---
 
 # T-0713 · 全局界面缩放、剪辑缩放统一与两档窗口适配
@@ -30,9 +30,9 @@ updated: 2026-12-05
 - 不修改照片导出像素尺寸、视频 1080p/自定义导出分辨率或时间轴帧精度。
 
 ## 验收标准
-- [ ] AC1（L2/L3）：设置页提供全局界面缩放选择与「恢复 100%」入口，修改即时生效并跨重启持久化；与剪辑内界面大小菜单共用同一全局配置，杜绝双重缩放。
-- [ ] AC2（L2）：宿主单测验证修改全局界面缩放不会改变照片画布缩放、时间轴缩放比例与图片/视频导出分辨率。
-- [ ] AC3（L3）：原生 UI 测试与截图覆盖 `960×640` 和 `760×640` 下的五个主页面与设置页（含较大缩放比例下的真实鼠标点击命中校验与无裁切检查）。
+- [x] AC1（L2/L3）：设置页提供全局界面缩放选择与「恢复 100%」入口，修改即时生效并跨重启持久化；与剪辑内界面大小菜单共用同一全局配置，杜绝双重缩放。
+- [x] AC2（L2）：宿主单测验证修改全局界面缩放不会改变照片画布缩放、时间轴缩放比例与图片/视频导出分辨率。
+- [x] AC3（L3）：原生 UI 测试与截图覆盖 `960×640` 和 `760×640` 下的五个主页面与设置页（含较大缩放比例下的真实鼠标点击命中校验与无裁切检查）。
 
 ## 实施要点
 - 将 `AppInterfaceScale` 注入 SwiftUI `Environment`（`\.interfaceScale`）并在 `DesignSystem`、`AppMac`、`Compositor` 面板与 `NovaCutWorkspaceView` 统一读取，移除 `NovaCutWorkspaceView` 上会缩小有效视口并影响鼠标/窄窗最小尺寸的顶层 `.scaleEffect(escalaDeInterfaz)`，改为统一的响应式字号、控制尺寸与可滚动工具栏/侧栏重排。
@@ -42,3 +42,4 @@ updated: 2026-12-05
 
 ## 进度日志
 - 2026-12-05：创建任务卡。
+- 2026-12-06：完成 `AppDisplayPreferences` 全局界面缩放（85%–150% + 一键恢复 100%）、`NovaCutWorkspaceView` 移除顶层 `.scaleEffect` 并统一读写全局缩放键、顶栏紧凑双图标胶囊与窄窗两行布局适配。候选 `eb0a9f6d76fa9eadfa0d9032cd17b7244449701f` 通过 [`release_gate` 47634802348](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47634802348)（`StudioExtensionsTests.testGlobalScaleUnificationAndIndependence` + `StudioExtensionsUITests` 覆盖 `960×640` 与 `760×640` 在 100% / 125% 下的五主页面与设置页点击命中），已逐张目视确认零 `>>` 溢出、零裁切、自动 2×2 重排与滚动可达。

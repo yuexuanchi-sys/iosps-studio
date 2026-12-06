@@ -19,9 +19,10 @@
 - **职责**：模板 JSON 的格式定义、解析、校验与内置模板目录 —— 8 套内置回忆短片模板（每一幕的时长、转场、Ken Burns 运镜、中文默认文字、滤镜、音乐段落）、海报 / 贺卡模板、拼图模板；布局计算（输出纯几何数据）。
 - **依赖**：BirthdayCore。
 - **接口**：`MemoryTemplate` 按 v1 解码、循环镜头、约束过渡区间、支持 `withOpeningCaption` 自定义片头并保存音乐资源引用；`BuiltInMemoryTemplateCatalog.load()` 从 `Bundle.module` 解码全部 8 套内置模板。字段和示例见 [短片模板 v1](../product/memory-template-format.md)。
-- **验证**：L0（JSON 结构）+ L1 单测（6/6 通过）。
-- **任务**：T-0501、T-0506、T-0702、T-0704
+- **验证**：L0（JSON 结构）+ L1 单测（含 `StudioAssetFormatsTests`）。
+- **任务**：T-0501、T-0506、T-0702、T-0704、T-0711
 - **平面模板**：T-0702 的 `BirthdayPrintTemplateCatalog` 校验四套原创布局的归一化照片、文字和贴纸区域及颜色。AppMac 随包加载 JSON，ImageEngine 生成独立图层并保留标题和祝福的固定文本框。
+- **扩展素材与跨模块模板格式（T-0711）**：`StudioAssetFormats.swift` 定义 `schemaVersion: 1` 的版本化特效预设（`.iosps-fx.json`）、修图/短片/剪辑自定义模板（`.iosps-template.json`）及默认仅含媒体占位槽的可分享模板包（`.iosps-pack`）编解码与边界校验，保持零 Apple 框架依赖。
 
 ### TimelineKit
 - **状态**：stable（30 fps 整数帧网格与音乐节拍分配模型经 CI 验证，专职服务 M5 回忆短片；M6 多轨视频剪辑直接采用 `VideoEngine/NovaCut` 多轨时间轴模型）
@@ -79,11 +80,11 @@
 ## L3 界面层
 
 ### DesignSystem
-- **状态**：active（首屏基础组件经 CI 构建及冒烟截图回读）
-- **职责**：共享的 SwiftUI 组件 —— 主题（颜色、字体、圆角）、按钮、滑杆、底部工具栏、空状态、进度视图、生日动效（烟花、彩带）。
+- **状态**：active（首屏基础组件、暖色纸相册令牌、护眼外观与全局缩放环境经 CI 验收）
+- **职责**：共享的 SwiftUI 组件 —— 主题（颜色、字体、圆角）、日/夜间护眼模式与本地时间计划（`AppDisplayPreferences`：`EyeCareMode` / `EyeCareSchedule`）、全局界面缩放（`85%–150%` 与一键恢复 `100%`，与媒体像素和画布/时间轴缩放严格解耦）、按钮、滑杆、底部工具栏、空状态、进度视图、生日动效（烟花、彩带）。
 - **依赖**：SwiftUI；生日页接收 GiftKit 日期指标。
-- **验证**：L3 快照截图。
-- **任务**：T-0103（规范）、各功能 UI 任务、T-0707（视觉细节）、T-0708（模块动效）
+- **验证**：L2/L3 单测与快照截图。
+- **任务**：T-0103（规范）、各功能 UI 任务、T-0707（视觉细节）、T-0708（模块动效）、T-0712（护眼设置）、T-0713（全局界面缩放）
 
 ### AppMac / AppiOS（平台壳）
 - **状态**：AppMac active（arm64 Release 经 CI 构建）；AppiOS 延后，见 [ADR-0003](../decisions/ADR-0003-target-platform.md)。
@@ -95,13 +96,14 @@
 - **礼物修图资产入口**：12 套原创 LUT（T-0404）、5 款离线中文字体花字（T-0405）、12 枚原创生日贴纸（T-0406）、离线抠图换背景（T-0701）、4 套生日平面模板（T-0702）、五官软遮罩人像美颜（T-0703）与多图拼图（T-0704）在批次 B3（`T-0422`–`T-0424`）全量无损迁入完整 Compositor 工作区原生图层体系。
 - **剪辑入口**：批次 B4（`T-0608 → T-0603–T-0606 → T-0609`）将主导航「剪辑」直接切入 100% 汉化的完整 NovaCut 可视化多轨时间轴工作区，支持手机 VFR 自动兼容、变速转场、共享 LUT、多轨混音闪避、录音配音与可视化字幕，并在 `T-0609` 物理删除 `T-0602` 过渡期手填帧号视图 `VideoEditorView`。
 - **短片入口**：T-0505／T-0506 从主窗口工具栏 `photo-movie-entry` 进入回忆短片页，`PhotoMovieSession` 加载 8 套内置模板与随包原创 M4A 配乐（支持模板默认配乐、自定义音频覆盖、静音及自定义片头祝福），复用 `MediaLibrary` 与 `PhotoMovieRenderer`，通过 AppKit `AVPlayerView` 原地预览并支持后台进度导出、取消、坏音频与只读失败恢复；离开页面自动暂停且保留会话状态。
-- **生日与许可**：首屏从本机 v1 清单读取祝福及彩蛋。生日当天的首次全屏按公历 `LocalDay` 存本机偏好，用户可在同日重播。系统减少动态效果开启时直接显示静态内容。「关于 IOSPS」读取随包许可登记及原文。
+- **生日与许可**：首屏从本机 v1 清单读取祝福及彩蛋，支持在「设置」或「生日」菜单通过零终端文件夹选择原子导入 `content-private` 并即时热重载（`T-0806`）。生日当天的首次全屏按公历 `LocalDay` 存本机偏好，用户可在同日重播。系统减少动态效果开启时直接显示静态内容。「关于拾光簿」读取随包 13 项许可登记及原文。
+- **统一素材库、模板复用与设置（T-0711–T-0713）**：`StudioAssetLibrary` / `StudioAssetLibraryView` 聚合内置素材、Fluent 3D（MIT）、Noto 2D（Apache-2.0 / OFL-1.1）、GTG 电影 LUT（CC0-1.0）、本机导入（SHA-256 去重与失效引用隔离）以及遵循 [ADR-0008](../decisions/ADR-0008-optional-online-cc0-catalog.md) 的仅用户主动触发只读在线 CC0 检索（`OnlineCC0AssetCatalog`：Openverse CC0/PDM + Wikimedia Commons CC0）；支持在修图、回忆短片与视频剪辑内直接应用、保存自定义模板与导出默认占位分享包。`AppSettingsView` 集中承载日/夜间护眼模式、全局界面缩放（与 `NovaCutWorkspaceView` 共用同一持久化键）与本机生日素材导入。
 - **验证**：L2 构建 + L3 UI 测试截图 + L4 真机验收。
-- **任务**：T-0201、T-03xx、T-0705、T-08xx
+- **任务**：T-0201、T-03xx、T-0705–T-0713、T-08xx
 - **隔离原型**：T-0009 的 SwiftUI 礼物界面调用 GiftKit、Compositor 画布和工程控制器。App 持有工作区，生日和回忆页面切换时保留编辑会话。照片工程由 Compositor 的 `.comp` 文件包管理。
 
 ## 资源：Assets
-- **状态**：active（已纳入生日首页原创插画、8 套内置短片模板 JSON、4 首确定性脚本原创合成 M4A 配乐、12 套确定性原创 17³ `.cube` 3D LUT 滤镜预设及 12 枚确定性原创 256×256 透明 PNG 生日贴纸包，均登记许可并通过 CI `diff -rq` 核对）
-- **职责**：内置 LUT、贴纸、字体、音乐、模板 JSON；`app/Resources/LICENSES.md` 与 `app/Resources/Notices/licenses.json` 登记每一项素材的来源和许可证（F-26 的数据来源）。
+- **状态**：active（已纳入生日首页原创插画、8 套内置短片模板 JSON、4 首确定性脚本原创合成 M4A 配乐、12 套确定性原创 17³ `.cube` 3D LUT、12 枚原创 256×256 透明 PNG 生日贴纸、原创高清应用图标以及 `AssetPacks` 第三方宽松许可包：12 枚 Fluent Emoji 3D MIT、8 枚 Noto Emoji 2D Apache-2.0/OFL-1.1、3 套 GTG CC0-1.0 `.cube` LUT，共 13 份许可原文均在 `Notices/licenses.json` 登记并通过单测核对）
+- **职责**：内置 LUT、贴纸、字体、音乐、模板 JSON 与 `AssetPacks`；`app/Resources/LICENSES.md` 与 `app/Resources/Notices/licenses.json` 登记每一项素材的来源和许可证（F-26 的数据来源）。
 - **规则**：没有登记许可证的素材不许放进来。
-- **任务**：T-0103、T-0404、T-0406、T-0506、T-0706
+- **任务**：T-0103、T-0404、T-0406、T-0506、T-0706、T-0711

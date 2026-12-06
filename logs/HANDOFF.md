@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-06 · 批次 B7 四项扩展与 T-0104 实启验收收官（`T-0711`–`T-0713`、`T-0806` 完成，`T-0710` 复核并保留手测态，仓库已恢复私有）
+
+- **代码与云端门禁**：从 `codex/polish-round-1`（`310b26f`）开出隔离工作树 `artifacts/worktrees/t-0711-studio-extensions`（分支 `codex/t-0711-studio-extensions`）。精确测试候选 `eb0a9f6d76fa9eadfa0d9032cd17b7244449701f` 通过完整 [`release_gate` 47634802348](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47634802348)（`24m12s`，macOS `27.0.1` Build `26A434` / `Xcode 27.1` / `arm64`）：**88 SwiftPM + 129 `AppMacTests` + 11 `AppMacUITests` = 228/228**，零失败零跳过。跑完并落盘制品后立即执行 `gh repo edit yuexuanchi-sys/iosps-studio --visibility private` 并核验 `{"isPrivate":true,"visibility":"PRIVATE"}`。
+- **四项核心交付**：
+  1. **`T-0711` 统一素材库、合规开源扩展、本机导入与模板复用**：接入 Fluent Emoji 3D（MIT，12 枚）、Noto Emoji 2D（Apache-2.0 / OFL-1.1，8 枚，随包保留两份原文）与 GTG Color Grading 电影 3D LUT（CC0-1.0，3 套 64³→17³ 重采样），全量登记至 `app/Resources/LICENSES.md` 与 `Notices/licenses.json`（13 项）；隔离记录 Pixabay/Pexels/Unsplash/Freesound/OpenMoji/Twemoji 许可缺口；依用户授权落地 [ADR-0008](../docs/decisions/ADR-0008-optional-online-cc0-catalog.md) 仅用户主动触发的 Openverse (`cc0,pdm`) 与 Wikimedia Commons CC0 免 Key 只读检索与本地 PNG 落盘；支持贴纸/LUT/版本化特效预设/模板与默认占位分享包导入导出及三模块跨重启应用。
+  2. **`T-0712` 日/夜间护眼模式**：统一设置页提供「跟随系统」「日间」「夜间」与本地时间自动切换及跨重启持久化；仅调整界面 Chrome 令牌并保持 ≥4.5:1 对比度，宿主单测以 `AVAssetReader` 与像素哈希证实修图、回忆短片、视频剪辑导出及原素材字节 100% 不受影响。
+  3. **`T-0713` 全局界面缩放与剪辑缩放统一**：统一 `85%–150%` 全局缩放与一键恢复 `100%`，移除 `NovaCutWorkspaceView` 顶层 `.scaleEffect` 并共享同一持久化键；验证与照片画布缩放、时间轴缩放及导出分辨率解耦，并完成 `960×640` / `760×640` 在 100% / 125% 下五主页面与设置页点击命中和自动重排验收。
+  4. **`T-0806` / `T-0104` 核实与零终端导入**：三层查清只看到默认首页的根因（云测与旧包不含 `.gitignore` 私人目录；`47607275813` 旧包编于 `6a14fac` 前；拖入 `/Applications` 后同目录扫描无法命中下载目录），新增「设置 → 从文件夹导入生日素材…」与菜单「生日 → 从文件夹导入生日素材…」；云端以全合成资料完成导入、热重载、重启保留、多签彩蛋及定制语音/损坏回退全链验收。
+- **交付包与截图证据**：
+  - 安装包：`artifacts/studio-extensions-b7/47634802348/iosps-macos-build/IOSPS.app.zip`（`15,347,087` B，SHA-256 `ee0ff29f07488a4389f42b2c9b1ed493f34684c7fe6d33bffe710775eabdeba3`，`arm64` / `minos 26.0` / `adhoc` / 空权限 `{}` / 105 项含 24 份 `AssetPacks` 与 14 份 `Notices`，零 `content/private/`；实启 Mach-O 哈希 `e2af17d66683a955697124844f46248b2ee06af6d388fa4e6752f1feaaa24518`）。
+  - 截图：`artifacts/studio-extensions-b7/47634802348/screenshots/`（86 张 PNG，已逐张目视复核 24 张关键界面原图，覆盖 `T-0710` AC1/AC2/AC4/AC5 与 B7 全部新界面）。
+- **状态与下一步**：`T-0711`–`T-0713` 与 `T-0806` 已关单；保留 `T-0710` 为 `in-progress` 待用户真机/远程 Mac 手测 AC3，以及在目标 Mac 上用「设置 → 从文件夹导入生日素材…」导入真实本地 `content/private/` 完成 L4 体验。双工作区 `python tools/check_repo.py` 均为 0 error；`main` 分支未修改也未推送。
+
+---
+
 ## 2026-12-05 · 统一五页界面并保留页面特色
 
 - **界面**：沿 `codex/polish-round-1` 延续 T-0710。导航统一墨色与暖铜，生日页保留暖纸和庆生插画，作品回忆用低饱和纸灰和日期分组，短片以深灰放映框配纸面模板。修图与剪辑共享炭灰工具层和暖铜选中态，保留中性画布、监视器与时间轴轨道配色。「关于」沿用展册纸面。

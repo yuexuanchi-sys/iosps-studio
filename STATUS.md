@@ -2,10 +2,11 @@
 
 当前交付目标是 **macOS 26.0+（`arm64`）**。具备基本完整 Photoshop 能力且新手易上手的照片编辑（MIT Compositor）与可视化多轨视频剪辑拼接（MIT NovaCut）是双主线，回忆显示 App 内成功保存的修图作品并可一键生成回忆短片，生日首页承载祝福、彩蛋与庆生小互动。范围与分期见 [PRD v1.3](docs/product/prd.md)。
 
-- **最后更新**：2026-12-05
-- **当前阶段**：M0–M3 既有核心已验收，私人素材和语音留到最后。M4、M6 已按 2026-12-02 全仓审查彻底对齐开源底座复用与去包袱原则：**修图线**先完成 Compositor 开源底座恢复（T-0409–T-0420）与 PS 核心功能补齐（T-0425–T-0429），再完成全量简体中文化清偿、内部易上手改造、轻量引导及旧跑偏代码重构／删除（T-0421–T-0424 → T-0430）；**视频剪辑线**随后直接恢复完整 NovaCut 原生可视化多轨时间轴工作区、100% 汉化原西班牙语界面、兼容手机 VFR 并删除旧手填帧号表单（T-0608 → T-0603–T-0606 → T-0609）；M5 一键回忆短片 8 套中文模板已完备验收。
-- **当前任务**：[T-0710 首轮界面统一与首页润色](tasks/T-0710-birthday-home-polish.md)。已验收首版 85 张有效任务卡，当前基于私有仓交付分支处理实测反馈。
-- **Codemagic 自测**：首次构建成功并打开生日主页，已结束清理。新分支 `codex/polish-round-1` 包含首页反馈修改和手测窗口，待在个人账户手动选择 M2 构建并启用 SSH/VNC。若复现卡顿，在临时 Mac 内核对触发步骤、应用进程与「控制台」的崩溃报告。
+- **最后更新**：2026-12-06
+- **当前阶段**：首版 85 卡与二期四项功能扩展（**批次 B7：`T-0711`–`T-0713` + `T-0806`**）均已在 GitHub Actions macOS 27.0.1（`arm64`）全量 `release_gate` 验收通过，仓库已立即恢复 `PRIVATE`。余留 `T-0710` 保持 `in-progress` 复测状态（云端 AC1/AC2/AC4/AC5 已凭新候选 `eb0a9f6` 复核通过，待用户真机/远程桌面手测 AC3）与本机真实 `content/private/` 的真机 L4 导入体验。
+- **当前任务**：[T-0710 首轮界面统一与首页润色](tasks/T-0710-birthday-home-polish.md)（已用新候选 `eb0a9f6` 云端复核 AC1/AC2/AC4/AC5；`T-0711`–`T-0713`、`T-0806` 已验收关闭）。
+- **B7 扩展与发布门禁收官证据**　已验收关闭 `T-0711`（统一素材库/合规开源素材包/本机导入/模板保存与分享包/`ADR-0008` 主动触发只读在线 CC0 检索）、`T-0712`（日/夜间护眼模式及像素色彩隔离）、`T-0713`（全局界面缩放与剪辑缩放统一、两档窗口适配）与 `T-0806`（`T-0104` 三层核实、零终端应用内导入与合成实启全链复验）。候选 `eb0a9f6d76fa9eadfa0d9032cd17b7244449701f`（分支 `codex/t-0711-studio-extensions`，基于 `codex/polish-round-1` @ `310b26f`）通过完整 [`release_gate` 47634802348](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47634802348)（`24m12s`，macOS `27.0.1` / `Xcode 27.1` / `arm64`，**88 SwiftPM + 129 `AppMacTests` + 11 `AppMacUITests` = 228/228**，零失败零跳过）。本地下载核验 `artifacts/studio-extensions-b7/47634802348/iosps-macos-build/IOSPS.app.zip`（`15,347,087` B，SHA-256 `ee0ff29f07488a4389f42b2c9b1ed493f34684c7fe6d33bffe710775eabdeba3`，`arm64` / `minos 26.0` / `sdk 27.0` / `adhoc` CDHash `fd60bc26250913b2d358ae7197327d51f9d977ff` / 空权限 `{}` / 105 项归档含 24 份 `AssetPacks` 与 14 份 `Notices`，零 `content/private/`），解包实启 Mach-O 哈希 `e2af17d66683a955697124844f46248b2ee06af6d388fa4e6752f1feaaa24518` 一致；已逐张目视验视 `artifacts/studio-extensions-b7/47634802348/screenshots/` 中 24 张关键原图（日/夜间护眼、100%/125% 缩放、960×640 与 760×640 五大主页面与设置页、素材库 Fluent 3D / GTG LUT、T-0104 合成主页与多签彩蛋及全屏/关于页）；运行完成后已立即将 `yuexuanchi-sys/iosps-studio` 恢复为 `PRIVATE`（`isPrivate: true`）。
+- **Codemagic 自测**：首次构建成功并打开生日主页，已结束清理。基于 `codex/polish-round-1`（`310b26f`）的全部修改已整合至新候选 `eb0a9f6` 并通过 GitHub Actions `47634802348` 全量验证；若后续需在远程 Mac 手测 AC3，直接安装最新 `IOSPS.app.zip` 或使用分支 `codex/t-0711-studio-extensions`。
 - **B6 最终发行与收官证据**　已验收关闭 T-0304、T-0803、T-0804、T-0805。候选 `d4a686f62e6e5883c560c75625ec00914e253092`（分支 `codex/t-0304-final-delivery`）通过最终精简 [`release_gate` 47607275813](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47607275813)（`21m07s`，**84 SwiftPM + 120 `AppMacTests` + 9 `AppMacUITests` = 213/213**，零失败零跳过）。独立回读 `artifacts/final-batch-b6/47607275813/windows-readback.json`（`verify_b6_release.py` 退出码 0）：最终 Release `IOSPS.app.zip`（`13,926,899` B，74 项零 `content/private/`，SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7`）、`CFBundleDisplayName == "拾光簿"`、`CFBundleName == "拾光簿"`、`AppIcon.icns`/`Assets.car`、4 首 CC0 原创音乐与全部许可齐全；Mach-O 为 `arm64` / `minos 26.0` / `adhoc`（2,535 页逐页校验，SHA-256 `a00521d28340c2a147a104fc1a59dea8255d4297146b40dfb2ed3bba0670b826`）、空权限 `{}`、无旧参数实启哈希一致；并逐张目视验视内置八音盒、定制合成语音、损坏音频优雅回退、浅深色全屏与 760×640 紧凑布局等全部原图。已产出 [礼物交付预案](docs/workflow/gift-delivery-runbook.md) 与新版 [图文安装说明](docs/workflow/mac-install-guide.md)，并执行 `T-0805` 将 `yuexuanchi-sys/iosps-studio` 恢复为 `PRIVATE`（`isPrivate: true`）。
 - **B5 与 M7 收官证据**　已验收关闭 T-0705、T-0707–T-0709，M7 增强与礼物体验全部 9 卡清零。候选 `4fc26c2ff45a673426606911eb8098e622a20663`（分支 `codex/t-0705-gift-experience`）通过精简 [`release_gate` 47569597437](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47569597437)（`19m07s`，**84 SwiftPM + 117 `AppMacTests` + 8 `AppMacUITests` = 209/209**，零失败零跳过）。已物理删除 `MediaImportView.swift`、落地「拾光簿」正式名称与原创高清 `AppIcon.icns`/`Assets.car`（登记 `iosps-original-app-icon` CC0 许可）、首页四大中文直达卡与固定 5 项中文顶栏导航、全屏生日欢庆氛围（含 Reduce Motion 静态版）、吹蜡烛许愿/多签悄悄话/离线心愿便签及跨模块批量流转；`verify_b5_release.py` 独立回读 Release `IOSPS.app.zip`（13,888,360 B，SHA-256 `818e1ce4a2492b5344e379d0a976d8e511d447d461a8aa6b246a3c37deba061f`，74 项零隐私文件）、arm64／minos 26.0／adhoc（2,525 页逐页校验）／空权限 `{}`、实启 Mach-O 哈希 `0491f60c9806880573a89213da02149551b34ca49cb95bb2e23b318cd5a69e50`，并逐张目视验视全部 16 张浅深色 960×640／760×640 及全屏/关于原生截图。证据位于 `artifacts/gift-batch-b5/47569597437/`。
 - **B4 与 M6 收官证据**　已验收关闭 T-0608、T-0603–T-0606、T-0609，M6 视频剪辑整线全部 9 卡清零。候选 `03b6738c8f79d3430e4b9025e9b9b13397c12bd6`（分支 `codex/t-0608-novacut-full-workspace-chinese`）通过精简 [`release_gate` 47559820545](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47559820545)（`23m18s`，**80 SwiftPM + 113 `AppMacTests` + 8 `AppMacUITests` = 201/201**，零失败零跳过）。已物理删除旧 `VideoEditorView.swift`、`VideoEditingSession.swift`、`VideoEditorUITests.swift`；`verify_release.py` 独立回读 Release `IOSPS.app.zip`（12,918,881 B，SHA-256 `9f4b5ac59a4b08e1d78f11869bdd8ec521abea0c4ed192f09b3aa03797b5021a`，71 项零隐私文件）、arm64／minos 26.0／adhoc（2,453 页逐页核验）／空权限 `{}`、无旧参数实启 Mach-O 哈希 `3c6fa62b97807278869b7553f07be478f8ed4b28b9f0ba4c5335ceff258f8cde`、实际导出 `b4-native-export.mp4`（H.264 1920×1080 170 帧严格递增 PTS + AAC 48kHz 272,320 samples peak `0.9207`，SHA-256 `776fd37f5a76fb7d357c59275e2fa6ff11217313c8c6c8fb84e88c2787f6c7ee`），并逐张目视验视全部 13 张浅深色 960×640／760×640 原生截图。证据位于 `artifacts/novacut-batch-b4/47559820545/`。
@@ -18,9 +19,11 @@
 
 ## 新对话接续入口
 
-以 `D:/IOSPS` 根工作区的本文件、[最新交接](logs/HANDOFF.md)、[图文安装说明](docs/workflow/mac-install-guide.md)、[礼物交付预案](docs/workflow/gift-delivery-runbook.md)和[看板](tasks/BOARD.md)为准。**全部 85 张有效任务卡（B1–B6 及本机私人素材确认 `T-0104`）均已验收收官**，最终签名交付包归档于 `artifacts/final-batch-b6/47607275813/iosps-macos-build/IOSPS.app.zip`（SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7`，最新代码基线分支 `codex/t-0304-final-delivery`），远端仓库已恢复为私有；后续润色可直接从 `codex/t-0304-final-delivery` 开新工作树推进。
+以 `D:/IOSPS` 根工作区的本文件、[最新交接](logs/HANDOFF.md)、[图文安装说明](docs/workflow/mac-install-guide.md)、[礼物交付预案](docs/workflow/gift-delivery-runbook.md)和[看板](tasks/BOARD.md)为准。当前最新已验收签名交付包归档于 `artifacts/studio-extensions-b7/47634802348/iosps-macos-build/IOSPS.app.zip`（候选 `eb0a9f6d76fa9eadfa0d9032cd17b7244449701f`，分支 `codex/t-0711-studio-extensions`，`15,347,087` B，SHA-256 `ee0ff29f07488a4389f42b2c9b1ed493f34684c7fe6d33bffe710775eabdeba3`），86 张原生截图归档于 `artifacts/studio-extensions-b7/47634802348/screenshots/`；远端仓库 `yuexuanchi-sys/iosps-studio` 已恢复为私有。共 91 张卡片（89 `done` + 1 `dropped` + 1 `in-progress` 即 `T-0710` 待真机/远程手测 AC3）。
 
-## 下一步（六大集中联调批次路线，告别单切片一小时慢测）
+## 下一步（集中联调批次路线）
+
+7. **批次 B7（素材库扩展、护眼模式、全局缩放与 T-0104 实启交付：`T-0711`–`T-0713` + `T-0806`，已验收收官）**　完整 [`release_gate` 47634802348](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47634802348)（候选 `eb0a9f6`，分支 `codex/t-0711-studio-extensions`）228/228 全绿；新交付包 `artifacts/studio-extensions-b7/47634802348/iosps-macos-build/IOSPS.app.zip`（SHA-256 `ee0ff29f...deba3`）与 86 张原生截图已落地核验，仓库已恢复私有。下一步在真机或目标 Mac 上直接用「设置 → 从文件夹导入生日素材…」装填本机 `content/private/` 并复核 `T-0710` AC3。
 
 1. **批次 B1（修图底座收口，五卡已验收）**　[批次门禁 47061618444](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47061618444)和独立回读证据齐备。
 2. **批次 B2（PS 核心补齐：`T-0425`–`T-0429`，五卡已验收）**　[批次门禁 47097654704](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47097654704)（候选 `00f2af7e`）全绿，18 张 960×640 浅深色原图与 7 项调整层 PSD 独立回读证据位于 `artifacts/compositor-batch-b2/47097654704/`。
@@ -36,7 +39,7 @@
 | D-01 | 目标平台 | 技术与分发 | ADR-0003 | ✅ 用户于 2026-11-20 确认 macOS |
 | D-02 | 最晚交付日期 | 倒排工期 | charter / PRD | ✅ 用户于 2026-11-27 确认无固定时间限制，不设硬截止日与倒排 |
 | D-03 | 是否使用付费开发者账号公证 | Mac ZIP 首开流程 | ADR-0005 | ⚠️ 暂定：免费 M-0（ad-hoc ZIP + 图文说明） |
-| D-04 | GitHub 仓库公开还是私有 | CI 额度、项目可见范围 | ADR-0004 | ✅ 2026-11-20 建私有仓；2026-11-27 开发期临时公开；2026-12-05 首版验收后恢复私有，短暂停留公开触发一次云打包后按用户要求取消并**已再次恢复为私有（`isPrivate: true`, `visibility: PRIVATE`）** |
+| D-04 | GitHub 仓库公开还是私有 | CI 额度、项目可见范围 | ADR-0004 | ✅ 2026-11-20 建私有仓；2026-11-27 开发期临时公开；2026-12-05 恢复私有；2026-12-06 经零隐私审计与 D-15 授权临时公开跑完 B7 `release_gate` `47634802348` 后已立即恢复为私有（`isPrivate: true`, `visibility: PRIVATE`） |
 | D-05 | Git 初始化、提交与推送的授权范围 | 首次上传和触发 CI | T-0004 | ✅ 首次上传及后续任务分支提交、推送获准。本轮向 `main` 推送需另获明确授权 |
 | D-06 | 开发和验收分工 | 任务分配 | task-system | ⚠️ 暂定：AI 写代码，用户验收 |
 | D-07 | 目标 MacBook 配置 | 部署目标及真机测试 | ADR-0003 | ✅ 用户于 2026-11-27 回传：Apple M4（arm64）、macOS Golden Gate 27.0.1；并确认真机默认通过，以云端 macOS CI 验收为准 |
@@ -46,6 +49,8 @@
 | D-11 | 短片首版帧率与时长 | 时间轴与导出 | T-0501 | ⚠️ 已按默认推进：30 fps 整数帧，最长 10 分钟 |
 | D-12 | Compositor 完整编辑器与首版部署目标 | 修图功能、工作区和目标 Mac 兼容性 | T-0008 / T-0409–T-0430 / ADR-0007 | ✅ 2026-11-27 选定方案 A，macOS 26.0（arm64）起。2026-11-29 用户明确保留固定上游完整编辑功能；2026-12-01 审核确认严格按「先复用开源底座并补齐 PS 核心功能 → 再对内部做易上手特化改造、轻量引导与礼物融合 → 全界面 100% 简体中文（零英文残留）」顺序执行。 |
 | D-13 | 编辑器复用与实现顺序 | 修图、剪辑及阶段验收 | ADR-0007 / T-0607–T-0609 | ✅ 2026-11-21 确认优先复用开源底座；2026-12-02 审查明确视频剪辑同样直接接回完整 NovaCut 原生可视化多轨时间轴工作区、100% 汉化并淘汰 T-0602 手输帧号表单 |
+| D-14 | 在线 CC0 素材目录只读检索边界 | 离线承诺与素材库扩展 | ADR-0008 / T-0711 | ✅ 2026-12-06 获用户批准：仅放行由用户主动点击触发的 Openverse (`license=cc0,pdm`) 与 Wikimedia Commons CC0 免 Key 只读检索及本地落盘，零自动联网，核心编辑/模板/已导入素材保持 100% 离线可用 |
+| D-15 | B7 云端 macOS 门禁临时公开仓库授权 | GitHub Actions 免费 macOS 额度与隐私隔离 | ADR-0004 / T-0806 | ✅ 2026-12-06 经全量零隐私历史审计后获用户授权临时切换公开运行集中 macOS 门禁，并于 `47634802348` 绿灯归档后立即切回 `PRIVATE` 验证生效 |
 
 ## 阻塞
 
