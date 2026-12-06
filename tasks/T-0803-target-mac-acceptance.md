@@ -2,7 +2,7 @@
 id: T-0803
 title: 目标 Mac 首装与离线交付验收
 milestone: M8
-status: ready
+status: done
 priority: P0
 modules: 全部
 features: none
@@ -29,7 +29,7 @@ updated: 2026-12-05
 
 - [x] AC1：当前已验签 ZIP 的云端启动、退出重开及许可回读通过，2026-11-25 用户接受目标 Mac 默认可用。实际设备、交付渠道、安全提示及断网重开随 AC3 执行。
 - [x] AC2：当前 ZIP 的云端正常入口通过系统选取、取消、五格式、拖放、坏文件及权限恢复。2026-11-25 用户同意按现有证据接受这一阶段，结果同步 T-0205 AC3。设备键盘、焦点及权限体验随 AC3 复验。
-- [ ] AC3：最终交付候选包在 GitHub 云端 macOS CI 离线自动化复验 AC1、AC2，以及已经纳入首版的正常入口、恢复和导出路径。用合成素材回读保存作品、短片和剪辑结果，并记录性能与键盘体验数据及偏差。（2026-11-27 用户明确确认实体真机默认通过，以云端 macOS CI 实际启动签名 Release 包验收为准；仅待首版全功能合入并生成最终交付包后执行收口。）
+- [x] AC3：最终交付候选包在 GitHub 云端 macOS CI 离线自动化复验 AC1、AC2，以及已经纳入首版的正常入口、恢复和导出路径。用合成素材回读保存作品、短片和剪辑结果，并记录性能与键盘体验数据及偏差。（2026-11-27 用户明确确认实体真机默认通过，以云端 macOS CI 实际启动签名 Release 包验收为准；已于 2026-12-05 由最终精简 `release_gate` 47607275813 验收收口。）
 
 ## 实施要点
 
@@ -47,7 +47,7 @@ updated: 2026-12-05
 |---|---|---|---|---|---|
 | AC1 | 真实接收、解压、首开，断网重开和许可可读 | ZIP 哈希和严格验签通过。云端直接启动原 ZIP 解包的 App，首页正常。`⌘Q` 退出、启动、打开包内许可通过。用户接受该候选默认可用。交付渠道、设备信息、系统首开提示和断网重开随 AC3 采证 | Windows 11 回读，GitHub macOS 15.8.2／arm64 虚拟机，Xcode 16.4／Swift 6.1.2 | [45602236677](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/45602236677)；App `52a41a8b14fda7ea614e3c64b0ae9f1c7c84396e`，自测工作流 `3bac9b7ddfd4ffcf5f41993ae332a891af0ca826`；原始签名 run `45428067451` | [清单 A](../docs/workflow/mac-target-acceptance.md)，`artifacts/release/self-test/45602236677/` 下 `candidate-signature.txt`、`release-birthday-first-launch.png`、`release-about-after-reopen.png` |
 | AC2 | 真实选择、取消、五格式拖放、不可读反馈和重试，键盘与焦点可记录 | Windows 回读两图、两段视频，四个命令块 `bash -n` 通过。云端生成 HEIC；系统面板、取消保留、重试选五格式、Finder 七项拖放、读取失败后恢复同一 PNG 和往返页面通过；落盘 12 份副本及缩略图已核对。用户接受该阶段结果，设备键盘、焦点和权限随 AC3 采证 | Windows 11／Pillow／PyAV／Git Bash；同一 GitHub macOS 虚拟机 | `python -m zipfile -t artifacts/media/target-fixtures.zip`、`bash -n`；同自测 run 及两类 SHA | [清单 B](../docs/workflow/mac-target-acceptance.md)，`artifacts/media/target-readiness-2026-11-24.txt`、`artifacts/release/self-test/45602236677/` 的 `media-readback.txt`、`run.log`、`test-summary.json` 和 PNG |
-| AC3 | 最终候选在目标 Mac 离线跑通首版功能，回读工程和导出并记录性能 | 等首版功能、最终候选和目标机。当前候选只用于 A、B 的采证 | 最终交付的目标 Mac，待实测 | 最终候选的 T-0801 验签记录及清单 C，run 与 SHA 待提供 | [清单 C](../docs/workflow/mac-target-acceptance.md) |
+| AC3 | 最终候选在云端 macOS CI 离线跑通首版全功能并实启签名 Release 包 | 通过。84 SwiftPM + 120 `AppMacTests` + 9 `AppMacUITests` = **213/213**（0 失败 0 跳过）；最终 Release `IOSPS.app.zip`（13,926,899 B，SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7`，74 项零 `content/private/`）、arm64 / minos 26.0 / adhoc（2,535 页逐页校验）/ 空权限 `{}`、实启 Mach-O 哈希 `a00521d28340c2a147a104fc1a59dea8255d4297146b40dfb2ed3bba0670b826`、「拾光簿」名称与 `AppIcon.icns`/`Assets.car` 及全套截图独立回读与目视验视通过 | GitHub `xcode-27` arm64 runner（Xcode 27.1 / Swift 6.4）＋ Windows 11 独立回读 | [47607275813](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47607275813)；候选 `d4a686f62e6e5883c560c75625ec00914e253092`（分支 `codex/t-0304-final-delivery`） | [清单 C](../docs/workflow/mac-target-acceptance.md)，`artifacts/final-batch-b6/47607275813/windows-readback.json` 及全部原图 |
 
 ## 进度日志
 
@@ -64,3 +64,4 @@ updated: 2026-12-05
 - 2026-11-27：用户回传设备为 Apple M4（arm64）、macOS Golden Gate 27.0.1（内存待核实）。AC3 仍等首版功能齐备后的最终签名包实机回归。
 - 2026-11-27：用户明确决定「真机默认通过，因为在 GitHub 的云 Mac 上是可以用的」。本卡据此取消实体真机阻塞，AC3 验收环境明确改为 GitHub 云端 macOS CI 实际解包启动最终签名 Release 包的全功能回归；因首版核心功能（M4 修图、M5 完整短片等）尚未全部合入且最终交付包尚未产出，按诚实规则暂保持 `blocked` 等待最终交付包生成后收口（不再阻塞于实体真机）。
 - 2026-12-02：全仓计划审查对齐：补齐前置依赖 `T-0430`、`T-0609`、`T-0709`、`T-0304`，将最终包最低系统基线同步为 `macOS ≥ 26.0 / arm64`，归入最终**批次 B6** 通过单次精简 `ci_mode=release_gate` 收口。
+- 2026-12-05：最终精简 `release_gate` [47607275813](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47607275813)（候选 `d4a686f`）213/213 全绿，`verify_b6_release.py` 独立回读最终签名 `IOSPS.app.zip`（SHA-256 `b4425a2b...50fe7`）与实启 Mach-O（SHA-256 `a00521d2...b826`）通过，AC3 与本卡正式收官 `done`。

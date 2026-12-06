@@ -78,9 +78,17 @@ permission_fixture_dir=$(mktemp -d -t iosps-permission) &&
 chmod 600 "${permission_fixture_dir:?}/denied.png"
 ```
 
-## C. 最终交付候选（T-0803 AC3）
+## C. 最终交付候选（T-0803 AC3，2026-12-05 已验收）
 
-待首版功能齐备后，对最终 ZIP 重跑 A、B。全程离线使用合成素材，按对应功能卡记录输出、耗时、截图或失败原文。
+最终交付包已按 2026-11-27 用户决议（D-07 实体真机默认通过，以云端 `xcode-27` 实际解包启动签名 Release 包验收为准）于 [run 47607275813](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47607275813)（分支 `codex/t-0304-final-delivery`，精确候选 `d4a686f62e6e5883c560c75625ec00914e253092`）完成全功能离线回归验收（**84 SwiftPM + 120 `AppMacTests` + 9 `AppMacUITests` = 213/213**，零失败零跳过）。
+
+| 核验项 | 最终交付包实证结果（`artifacts/final-batch-b6/47607275813/`） |
+|---|---|
+| `IOSPS.app.zip` | `13,926,899` B，74 项归档零 `content/private/`，SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7` |
+| `IOSPS` Mach-O & 签名 | `arm64` / `minos 26.0` / `adhoc`（2,535 页逐页校验通过），空权限 `{}`，SHA-256 `a00521d28340c2a147a104fc1a59dea8255d4297146b40dfb2ed3bba0670b826`，实启路径与二进制哈希一致 |
+| 正式命名与图标 | `CFBundleDisplayName == "拾光簿"`、`CFBundleName == "拾光簿"`、`AppIcon.icns` + `Assets.car` 随包齐全 |
+| 生日首页与语音祝福 | 内置八音盒与合成专属 `.m4a` 播放/暂停/重播、切页立即自动停止、损坏音频温和提示回退、全屏生日模式（含减弱动态效果静态版）、蜡烛许愿、多签彩蛋与离线心愿便签全部实测通过 |
+| 修图／回忆／短片／剪辑 | 四大中文入口与固定顶栏导航、全中文 Compositor 多图层与保存回忆、作品回忆多选批量送入回忆短片、导出 1080p MP4 送入全中文 NovaCut 时间轴及「关于拾光簿」全部实测通过，并逐张目视验视全部截图 |
 
 | 入口 | 目标机核对 |
 |---|---|

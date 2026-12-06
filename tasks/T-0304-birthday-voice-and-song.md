@@ -2,7 +2,7 @@
 id: T-0304
 title: 生日歌与语音祝福离线播放
 milestone: M3
-status: in-progress
+status: done
 priority: P0
 modules: GiftKit, DesignSystem, AppMac, Assets
 features: F-04
@@ -32,9 +32,15 @@ updated: 2026-12-05
 
 ## 验收标准
 
-- [ ] AC1　模拟本地语音素材与内置默认旋律两种场景均能正常播放、暂停、重播，离开主页立即自动停止。
-- [ ] AC2　音频缺失或损坏时保留完整文字祝福并给出温和提示，不阻塞任何其他功能。
-- [ ] AC3　音频播放逻辑由宿主单测覆盖，随最终交付批次 `T-0803` 的精简 `ci_mode=release_gate` 一并核验 Release 包与 Git 树零私人语音文件泄露。
+- [x] AC1　模拟本地语音素材与内置默认旋律两种场景均能正常播放、暂停、重播，离开主页立即自动停止。
+- [x] AC2　音频缺失或损坏时保留完整文字祝福并给出温和提示，不阻塞任何其他功能。
+- [x] AC3　音频播放逻辑由宿主单测覆盖，随最终交付批次 `T-0803` 的精简 `ci_mode=release_gate` 一并核验 Release 包与 Git 树零私人语音文件泄露。
+
+## 验收记录（2026-12-05）
+
+- 候选 `d4a686f62e6e5883c560c75625ec00914e253092`（分支 `codex/t-0304-final-delivery`）通过最终精简 [`release_gate` 47607275813](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47607275813)（`21m07s`，**84 SwiftPM + 120 `AppMacTests` + 9 `AppMacUITests` = 213/213**，零失败零跳过）。
+- 宿主单测 `BirthdayAudioPlayerTests`（3 项全绿）与原生 UI 测试 `BirthdayAudioUITests`（全绿）实测覆盖：内置原创 CC0 `music-box.m4a` 播放/暂停/重播与切至视频剪辑自动停止；模拟本地合成 18s `.m4a` 优先加载为「专属语音祝福」、与全屏生日模式共享实时播放状态及切至修图自动停止；缺失/损坏/符号链接逃逸音频安全回退至内置八音盒并展示温和中文提示、完整保留文字祝福。
+- 独立回读 `artifacts/final-batch-b6/47607275813/windows-readback.json`（`verify_b6_release.py` 退出码 0）确认 Release ZIP 与 Git 树零 `content/private/` 或私人语音文件；已逐张目视验视 `b6-audio-default-light-960x640`、`b6-audio-custom-dark-960x640`、`b6-audio-fallback-light-960x640` 及全屏与 760×640 截图。
 
 ## 验证与交接
 

@@ -2,7 +2,7 @@
 id: T-0804
 title: 礼物交付校验与生日当天惊喜预案
 milestone: M8
-status: ready
+status: done
 priority: P0
 modules: docs, infra
 features: F-01, F-03, F-04, F-05
@@ -30,8 +30,14 @@ updated: 2026-12-05
 
 ## 验收标准
 
-- [ ] AC1　装填与交付核对清单步骤清晰可直接照做，`git status` 确认无任何 `content/private/` 内容被追踪。
-- [ ] AC2　图文安装说明与最终软件正式名称、界面截图一致。
+- [x] AC1　装填与交付核对清单步骤清晰可直接照做，`git status` 确认无任何 `content/private/` 内容被追踪。
+- [x] AC2　图文安装说明与最终软件正式名称、界面截图一致。
+
+## 验收记录（2026-12-05）
+
+- 已编写 [gift-delivery-runbook.md](../docs/workflow/gift-delivery-runbook.md)（三步本地装填私人祝福/多签彩蛋/语音、交付前 5 分钟核对单、生日当天惊喜预案与试演重置命令）并同步更新 [content/README.md](../content/README.md)。
+- 已更新 [mac-install-guide.md](../docs/workflow/mac-install-guide.md) 对齐正式名称「拾光簿」、最终交付包 SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7`（`47607275813`）与实景截图 `docs/workflow/images/iosps-home.png`、`docs/workflow/images/iosps-about.png`。
+- 静态核对 `git ls-files content/private` 为空，双工作区 `python tools/check_repo.py` 0 error。
 
 ## 验证与交接
 

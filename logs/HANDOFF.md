@@ -5,6 +5,22 @@
 
 ---
 
+## 2026-12-05 · 批次 B6 最终交付收官（`T-0304`、`T-0803`–`T-0805` 完成，仓库恢复私有）
+
+- **最终验收候选与门禁**　任务分支 `codex/t-0304-final-delivery`，精确候选 `d4a686f62e6e5883c560c75625ec00914e253092` 的最终精简 [`release_gate` 47607275813](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47607275813)（过滤器 `AppMacUITests/GiftExperienceUITests,AppMacUITests/BirthdayAudioUITests`，耗时 `21m07s`）全绿通过：**84 SwiftPM + 120 `AppMacTests` + 9 `AppMacUITests` = 213/213**，零失败零跳过。
+- **核心交付**：
+  1. **`T-0304` 离线语音祝福与内置八音盒播放器**：新增 `BirthdayAudioStatus` / `BirthdayAudioBar`（`DesignSystem`）与 `BirthdayAudioPlayer`（`AppMac`，`AVAudioFile` 同步解码校验 + `AVPlayer` 播放/暂停/重头播放/停止/自然结束复位），集成到 `BirthdayHomeSession`、`BirthdayGreetingView` 与 `BirthdayCelebrationPanel`/`BirthdayCelebrationView`。支持优先加载 `content/private/` 专属语音、缺失/损坏/符号链接逃逸时优雅回退至内置 CC0 `music-box.m4a` 并给出温和中文提示、完整保留文字祝福，切离生日主页立即自动停止避免与修图/剪辑/短片串音。新增宿主单测 `BirthdayAudioPlayerTests`（3 项）与原生 UI 测试 `BirthdayAudioUITests`。
+  2. **`T-0803` 最终签名包离线全功能验收**：独立脚本 `artifacts/final-batch-b6/verify_b6_release.py` 退出码 0（报告 `artifacts/final-batch-b6/47607275813/windows-readback.json`）：
+     - 最终 `IOSPS.app.zip`：`13,926,899` B，74 项归档零 `content/private/`，SHA-256 `b4425a2bda2d79cee1b1281b41fa86186749a7dd5c8875bae02e65b714350fe7`；
+     - `Info.plist`：`CFBundleDisplayName == "拾光簿"`、`CFBundleName == "拾光簿"`、`CFBundleIconName == "AppIcon"`，包内含 `AppIcon.icns`、`Assets.car`、4 首 CC0 原创配乐与全部许可文本；
+     - Mach-O：`arm64` / `minos 26.0` / `adhoc`（2,535 页逐页校验通过，SHA-256 `a00521d28340c2a147a104fc1a59dea8255d4297146b40dfb2ed3bba0670b826`），空权限 `{}`，无旧参数实启哈希一致；
+     - 逐张目视验视内置八音盒播放、定制合成语音、损坏音频回退、浅深色主页、760×640 紧凑布局与浅深色全屏生日模式截图，全软件 100% 简体中文无截断无重叠。
+  3. **`T-0804` 交付预案与安装说明定稿**：新建 `docs/workflow/gift-delivery-runbook.md`（三步本地装填私人祝福、交付前 5 分钟核对单与生日当天惊喜预案），更新 `content/README.md` 与 `docs/workflow/mac-install-guide.md`（填入最终 SHA-256 `b4425a2b...50fe7` 与实景首页／关于拾光簿截图）。
+  4. **`T-0805` 恢复私有仓库**：在全部最终产物与日志下载归档完成后，执行 `gh repo edit yuexuanchi-sys/iosps-studio --visibility private --accept-visibility-change-consequences`，回读确认 `{"isPrivate":true,"nameWithOwner":"yuexuanchi-sys/iosps-studio","visibility":"PRIVATE"}`，并同步更新 `STATUS.md`（D-04）与 `docs/decisions/ADR-0004-build-pipeline.md`。
+- **余留边界**：`T-0104` 保持 `blocked`（仅待用户按 `docs/workflow/gift-delivery-runbook.md` 在本机私下放入真实祝福、彩蛋与可选语音，绝不入库）。双工作区 `python tools/check_repo.py` 均为 0 error。
+
+---
+
 ## 2026-12-05 · 批次 B5（M7 庆生氛围、全局导航统一与「拾光簿」命名图标四卡）验收收官
 
 - **验收候选与门禁**　任务分支 `codex/t-0705-gift-experience`，精确候选 `4fc26c2ff45a673426606911eb8098e622a20663` 的精简 [`release_gate` 47569597437](https://github.com/yuexuanchi-sys/iosps-studio/actions/runs/47569597437)（过滤器 `AppMacUITests/GiftExperienceUITests`，耗时 `19m07s`）全绿通过：**84 SwiftPM + 117 `AppMacTests` + 8 `AppMacUITests` = 209/209**，零失败零跳过。
