@@ -19,7 +19,7 @@ struct LUTFilterControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if settings.hasExternalLUT, let externalName = settings.resolvedDisplayName {
+            if settings.hasExternalSelection, let externalName = settings.resolvedDisplayName {
                 HStack(spacing: 6) {
                     Image(systemName: "cube.transparent")
                         .foregroundStyle(Color.accentColor)
@@ -36,7 +36,7 @@ struct LUTFilterControls: View {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 8) {
                     presetTile(title: "原图", swatch: (0.45, 0.45, 0.48), image: baseThumbnail,
-                               selected: settings.preset == nil && !settings.hasExternalLUT, id: "lut-preset-original") {
+                               selected: settings.preset == nil && !settings.hasExternalSelection, id: "lut-preset-original") {
                         settings.preset = nil
                         settings.externalLUTID = nil
                         settings.externalLUTName = nil
@@ -67,7 +67,7 @@ struct LUTFilterControls: View {
                 AppSlider(value: Binding(get: { settings.intensity * 100 },
                                          set: { settings.intensity = min(1, max(0, $0 / 100)) }),
                           in: 0...100, step: 1)
-                    .disabled(settings.preset == nil && !settings.hasExternalLUT)
+                    .disabled(settings.preset == nil && !settings.hasExternalSelection)
                     .accessibilityLabel("滤镜强度")
                     .accessibilityIdentifier("lut-intensity-slider")
                 Text("\(settings.intensityPercentage)%")
