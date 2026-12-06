@@ -356,7 +356,7 @@ public struct KeepsakeBox3DView: View {
 
             HStack(spacing: 8) {
                 Button {
-                    AtelierSoundFeedback.play(.boxUnfold, enabled: soundEnabled)
+                    AtelierSoundFeedback.play(.unfold, enabled: soundEnabled)
                     state.toggleExploded()
                     onStageCommand?(.setExploded(state.isExploded))
                 } label: {

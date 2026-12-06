@@ -523,7 +523,7 @@ public struct BirthdayGreetingView: View {
                     // Hairline primary actions
                     HStack(spacing: 12) {
                         Button {
-                            AtelierSoundFeedback.play(.cardExtract, enabled: soundEnabled)
+                            AtelierSoundFeedback.play(.unfold, enabled: soundEnabled)
                             activeDetailTab = .story
                             setExtracted(true)
                         } label: {
@@ -543,7 +543,7 @@ public struct BirthdayGreetingView: View {
                         .accessibilityIdentifier("home-extract-archive")
 
                         Button {
-                            AtelierSoundFeedback.play(.boxUnfold, enabled: soundEnabled)
+                            AtelierSoundFeedback.play(.unfold, enabled: soundEnabled)
                             setHallMode(.box3D)
                         } label: {
                             HStack(spacing: 4) {
@@ -644,7 +644,7 @@ public struct BirthdayGreetingView: View {
                     .padding(.top, 6)
 
                     Button {
-                        AtelierSoundFeedback.play(.boxUnfold, enabled: soundEnabled)
+                        AtelierSoundFeedback.play(.unfold, enabled: soundEnabled)
                         setHallMode(.box3D)
                     } label: {
                         HStack(spacing: 6) {
@@ -1120,7 +1120,7 @@ public struct BirthdayGreetingView: View {
 
                         if let onEnterFullscreenCelebration {
                             Button {
-                                AtelierSoundFeedback.play(.ceremony, enabled: soundEnabled)
+                                AtelierSoundFeedback.play(.confirm, enabled: soundEnabled)
                                 onEnterFullscreenCelebration()
                             } label: {
                                 Text("全屏庆生")
@@ -1420,54 +1420,7 @@ public struct BirthdayGreetingView: View {
                     } else {
                         LazyVStack(spacing: 0) {
                             ForEach(filtered) { item in
-                                Button {
-                                    AtelierSoundFeedback.play(.cardExtract, enabled: soundEnabled)
-                                    setCurrentItemID(item.id)
-                                    showsArchiveSearch = false
-                                    activeDetailTab = .story
-                                    setExtracted(true)
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        Text(verbatim: item.code)
-                                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                            .foregroundStyle(palette.accent)
-                                            .frame(width: 54, alignment: .leading)
-
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            HStack(spacing: 6) {
-                                                Text(verbatim: item.title)
-                                                    .font(.system(size: 13.5, weight: .semibold, design: .serif))
-                                                    .foregroundStyle(palette.ink)
-                                                if item.kind == .memory {
-                                                    Text("回忆拾光盒")
-                                                        .font(.system(size: 9.5, weight: .medium))
-                                                        .foregroundStyle(palette.accent)
-                                                        .padding(.horizontal, 5)
-                                                        .padding(.vertical, 1)
-                                                        .overlay { Capsule().strokeBorder(palette.accent.opacity(0.5), lineWidth: 0.7) }
-                                                }
-                                            }
-                                            Text(verbatim: item.story)
-                                                .font(.caption)
-                                                .foregroundStyle(palette.secondaryInk)
-                                                .lineLimit(1)
-                                        }
-
-                                        Spacer()
-
-                                        Text(verbatim: item.category)
-                                            .font(.caption2.monospaced())
-                                            .foregroundStyle(palette.secondaryInk)
-                                        Image(systemName: "arrow.up.right")
-                                            .font(.caption2)
-                                            .foregroundStyle(palette.accent)
-                                    }
-                                    .padding(.horizontal, 18)
-                                    .padding(.vertical, 10)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("home-archive-search-item-\(item.id)")
+                                archiveSearchRow(item: item, palette: palette)
                                 Divider().padding(.horizontal, 18)
                             }
                         }
@@ -1482,6 +1435,57 @@ public struct BirthdayGreetingView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-archive-search-overlay")
+    }
+
+    private func archiveSearchRow(item: ArchiveLightBoxItem, palette: WarmAlbumPalette) -> some View {
+        Button {
+            AtelierSoundFeedback.play(.unfold, enabled: soundEnabled)
+            setCurrentItemID(item.id)
+            showsArchiveSearch = false
+            activeDetailTab = .story
+            setExtracted(true)
+        } label: {
+            HStack(spacing: 12) {
+                Text(verbatim: item.code)
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(palette.accent)
+                    .frame(width: 54, alignment: .leading)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(verbatim: item.title)
+                            .font(.system(size: 13.5, weight: .semibold, design: .serif))
+                            .foregroundStyle(palette.ink)
+                        if item.kind == .memory {
+                            Text("回忆拾光盒")
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundStyle(palette.accent)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .overlay { Capsule().strokeBorder(palette.accent.opacity(0.5), lineWidth: 0.7) }
+                        }
+                    }
+                    Text(verbatim: item.story)
+                        .font(.caption)
+                        .foregroundStyle(palette.secondaryInk)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                Text(verbatim: item.category)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(palette.secondaryInk)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption2)
+                    .foregroundStyle(palette.accent)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-archive-search-item-\(item.id)")
     }
 
     // MARK: - 5. Elevated Inline Candle Wish Ritual Banner
@@ -1540,7 +1544,7 @@ public struct BirthdayGreetingView: View {
     // MARK: - 6. Skippable Optical Aperture Intro Prologue
 
     private func introCurtainView(palette: WarmAlbumPalette) -> some View {
-        let targetDays = metrics?.daysKnown ?? 365
+        let targetDays = metrics?.daysSinceMeeting ?? 365
         let shownDays = Int(Double(targetDays) * introProgress)
         return ZStack {
             ArchivalPaperBackdrop(surface: .gallery)
@@ -1688,13 +1692,13 @@ public struct BirthdayGreetingView: View {
         if let metrics {
             if metrics.isBirthday {
                 parts.append("就是今天")
-            } else if let daysUntil = metrics.daysUntilNextBirthday {
+            } else if let daysUntil = metrics.daysUntilBirthday {
                 parts.append("还有 \(daysUntil) 天")
             }
             if let age = metrics.age {
                 parts.append("\(age) 岁")
             }
-            if let known = metrics.daysKnown {
+            if let known = metrics.daysSinceMeeting {
                 parts.append("相识 \(known.formatted()) 天")
             }
         }
@@ -1719,7 +1723,7 @@ public struct BirthdayGreetingView: View {
     }
 
     private func triggerCandleWish() {
-        AtelierSoundFeedback.play(.ceremony, enabled: soundEnabled)
+        AtelierSoundFeedback.play(.confirm, enabled: soundEnabled)
         let nextLit = !candlesLit
         if prefersReducedMotion {
             candlesLit = nextLit
