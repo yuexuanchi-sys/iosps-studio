@@ -155,27 +155,36 @@ struct StudioAssetLibraryView: View {
     }
 
     private func sourceStrip(palette: WarmAlbumPalette) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                sourceChip(title: "全部来源", license: nil, selected: selectedOnlineSource == nil && selectedSource == nil, id: "asset-source-all", palette: palette) {
-                    selectedOnlineSource = nil
-                    selectedSource = nil
-                }
-                ForEach(StudioAssetSourceID.allCases) { source in
-                    sourceChip(
-                        title: source.displayName,
-                        license: source.licenseLabel,
-                        selected: selectedOnlineSource == nil && selectedSource == source,
-                        id: "asset-source-\(source.rawValue)",
-                        palette: palette
-                    ) {
+        VStack(alignment: .leading, spacing: 6) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    sourceChip(title: "全部来源", license: nil, selected: selectedOnlineSource == nil && selectedSource == nil, id: "asset-source-all", palette: palette) {
                         selectedOnlineSource = nil
-                        selectedSource = source
+                        selectedSource = nil
+                    }
+                    ForEach(StudioAssetSourceID.allCases) { source in
+                        sourceChip(
+                            title: compactSourceTitle(for: source),
+                            license: compactSourceBadge(for: source),
+                            selected: selectedOnlineSource == nil && selectedSource == source,
+                            id: "asset-source-\(source.rawValue)",
+                            palette: palette
+                        ) {
+                            selectedOnlineSource = nil
+                            selectedSource = source
+                        }
                     }
                 }
+                .padding(.vertical, 1)
+            }
+
+            HStack(spacing: 6) {
+                Text("在线发现（主动触发）：")
+                    .font(.caption2)
+                    .foregroundStyle(palette.secondaryInk)
                 ForEach(OnlineCC0Source.allCases) { online in
                     sourceChip(
-                        title: "\(online.displayName)（在线）",
+                        title: online.displayName,
                         license: online.licenseBadge,
                         selected: selectedOnlineSource == online,
                         id: "asset-source-online-\(online.rawValue)",
@@ -185,8 +194,8 @@ struct StudioAssetLibraryView: View {
                         onlineCatalog.clearResults()
                     }
                 }
+                Spacer(minLength: 0)
             }
-            .padding(.vertical, 2)
         }
     }
 
@@ -309,6 +318,26 @@ struct StudioAssetLibraryView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func compactSourceTitle(for source: StudioAssetSourceID) -> String {
+        switch source {
+        case .builtin: "内置"
+        case .fluentEmoji: "Fluent 3D"
+        case .notoEmoji: "Noto 表情"
+        case .gtgColorGrading: "GTG LUT"
+        case .userImported: "本机导入"
+        }
+    }
+
+    private func compactSourceBadge(for source: StudioAssetSourceID) -> String? {
+        switch source {
+        case .builtin: nil
+        case .fluentEmoji: "MIT"
+        case .notoEmoji: "Apache/OFL"
+        case .gtgColorGrading: "CC0"
+        case .userImported: nil
         }
     }
 

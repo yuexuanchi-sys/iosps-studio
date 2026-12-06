@@ -308,6 +308,7 @@ private struct MainWindow: View {
     @State private var assetLibraryCategory: StudioAssetCategory = .stickers
     @State private var quickSaveTemplateSource: MainNavigationPage?
     @State private var quickSaveTemplateName = ""
+    @State private var pendingAssetLibraryAfterQuickSave = false
     @State private var showsEasterEggNotice = false
     @State private var selectedEggSlipIndex = 0
     @State private var showsWishNotesSheet = false
@@ -423,7 +424,12 @@ private struct MainWindow: View {
         .sheet(isPresented: $showsAssetLibrary) {
             assetLibrarySheet
         }
-        .sheet(item: $quickSaveTemplateSource) { sourcePage in
+        .sheet(item: $quickSaveTemplateSource, onDismiss: {
+            if pendingAssetLibraryAfterQuickSave {
+                pendingAssetLibraryAfterQuickSave = false
+                showsAssetLibrary = true
+            }
+        }) { sourcePage in
             quickSaveTemplateSheet(for: sourcePage)
         }
         .toolbar { navigationToolbar }
@@ -808,11 +814,11 @@ private struct MainWindow: View {
                     .keyboardShortcut(.cancelAction)
                 Button("保存模板") {
                     let message = saveCurrentModuleTemplate(for: sourcePage, named: quickSaveTemplateName)
-                    quickSaveTemplateSource = nil
                     if message != nil {
                         assetLibraryCategory = defaultTemplateCategory(for: sourcePage)
-                        showsAssetLibrary = true
+                        pendingAssetLibraryAfterQuickSave = true
                     }
+                    quickSaveTemplateSource = nil
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(palette.buttonTint)
@@ -835,10 +841,10 @@ private struct MainWindow: View {
                     Button {
                         navigate(to: item)
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             Image(systemName: item.symbolName)
                                 .font(.system(size: 11, weight: .semibold))
-                                .frame(width: 14)
+                                .frame(width: 13)
                                 .foregroundStyle(active ? palette.navigationAccent : palette.secondaryInk)
                             Text(verbatim: item.title)
                                 .font(.system(size: 12, weight: active ? .semibold : .medium))
@@ -846,7 +852,7 @@ private struct MainWindow: View {
                                 .fixedSize(horizontal: true, vertical: false)
                         }
                         .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 6.5)
                         .padding(.vertical, 5)
                         .foregroundStyle(active ? palette.navigationInk : palette.ink)
                         .background(
@@ -873,27 +879,15 @@ private struct MainWindow: View {
         }
 
         ToolbarItem(placement: .primaryAction) {
-            HStack(spacing: 4) {
+            HStack(spacing: 2) {
                 Button {
                     openAssetLibrary(for: pageSelection)
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "square.grid.2x2")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("素材库")
-                            .font(.system(size: 12, weight: .medium))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .foregroundStyle(palette.ink)
-                    .background(palette.navigationRail, in: Capsule())
-                    .overlay {
-                        Capsule()
-                            .strokeBorder(palette.subtleBorder, lineWidth: 1)
-                            .allowsHitTesting(false)
-                    }
+                    Image(systemName: "square.grid.2x2")
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 26, height: 22)
+                        .foregroundStyle(palette.ink)
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("素材库")
@@ -909,27 +903,15 @@ private struct MainWindow: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(showsSettings ? palette.navigationAccent : palette.secondaryInk)
-                        Text("设置")
-                            .font(.system(size: 12, weight: showsSettings ? .semibold : .medium))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .foregroundStyle(showsSettings ? palette.navigationInk : palette.ink)
-                    .background(
-                        showsSettings ? palette.navigationSelection : palette.navigationRail,
-                        in: Capsule()
-                    )
-                    .overlay {
-                        Capsule()
-                            .strokeBorder(palette.subtleBorder, lineWidth: 1)
-                            .allowsHitTesting(false)
-                    }
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 26, height: 22)
+                        .foregroundStyle(showsSettings ? palette.navigationAccent : palette.ink)
+                        .background(
+                            showsSettings ? palette.navigationSelection : Color.clear,
+                            in: Capsule()
+                        )
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("设置")
@@ -938,6 +920,13 @@ private struct MainWindow: View {
                 .help("日间夜间护眼与全局界面缩放设置 (⌘,)")
             }
             .fixedSize(horizontal: true, vertical: false)
+            .padding(2)
+            .background(palette.navigationRail, in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(palette.subtleBorder, lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
         }
     }
 

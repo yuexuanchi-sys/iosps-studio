@@ -13,14 +13,15 @@ final class GiftExperienceUITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let localData = root.appendingPathComponent("Local", isDirectory: true)
         let giftDir = root.appendingPathComponent("EmptyGift", isDirectory: true)
-        let inputs = root.appendingPathComponent("In", isDirectory: true)
+        let inputA = root.appendingPathComponent("InA", isDirectory: true)
+        let inputB = root.appendingPathComponent("InB", isDirectory: true)
         let outputs = root.appendingPathComponent("Out", isDirectory: true)
-        for dir in [localData, giftDir, inputs, outputs] {
+        for dir in [localData, giftDir, inputA, inputB, outputs] {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
 
-        let photoA = inputs.appendingPathComponent("warm-a.png")
-        let photoB = inputs.appendingPathComponent("warm-b.png")
+        let photoA = inputA.appendingPathComponent("warm-a.png")
+        let photoB = inputB.appendingPathComponent("warm-b.png")
         try writePNG(to: photoA, primary: (0.88, 0.45, 0.30), accent: (0.98, 0.84, 0.44))
         try writePNG(to: photoB, primary: (0.24, 0.56, 0.52), accent: (0.94, 0.72, 0.42))
 

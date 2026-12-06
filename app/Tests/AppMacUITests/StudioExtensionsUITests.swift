@@ -183,13 +183,13 @@ final class StudioExtensionsUITests: XCTestCase {
         app.buttons["asset-source-user-imported"].click()
 
         app.buttons["asset-category-movieTemplates"].click()
-        XCTAssertTrue(app.staticTexts["B7自定短片模板"].fastExists(timeout: 8), app.debugDescription)
+        XCTAssertTrue(staticTextMatching("B7自定短片模板", in: app).fastExists(timeout: 8), app.debugDescription)
 
         app.buttons["asset-category-videoTemplates"].click()
-        XCTAssertTrue(app.staticTexts["B7自定剪辑模板"].fastExists(timeout: 8), app.debugDescription)
+        XCTAssertTrue(staticTextMatching("B7自定剪辑模板", in: app).fastExists(timeout: 8), app.debugDescription)
 
         app.buttons["asset-category-photoTemplates"].click()
-        XCTAssertTrue(app.staticTexts["B7自定修图模板"].fastExists(timeout: 8), app.debugDescription)
+        XCTAssertTrue(staticTextMatching("B7自定修图模板", in: app).fastExists(timeout: 8), app.debugDescription)
         let applyPhotoTpl = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "asset-apply-photo-tpl-user-photo-tpl-")).firstMatch
         XCTAssertTrue(applyPhotoTpl.fastExists(timeout: 8), app.debugDescription)
         applyPhotoTpl.click()
@@ -271,7 +271,10 @@ final class StudioExtensionsUITests: XCTestCase {
         let wishes = app.staticTexts["birthday-wishes"]
         XCTAssertTrue(wishes.fastExists(timeout: 8))
         XCTAssertTrue(textContains("合成验收祝福", in: wishes), wishes.debugDescription)
-        XCTAssertTrue(window.buttons["birthday-audio-toggle"].fastExists(timeout: 8))
+        XCTAssertTrue(window.buttons["birthday-audio-play-pause"].fastExists(timeout: 8))
+        let audioSource = window.staticTexts["birthday-audio-source"]
+        XCTAssertTrue(audioSource.fastExists(timeout: 8))
+        XCTAssertTrue(textContains("专属语音", in: audioSource), audioSource.debugDescription)
         attach(window, as: "b7-t0104-synthetic-home-960x640")
 
         // Verify 3-slip synthetic Easter Egg.
@@ -324,7 +327,10 @@ final class StudioExtensionsUITests: XCTestCase {
         let fallbackWishes = restartedApp.staticTexts["birthday-wishes"]
         XCTAssertTrue(fallbackWishes.fastExists(timeout: 8))
         XCTAssertTrue(textContains("合成回退祝福", in: fallbackWishes), fallbackWishes.debugDescription)
-        XCTAssertTrue(restartedWindow.buttons["birthday-audio-toggle"].fastExists(timeout: 8))
+        XCTAssertTrue(restartedWindow.buttons["birthday-audio-play-pause"].fastExists(timeout: 8))
+        let fallbackAudioSource = restartedWindow.staticTexts["birthday-audio-source"]
+        XCTAssertTrue(fallbackAudioSource.fastExists(timeout: 8))
+        XCTAssertTrue(textContains("八音盒", in: fallbackAudioSource), fallbackAudioSource.debugDescription)
     }
 
     // MARK: - Helpers
@@ -413,6 +419,11 @@ final class StudioExtensionsUITests: XCTestCase {
     @MainActor
     private func textContains(_ expected: String, in element: XCUIElement) -> Bool {
         element.label.contains(expected) || (element.value as? String)?.contains(expected) == true
+    }
+
+    @MainActor
+    private func staticTextMatching(_ expected: String, in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", expected, expected)).firstMatch
     }
 
     @MainActor
