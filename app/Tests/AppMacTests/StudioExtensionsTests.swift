@@ -2,7 +2,9 @@ import AppKit
 import AVFoundation
 import BirthdayCore
 import CoreGraphics
+import CoreImage
 import CoreMedia
+import CoreVideo
 import DesignSystem
 import Foundation
 import GiftKit
@@ -662,11 +664,32 @@ final class StudioExtensionsTests: XCTestCase {
 
     private static func extractMidFrameRGBA(from movieURL: URL) async throws -> Data {
         let asset = AVURLAsset(url: movieURL)
-        let generator = AVAssetImageGenerator(asset: asset)
-        generator.appliesPreferredTrackTransform = true
-        generator.requestedTimeToleranceBefore = .zero
-        generator.requestedTimeToleranceAfter = .zero
-        let (cgImage, _) = try await generator.image(at: CMTime(value: 7, timescale: 30))
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
+        let reader = try AVAssetReader(asset: asset)
+        let settings: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        ]
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
+        output.alwaysCopiesSampleData = false
+        XCTAssertTrue(reader.canAdd(output))
+        reader.add(output)
+        XCTAssertTrue(reader.startReading(), String(describing: reader.error))
+        defer { if reader.status == .reading { reader.cancelReading() } }
+
+        var chosenBuffer: CVImageBuffer?
+        var index = 0
+        while let sample = output.copyNextSampleBuffer() {
+            if let img = CMSampleBufferGetImageBuffer(sample) {
+                chosenBuffer = img
+                if index >= 5 { break }
+            }
+            index += 1
+        }
+        let pixels = try XCTUnwrap(chosenBuffer, "Failed to decode frame from \(movieURL.lastPathComponent)")
+        let srgb = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let ciImage = CIImage(cvPixelBuffer: pixels)
+        let cgImage = try XCTUnwrap(CIContext().createCGImage(ciImage, from: ciImage.extent, format: .RGBA8, colorSpace: srgb))
         return try Self.rgbaBytes(of: cgImage)
     }
 
