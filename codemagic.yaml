@@ -1,0 +1,51 @@
+workflows:
+  iosps-self-test:
+    name: 拾光簿自测（M2）
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: "27.1"
+    scripts:
+      - name: 检查工作区并生成 Xcode 工程
+        script: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          test -z "$(git ls-files -- content/private artifacts)"
+          test ! -e content/private
+          test ! -e artifacts
+          python3 tools/check_repo.py
+
+          xcodegen_dir="$(mktemp -d)"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$xcodegen_dir/xcodegen.zip" \
+            'https://github.com/yonaskolb/XcodeGen/releases/download/2.48.0/xcodegen.zip'
+          printf '%s  %s\n' \
+            '620c9f0dc10849f94728ab5df52d225ebab8187439dd6fee1925e59e80dff892' \
+            "$xcodegen_dir/xcodegen.zip" | shasum -a 256 -c -
+          ditto -x -k "$xcodegen_dir/xcodegen.zip" "$xcodegen_dir"
+          xcodegen="$(find "$xcodegen_dir" -type f -name xcodegen -print -quit)"
+          test -x "$xcodegen"
+          cd app
+          "$xcodegen" generate
+
+      - name: 构建拾光簿并准备桌面测试素材
+        script: |
+          set -euo pipefail
+          build_dir="$(mktemp -d)"
+          cd app
+          xcodebuild -project IOSPS.xcodeproj -scheme AppMac -configuration Release \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath "$build_dir" build
+
+          test_dir="$HOME/Desktop/拾光簿自测"
+          media_dir="$test_dir/测试素材"
+          mkdir -p "$media_dir"
+          ditto "$build_dir/Build/Products/Release/IOSPS.app" "$test_dir/IOSPS.app"
+          codesign --verify --deep --strict --verbose=2 "$test_dir/IOSPS.app"
+          test "$(lipo -archs "$test_dir/IOSPS.app/Contents/MacOS/IOSPS")" = arm64
+
+          cp Tests/CompositorMigrationFixtures/prototype/composite.png "$media_dir/图形样张.png"
+          cp Tests/CompositorMigrationFixtures/iosps/composite.png "$media_dir/合成样张.png"
+          cp Tests/VideoEditorFixtures/source-a.mov Tests/VideoEditorFixtures/source-b.mp4 "$media_dir/"
+          printf '在 VNC 桌面打开「拾光簿自测」中的 IOSPS.app：%s\n' "$test_dir"
